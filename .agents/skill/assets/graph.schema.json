@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "App Knowledge Graph node/edge container schema",
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "name",
+        "sourceIds",
+        "verificationStatus",
+        "properties"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "AppCode",
+            "Project",
+            "Repository",
+            "Service",
+            "ExternalService",
+            "CodeSymbol",
+            "APIOperation",
+            "ExternalAPIOperation",
+            "APIInvocation",
+            "BusinessRule",
+            "Condition",
+            "Outcome",
+            "TestCase"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": [
+            "SYNTHETIC",
+            "REPORTED",
+            "INFERRED",
+            "SOURCE_VERIFIED",
+            "APPROVED",
+            "UNRESOLVED"
+          ]
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "id",
+        "from",
+        "to",
+        "type",
+        "sourceIds",
+        "verificationStatus",
+        "properties"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "HAS_PROJECT",
+            "USES_REPOSITORY",
+            "CONTAINS_SERVICE",
+            "DEFINES_SYMBOL",
+            "DEFINED_IN",
+            "EXPOSES_OPERATION",
+            "PERFORMS_INVOCATION",
+            "TARGETS_OPERATION",
+            "EXECUTES_WHEN",
+            "SUPPORTS_RULE",
+            "PRODUCES_OUTCOME",
+            "VERIFIED_BY"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": [
+            "SYNTHETIC",
+            "REPORTED",
+            "INFERRED",
+            "SOURCE_VERIFIED",
+            "APPROVED",
+            "UNRESOLVED"
+          ]
+        },
+        "properties": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "nodes"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "edges"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

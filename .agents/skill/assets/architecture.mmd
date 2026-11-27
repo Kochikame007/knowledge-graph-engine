@@ -1,0 +1,17 @@
+flowchart TD
+  S["One Application"] --> P["One App Code and Project"]
+  P --> M["Knowledge bundle manifest and scope registry"]
+  M --> R["Explicitly selected source repositories"]
+  R --> A["Authorized local extraction"]
+  A --> I["Read-only code inspection + evidence capture"]
+  I --> N["nodes.json"]
+  I --> E["edges.json"]
+  I --> V["provenance.json"]
+  N --> Q["Offline validate + query + Mermaid"]
+  E --> Q
+  V --> Q
+  Q --> C["Future PO / BA / Design / Dev / QE context"]
+  P --> X["External API references marked unresolved"]
+  X --> E
+  C -.-> F["Separate feature requirements and approvals"]
+  C -.-> H["Separate harness run state"]

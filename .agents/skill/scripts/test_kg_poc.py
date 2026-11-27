@@ -1,0 +1,507 @@
+import json
+import io
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from kg_identity import INDEX_PATH, _check_portable_path
+from kg_poc import (
+    _context_bundle, _evaluate_coverage, coverage, init, inventory, main, node, register_repo, validate, write_json
+)
+
+
+class CoverageTests(unittest.TestCase):
+    def setUp(self):
+        self.inventory = {
+            "repositories": [{"repositoryId": "repo:test", "commit": "abc123"}],
+            "repositoryCommits": {"repo:test": "abc123"},
+            "filePaths": [
+                {"repositoryId": "repo:test", "path": "src/A.java"},
+                {"repositoryId": "repo:test", "path": "src/B.java"},
+            ],
+            "truncated": False,
+        }
+        self.source_paths = {"src:a": ("repo:test", "src/A.java")}
+        self.manifest = {
+            "repositoryCommits": {"repo:test": "abc123"},
+            "files": [
+                {"repositoryId": "repo:test", "path": "src/A.java", "status": "inspected", "sourceIds": ["src:a"]},
+                {"repositoryId": "repo:test", "path": "src/B.java", "status": "inspected_no_findings", "reason": "Reviewed"},
+            ],
+        }
+
+    def test_passes_only_when_all_in_scope_files_are_accounted_for(self):
+        result = _evaluate_coverage(self.inventory, self.manifest, self.source_paths, 1.0)
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["inspectionCoverage"], 1.0)
+        self.assertEqual(result["unaccountedFileCount"], 0)
+
+    def test_fails_when_a_file_is_deferred_or_unaccounted(self):
+        self.manifest["files"][1] = {
+            "repositoryId": "repo:test",
+            "path": "src/B.java",
+            "status": "deferred",
+            "reason": "Not reviewed",
+        }
+        result = _evaluate_coverage(self.inventory, self.manifest, self.source_paths, 0.5)
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["deferredFileCount"], 1)
+        self.assertTrue(any("deferred file" in error for error in result["errors"]))
+
+    def test_rejects_source_evidence_from_another_file(self):
+        self.manifest["files"][0]["sourceIds"] = ["src:other"]
+        result = _evaluate_coverage(self.inventory, self.manifest, self.source_paths, 1.0)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("unknown sourceId" in error for error in result["errors"]))
+
+    def test_explicit_exclusion_is_visible_but_not_counted_as_uninspected(self):
+        self.manifest["files"][1] = {
+            "repositoryId": "repo:test",
+            "path": "src/B.java",
+            "status": "excluded",
+            "reason": "Out of scope for this graph",
+        }
+        result = _evaluate_coverage(self.inventory, self.manifest, self.source_paths, 1.0)
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["excludedFileCount"], 1)
+        self.assertEqual(result["inspectionCoverage"], 1.0)
+
+    def test_truncated_inventory_never_passes(self):
+        self.inventory["truncated"] = True
+        result = _evaluate_coverage(self.inventory, self.manifest, self.source_paths, 0.5)
+        self.assertFalse(result["passed"])
+        self.assertTrue(result["inventoryTruncated"])
+        self.assertTrue(any("truncated" in error for error in result["errors"]))
+
+    def test_identical_relative_paths_are_distinct_across_repositories(self):
+        inventory = {
+            "repositories": [
+                {"repositoryId": "repo:api", "commit": "api123"},
+                {"repositoryId": "repo:web", "commit": "web456"},
+            ],
+            "repositoryCommits": {"repo:api": "api123", "repo:web": "web456"},
+            "filePaths": [
+                {"repositoryId": "repo:api", "path": "src/Main.java"},
+                {"repositoryId": "repo:web", "path": "src/Main.java"},
+            ],
+            "truncated": False,
+        }
+        manifest = {
+            "repositoryCommits": {"repo:api": "api123", "repo:web": "web456"},
+            "files": [
+                {"repositoryId": "repo:api", "path": "src/Main.java", "status": "inspected", "sourceIds": ["src:api"]},
+                {"repositoryId": "repo:web", "path": "src/Main.java", "status": "inspected", "sourceIds": ["src:web"]},
+            ],
+        }
+        sources = {
+            "src:api": ("repo:api", "src/Main.java"),
+            "src:web": ("repo:web", "src/Main.java"),
+        }
+        self.assertTrue(_evaluate_coverage(inventory, manifest, sources, 1.0)["passed"])
+        manifest["files"][0]["sourceIds"] = ["src:web"]
+        result = _evaluate_coverage(inventory, manifest, sources, 1.0)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("does not cite repo:api::src/Main.java" in error for error in result["errors"]))
+
+    def test_repository_commit_map_must_match_inventory(self):
+        self.manifest["repositoryCommits"]["repo:test"] = "stale"
+        result = _evaluate_coverage(self.inventory, self.manifest, self.source_paths, 1.0)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("commits do not match" in error for error in result["errors"]))
+
+    def test_coverage_command_writes_machine_readable_gate_result(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir)
+            (output / "reports").mkdir()
+            (output / "config").mkdir()
+            (output / "knowledge" / "graph").mkdir(parents=True)
+            (output / "knowledge" / "sources").mkdir(parents=True)
+            (output / "reports" / "repo-inventory.json").write_text(
+                json.dumps(self.inventory), encoding="utf-8"
+            )
+            (output / "reports" / "extraction-coverage-manifest.json").write_text(
+                json.dumps(self.manifest), encoding="utf-8"
+            )
+            (output / "config" / "scope.json").write_text(
+                json.dumps({"appCode": "TEST", "project": {"id": "demo"}, "repositories": []}),
+                encoding="utf-8",
+            )
+            for path, body in (
+                ("knowledge/graph/nodes.json", {"nodes": []}),
+                ("knowledge/graph/edges.json", {"edges": []}),
+                ("knowledge/sources/provenance.json", {"sources": [
+                    {"id": "src:a", "repoId": "repo:test", "filePath": "src/A.java"}
+                ]}),
+            ):
+                (output / path).write_text(json.dumps(body), encoding="utf-8")
+
+            with redirect_stdout(io.StringIO()):
+                exit_code = coverage(SimpleNamespace(output=temp_dir, minimum_coverage=1.0))
+
+            report = json.loads(
+                (output / "reports" / "extraction-coverage.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(report["passed"])
+
+    def test_repository_validation_requires_inventory_matched_coverage(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir)
+            repo = base / "repo"
+            output = base / "output"
+            repo.mkdir()
+            with redirect_stdout(io.StringIO()):
+                init(SimpleNamespace(
+                    output=str(output),
+                    app_code="TEST",
+                    project="demo",
+                    repo=str(repo),
+                    allow_output_overlap=False,
+                ))
+            (output / "reports" / "repo-inventory.json").write_text(json.dumps({
+                "repositories": [{"repositoryId": "repo:repo", "commit": "UNVERSIONED"}],
+                "repositoryCommits": {"repo:repo": "UNVERSIONED"},
+                "filePaths": [{"repositoryId": "repo:repo", "path": "src/A.java"}],
+                "truncated": False,
+            }), encoding="utf-8")
+            (output / "reports" / "extraction-coverage-manifest.json").write_text(
+                json.dumps({
+                "repositoryCommits": {"repo:repo": "UNVERSIONED"},
+                    "files": [{
+                    "repositoryId": "repo:repo",
+                        "path": "src/A.java",
+                        "status": "inspected_no_findings",
+                        "reason": "Reviewed source; no graph facts found",
+                    }],
+                }),
+                encoding="utf-8",
+            )
+            args = SimpleNamespace(output=str(output), allow_output_overlap=False)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(validate(args), 1)
+
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(coverage(SimpleNamespace(output=str(output), minimum_coverage=1.0)), 0)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(validate(args), 0)
+
+    def test_init_creates_governance_scaffold_with_unset_values(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "knowledge"
+            with redirect_stdout(io.StringIO()):
+                init(SimpleNamespace(
+                    output=str(output),
+                    app_code="TEST",
+                    project="demo",
+                    repo=None,
+                ))
+            for relative in (
+                "manifest.yaml", "index.md", "log.md",
+                "knowledge/architecture/application.md", "knowledge/api-contracts/api-catalog.json",
+                "knowledge/business-rules/rules.md", "knowledge/domain/index.md",
+                "knowledge/decisions/index.md", "knowledge/operations/index.md",
+                "knowledge/compliance/index.md", "knowledge/unresolved-questions.md",
+            ):
+                self.assertTrue((output / relative).is_file(), relative)
+            manifest = (output / "manifest.yaml").read_text(encoding="utf-8")
+            self.assertIn("UNASSIGNED", manifest)
+            self.assertIn("UNASSESSED", manifest)
+            self.assertIn("UNCLASSIFIED", manifest)
+            self.assertIn("UNSET", manifest)
+            self.assertIn('  app_id: "TEST"\n  app_code: "TEST"', manifest)
+            self.assertIn('    version: "1.0"\n    okf_version: "0.2"', manifest)
+            self.assertIn("62432a095456147ee71e70ac6e4dc0d2dea3ac30", manifest)
+            self.assertTrue((output / "index.md").read_text(encoding="utf-8").startswith(
+                '---\nokf_version: "0.2"\n---\n'
+            ))
+            self.assertTrue((output / "knowledge/business-rules/rules.md").read_text(
+                encoding="utf-8"
+            ).startswith('---\ntype: Business Rules\nx-kge-id: "domain:business-rules"\n---\n'))
+            self.assertRegex((output / "log.md").read_text(encoding="utf-8"), r"(?m)^## \d{4}-\d{2}-\d{2}$")
+            for legacy in ("architecture", "domain", "interfaces", "decisions", "operations", "compliance"):
+                self.assertFalse((output / legacy).exists())
+
+    def test_register_second_repository_and_inventory_duplicate_paths(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir)
+            output = base / "knowledge"
+            first = base / "api"
+            second = base / "web"
+            for repo in (first, second):
+                (repo / "src").mkdir(parents=True)
+                (repo / "src" / "Main.java").write_text("class Main {}", encoding="utf-8")
+                (repo / "mongodb" / "dump").mkdir(parents=True)
+                (repo / "mongodb" / "dump" / "account-service-dump.js").write_text(
+                    "const data = [];", encoding="utf-8"
+                )
+            with redirect_stdout(io.StringIO()):
+                init(SimpleNamespace(
+                    output=str(output), app_code="TEST", project="demo",
+                    repo=str(first), allow_output_overlap=False,
+                ))
+                register_repo(SimpleNamespace(
+                    output=str(output), repo=str(second), repo_id="web",
+                    repo_purpose="Web frontend", allow_output_overlap=False,
+                ))
+                inventory(SimpleNamespace(
+                    output=str(output), max_files=100, allow_output_overlap=False,
+                ))
+            scope = json.loads((output / "config" / "scope.json").read_text(encoding="utf-8"))
+            inventory_data = json.loads((output / "reports" / "repo-inventory.json").read_text(encoding="utf-8"))
+            manifest = (output / "manifest.yaml").read_text(encoding="utf-8")
+            log = (output / "log.md").read_text(encoding="utf-8")
+            self.assertEqual({repo["id"] for repo in scope["repositories"]}, {"repo:api", "repo:web"})
+            self.assertIn("repo:web", manifest)
+            self.assertIn("Web frontend", manifest)
+            self.assertIn("Registered repo:web", log)
+            self.assertEqual(log.count("\n## "), 1)
+            self.assertEqual(len(inventory_data["filePaths"]), 2)
+            self.assertEqual({item["path"] for item in inventory_data["filePaths"]}, {"src/Main.java"})
+            self.assertFalse(any("dump" in item["path"].lower() for item in inventory_data["filePaths"]))
+            self.assertEqual(
+                {item["repositoryId"] for item in inventory_data["filePaths"]},
+                {"repo:api", "repo:web"},
+            )
+            self.assertEqual(inventory_data["repositoryCommits"], {"repo:api": "UNVERSIONED", "repo:web": "UNVERSIONED"})
+
+    def test_init_cli_accepts_repeated_repositories_with_matching_metadata(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir)
+            output = base / "knowledge"
+            first = base / "api"
+            second = base / "web"
+            first.mkdir()
+            second.mkdir()
+            with redirect_stdout(io.StringIO()):
+                exit_code = main([
+                    "init", "--output", str(output), "--app-code", "TEST", "--project", "demo",
+                    "--app-id", "application-demo",
+                    "--repo", str(first), "--repo-id", "api", "--repo-purpose", "API",
+                    "--repo", str(second), "--repo-id", "web", "--repo-purpose", "Web client",
+                ])
+            scope = json.loads((output / "config" / "scope.json").read_text(encoding="utf-8"))
+            self.assertEqual(exit_code, 0)
+            self.assertEqual(scope["appId"], "application-demo")
+            self.assertEqual(scope["appCode"], "TEST")
+            self.assertEqual(scope["project"]["id"], "demo")
+            self.assertEqual([repo["id"] for repo in scope["repositories"]], ["repo:api", "repo:web"])
+            self.assertEqual([Path(repo["path"]) for repo in scope["repositories"]], [first.resolve(), second.resolve()])
+            self.assertEqual([repo["purpose"] for repo in scope["repositories"]], ["API", "Web client"])
+            manifest = (output / "manifest.yaml").read_text(encoding="utf-8")
+            self.assertIn('  app_id: "application-demo"\n  app_code: "TEST"', manifest)
+            self.assertIn('  - id: "repo:api"', manifest)
+            self.assertIn('  - id: "repo:web"', manifest)
+
+    def test_unknown_repository_paths_fail_before_inventory(self):
+        with tempfile.TemporaryDirectory() as temp_dir, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            base = Path(temp_dir).resolve()
+            output = base / "knowledge"
+            valid = base / "api"
+            valid.mkdir()
+            missing = base / "missing"
+            init_args = ["init", "--output", str(output), "--app-code", "TEST", "--project", "demo"]
+            with patch("kg_poc.repo_snapshot") as snapshot:
+                self.assertEqual(main(init_args + ["--repo", str(valid), "--repo", str(missing)]), 2)
+                snapshot.assert_not_called()
+            self.assertFalse(output.exists())
+            self.assertEqual(main(init_args + ["--repo", str(valid)]), 0)
+            self.assertEqual(main(["register-repo", "--output", str(output), "--repo", str(missing)]), 2)
+            scope_path = output / "config/scope.json"
+            scope = json.loads(scope_path.read_text(encoding="utf-8"))
+            for invalid in (str(missing), "", ".", "api"):
+                with self.subTest(path=invalid):
+                    scope["repositories"].append({"id": "repo:invalid", "path": invalid})
+                    scope_path.write_text(json.dumps(scope), encoding="utf-8")
+                    with patch("kg_poc.os.walk") as walk:
+                        self.assertEqual(main(["inventory", "--output", str(output)]), 2)
+                        walk.assert_not_called()
+                    self.assertFalse((output / "reports/repo-inventory.json").exists())
+                    self.assertEqual(main(["validate", "--output", str(output)]), 1)
+                    report = (output / "reports/validation.json").read_text(encoding="utf-8")
+                    self.assertIn("registered repository repo:invalid missing or invalid", report)
+                    scope["repositories"].pop()
+
+    def test_init_preserves_legacy_scope_and_authored_manifest(self):
+        with tempfile.TemporaryDirectory() as temp_dir, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            output = Path(temp_dir) / "knowledge"
+            args = ["init", "--output", str(output), "--app-code", "TEST", "--project", "demo"]
+            self.assertEqual(main(args), 0)
+            scope_path = output / "config/scope.json"
+            scope = json.loads(scope_path.read_text(encoding="utf-8"))
+            del scope["appId"]
+            scope_path.write_text(json.dumps(scope), encoding="utf-8")
+            manifest_path = output / "manifest.yaml"
+            manifest = manifest_path.read_text(encoding="utf-8").replace("UNASSIGNED", "fixture-owner")
+            manifest_path.write_text(manifest, encoding="utf-8")
+            self.assertEqual(main(args), 0)
+            self.assertEqual(main(args + ["--app-id", "different"]), 2)
+            self.assertEqual(json.loads(scope_path.read_text(encoding="utf-8")), scope)
+            self.assertEqual(manifest_path.read_text(encoding="utf-8"), manifest)
+
+
+class IdentityTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="kge identity ")
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name)
+        self.args = SimpleNamespace(output=str(self.output), app_code="TEST", project="identity")
+        with redirect_stdout(io.StringIO()):
+            init(self.args)
+        write_json(self.output / "knowledge/sources/provenance.json", {
+            "schemaVersion": "1.0", "sources": [{"id": "src:demo", "type": "SYNTHETIC_FIXTURE"}],
+        })
+
+    def write_concept(self, locator, identifier, aliases=()):
+        path = self.output / locator
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(
+            f'---\r\ntype: Business Rule\r\nx-kge-id: "{identifier}"\r\n'
+            f'x-kge-aliases: {json.dumps(list(aliases))}\r\n---\r\n\r\n# Rule\r\n'.encode("utf-8")
+        )
+        return path
+
+    def check_validation(self, expected):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(validate(self.args), expected)
+        return json.loads((self.output / "reports/validation.json").read_text(encoding="utf-8"))
+
+    def read_index(self):
+        return json.loads((self.output / INDEX_PATH).read_text(encoding="utf-8"))
+
+    def set_nodes(self, *nodes):
+        write_json(self.output / "knowledge/graph/nodes.json", {"schemaVersion": "1.0", "nodes": list(nodes)})
+
+    def test_moving_markdown_updates_locator_and_preserves_id_and_alias(self):
+        old = "knowledge/domain/Original Rule.md"
+        new = "knowledge/business-rules/Règle révisée.md"
+        concept_id = "rule:account-eligibility"
+        self.write_concept(old, concept_id, ["rule:legacy-eligibility"])
+        self.set_nodes(node(concept_id, "BusinessRule", "Eligibility", props={"conceptId": concept_id}))
+        self.check_validation(0)
+        before = self.read_index()
+        self.assertEqual(before["concepts"][concept_id]["markdownPath"], old)
+        (self.output / old).rename(self.output / new)
+        self.check_validation(0)
+        before["concepts"][concept_id]["markdownPath"] = new
+        self.assertEqual(self.read_index(), before)
+        self.assertEqual(before["concepts"][concept_id]["nodePath"], "knowledge/graph/nodes.json")
+        self.assertEqual(before["aliases"], {"rule:legacy-eligibility": concept_id})
+
+    def test_duplicate_concept_does_not_replace_last_valid_index(self):
+        self.write_concept("knowledge/domain/First.md", "rule:eligibility")
+        self.check_validation(0)
+        previous = (self.output / INDEX_PATH).read_bytes()
+        self.assertNotIn(b"\r\n", previous)
+        self.write_concept("knowledge/domain/Second.md", "rule:eligibility")
+        report = self.check_validation(1)
+        self.assertIn("duplicate or case-colliding concept ID", report["errors"][0])
+        self.assertEqual((self.output / INDEX_PATH).read_bytes(), previous)
+
+    def test_alias_cannot_shadow_a_canonical_id(self):
+        self.write_concept("knowledge/domain/First.md", "rule:eligibility", ["rule:OTHER"])
+        self.set_nodes(node("rule:other", "BusinessRule", "Other"))
+        self.assertIn("identity or alias", self.check_validation(1)["errors"][0])
+
+    def test_duplicate_service_identity_cannot_be_internal_and_external(self):
+        self.set_nodes(node("service:accounts", "Service", "Accounts"),
+                       node("service:accounts", "ExternalService", "Accounts"))
+        self.assertIn("duplicate/missing node ID", self.check_validation(1)["errors"][0])
+
+    def test_same_http_route_for_distinct_owners_does_not_merge(self):
+        def operation(identifier, kind, owner, route="/accounts"):
+            return node(identifier, kind, "Get accounts", props={
+                "httpIdentity": {"ownerId": owner, "method": "GET", "route": route},
+            })
+
+        owner = node("service:retail", "Service", "Retail", props={"aliases": ["ext-service:retail"]})
+        retail = operation("api:retail:get-accounts", "APIOperation", "service:retail")
+        partner = operation("api:partner:get-accounts", "ExternalAPIOperation", "unresolved:partner")
+        distinct_case = operation("api:retail:get-accounts-capitalized", "APIOperation", "service:retail", "/Accounts")
+        self.set_nodes(owner, retail, partner, distinct_case)
+        self.check_validation(0)
+        self.assertTrue({retail["id"], partner["id"], distinct_case["id"]} <= self.read_index()["concepts"].keys())
+        previous = (self.output / INDEX_PATH).read_bytes()
+        self.set_nodes(distinct_case, partner, retail, owner)
+        self.check_validation(0)
+        self.assertEqual((self.output / INDEX_PATH).read_bytes(), previous)
+        duplicate = operation("ext-api:retail-duplicate", "ExternalAPIOperation", "ext-service:retail")
+        self.set_nodes(owner, retail, duplicate)
+        self.assertIn("duplicate HTTP operation identity", self.check_validation(1)["errors"][0])
+
+    def test_case_unicode_and_windows_filename_policy(self):
+        for left, right in (("Account.md", "account.md"), ("Café.md", "Cafe\u0301.md")):
+            with self.subTest(left=left, right=right):
+                seen = {}
+                _check_portable_path(("knowledge", left), seen)
+                with self.assertRaisesRegex(ValueError, "case/Unicode"):
+                    _check_portable_path(("knowledge", right), seen)
+        for name in ("NUL.md", "aux.txt.md", "COM¹.md", "Trailing ", "bad:name.md"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Windows-incompatible"):
+                _check_portable_path(("knowledge", name), {})
+
+
+class ContextBundleTests(unittest.TestCase):
+    def setUp(self):
+        self.scope = {
+            "appCode": "TEST",
+            "project": {"id": "demo", "name": "Demo"},
+            "repositories": [{"id": "repo:test", "commit": "abc123"}],
+        }
+        self.nodes = [
+            {"id": "root", "name": "Root", "type": "CodeSymbol", "sourceIds": ["src:root"],
+             "verificationStatus": "SOURCE_VERIFIED", "properties": {}},
+            {"id": "child", "name": "Child", "type": "Service", "sourceIds": ["src:child"],
+             "verificationStatus": "INFERRED", "properties": {}},
+        ]
+        self.edges = [
+            {"id": "edge:1", "from": "root", "to": "child", "type": "PERFORMS_INVOCATION",
+             "sourceIds": ["src:root"], "verificationStatus": "SOURCE_VERIFIED", "properties": {}},
+        ]
+        self.sources = [
+            {"id": "src:root", "filePath": "src/A.java", "commit": "abc123"},
+            {"id": "src:child", "filePath": "src/B.java", "commit": "abc123"},
+        ]
+
+    def args(self, **overrides):
+        values = {
+            "node": "root", "depth": 3, "direction": "both", "relation": None,
+            "max_nodes": 80, "max_edges": 160, "max_chars": 20000,
+        }
+        values.update(overrides)
+        return SimpleNamespace(**values)
+
+    def test_bundle_contains_sources_and_preserves_verification_status(self):
+        bundle, size = _context_bundle(
+            self.scope, self.nodes, self.edges, self.sources, self.args()
+        )
+        self.assertEqual({source["id"] for source in bundle["sources"]}, {"src:root", "src:child"})
+        self.assertEqual(bundle["nodes"][1]["verificationStatus"], "INFERRED")
+        self.assertFalse(bundle["truncated"])
+        self.assertLessEqual(size, 20000)
+
+    def test_node_limit_is_reported_as_truncation(self):
+        bundle, _ = _context_bundle(
+            self.scope, self.nodes, self.edges, self.sources, self.args(max_nodes=1)
+        )
+        self.assertEqual([node["id"] for node in bundle["nodes"]], ["root"])
+        self.assertTrue(bundle["truncated"])
+        self.assertIn("max_nodes", bundle["truncationReasons"])
+        self.assertEqual(bundle["edges"], [])
+
+    def test_char_limit_never_drops_root_or_exceeds_budget(self):
+        self.nodes[1]["properties"] = {"description": "extra " * 400}
+        bundle, size = _context_bundle(
+            self.scope, self.nodes, self.edges, self.sources, self.args(max_chars=1200)
+        )
+        self.assertEqual(bundle["nodes"][0]["id"], "root")
+        self.assertTrue(bundle["truncated"])
+        self.assertLessEqual(size, 1200)
+        self.assertEqual(bundle["budget"]["serializedChars"], size)
+        json.dumps(bundle)
+
+
+if __name__ == "__main__":
+    unittest.main()

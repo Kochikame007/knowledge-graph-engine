@@ -1,0 +1,39 @@
+# KGE test evidence
+
+Append results under each task as it is reviewed. Record the date, platform and architecture, runtime and Git versions, command or fixture, test counts, skips, exit status, and any reproducible failure or artifact digest. Link retained logs when available. Use the [progress tracker](PROGRESS.md) for task status.
+
+## KG-01 — Architecture boundaries and OKF profile
+
+Windows 11 x64, Python 3.14.3, Git 2.45.1.windows.1. Unit suite passed with 17 tests, zero skips, and exit 0. Two temporary Git repositories resolved to separate commits under one app and passed inventory, coverage, and validation. Missing, blank, and relative registry roots were rejected before inventory. Synthetic validation passed with 21 nodes and 22 edges, and traversal and Mermaid generation succeeded.
+
+Ubuntu 24.04 on WSL 2 x86-64, Python 3.12.3, Git 2.43.0. The 17-test baseline passed with zero skips and exit 0 on the Linux filesystem.
+
+The separate Windows containment probe failed. A junction in a registered temporary repository pointed outside that root, and inventory listed `junction/outside.md`. This remains an open source-inventory issue.
+
+## KG-02 — Stable concept identity and granularity
+
+**Run date** November 26, 2026, America/Toronto.
+
+- **Windows 11 x64 (build 26200)**. Python 3.14.3 and Git 2.45.1.windows.1. Unit suite passed with 23 tests, zero skips, exit 0. Synthetic CLI validation passed.
+- **Ubuntu 24.04 on WSL 2 x86-64**. Python 3.12.3 and Git 2.43.0. Unit suite passed with 23 tests, zero skips, exit 0. Synthetic CLI validation passed. The engine and fixtures ran from the Linux filesystem.
+
+A temporary copy of the original synthetic bundle also validated on Windows with 21 nodes and 22 edges. Its original Markdown had no KGE logical ID declarations.
+
+From the workspace root, the unit test command is `python -B -m unittest discover -s .agents/skill/scripts -v`. For WSL, use `python3` in a checkout or temporary engine copy on its Linux filesystem. Tests cover a Markdown move to a path containing spaces and non-ASCII characters, alias and duplicate ID rejection, rejection of duplicate internal/external HTTP identities, distinct owners exposing the same route, stable ordering, preservation of the previous index after invalid input, and portable filename rules.
+
+For the identity index check, initialize an empty temporary bundle with `--app-code TEST --project identity`, run `seed-demo`, and add `knowledge/domain/Règle de test.md`. The fixture uses UTF-8, CRLF, and this frontmatter:
+
+```yaml
+---
+type: Business Rule
+x-kge-id: "rule:fixture"
+---
+```
+
+Run `validate --output <bundle>` and hash `knowledge/graph/identity-index.json`. Both runs returned 21 nodes, 22 edges, and one provenance source with no reported errors. Both produced the same SHA-256:
+
+```text
+92548f0e08383feee597da42d709a2dbd32c35c2452c2200dab8584c625af14a
+```
+
+Native Linux, Apple Silicon macOS, and Intel macOS remain unverified.

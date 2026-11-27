@@ -1,0 +1,28 @@
+# Progress tracker
+
+| Task | Status | Review / evidence |
+|---|---|---|
+| KG-01 | Core implemented. V2 portability gaps open | [KG-01 test evidence](TEST-EVIDENCE.md#kg-01--architecture-boundaries-and-okf-profile) |
+| KG-02 | Implemented, pending review | [KG-02 test evidence](TEST-EVIDENCE.md#kg-02--stable-concept-identity-and-granularity). All 23 tests passed on Windows x64 and Ubuntu WSL 2. The identity index digests matched. |
+| KG-03 | Not started | |
+| KG-04 | Not started | |
+| KG-05 | Not started | |
+| KG-06 | Not started | |
+| KG-07 | Not started | |
+| KG-08 | Not started | |
+| KG-09 | Not started | |
+| KG-10 | Not started | |
+| KG-11 | Not started | |
+
+## Platform verification
+
+| Platform | Status | Evidence |
+|---|---|---|
+| Windows x64 | KG-02 passed. Source inventory containment gap remains | [Windows results](TEST-EVIDENCE.md) |
+| Linux | Not verified | |
+| macOS Apple Silicon | Not verified | |
+| macOS Intel | Not verified | |
+| Ubuntu 24.04 on WSL 2, x86-64 | KG-02 passed | [WSL results](TEST-EVIDENCE.md) |
+| Other Unix | Not verified | |
+
+KG-02 defines and verifies the portable filename and case/Unicode policy for identity inputs. Windows junction containment in source inventory and native CI verification remain open. Absolute checkout paths are stored in scope metadata and repeated in the manifest, so these files are machine-specific. The [native workflow](../../.github/workflows/kge-tests.yml) is prepared for the standalone repository. Canonical graph digest comparison is part of KG-11.
