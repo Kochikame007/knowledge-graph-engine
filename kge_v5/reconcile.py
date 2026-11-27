@@ -247,8 +247,15 @@ def reconcile(registry, contributions, *, provider_mappings=()):
             if retired.get("contributionId") != repository_id:
                 raise ModelError("CONTRIBUTION_CONFLICT", retired.get("id"))
             tombstones.append(retired)
-    scoped = [mapping for mapping in provider_mappings
-              if mapping.get("enterpriseId", registry.get("enterpriseId")) == registry.get("enterpriseId")]
+    reviewed_mappings = registry.get("providerMappings", [])
+    for mapping in reviewed_mappings:
+        approval = registry.get("approvals", {}).get(mapping["approvalId"].removeprefix("approval:"), {})
+        pair = {key: mapping[key] for key in ("serviceKey", "applicationId")}
+        if pair not in approval.get("changes", {}).get("providerMappings", []):
+            raise ModelError("MAPPING_APPROVAL_REQUIRED")
+    scoped = list(provider_mappings) or reviewed_mappings
+    if any(mapping not in reviewed_mappings for mapping in scoped):
+        raise ModelError("MAPPING_APPROVAL_REQUIRED")
     bindings, unresolved = _binding_candidates(concepts, scoped)
     model = build_model(concepts.values(), assertions.values(), aliases=aliases,
                         bindings=bindings, tombstones=tombstones)

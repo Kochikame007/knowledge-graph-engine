@@ -19,6 +19,10 @@ REGISTRY = {
                      for name in ("consumer", "provider", "other")],
 }
 MAPPING = {"serviceKey": "eligibility", "applicationId": "app:provider", "approvalId": "approval:one"}
+REGISTRY["providerMappings"] = [MAPPING]
+REGISTRY["approvals"] = {"one": {"changes": {"providerMappings": [
+    {"serviceKey": "eligibility", "applicationId": "app:provider"}
+]}}}
 
 
 def contribution(name, facts, *, incomplete=False):
@@ -64,7 +68,14 @@ class ReconciliationTests(unittest.TestCase):
         binding, = chosen["bindings"].values()
         self.assertEqual(chosen["concepts"][binding["apiId"]]["ownerId"], "app:provider")
         alternative = {**MAPPING, "applicationId": "app:other", "approvalId": "approval:two"}
-        ambiguous = reconcile(REGISTRY, contributions, provider_mappings=[MAPPING, alternative])
+        with self.assertRaisesRegex(ModelError, "^MAPPING_APPROVAL_REQUIRED$"):
+            reconcile(REGISTRY, contributions, provider_mappings=[MAPPING, alternative])
+        reviewed = {**REGISTRY, "providerMappings": [MAPPING, alternative], "approvals": {
+            **REGISTRY["approvals"], "two": {"changes": {"providerMappings": [
+                {"serviceKey": "eligibility", "applicationId": "app:other"}
+            ]}},
+        }}
+        ambiguous = reconcile(reviewed, contributions)
         self.assertEqual(ambiguous["unresolvedReferences"][0]["state"], "ambiguous")
         self.assertEqual(ambiguous["bindings"], {})
 

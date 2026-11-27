@@ -29,7 +29,6 @@ ENTERPRISE = "enterprise:benchmark"
 ROUTE = "src/main/java/demo/AccountsController.java"
 CLIENT = "src/main/java/demo/EligibilityClient.java"
 PROVIDER = "src/main/java/demo/EligibilityController.java"
-MAPPINGS = [{"serviceKey": "switch-provider", "applicationId": "app:provider", "approvalId": "approval:fixture"}]
 _CATEGORIES = {
     "interface": {"F01", "F03", "F05", "F06"},
     "behavior": {"F02", "F04"},
@@ -213,6 +212,7 @@ def evaluate_fixture(workspace):
                          for name in ("consumer", "provider")],
         "repositories": [{"id": f"repo:{name}", "name": name, "appCodeId": "appcode:shared"}
                          for name in ("consumer", "provider")],
+        "providerMappings": [{"serviceKey": "switch-provider", "applicationId": "app:provider"}],
     }, actor="operator", policy=_policy)
     registry = approve_registry(workspace, registry_plan, registry_plan["digest"], actor="reviewer", policy=_policy)
     prepared, scopes, readers = {}, {}, {}
@@ -242,7 +242,7 @@ def evaluate_fixture(workspace):
     for next_repository in ("repo:consumer", "repo:provider"):
         def work(job, _registry_revision):
             assert job["repositoryId"] == next_repository
-            stage = stage_contribution(registry, accepted, prepared[next_repository], provider_mappings=MAPPINGS)
+            stage = stage_contribution(registry, accepted, prepared[next_repository])
             staged = store.propose(stage["model"], scopes[next_repository], base_revision=base,
                                    actor="operator", policy=_policy, diff=stage["diff"])
             return staged["id"]
@@ -257,7 +257,7 @@ def evaluate_fixture(workspace):
             consumer_only = store.published(actor="reader", policy=_policy)
     graph = store.published(actor="reader", policy=_policy)
     reversed_stage = stage_contribution(registry, {"repo:provider": prepared["repo:provider"]},
-                                        prepared["repo:consumer"], provider_mappings=MAPPINGS)
+                                        prepared["repo:consumer"])
     query = GraphQuery(graph, allowed=lambda *_: True)
     consumer = query.discover("/accounts", kind="APIOperation")["items"][0]["id"]
     provider = query.discover("/eligibility", kind="APIOperation")["items"][0]["id"]

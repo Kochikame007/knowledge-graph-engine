@@ -31,7 +31,7 @@ This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a ga
 - T03. Fixed and tested revalidation of serialized evidence with a fresh registry and pinned reader. The check derives the expected record from the authorized snapshot and requires an exact match.
 - T04. Fixed and tested partial coverage for unsupported Spring mappings. Supported declarations in the same file remain available.
 - T05. Fixed and tested materialization of independently supported test declarations and configuration bindings. Declaration evidence does not establish execution or coverage.
-- T06. Tie provider bindings to reviewed mapping records through the runtime workflow.
+- T06. Fixed and tested provider bindings against the approved registry delta. The end-to-end fixture now obtains its mapping through registry approval.
 - T07 and T09. Keep the verified compiler and traversal behavior under regression tests as upstream contracts change.
 - T08. Exercise the ingestion workflow from its runtime entry point and implement and test Git audit recovery.
 - T10. Re-extract the dependencies identified by refresh and carry freshness into query results.

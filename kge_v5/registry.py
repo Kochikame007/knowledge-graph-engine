@@ -240,6 +240,24 @@ def _merge(current, request):
         discovery = _discovery_rule(request["repositoryDiscovery"])
         if discovery != current.get("repositoryDiscovery"):
             changes["repositoryDiscovery"] = deepcopy(discovery)
+    if "providerMappings" in request:
+        incoming = request["providerMappings"]
+        if not isinstance(incoming, list):
+            raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
+        known = {(item["serviceKey"], item["applicationId"]) for item in current.get("providerMappings", [])}
+        reviewed = set()
+        for item in incoming:
+            if not isinstance(item, dict) or item.keys() != {"serviceKey", "applicationId"}:
+                raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
+            key, app = item["serviceKey"], item["applicationId"]
+            if (not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", key)
+                    or not isinstance(app, str) or app not in records["applications"]):
+                raise RegistryError("INVALID_SCOPE", ("providerMappings",))
+            reviewed.add((key, app))
+        if additions := reviewed - known:
+            changes["providerMappings"] = [
+                {"serviceKey": key, "applicationId": app} for key, app in sorted(additions)
+            ]
     return records, changes, sorted(reused)
 
 
@@ -277,7 +295,7 @@ def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
     _authorize(actor, policy, "approve_registry", enterprise)
     payload = {key: proposal[key] for key in ("enterpriseId", "baseRevision", "proposedBy", "changes")}
     if (not isinstance(payload["changes"], dict)
-            or payload["changes"].keys() - (COLLECTIONS.keys() | {"repositoryDiscovery"})):
+            or payload["changes"].keys() - (COLLECTIONS.keys() | {"repositoryDiscovery", "providerMappings"})):
         raise RegistryError("INVALID_SCHEMA")
     if reviewed_digest != proposal.get("digest") or reviewed_digest != _digest(payload):
         raise RegistryError("APPROVAL_MISMATCH")
@@ -319,6 +337,12 @@ def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
         discovery = changes.get("repositoryDiscovery", current.get("repositoryDiscovery"))
         if discovery is not None:
             accepted["repositoryDiscovery"] = discovery
+        mappings = [*current.get("providerMappings", []), *(
+            {**item, "approvalId": "approval:" + reviewed_digest}
+            for item in changes.get("providerMappings", [])
+        )]
+        if mappings:
+            accepted["providerMappings"] = mappings
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as output:
             pending = Path(output.name)
             json.dump(accepted, output, indent=2, ensure_ascii=True)
