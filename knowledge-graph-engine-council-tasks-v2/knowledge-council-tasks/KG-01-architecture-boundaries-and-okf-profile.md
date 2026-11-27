@@ -1,6 +1,6 @@
 # KG-01 — Architecture boundaries and OKF profile
 
-**Status:** Not started  
+**Status:** Implemented; native Linux/macOS validation pending  
 **Depends on:** None
 
 ## Objective

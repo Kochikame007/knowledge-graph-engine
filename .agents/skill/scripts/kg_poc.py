@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 
@@ -85,14 +86,25 @@ def relative_or_parent(a: Path, b: Path) -> bool:
     return a == b or a in b.parents or b in a.parents
 
 
+def _is_reparse_point(path: Path) -> bool:
+    info = path.lstat()
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    if callable(is_junction) and is_junction():
+        return True
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
+
+
 def repository_path(value, *, registered=False):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Repository path must be explicit and nonempty")
     path = Path(value).expanduser()
     if registered and not path.is_absolute():
         raise ValueError(f"Registered repository path must be absolute: {path}")
-    if path.is_symlink():
-        raise ValueError(f"Symlink repository root is not permitted: {path}")
+    if _is_reparse_point(path):
+        raise ValueError(f"Symlink or reparse-point repository root is not permitted: {path}")
     repo = path.resolve(strict=True)
     if not repo.is_dir():
         raise ValueError(f"Repository path is not a directory: {repo}")
@@ -1074,13 +1086,13 @@ def inventory(args):
                 if d not in IGNORE_DIRS
                 and not d.startswith(".")
                 and not any(term in d.lower() for term in SENSITIVE_TERMS)
-                and not (root_path / d).is_symlink()
+                and not _is_reparse_point(root_path / d)
                 and not (getattr(args, "allow_output_overlap", False) and (root_path / d).resolve() == out)
             ]
             for fn in sorted(fs):
                 file = root_path / fn
                 low = fn.lower()
-                if file.is_symlink() or low.startswith(".env") or low.endswith(tuple(SENSITIVE_SUFFIXES)) or any(term in low for term in SENSITIVE_TERMS):
+                if _is_reparse_point(file) or low.startswith(".env") or low.endswith(tuple(SENSITIVE_SUFFIXES)) or any(term in low for term in SENSITIVE_TERMS):
                     continue
                 if file.suffix.lower() not in SCAN_EXT:
                     continue

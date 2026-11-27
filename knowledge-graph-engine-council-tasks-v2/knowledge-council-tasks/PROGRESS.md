@@ -2,7 +2,7 @@
 
 | Task | Status | Review / evidence |
 |---|---|---|
-| KG-01 | Core implemented. V2 portability gaps open | [KG-01 test evidence](TEST-EVIDENCE.md#kg-01--architecture-boundaries-and-okf-profile) |
+| KG-01 | Complete for the local baseline; Windows reparse-point containment fixed. Native Linux/macOS jobs remain pending | [KG-01 test evidence](TEST-EVIDENCE.md#kg-01--architecture-boundaries-and-okf-profile) |
 | KG-02 | Implemented, pending review | [KG-02 test evidence](TEST-EVIDENCE.md#kg-02--stable-concept-identity-and-granularity). All 23 tests passed on Windows x64 and Ubuntu WSL 2. The identity index digests matched. |
 | KG-03 | Not started | |
 | KG-04 | Not started | |

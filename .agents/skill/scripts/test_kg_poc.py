@@ -1,5 +1,7 @@
 import json
 import io
+import os
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -323,6 +325,49 @@ class CoverageTests(unittest.TestCase):
                     report = (output / "reports/validation.json").read_text(encoding="utf-8")
                     self.assertIn("registered repository repo:invalid missing or invalid", report)
                     scope["repositories"].pop()
+
+    def test_inventory_does_not_follow_windows_junctions(self):
+        if os.name != "nt":
+            self.skipTest("Windows junctions are platform-specific")
+        with tempfile.TemporaryDirectory(prefix="kge junction ") as temp_dir:
+            base = Path(temp_dir)
+            repo = base / "source repo"
+            outside = base / "outside repo"
+            output = base / "knowledge output"
+            repo.mkdir()
+            outside.mkdir()
+            (repo / "src").mkdir()
+            (repo / "src" / "Main.java").write_text("class Main {}", encoding="utf-8")
+            (outside / "Secret.java").write_text("class Secret {}", encoding="utf-8")
+            junction = repo / "linked"
+            result = subprocess.run(
+                ["cmd.exe", "/c", "mklink", "/J", str(junction), str(outside)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if result.returncode != 0:
+                self.fail(f"Could not create Windows junction fixture: {result.stderr or result.stdout}")
+            with redirect_stdout(io.StringIO()):
+                init(SimpleNamespace(
+                    output=str(output),
+                    app_code="TEST",
+                    project="junction",
+                    repo=str(repo),
+                    allow_output_overlap=False,
+                ))
+                inventory(SimpleNamespace(
+                    output=str(output),
+                    max_files=100,
+                    allow_output_overlap=False,
+                ))
+            inventory_data = json.loads(
+                (output / "reports" / "repo-inventory.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                [item["path"] for item in inventory_data["filePaths"]],
+                ["src/Main.java"],
+            )
 
     def test_init_preserves_legacy_scope_and_authored_manifest(self):
         with tempfile.TemporaryDirectory() as temp_dir, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
