@@ -93,12 +93,17 @@ def render_explorer(payload):
 
 
 def export_explorer(store, roots, *, actor, policy, service_actor, service_policy,
-                    max_views=100, trace=(), trace_kind=None):
+                    max_views=100, trace=(), trace_kind=None, trace_store=None, trace_id=None):
     """Authorize an export before the internal service reads any graph."""
     _authorize(actor, policy, "export_explorer", store.enterprise)
     graph = store.published(actor=service_actor, policy=service_policy)
     if graph is None:
         raise RegistryError("NOT_FOUND")
+    if trace_id is not None:
+        if trace_store is None or trace_store.enterprise != store.enterprise or trace or trace_kind is not None:
+            raise RegistryError("INVALID_TRACE")
+        trace = trace_store.read(trace_id, graph["revision"], actor=actor, policy=policy)
+        trace_kind = "recorded"
 
     def allowed(kind, item_id):
         return policy(actor, "explorer_" + kind, (store.enterprise, graph["revision"], item_id))

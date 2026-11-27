@@ -38,7 +38,7 @@ This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a ga
 - T11. Fixed and tested context sufficiency. Visible evidence must support the required link in the selected path, including after byte-budget trimming.
 - T12. Fixed and tested scoring of unexpected routes, duplicate invocations and unsupported test execution results alongside expected fixture predicates. Formal scenario acceptance remains a separate review.
 - T13. Rerun the native matrix and pinned public samples on the repaired release candidate.
-- T14. Exercise a recorded runtime trace through authorization-filtered export.
+- T14. Fixed and tested recording and export of assertion IDs from actual scoped traversals. The explorer rechecks trace, assertion and item visibility and pins export to the trace revision.
 
 ## T01 registry and onboarding checkpoint
 
