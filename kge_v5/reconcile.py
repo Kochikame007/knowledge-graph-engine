@@ -192,7 +192,13 @@ def reconcile(registry, contributions, *, provider_mappings=()):
               if mapping.get("enterpriseId", registry.get("enterpriseId")) == registry.get("enterpriseId")]
     bindings, unresolved = _binding_candidates(concepts, scoped)
     model = build_model(concepts.values(), assertions.values(), bindings=bindings)
-    return {**model, "evidence": dict(sorted(evidence.items())), "unresolvedReferences": unresolved}
+    engineering = {
+        repo_id: [fact for fact in contribution["engineeringCandidates"]
+                  if fact["kind"].startswith(("build.", "config.", "dependency.", "pipeline."))]
+        for repo_id, contribution in sorted(contributions.items())
+    }
+    return {**model, "evidence": dict(sorted(evidence.items())), "unresolvedReferences": unresolved,
+            "engineering": engineering}
 
 
 def stage_contribution(registry, existing, candidate, *, provider_mappings=()):

@@ -10,7 +10,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T04 Engineering extractors | READY FOR REVIEW | [Engineering extraction checkpoint](#t04-engineering-extraction-checkpoint) |
 | T05 Generation and independent verification agents | READY FOR REVIEW | [Agent roles checkpoint](#t05-agent-roles-checkpoint) |
 | T06 Reconciliation and semantic validation | READY FOR REVIEW | [Reconciliation checkpoint](#t06-reconciliation-checkpoint) |
-| T07 Compiler and hierarchical projections | NOT STARTED | — |
+| T07 Compiler and hierarchical projections | READY FOR REVIEW | [Compiler checkpoint](#t07-compiler-checkpoint) |
 | T08 Change proposals, approval and publication | NOT STARTED | — |
 | T09 Progressive traversal and discovery | NOT STARTED | — |
 | T10 Freshness, incremental maintenance and rollback | NOT STARTED | — |
@@ -63,3 +63,9 @@ Branch `feature/kge-v5-t05`, based on `c3f17c5`. The provider-neutral generation
 Branch `feature/kge-v5-t06`, based on `def3f99`. A repository contribution stages evidenced API definitions, call sites and external references alongside engineering candidates. Reconciliation validates contribution and registry scope, preserves original consumer assertions, and creates separate bindings through approved provider mappings and route identity. Ambiguity remains explicit. Partial source coverage preserves prior graph facts, and staging emits a per-record diff. Shared enterprise IDs appear once. Review records and protected publication are later tasks. Rollback is by Git revert.
 
 `python -B -m unittest discover -s tests/v5 -q` passed 43 tests with zero skips on Windows x64 with Python 3.12.12 and 3.14.3. `test_reconcile.py` covers consumer-first and provider-first equivalence (AT-12 and AT-13), same-route distinct providers, ambiguous mappings, foreign contribution rejection and unrelated repository preservation. Model-assisted semantic accuracy across real repositories remains unverified. T07 compiles and projects the staged model.
+
+## T07 compiler checkpoint
+
+Branch `feature/kge-v5-t07`, based on `c6bfa47`. The compiler validates candidate records and emits canonical JSON, a content-derived revision, forward and reverse assertion indexes, and an evidence index. Hierarchical views operate on approved IDs, suppress redundant legacy membership in a visible Discovery path, distinguish explicit relevance from app-code participation, and expose repository engineering candidates when permitted. Dependency summaries retain assertion proof and yield to exact edges as the hierarchy expands. Filtering happens before projection counts. The API is a Python library. T08 adds protected publication, and T09 adds traversal and pagination.
+
+`python -B -m unittest discover -s tests/v5 -q` passed 48 tests with zero skips on Windows x64 with Python 3.12.12 and 3.14.3. `test_compiler.py` covers stable serialization and indexes, AT-21 exact-link expansion, evidence filtering, shared Discoveries and invalid evidence. Native cross-platform digest comparison remains a T13 gate. Rollback is by Git revert.

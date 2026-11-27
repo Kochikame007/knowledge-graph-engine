@@ -1,0 +1,182 @@
+"""Deterministic graph compilation and policy-aware hierarchical views."""
+
+from copy import deepcopy
+import json
+
+from kge_v5.evidence import Locator
+from kge_v5.ontology import ModelError, VERSION, build_model
+from kge_v5.registry import _digest
+
+
+_HIERARCHY = {"CONTAINS", "PARTICIPATES", "EXPOSES", "HANDLED_BY", "USES"}
+
+
+def canonical_json(data):
+    """Stable UTF-8 JSON representation for equal canonical graph content."""
+    return json.dumps(data, sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+
+
+def compile_graph(model):
+    """Compile a validated candidate model without publishing it."""
+    if model.get("ontologyVersion") != VERSION:
+        raise ModelError("INVALID_ONTOLOGY_VERSION")
+    graph = build_model(
+        model["concepts"].values(), model["assertions"].values(),
+        aliases=model.get("aliases", {}).values(), bindings=model.get("bindings", {}).values(),
+    )
+    evidence = dict(sorted(deepcopy(model.get("evidence", {})).items()))
+    for record in evidence.values():
+        if "path" in record:
+            Locator(record["path"], record.get("startLine"), record.get("endLine"))
+    graph["evidence"] = evidence
+    graph["unresolvedReferences"] = sorted(deepcopy(model.get("unresolvedReferences", [])),
+                                           key=lambda record: record["referenceId"])
+    engineering = {}
+    for repo_id, records in model.get("engineering", {}).items():
+        if graph["concepts"].get(repo_id, {}).get("kind") != "Repository":
+            raise ModelError("UNKNOWN_CONTRIBUTION", repo_id)
+        for record in records:
+            if not record.get("evidenceIds") or any(
+                evidence.get(item_id, {}).get("repositoryId") != repo_id for item_id in record["evidenceIds"]
+            ):
+                raise ModelError("EVIDENCE_MISSING", repo_id)
+        engineering[repo_id] = sorted(deepcopy(records), key=canonical_json)
+    graph["engineering"] = engineering
+    indexes = {
+        "forward": {item_id: [] for item_id in graph["concepts"]},
+        "reverse": {item_id: [] for item_id in graph["concepts"]},
+        "evidence": {item_id: [] for item_id in evidence},
+    }
+    for edge_id, edge in graph["assertions"].items():
+        indexes["forward"][edge["from"]].append(edge_id)
+        indexes["reverse"][edge["to"]].append(edge_id)
+    for group in ("concepts", "assertions"):
+        for item_id, item in graph[group].items():
+            if "evidenceIds" not in item:
+                continue
+            citations = item["evidenceIds"]
+            if not isinstance(citations, list) or any(not isinstance(citation, str) for citation in citations):
+                raise ModelError("INVALID_EVIDENCE_REFS", item_id)
+            item["evidenceIds"] = sorted(set(citations))
+            for citation in item["evidenceIds"]:
+                if citation not in evidence:
+                    raise ModelError("EVIDENCE_MISSING", item_id)
+                indexes["evidence"][citation].append({"kind": group, "id": item_id})
+    payload = {**graph, "indexes": indexes}
+    canonical_json(payload)  # Reject invalid JSON values before revision derivation.
+    return {**payload, "revision": "rev:" + _digest(payload)}
+
+
+def _visible_bindings(graph, node_allowed, binding_allowed):
+    return {
+        binding["referenceId"]: binding["apiId"]
+        for binding in graph["bindings"].values()
+        if node_allowed(binding["referenceId"]) and node_allowed(binding["apiId"])
+        and binding_allowed(binding["id"])
+    }
+
+
+def visible_graph(graph, allowed):
+    """Filter topology, bindings, evidence and alias records before consumption."""
+    concepts = {item_id: deepcopy(item) for item_id, item in graph["concepts"].items()
+                if allowed("concept", item_id) is True}
+    assertions = {
+        edge_id: deepcopy(edge) for edge_id, edge in graph["assertions"].items()
+        if edge["from"] in concepts and edge["to"] in concepts and allowed("assertion", edge_id) is True
+    }
+    for concept in concepts.values():
+        for field in ("ownerId", "contributionId"):
+            if concept.get(field) not in concepts:
+                concept.pop(field, None)
+        provider = concept.get("properties", {}).get("providerId")
+        if concept["kind"] == "APIOperation" and provider not in concepts:
+            concept.get("properties", {}).pop("providerId", None)
+    for edge in assertions.values():
+        if edge.get("contributionId") not in concepts:
+            edge.pop("contributionId", None)
+    allowed_evidence = set()
+    for item in [*concepts.values(), *assertions.values()]:
+        ids = [item_id for item_id in item.get("evidenceIds", [])
+               if allowed("evidence", item_id) is True
+               and graph["evidence"].get(item_id, {}).get("repositoryId") in concepts]
+        allowed_evidence.update(ids)
+        if "evidenceIds" in item:
+            item["evidenceIds"] = ids
+    bindings = _visible_bindings(graph, concepts.__contains__, lambda key: allowed("binding", key) is True)
+    forward = {item_id: [] for item_id in concepts}
+    reverse = {item_id: [] for item_id in concepts}
+    for edge_id, edge in assertions.items():
+        forward[edge["from"]].append(edge_id)
+        reverse[edge["to"]].append(edge_id)
+    return {
+        "concepts": concepts, "assertions": assertions,
+        "evidence": {item_id: deepcopy(graph["evidence"][item_id]) for item_id in sorted(allowed_evidence)},
+        "forward": forward, "reverse": reverse, "resolvedReferences": bindings,
+        "aliases": {name: record["conceptId"] for name, record in graph["aliases"].items()
+                    if record["conceptId"] in concepts and allowed("alias", name) is True},
+    }
+
+
+def _outgoing(view, root, relations):
+    return [view["assertions"][edge_id] for edge_id in view["forward"][root]
+            if view["assertions"][edge_id]["type"] in relations]
+
+
+def _expanded_nodes(view, root, expanded):
+    seen = {root}
+    queue = [root]
+    for current in queue:
+        if current not in expanded and current != root:
+            continue
+        for edge in _outgoing(view, current, _HIERARCHY):
+            if edge["to"] not in seen:
+                seen.add(edge["to"])
+                queue.append(edge["to"])
+    return seen
+
+
+def project(graph, root, *, allowed, expanded=()):
+    """Build a shallow view with exact links or aggregate dependencies, after filtering."""
+    view = visible_graph(graph, allowed)
+    if root not in view["concepts"]:
+        raise ModelError("NOT_FOUND")
+    expanded = set(expanded)
+    exact_scope = _expanded_nodes(view, root, expanded)
+    direct_edges = _outgoing(view, root, _HIERARCHY)
+    discovery_targets = {edge["to"] for edge in direct_edges if edge["type"] == "PARTICIPATES"}
+    explicit_app_codes = {
+        edge["to"] for discovery in discovery_targets
+        if view["concepts"][discovery]["kind"] == "Discovery"
+        for edge in _outgoing(view, discovery, {"PARTICIPATES"})
+    }
+    children = {}
+    for edge in direct_edges:
+        if edge["type"] == "USES" and edge["to"] in explicit_app_codes:
+            continue
+        child = children.setdefault(edge["to"], {"concept": view["concepts"][edge["to"]], "relationshipIds": []})
+        child["relationshipIds"].append(edge["id"])
+    confirmed = [
+        view["assertions"][edge_id]["from"] for edge_id in view["reverse"][root]
+        if view["assertions"][edge_id]["type"] == "RELEVANT_TO"
+    ]
+    reachable = _expanded_nodes(view, root, view["concepts"])
+    exact, summaries = [], {}
+    for node in sorted(reachable):
+        for edge in _outgoing(view, node, {"CALLS", "INVOKES"}):
+            target = view["resolvedReferences"].get(edge["to"], edge["to"])
+            if node in exact_scope:
+                exact.append({"assertionId": edge["id"], "from": node, "to": target,
+                              "originalTargetId": edge["to"]})
+            else:
+                summaries.setdefault(target, []).append(edge["id"])
+    engineering = []
+    if allowed("engineering", root) is True:
+        engineering = [deepcopy(item) for item in graph["engineering"].get(root, [])
+                       if all(allowed("evidence", item_id) is True for item_id in item["evidenceIds"])]
+    return {"root": view["concepts"][root], "children": list(children.values()),
+            "confirmedRelevantApplications": sorted(set(confirmed)), "exactDependencies": exact,
+            "engineering": engineering,
+            "dependencySummaries": [
+                {"targetId": target, "count": len(proof), "assertionIds": proof}
+                for target, proof in sorted(summaries.items())
+            ]}
