@@ -170,14 +170,14 @@ def _collect_input(current, request, prompt):
     missing = []
 
     def collect(container, key, path):
-        if not container.get(key) and prompt is not None:
+        if container.get(key) in (None, "", []) and prompt is not None:
             value = prompt(path)
             if value is not None:
                 container[key] = value
-        if not container.get(key):
+        if container.get(key) in (None, "", []):
             missing.append(path)
 
-    if not any(request.get(key) for key in COLLECTIONS) and not any(current.values()):
+    if not any(request.get(key) for key in COLLECTIONS) and not any(current[key] for key in COLLECTIONS):
         collect(request, "appCodes", "appCodes")
     for collection in COLLECTIONS:
         entries = request.get(collection, [])
@@ -197,6 +197,14 @@ def _collect_input(current, request, prompt):
             for field in required:
                 if field not in previous or field in entry:
                     collect(entry, field, f"{prefix}.{field}")
+    if "repositoryDiscovery" in request:
+        field = "repositoryDiscovery"
+        proposed = request[field]
+        if not isinstance(proposed, dict):
+            raise RegistryError("INVALID_SCHEMA", (field,))
+        request[field] = {**current.get(field, {}), **proposed}
+        for key in ("provider", "host", "organization", "delimiter", "caseSensitive"):
+            collect(request[field], key, f"{field}.{key}")
     if missing:
         raise RegistryError("NEEDS_INPUT", missing)
 
@@ -285,7 +293,7 @@ def setup(workspace, request, *, actor, policy, prompt=None):
         raise RegistryError("INVALID_SCOPE", ("enterpriseId",))
     _authorize(actor, policy, "propose_registry", enterprise)
     current = _load(workspace, enterprise)
-    _collect_input({key: current[key] for key in COLLECTIONS}, request, prompt)
+    _collect_input(current, request, prompt)
     _, changes, reused = _merge(current, request)
     payload = {
         "enterpriseId": enterprise,

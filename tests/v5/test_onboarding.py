@@ -111,6 +111,24 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(self.preview(request, prompt=prompt)["changes"], {})
         self.assertEqual(calls, ["journeys[0].name"])
 
+    def test_remote_scope_prompts_only_for_missing_values_and_reuses_approved_fields(self):
+        request = {**self.request, "repositoryDiscovery": {"provider": "github", "caseSensitive": False}}
+        values = self.request["repositoryDiscovery"]
+        calls = []
+
+        def prompt(field):
+            calls.append(field)
+            return values[field.rsplit(".", 1)[1]]
+
+        proposal = self.preview(request, prompt=prompt)
+        self.assertEqual(calls, ["repositoryDiscovery.host", "repositoryDiscovery.organization",
+                                 "repositoryDiscovery.delimiter"])
+        self.assertFalse(self.approve(proposal)["repositoryDiscovery"]["caseSensitive"])
+        amendment = {"enterpriseId": ENTERPRISE, "repositoryDiscovery": {"delimiter": "_"}}
+        revised = self.preview(amendment, prompt=lambda field: self.fail(field))
+        approved = self.approve(revised)["repositoryDiscovery"]
+        self.assertEqual((approved["host"], approved["delimiter"]), ("github.example.invalid", "_"))
+
     def test_cycle_case_collision_and_unknown_owner_rejected(self):
         cases = [
             ("CONTAINMENT_CYCLE", "appCodes", [

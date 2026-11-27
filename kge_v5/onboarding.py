@@ -23,7 +23,8 @@ class SourceOnboarding:
             raise RegistryError("INVALID_SCOPE", ("binding.root",))
         if binding.expected_origin:
             origin = urlsplit(binding.expected_origin)
-            if origin.password is not None or origin.scheme in {"http", "https"} and origin.username is not None:
+            if (origin.query or origin.fragment or origin.password is not None
+                    or origin.scheme in {"http", "https"} and origin.username is not None):
                 raise RegistryError("INVALID_SCOPE", ("binding.expectedOrigin",))
         _authorize(actor, policy, "bind_local_source",
                    (self.enterprise, binding.repository_id, binding.root))
