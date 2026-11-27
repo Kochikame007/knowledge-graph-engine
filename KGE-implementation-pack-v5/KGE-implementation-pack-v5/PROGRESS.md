@@ -32,13 +32,15 @@ This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a ga
 - T04. Fixed and tested partial coverage for unsupported Spring mappings. Supported declarations in the same file remain available.
 - T05. Fixed and tested materialization of independently supported test declarations and configuration bindings. Declaration evidence does not establish execution or coverage.
 - T06. Fixed and tested provider bindings against the approved registry delta. The end-to-end fixture now obtains its mapping through registry approval.
-- T07 and T09. Keep the verified compiler and traversal behavior under regression tests as upstream contracts change.
+- T07 and T09. Compiler and traversal regression tests passed with the repaired onboarding, reconciliation, publication and freshness contracts.
 - T08. Integrated persisted source onboarding, the ingestion queue and proposal staging through a runtime entry point. Accepted contribution state resumes through the stored proposal. Git audit can replay accepted file records onto a dedicated ref without touching the checkout or switching the active graph.
 - T10. Build-impact reports now select related source paths for re-extraction. Query details expose host-supplied freshness through a separate repository permission.
 - T11. Fixed and tested context sufficiency. Visible evidence must support the required link in the selected path, including after byte-budget trimming.
 - T12. Fixed and tested scoring of unexpected routes, duplicate invocations and unsupported test execution results alongside expected fixture predicates. Formal scenario acceptance remains a separate review.
-- T13. Rerun the native matrix and pinned public samples on the repaired release candidate.
+- T13. Both pinned public samples were rerun against the repaired code. PiggyMetrics matched 3 of 3 selected facts and PetClinic matched 4 of 4. All four sampled evidence digests matched. The native release gate is configured to rerun on the updated feature branch.
 - T14. Fixed and tested recording and export of assertion IDs from actual scoped traversals. The explorer rechecks trace, assertion and item visibility and pins export to the trace revision.
+
+The repaired suite passed 89 tests on Windows x64 under Python 3.12.12 and 3.14.3. The Windows native gate on the repaired workflow recorded graph revision `rev:7104514e3d29b35c9afaf6a7ea9f7814c48594a89abc83fd14824e0551f6fe5b`. The local headless explorer smoke reran successfully after switching the benchmark to the runtime ingestion entry point. These checks use V5 sources and fixtures. Reviewer sign-off, enterprise integration and OKF compatibility are tracked as separate release evidence.
 
 ## T01 registry and onboarding checkpoint
 

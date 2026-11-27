@@ -12,6 +12,8 @@ The onboarding library accepts a manifest and a policy callback from the trusted
 
 Local source discovery requires a separate approval for the exact repository and commit, a host-supplied checkout binding, and permission to use that binding. It returns bounded tracked-file metadata and candidate module roots. Git is required for local source discovery and its tests.
 
+The trusted host uses `SourceOnboarding` to persist machine bindings and source approvals outside the knowledge workspace. `IngestionRuntime` resumes those approvals, extracts candidates, and stages a proposal. `RevisionStore` handles review and publication. After publication, `KnowledgeLayout` can project the accepted graph and evidence into the workspace, and `GitPublicationAudit` can synchronize the audit history to a dedicated Git ref.
+
 ## Open the offline explorer
 
 Generate an explorer for the synthetic fixtures, then open the resulting file in a browser.
