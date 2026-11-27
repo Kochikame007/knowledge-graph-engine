@@ -79,6 +79,34 @@ def _cap(response, limit):
         _prune(response)
 
 
+def _sufficient(response, request):
+    required = set(request.required_types)
+    assertions = {item["id"]: item for item in response["assertions"]}
+    visible = {item["id"] for item in response["evidence"]}
+    if request.require_evidence and not visible:
+        return False
+
+    def supports(edges):
+        if not required <= {item["type"] for item in edges}:
+            return False
+        if not request.require_evidence:
+            return True
+        critical = [item for item in edges if item["type"] in required]
+        if not required and request.target is not None:
+            critical = [item for item in edges if item["type"] not in
+                        {"CONTAINS", "PARTICIPATES", "USES", "RELEVANT_TO"}]
+        return all(visible.intersection(item.get("evidenceIds", [])) for item in critical)
+
+    if request.target is None:
+        if not request.require_evidence:
+            return supports(assertions.values())
+        supported = {item["type"] for item in assertions.values()
+                     if visible.intersection(item.get("evidenceIds", []))}
+        return required <= supported
+    return any(supports([assertions[key] for key in path["assertionIds"] if key in assertions])
+               for path in response["paths"])
+
+
 class HarnessContext:
     """Trusted service. Raw graph storage is available only to its internal service role."""
 
@@ -125,10 +153,6 @@ class HarnessContext:
                 if key in _EVIDENCE_FIELDS}, "id": citation}
             for citation in sorted(citations)
         ]
-        if ((request.target is not None and not result["paths"])
-                or not set(request.required_types) <= {item["type"] for item in assertions}
-                or request.require_evidence and not evidence):
-            return _blocked("critical_knowledge_unavailable")
         response = {
             "outcome": "expand" if result["truncated"] else "proceed",
             "reasons": ["traversal_budget"] if result["truncated"] else [],
@@ -137,9 +161,7 @@ class HarnessContext:
             "truncated": result["truncated"],
         }
         _cap(response, budget.max_bytes)
-        if ((request.target is not None and not response["paths"])
-                or not set(request.required_types) <= {item["type"] for item in response["assertions"]}
-                or request.require_evidence and not response["evidence"]):
+        if not _sufficient(response, request):
             return _blocked("critical_knowledge_unavailable")
         return response
 

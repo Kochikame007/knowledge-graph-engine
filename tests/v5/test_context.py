@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from kge_v5.compiler import canonical_json
+from kge_v5.compiler import canonical_json, compile_graph
 from kge_v5.context import ContextBudget, ContextRequest, HarnessContext
 from kge_v5.query import TraversalBudget
 from kge_v5.registry import RegistryError
@@ -53,6 +53,15 @@ class ContextTests(CompilerFixture, unittest.TestCase):
         self.assertIn("ev:consumer", {item["id"] for item in result["evidence"]})
         self.assertIn("untrusted data", result["trustBoundary"])
         self.assertEqual(self.store.reads, ["service"])
+
+    def test_required_invocation_without_own_evidence_blocks(self):
+        for edge in self.model["assertions"].values():
+            if edge["type"] == "INVOKES":
+                edge["evidenceIds"] = []
+        self.store.graph = compile_graph(self.model)
+        result = self.service.resolve(self.request, actor="harness", policy=self.allowed)
+        self.assertEqual(result["outcome"], "blocked")
+        self.assertEqual(result["reasons"], ["critical_knowledge_unavailable"])
 
     def test_hidden_endpoint_matches_unknown_and_raw_export_stays_denied(self):
         def hidden(actor, operation, scope):
