@@ -158,6 +158,22 @@ class RegistryTests(unittest.TestCase):
             self.approve(proposal)
         self.assertFalse(self.path.exists())
 
+    def test_unknown_provider_is_rejected_before_inventory_or_writes(self):
+        request = {**self.request, "repositoryDiscovery": {
+            **self.request["repositoryDiscovery"], "provider": "unknown",
+        }}
+        calls = []
+
+        def policy(actor, operation, scope):
+            calls.append(operation)
+            return operation == "propose_registry"
+
+        with self.assertRaisesRegex(RegistryError, "^INVALID_SCOPE$") as error:
+            setup(self.workspace, request, actor="operator", policy=policy)
+        self.assertEqual(error.exception.fields, ("repositoryDiscovery.provider",))
+        self.assertEqual(calls, ["propose_registry"])
+        self.assertEqual(list(self.workspace.iterdir()), [])
+
     def test_same_actor_cannot_approve_own_proposal(self):
         proposal = self.preview()
         with self.assertRaisesRegex(RegistryError, "^SELF_APPROVAL$"):
