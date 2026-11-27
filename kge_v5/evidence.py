@@ -137,8 +137,8 @@ class SnapshotReader:
 class EvidenceRegistry:
     """Record and verify locator evidence without embedding source text."""
 
-    def __init__(self):
-        self._records = {}
+    _FIELDS = {"id", "kind", "snapshotId", "repositoryId", "path", "startLine",
+               "endLine", "symbol", "contentDigest", "verification"}
 
     def record(self, reader, locator, *, symbol=None):
         if symbol is not None and (
@@ -158,19 +158,15 @@ class EvidenceRegistry:
             "contentDigest": hashlib.sha256(text.encode("utf-8")).hexdigest(),
             "verification": "EVIDENCE_CHECKED",
         }
-        evidence_id = "ev:" + _digest(payload)
-        entry = {"id": evidence_id, **payload}
-        self._records[evidence_id] = entry
-        return dict(entry)
+        return {"id": "ev:" + _digest(payload), **payload}
 
     def verify(self, reader, record):
-        if (not isinstance(record, dict) or record.get("snapshotId") != reader.snapshot_id
-                or record.get("repositoryId") != reader._scope.repository_id):
-            raise RegistryError("EVIDENCE_CHANGED")
-        expected = self._records.get(record.get("id"))
-        if expected is None or expected != record:
+        if (not isinstance(record, dict) or record.keys() != self._FIELDS
+                or record["snapshotId"] != reader.snapshot_id
+                or record["repositoryId"] != reader._scope.repository_id
+                or record["kind"] != "SOURCE_CODE" or record["verification"] != "EVIDENCE_CHECKED"):
             raise RegistryError("EVIDENCE_CHANGED")
         locator = Locator(record["path"], record["startLine"], record["endLine"])
-        if hashlib.sha256(reader.read(locator).encode("utf-8")).hexdigest() != record["contentDigest"]:
+        if self.record(reader, locator, symbol=record["symbol"]) != record:
             raise RegistryError("EVIDENCE_CHANGED")
         return True

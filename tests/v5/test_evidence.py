@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -74,9 +75,11 @@ class SnapshotTests(SourceFixture, unittest.TestCase):
         record = registry.record(reader, Locator("fixture.txt", 2, 3), symbol="example")
         self.assertEqual(record["verification"], "EVIDENCE_CHECKED")
         self.assertTrue(registry.verify(reader, record))
+        restored = json.loads(json.dumps(record))
+        self.assertTrue(EvidenceRegistry().verify(self.reader(), restored))
         self.assertFalse(any(secret in repr(record)
                              for secret in ("EXAMPLE_FIXTURE_SECRET", "SEALED_FIXTURE_VALUE")))
         with self.assertRaisesRegex(RegistryError, "^EVIDENCE_CHANGED$"):
             registry.verify(reader, {**record, "startLine": 1})
         with self.assertRaisesRegex(RegistryError, "^EVIDENCE_CHANGED$"):
-            registry.verify(reader, {**record, "contentDigest": "0" * 64})
+            EvidenceRegistry().verify(reader, {**record, "contentDigest": "0" * 64})
