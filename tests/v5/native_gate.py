@@ -8,7 +8,8 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
 from kge_v5.compiler import canonical_json
 from kge_v5.evidence import SnapshotReader
@@ -49,7 +50,10 @@ def record(destination):
         fixture = evaluate_fixture(root / "engineering")
         portability = _portable_digests(root / "portability")
         warehouse = run_warehouse(root / "warehouse")
-    engine_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    engine_commit = subprocess.check_output(
+        ["git", "-c", f"safe.directory={ROOT.as_posix()}", "-C", str(ROOT), "rev-parse", "HEAD"],
+        text=True,
+    ).strip()
     if expected := os.environ.get("GITHUB_SHA"):
         assert engine_commit == expected, (engine_commit, expected)
     artifact = {

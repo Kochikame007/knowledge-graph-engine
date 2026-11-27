@@ -19,7 +19,7 @@ jobs:
           - runner: windows-latest
             system: Windows
             arch: AMD64
-          - runner: ubuntu-latest
+          - runner: ubuntu-24.04
             system: Linux
             arch: x86_64
           - runner: macos-15
