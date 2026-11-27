@@ -133,6 +133,21 @@ class PublicationTests(PublicationFixture, unittest.TestCase):
 
 
 class QueueTests(PublicationFixture, unittest.TestCase):
+    def test_same_snapshot_reused_after_membership_only_registry_change(self):
+        consumer = self.proposal()
+        self.approve(consumer)
+        self.publish(consumer)
+        path = self.workspace / "config" / "scope.json"
+        registry = json.loads(path.read_text(encoding="utf-8"))
+        registry["discoveries"].append({"id": "discovery:added", "appCodeRefs": ["appcode:shared"]})
+        registry["revision"] = "membership-update"
+        path.write_text(json.dumps(registry), encoding="utf-8")
+        scope = self.scope("repo:consumer", self.scope_a.commit)
+        plan = self.queue.create([scope], actor="operator", policy=policy)
+        result = self.queue.run_next(plan["id"], lambda *_: self.fail("re-extracted a shared source"),
+                                     actor="operator", policy=policy)
+        self.assertEqual(result["jobs"][0]["state"], "REUSED")
+
     def test_recover_after_publish_before_queue_status_and_reuse_snapshot(self):
         plan = self.queue.create([self.scope_a], actor="operator", policy=policy)
         called = []

@@ -17,7 +17,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T11 Harness context and authorization | READY FOR REVIEW | [Harness context checkpoint](#t11-harness-context-checkpoint) |
 | T12 End-to-end fixture and adversarial benchmark | READY FOR REVIEW | [Fixture benchmark checkpoint](#t12-fixture-benchmark-checkpoint) |
 | T13 Native portability and public-repo release gate | READY FOR REVIEW | [Native release gate](#t13-native-release-gate) |
-| T14 Required basic hierarchical explorer | NOT STARTED | — |
+| T14 Required basic hierarchical explorer | READY FOR REVIEW | [Explorer and release handoff](#t14-explorer-and-release-handoff) |
 
 
 Reviewer alone marks ACCEPTED. Each task handoff must record commit, requirement/test IDs, actual commands and results, source/adapter coverage, blockers, migration/rollback notes and next dependency. See IMPLEMENTATION-GUIDE.md.
@@ -112,4 +112,16 @@ Branch `feature/kge-v5-t13`, based on `e2dc429`. [Native run 45932576868](https:
 
 The pinned public sample initially missed all four selected Spring routes. The adapter now handles static MVC controllers and the sampled legacy `@RequestMapping` form. The rerun matched all 3 targeted PiggyMetrics facts at `6bb2cf9ddbca980b664d3edbb6ff775d75369278` and all 4 PetClinic facts at `3aae6ccdd35535054dc972439a461243d41655e2`. All 4 returned file evidence digests matched. The one-page public GitHub metadata smoke returned one visible repository and a continuation without implying complete visibility. The live response exercised canonical organization-ID pagination. These samples cover route declarations and selected direct dependencies. Runtime behavior, build execution, enterprise GitHub, Helios and real model quality remain unverified. `tests/v5/public_benchmark.py` records exact commands through its checkout and metadata modes.
 
-After the public regression fixes, the V5 suite passed 69 tests with zero skips on Windows x64 on Python 3.12.12 and 3.14.3. The final feature push reruns the native matrix against the amended code. T14 adds the read-only explorer and final review handoff.
+After the public regression fixes, the V5 suite passed 69 tests with zero skips on Windows x64 on Python 3.12.12 and 3.14.3. [Native run 45932977642](https://github.com/Kochikame007/knowledge-graph-engine/actions/runs/45932977642) completed all four jobs and the comparison on final T13 commit `11ab61a`. T14 adds the read-only explorer and final review handoff.
+
+## T14 explorer and release handoff
+
+Branch `feature/kge-v5-t14`, based on `11ab61a`. The self-contained HTML explorer uses only authorized engine query views. It navigates Journeys, Discoveries, app codes, repositories, applications and entry points, shows engineering records, reveals exact dependency links and source evidence, and labels synthetic and recorded traces. The payload deduplicates canonical concepts and excludes restricted topology, evidence and traces before export. Shared-source ingestion reuses the same pinned snapshot across membership-only registry changes. Polyglot module ownership can assign two explicitly registered applications to one repository without merging their same-path APIs.
+
+`test_explorer.py` verifies AT-21 to AT-23 explorer projections and export behavior. The headless Chrome smoke (`tests/v5/explorer_browser_smoke.cjs`, Chrome 158.0.8127.38, Node 24.15.0, Windows x64) opened the local demo, followed Journey and Discovery navigation, replaced a dependency summary with an exact link, retained focus, opened the provider endpoint, and displayed source evidence and the synthetic trace label. Production host authentication, broad assistive-technology testing and enterprise configuration remain review topics.
+
+The release model smoke (`tests/v5/model_smoke.py`) ran Ollama 0.40.16 with locally installed `qwen3.5:9b`, digest `56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90`, on the pinned synthetic consumer commit `652673e82e4957b376c07f33a54dc3945154c928`. The policy allowed only that snapshot and a temporary loopback endpoint. A direct candidate-verdict prompt incorrectly supported the planted route. The final source-first verifier independently extracted a witness before deterministic comparison. It supported `GET /accounts`, marked the planted route insufficient, and reproduced the evidence digest. Generation used 295 input and 28 output tokens. Each of the two verifier calls used 322 input and 28 output tokens. This verifies one bounded fixture, with separate model invocations and no live enterprise source. False positives under candidate-conditioned prompts remain a known failure mode.
+
+See the [release checklist](RELEASE-CHECKLIST.md) and [acceptance evidence](ACCEPTANCE-MATRIX.md#execution-evidence). Reviewer acceptance and enterprise integration remain pending. Development rollback is by Git revert.
+
+`python -B -m unittest discover -s tests/v5 -q` passed 76 tests with zero skips on Windows x64 on Python 3.12.12 and 3.14.3. The final suite included an actual Windows junction escape check, two explicitly assigned polyglot providers, and snapshot reuse after a registry membership change.

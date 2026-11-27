@@ -35,6 +35,21 @@ class IngestionQueue:
         _authorize(actor, policy, "read_ingestion", (self.enterprise, plan_id))
         return self._load(plan_id)[1]
 
+    def _compatible_registry_scope(self, latest, registry, repository):
+        if latest["source"]["registryRevision"] == registry["revision"]:
+            return True
+        record = next((item for item in registry["repositories"] if item["id"] == repository), None)
+        if record is None:
+            return False
+        app_code = record["appCodeId"]
+        graph = self.store._graph(latest["revision"])
+        owned = {edge["to"] for edge in graph["assertions"].values()
+                 if edge["from"] == app_code and edge["type"] == "CONTAINS"}
+        current_apps = {item["id"] for item in registry["applications"] if item["appCodeId"] == app_code}
+        previous_apps = {item_id for item_id in owned
+                         if graph["concepts"][item_id]["kind"] == "Application"}
+        return repository in owned and current_apps == previous_apps
+
     def run_next(self, plan_id, work, *, actor, policy):
         """Run one approved source job or recover an already published proposal."""
         _authorize(actor, policy, "run_ingestion", (self.enterprise, plan_id))
@@ -57,7 +72,8 @@ class IngestionQueue:
                     return plan
                 if job["state"] not in {"QUEUED", "RUNNING"}:
                     continue
-                if _load(self.workspace, self.enterprise)["revision"] != plan["registryRevision"]:
+                registry = _load(self.workspace, self.enterprise)
+                if registry["revision"] != plan["registryRevision"]:
                     job.update(state="FAILED", diagnostic="REGISTRY_STALE_BASE")
                     _atomic(path, plan)
                     return plan
@@ -65,7 +81,7 @@ class IngestionQueue:
                 _authorize(actor, policy, "queue_approved_source", target)
                 latest = latest_by_repository.get(job["repositoryId"])
                 if (latest and latest["source"]["commit"] == job["commit"]
-                        and latest["source"]["registryRevision"] == plan["registryRevision"]):
+                        and self._compatible_registry_scope(latest, registry, job["repositoryId"])):
                     job.update(state="REUSED", revision=latest["revision"])
                     _atomic(path, plan)
                     return plan

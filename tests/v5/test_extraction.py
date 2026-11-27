@@ -4,6 +4,8 @@ from pathlib import PurePosixPath
 from kge_v5.evidence import SnapshotReader
 from kge_v5.extraction import Adapter, _java, extract_snapshot
 from kge_v5.ingestion_plan import plan_ingestion
+from kge_v5.reconcile import prepare_contribution, reconcile
+from kge_v5.registry import approve_registry, setup
 from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture
 
 
@@ -18,6 +20,24 @@ class PolyglotExtractionTests(SourceFixture, unittest.TestCase):
         self.assertEqual({fact["adapter"] for fact in operations}, {"python-source", "typescript-express"})
         self.assertTrue(all(fact["handler"] and fact["evidenceIds"][0] in result["evidence"]
                             for fact in operations))
+
+    def test_explicit_polyglot_module_ownership_preserves_distinct_providers(self):
+        applications = [{"id": f"app:{name}", "name": name, "appCodeId": "appcode:local"}
+                        for name in ("python", "typescript")]
+        proposal = setup(self.known, {"enterpriseId": ENTERPRISE, "applications": applications},
+                         actor="operator", policy=self.policy)
+        registry = approve_registry(self.known, proposal, proposal["digest"],
+                                    actor="reviewer", policy=self.policy)
+        self.scope = self.approve(self.commit)
+        result = extract_snapshot(self.reader())
+        candidate = prepare_contribution(REPO, None, result, module_applications={
+            "python": "app:python", "typescript": "app:typescript",
+        })
+        graph = reconcile(registry, {REPO: candidate})
+        routes = [item for item in graph["concepts"].values() if item["kind"] == "APIOperation"]
+        self.assertEqual({item["ownerId"] for item in routes}, {"app:python", "app:typescript"})
+        self.assertEqual({(item["properties"]["method"], item["properties"]["path"]) for item in routes},
+                         {("GET", "/accounts")})
 
     def test_trusted_adapter_can_be_added_without_core_change(self):
         adapter = Adapter("fake", "1", lambda path: path.name == "main.py",

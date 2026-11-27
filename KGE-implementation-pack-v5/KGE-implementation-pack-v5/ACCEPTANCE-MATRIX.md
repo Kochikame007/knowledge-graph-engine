@@ -28,3 +28,13 @@ All 25 scenarios mandatory at final release. Each row needs executable test(s), 
 | AT-23 | R12 R15 | T11 T12 T14 | Bounded context + restricted graph | No leaks including counts; evidence, gaps and sufficiency; explorer uses same APIs | NOT RUN |
 | AT-24 | R13 R20 R25 | T13 | Four native OS/CPU jobs | Actual runner architecture and equal deterministic canonical digests | NOT RUN |
 | AT-25 | R06 R18 R19 | T04 T12 | Unsupported language / fake adapter | Honest coverage and new adapter without core modifications | NOT RUN |
+
+## Execution evidence
+
+The automated evidence below supports release review. Scenario rows retain their formal status until every condition is recorded and a reviewer signs off.
+
+- AT-01–04 and AT-14 use onboarding, shared registry identities, fixture-backed inventory and source reuse tests. The real metadata smoke used one public GitHub page. [T01–T04 and T13 reports](PROGRESS.md)
+- AT-05–13 and AT-15 use pinned engineering fixtures, source safety, independent role tests, reconciliation, compiler checks and the consumer/provider benchmark. The targeted fixture matched 11 of 11 expected facts. [T12 report](PROGRESS.md#t12-fixture-benchmark-checkpoint)
+- AT-16–20 use proposal, queue, freshness and rollback tests. They cover stale bases, rejected changes, interrupted pointer replacement and publication-before-status recovery. [T08 report](PROGRESS.md#t08-publication-checkpoint) · [T10 report](PROGRESS.md#t10-freshness-checkpoint)
+- AT-21–23 use compiled projections, bounded traversal, scoped context, export checks and the offline explorer browser smoke. [T09 report](PROGRESS.md#t09-traversal-checkpoint) · [T11 report](PROGRESS.md#t11-harness-context-checkpoint) · [T14 report](PROGRESS.md#t14-explorer-and-release-handoff)
+- AT-24 and AT-25 use the four-runner digest comparison, portable fixtures and explicit adapter extension tests. [T13 report](PROGRESS.md#t13-native-release-gate)

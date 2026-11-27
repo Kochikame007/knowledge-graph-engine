@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Knowledge explorer</title>
+<style>
+  :root { color-scheme: light; font-family: "Segoe UI", system-ui, sans-serif; color: #152d31; background: #f3f6f4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button { font: inherit; }
+  button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #18736a; outline-offset: 3px; }
+  .layout { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; }
+  aside { background: #152d31; color: #f7fafa; padding: 2rem 1.5rem; }
+  aside h1 { font-size: 1.4rem; margin: 0 0 2rem; line-height: 1.15; }
+  aside p { color: #c0d0cb; font-size: .875rem; }
+  aside button { display: block; width: 100%; text-align: left; color: inherit; border: 1px solid #47605f; background: #223d3f; border-radius: .45rem; padding: .65rem .75rem; margin-bottom: .5rem; cursor: pointer; }
+  aside button[aria-current="true"] { color: #142e2b; background: #c5e4d5; border-color: #c5e4d5; }
+  main { max-width: 72rem; width: 100%; padding: 2.5rem clamp(1rem, 4vw, 4rem); margin-inline: auto; }
+  header { margin-bottom: 1.5rem; }
+  h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.1; margin: .55rem 0; overflow-wrap: anywhere; }
+  h3 { font-size: 1.08rem; margin: 0 0 .75rem; }
+  .muted, .label { color: #40625d; }
+  .label { font-weight: 650; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; }
+  .id, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .78rem; word-break: break-word; }
+  .card { background: white; border: 1px solid #d6e1dd; border-radius: .75rem; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+  ul { list-style: none; padding: 0; margin: .3rem 0 0; }
+  li { padding: .65rem 0; border-top: 1px solid #e2ebe7; }
+  .text-button { color: #0e6459; background: none; padding: .05rem 0; border: 0; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: .18em; overflow-wrap: anywhere; }
+  .text-button:disabled { color: #425c57; text-decoration: none; cursor: default; }
+  .toggle { color: #113935; background: #d6ebe3; border: 1px solid #90b8aa; border-radius: .35rem; padding: .45rem .7rem; cursor: pointer; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .skip { position: absolute; top: .4rem; left: .4rem; transform: translateY(-160%); background: white; color: #123; padding: .4rem; }
+  .skip:focus { transform: none; }
+  .trail { min-height: 1.6rem; font-size: .875rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
+  details { margin-top: .35rem; }
+  summary { color: #0e6459; cursor: pointer; }
+  pre { white-space: pre-wrap; }
+  @media (max-width: 46rem) {
+    .layout { grid-template-columns: 1fr; }
+    aside { padding: 1.2rem; }
+    aside h1 { margin-bottom: .7rem; }
+    main { padding-top: 1.35rem; }
+  }
+</style>
+<a class="skip" href="#content">Skip to knowledge view</a>
+<div class="layout">
+  <aside>
+    <h1>Knowledge explorer</h1>
+    <nav aria-label="Starting points" id="roots"></nav>
+    <p>Read-only snapshot</p>
+  </aside>
+  <main id="content" tabindex="-1">
+    <nav id="trail" class="trail" aria-label="Current path"></nav>
+    <header>
+      <div id="kind" class="label"></div>
+      <h2 id="title" tabindex="-1">Knowledge explorer</h2>
+      <div id="identifier" class="muted id"></div>
+    </header>
+    <div id="panels"></div>
+  </main>
+</div>
+<script id="explorer-data" type="application/json">__KGE_EXPLORER_DATA__</script>
+<script>
+  "use strict";
+  const model = JSON.parse(document.getElementById("explorer-data").textContent);
+  const roots = document.getElementById("roots");
+  const trail = document.getElementById("trail");
+  const title = document.getElementById("title");
+  const panels = document.getElementById("panels");
+  let current = null;
+  let breadcrumbs = [];
+  let expanded = false;
+
+  function element(parent, tag, text, className) {
+    const item = document.createElement(tag);
+    if (text !== undefined) item.textContent = text;
+    if (className) item.className = className;
+    parent.append(item);
+    return item;
+  }
+
+  function display(id) {
+    const concept = model.views[id]?.concept;
+    if (!concept) return id;
+    const properties = concept.properties || {};
+    if (properties.method && properties.path) return properties.method + " " + properties.path;
+    return concept.name || properties.symbol || properties.condition || id;
+  }
+
+  function label(kind) {
+    return kind.replace(/([a-z])([A-Z])/g, "$1 $2");
+  }
+
+  function navigate(parent, id, click, name = display(id)) {
+    const button = element(parent, "button", name, "text-button");
+    button.type = "button";
+    button.disabled = !model.views[id];
+    button.addEventListener("click", click || (() => openView(id, [...breadcrumbs, current], true)));
+    return button;
+  }
+
+  function section(name) {
+    const container = element(panels, "section", undefined, "card");
+    element(container, "h3", name);
+    return container;
+  }
+
+  function assertionList(parent, ids) {
+    const list = element(parent, "ul");
+    for (const id of ids) {
+      const edge = model.proof[id];
+      if (!edge) continue;
+      const item = element(list, "li");
+      const target = edge.resolvedTargetId || edge.to;
+      navigate(item, edge.from);
+      element(item, "span", " · " + edge.type + " → ", "muted");
+      navigate(item, target);
+      element(item, "div", id, "id muted");
+      for (const record of edge.evidence) {
+        const location = record.path || record.id;
+        element(item, "div", record.startLine ? location + ":" + record.startLine : location, "id muted");
+      }
+    }
+  }
+
+  function openView(id, path, focus) {
+    if (!model.views[id]) return;
+    current = id;
+    breadcrumbs = path.filter(Boolean);
+    expanded = false;
+    renderView();
+    if (focus) title.focus();
+  }
+
+  function renderView() {
+    const view = model.views[current];
+    panels.replaceChildren();
+    trail.replaceChildren();
+    for (const [index, id] of breadcrumbs.entries()) {
+      navigate(trail, id, () => openView(id, breadcrumbs.slice(0, index), true));
+      trail.append(document.createTextNode(" / "));
+    }
+    document.getElementById("kind").textContent = label(view.concept.kind);
+    title.textContent = display(current);
+    document.getElementById("identifier").textContent = current;
+    for (const button of roots.querySelectorAll("button")) {
+      button.setAttribute("aria-current", String(button.dataset.id === (breadcrumbs[0] || current)));
+    }
+
+    const children = section(view.concept.kind === "Discovery" ? "Participating app codes" : "Contents");
+    if (view.children.length) {
+      const list = element(children, "ul");
+      for (const { concept } of view.children) {
+        const item = element(list, "li", undefined, "row");
+        const button = navigate(item, concept.id);
+        button.setAttribute("aria-label", button.textContent + ", " + label(concept.kind));
+        element(item, "span", label(concept.kind), "muted");
+      }
+    } else {
+      element(children, "p", "No visible child records.", "muted");
+    }
+    if (view.truncated) element(children, "p", "This view reached the export limit.", "muted");
+    if (view.relevantApplications.length) {
+      const relevance = element(section("Confirmed relevant applications"), "ul");
+      for (const id of view.relevantApplications) navigate(element(relevance, "li"), id);
+    }
+
+    const links = expanded ? view.expanded : view.collapsed;
+    if (view.collapsed.exact.length || view.collapsed.summaries.length) {
+      const linkSection = section("Dependencies");
+      const toggle = element(linkSection, "button", expanded ? "Show summaries" : "Show exact links", "toggle");
+      toggle.type = "button";
+      toggle.setAttribute("aria-pressed", String(expanded));
+      toggle.addEventListener("click", () => {
+        expanded = !expanded;
+        renderView();
+        panels.querySelector(".toggle").focus();
+      });
+      assertionList(linkSection, links.exact.map(item => item.assertionId));
+      for (const item of links.summaries) {
+        const holder = element(linkSection, "div");
+        navigate(holder, item.targetId);
+        const proof = element(holder, "details");
+        element(proof, "summary", item.count + (item.count === 1 ? " supporting assertion" : " supporting assertions"));
+        assertionList(proof, item.assertionIds);
+      }
+    }
+
+    if (view.engineering.length) {
+      const engineering = section("Engineering records");
+      const list = element(engineering, "ul");
+      for (const record of view.engineering) {
+        const detail = element(element(list, "li"), "details");
+        element(detail, "summary", record.name || record.artifactId || record.kind);
+        element(detail, "pre", JSON.stringify(record, null, 2));
+      }
+    }
+    const evidence = section("Evidence and coverage");
+    element(evidence, "p", "Repository coverage: " + view.coverage, "muted");
+    if (view.evidence.length) {
+      const list = element(evidence, "ul");
+      for (const record of view.evidence) {
+        const row = element(list, "li");
+        element(row, "div", record.path || record.id, "id");
+        if (record.startLine) element(row, "div", "Lines " + record.startLine + "–" + record.endLine, "muted");
+        if (record.snapshotId) element(row, "div", record.snapshotId, "id muted");
+      }
+    } else {
+      element(evidence, "p", "No visible source evidence for this record.", "muted");
+    }
+    if (model.trace) {
+      const trace = section(model.trace.kind === "synthetic" ? "Synthetic traversal trace" : "Recorded traversal trace");
+      assertionList(trace, model.trace.assertionIds);
+    }
+  }
+
+  for (const id of model.roots) {
+    const item = element(roots, "button", display(id));
+    item.type = "button";
+    item.dataset.id = id;
+    item.addEventListener("click", () => openView(id, [], true));
+  }
+  if (model.roots.length) {
+    openView(model.roots[0], [], false);
+  } else {
+    element(panels, "p", "There are no visible starting points.");
+  }
+  if (model.truncated) element(roots, "p", "Some views reached the export limit.");
+</script>
+</html>

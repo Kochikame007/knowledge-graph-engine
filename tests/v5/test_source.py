@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -139,6 +140,17 @@ class SourceTests(SourceFixture, unittest.TestCase):
         self.commit = git(self.root, "rev-parse", "HEAD")
         with self.assertRaisesRegex(RegistryError, "^UNSAFE_PATH$"):
             self.discover(scope=self.approve(self.commit))
+
+    def test_approved_binding_still_rejects_directory_redirection(self):
+        link = self.workspace / "redirected"
+        if os.name == "nt":
+            subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(self.root)],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        else:
+            link.symlink_to(self.root, target_is_directory=True)
+        self.authorized_root = link
+        with self.assertRaisesRegex(RegistryError, "^UNSAFE_PATH$"):
+            self.discover(binding=LocalBinding(REPO, link, ORIGIN))
 
     def test_unknown_revision_input_and_tampered_approval(self):
         with self.assertRaisesRegex(RegistryError, "^REVISION_UNAVAILABLE$"):

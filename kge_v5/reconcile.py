@@ -1,7 +1,9 @@
 """Stage repository contributions and resolve approved references."""
 
 from copy import deepcopy
+from pathlib import PurePosixPath
 
+from kge_v5.evidence import Locator
 from kge_v5.ontology import ModelError, build_model
 from kge_v5.registry import COLLECTIONS, _digest
 
@@ -38,11 +40,19 @@ def _registry_graph(registry):
     return concepts, assertions
 
 
-def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None):
+def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None,
+                         module_applications=None):
     """Convert a supported subset of extracted and reviewed candidate facts to graph records."""
     evidence = dict(extraction["evidence"])
     snapshot_id = extraction["snapshotId"]
     facts = list(extraction["candidates"])
+    configured = []
+    for prefix, application in (module_applications or {}).items():
+        parts = () if prefix == "." else PurePosixPath(Locator(prefix).path).parts
+        if not isinstance(application, str) or not application:
+            raise ModelError("INVALID_CONTRIBUTION")
+        configured.append((parts, application))
+    configured.sort(key=lambda item: (-len(item[0]), item[0]))
     if reviewed is not None:
         if reviewed["repositoryId"] != repository_id or reviewed["snapshotId"] != snapshot_id:
             raise ModelError("INVALID_CONTRIBUTION")
@@ -55,6 +65,7 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
     concepts = {}
     assertions = {}
     diagnostics = set()
+    applications = {application_id} if application_id is not None else set()
 
     def node(item_id, kind, fact, properties=None, owner=None):
         item = {"id": item_id, "kind": kind, "contributionId": repository_id,
@@ -84,6 +95,16 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 or evidence[item].get("repositoryId") != repository_id for item in citations)):
             raise ModelError("EVIDENCE_MISSING")
         kind = fact["kind"]
+        ownership = set()
+        for citation in citations:
+            path = PurePosixPath(evidence[citation]["path"]).parts
+            ownership.add(next((app for prefix, app in configured if path[:len(prefix)] == prefix),
+                               application_id))
+        if len(ownership) != 1 or None in ownership:
+            diagnostics.add("MODULE_OWNERSHIP_UNRESOLVED")
+            continue
+        owner = ownership.pop()
+        applications.add(owner)
         if kind in {"api.operation", "api.reference"}:
             method, path = fact.get("method"), fact.get("path")
             if not method or not path:
@@ -99,13 +120,13 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 node(_id("ref", repository_id, service_key, method, path, properties["version"]),
                      "ExternalReference", fact, properties)
                 continue
-            operation = node(_id("api", application_id, method, path, properties["version"]),
-                             "APIOperation", fact, properties, owner=application_id)
-            relationship(application_id, "EXPOSES", operation, fact)
+            operation = node(_id("api", owner, method, path, properties["version"]),
+                             "APIOperation", fact, properties, owner=owner)
+            relationship(owner, "EXPOSES", operation, fact)
             if handler := fact.get("handler"):
                 evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
                 symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
-                              fact, {"symbol": handler}, owner=application_id)
+                              fact, {"symbol": handler}, owner=owner)
                 relationship(operation, "HANDLED_BY", symbol, fact)
         elif kind == "call.observed":
             handler, service_key, method, path, site = (
@@ -117,7 +138,7 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             version = fact.get("version", "")
             evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
             symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
-                          fact, {"symbol": handler}, owner=application_id)
+                          fact, {"symbol": handler}, owner=owner)
             ref = node(_id("ref", repository_id, service_key, method, path, version), "ExternalReference", fact,
                        {"serviceKey": service_key, "method": method, "path": path, "version": version})
             condition = fact.get("condition")
@@ -133,12 +154,13 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 continue
             evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
             symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
-                          fact, {"symbol": handler}, owner=application_id)
+                          fact, {"symbol": handler}, owner=owner)
             rule = node(_id("rule", repository_id, handler, condition), "BusinessRule", fact,
                         {"condition": condition, "outcome": outcome, "claimClass": "observed"})
             relationship(symbol, "HAS_FALLBACK" if fallback else "IMPLEMENTS", rule, fact)
     coverage = extraction["coverage"]
     return {"repositoryId": repository_id, "applicationId": application_id, "snapshotId": snapshot_id,
+            "applicationIds": sorted(applications),
             "complete": bool(coverage) and not extraction["truncated"]
             and all(item["state"] == "INSPECTED" for item in coverage) and not diagnostics,
             "concepts": list(concepts.values()), "assertions": list(assertions.values()), "evidence": evidence,
@@ -187,8 +209,9 @@ def reconcile(registry, contributions, *, provider_mappings=()):
     application_owners = {item["id"]: item["appCodeId"] for item in registry.get("applications", [])}
     for repository_id, contribution in sorted(contributions.items()):
         repository_owner = repository_owners.get(repository_id)
+        applications = contribution.get("applicationIds", [contribution["applicationId"]])
         if (repository_id != contribution["repositoryId"] or repository_owner is None
-                or application_owners.get(contribution["applicationId"]) != repository_owner):
+                or any(application_owners.get(application) != repository_owner for application in applications)):
             raise ModelError("INVALID_CONTRIBUTION", repository_id)
         for bucket, records in ((concepts, contribution["concepts"]), (assertions, contribution["assertions"])):
             for item in records:
@@ -250,6 +273,9 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
             merged = {_digest(item): item for item in (*engineering, *candidate["engineeringCandidates"])}
             updated["engineeringCandidates"] = list(merged.values())
             updated["evidence"] = {**previous["evidence"], **candidate["evidence"]}
+            updated["applicationIds"] = sorted(set(
+                previous.get("applicationIds", [previous["applicationId"]])
+            ) | set(candidate.get("applicationIds", [candidate["applicationId"]])))
     staged = {**existing, repository: updated}
     after = reconcile(registry, staged, provider_mappings=provider_mappings)
     diff = {}
