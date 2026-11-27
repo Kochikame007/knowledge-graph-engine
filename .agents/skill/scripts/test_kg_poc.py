@@ -11,8 +11,9 @@ from unittest.mock import patch
 
 from kg_identity import INDEX_PATH, _check_portable_path
 from kg_poc import (
-    _context_bundle, _evaluate_coverage, _traverse, coverage, init, inventory, main, node,
-    register_repo, seed_demo, validate, write_json, _verified_source, _validate_conflict_groups
+    COMPILED_PATH, _atomic_json, _context_bundle, _evaluate_coverage, _traverse,
+    compile_graph, coverage, init, inventory, main, node, register_repo, seed_demo,
+    validate, write_json, _verified_source, _validate_conflict_groups
 )
 
 
@@ -648,6 +649,63 @@ class EvidenceTests(unittest.TestCase):
         claims[0]["verificationStatus"] = "SOURCE_VERIFIED"
         _validate_conflict_groups(claims, errors := [])
         self.assertTrue(any("cannot be SOURCE_VERIFIED" in error for error in errors))
+
+
+class CompilerTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="kge compiler ")
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name)
+        with redirect_stdout(io.StringIO()):
+            init(SimpleNamespace(output=str(self.output), app_code="TEST", project="compiler"))
+            seed_demo(SimpleNamespace(output=str(self.output)))
+
+    def compile(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["compile", "--output", str(self.output)]), 0)
+        return (self.output / COMPILED_PATH).read_bytes()
+
+    def test_compiler_is_deterministic_and_builds_indexes_without_machine_roots(self):
+        sources_path = self.output / "knowledge/sources/provenance.json"
+        sources = json.loads(sources_path.read_text(encoding="utf-8"))
+        sources["sources"][0]["location"] = str(self.output / "machine-local")
+        write_json(sources_path, sources)
+        first = self.compile()
+        compiled_path = self.output / COMPILED_PATH
+        compiled = json.loads(compiled_path.read_text(encoding="utf-8"))
+        self.assertNotIn(str(self.output), first.decode("utf-8"))
+        self.assertIn("edge:07", compiled["adjacency"]["outgoing"]["code:get-account-list"])
+        self.assertIn("edge:07", compiled["adjacency"]["incoming"]["invocation:ccp-list"])
+        self.assertIn("code:get-account-list", compiled["sourceIndex"]["src:demo"]["nodes"])
+        self.assertEqual(compiled["ontologyVersion"], "1.0")
+        nodes_path = self.output / "knowledge/graph/nodes.json"
+        edges_path = self.output / "knowledge/graph/edges.json"
+        nodes = json.loads(nodes_path.read_text(encoding="utf-8"))
+        edges = json.loads(edges_path.read_text(encoding="utf-8"))
+        nodes["nodes"].reverse()
+        edges["edges"].reverse()
+        write_json(nodes_path, nodes)
+        write_json(edges_path, edges)
+        self.assertEqual(self.compile(), first)
+
+    def test_invalid_compile_preserves_last_valid_artifact(self):
+        previous = self.compile()
+        edges_path = self.output / "knowledge/graph/edges.json"
+        edges = json.loads(edges_path.read_text(encoding="utf-8"))
+        edges["edges"][0]["to"] = "service:missing"
+        write_json(edges_path, edges)
+        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "validation failed"):
+            compile_graph(SimpleNamespace(output=str(self.output), allow_output_overlap=False))
+        self.assertEqual((self.output / COMPILED_PATH).read_bytes(), previous)
+
+    def test_atomic_publication_failure_preserves_existing_file_and_cleans_temp(self):
+        destination = self.output / "atomic.json"
+        destination.write_text('{"previous":true}\n', encoding="utf-8")
+        with patch("kg_poc.os.replace", side_effect=OSError("destination locked")):
+            with self.assertRaisesRegex(OSError, "destination locked"):
+                _atomic_json(destination, {"replacement": True})
+        self.assertEqual(destination.read_text(encoding="utf-8"), '{"previous":true}\n')
+        self.assertEqual(list(self.output.glob("atomic.json.*.tmp")), [])
 
 
 class ContextBundleTests(unittest.TestCase):

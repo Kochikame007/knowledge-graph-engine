@@ -51,3 +51,7 @@ Native Linux, Apple Silicon macOS, and Intel macOS remain unverified.
 ## KG-05 — Behavior and implementation traceability
 
 **Run date** November 26, 2026, America/Toronto. Windows 11 x64 (build 26200), Python 3.14.3, Git 2.45.1.windows.1. The full suite passed with 33 tests, zero skips, exit 0. The synthetic flow regression verifies distinct allowed, denied, and error outcomes, caller-to-invocation links, the reported downstream call direction, and that the candidate test is not presented as executed. This is synthetic behavior evidence, not a Piggymetrics source-analysis result. Native Linux/macOS verification remains pending.
+
+## KG-06 — Deterministic graph compiler
+
+**Run date** November 26, 2026, America/Toronto. Windows 11 x64 (build 26200), Python 3.14.3, Git 2.45.1.windows.1. The full suite passed with 36 tests, zero skips, exit 0. CLI compilation from an output path containing spaces produced stable serialized output and a content-derived revision when source record order changed. The compiled artifact contains forward/reverse adjacency and source indexes, omits absolute source locations, and is preserved when validation or atomic publication fails. Native Linux/macOS digest comparison remains pending.

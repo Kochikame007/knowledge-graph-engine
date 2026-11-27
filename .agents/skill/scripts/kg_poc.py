@@ -9,18 +9,21 @@ from __future__ import annotations
 import argparse
 from collections import Counter, deque
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import stat
 import subprocess
 import sys
+import tempfile
 
 from kg_identity import INDEX_PATH, build_identity_index
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_VERSION = "1.0"
+COMPILED_PATH = "knowledge/graph/compiled.json"
 PROFILE_VERSION = "1.0"
 OKF_VERSION = "0.2"
 OKF_SPEC = (
@@ -66,6 +69,24 @@ def write_text(path: Path, text: str, *, overwrite=True):
     temp.write_text(text, encoding="utf-8")
     os.replace(temp, path)
     return True
+
+
+def _atomic_json(path: Path, data: dict):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+    descriptor, temporary = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    except (OSError, UnicodeError):
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def validate_slug(s: str, label: str) -> str:
@@ -662,6 +683,90 @@ def validate(args):
     write_json(out / "reports/validation.json", result)
     print(json.dumps(result, indent=2))
     return 0 if not errors else 1
+
+
+def compile_graph(args):
+    out = output_root(args.output)
+    validation_args = argparse.Namespace(
+        output=str(out),
+        allow_output_overlap=getattr(args, "allow_output_overlap", False),
+    )
+    if validate(validation_args) != 0:
+        raise ValueError("Compilation refused because graph validation failed")
+    scope, nodes, edges, sources = get_data(out)
+    ontology = read_json(out / "schema/ontology.json")
+    nodes = sorted(nodes, key=lambda item: item["id"])
+    edges = sorted(edges, key=lambda item: item["id"])
+    nodes = [{**item, "sourceIds": sorted(item["sourceIds"])} for item in nodes]
+    edges = [{**item, "sourceIds": sorted(item["sourceIds"])} for item in edges]
+    stable_sources = []
+    for source in sorted(sources, key=lambda item: item["id"]):
+        record = {
+            key: source[key]
+            for key in (
+                "id", "type", "label", "repoId", "commit", "filePath",
+                "lineStart", "lineEnd", "notes", "approvalReference",
+            )
+            if key in source
+        }
+        location = source.get("location")
+        if (
+            isinstance(location, str)
+            and not Path(location).is_absolute()
+            and not PureWindowsPath(location).is_absolute()
+            and not PureWindowsPath(location).drive
+        ):
+            record["location"] = location
+        stable_sources.append(record)
+    repositories = sorted(
+        (
+            {"id": item["id"], "commit": item.get("commit")}
+            for item in scope.get("repositories", [])
+        ),
+        key=lambda item: item["id"],
+    )
+    canonical = {
+        "schemaVersion": SCHEMA_VERSION,
+        "ontologyVersion": ontology["schemaVersion"],
+        "scope": {
+            "appId": scope.get("appId", scope["appCode"]),
+            "appCode": scope["appCode"],
+            "project": scope["project"],
+            "repositories": repositories,
+        },
+        "nodes": nodes,
+        "edges": edges,
+        "sources": stable_sources,
+    }
+    revision = hashlib.sha256(
+        json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    outgoing = {item["id"]: [] for item in nodes}
+    incoming = {item["id"]: [] for item in nodes}
+    source_index = {item["id"]: {"nodes": [], "edges": []} for item in stable_sources}
+    for item in edges:
+        outgoing[item["from"]].append(item["id"])
+        incoming[item["to"]].append(item["id"])
+        for source_id in item.get("sourceIds", []):
+            source_index[source_id]["edges"].append(item["id"])
+    for item in nodes:
+        for source_id in item.get("sourceIds", []):
+            source_index[source_id]["nodes"].append(item["id"])
+    for adjacency in (outgoing, incoming):
+        for edge_ids in adjacency.values():
+            edge_ids.sort()
+    for references in source_index.values():
+        references["nodes"].sort()
+        references["edges"].sort()
+    compiled = {
+        **canonical,
+        "knowledgeRevision": revision,
+        "adjacency": {"outgoing": outgoing, "incoming": incoming},
+        "sourceIndex": source_index,
+    }
+    _atomic_json(out / COMPILED_PATH, compiled)
+    print(f"Compiled graph: {out / COMPILED_PATH} ({len(nodes)} nodes / {len(edges)} edges)")
+    return 0
 
 
 def _check_evidence(item, source_map, label, errors, repositories):
@@ -1275,6 +1380,10 @@ def main(argv=None):
     p.add_argument("--output", required=True)
     p.add_argument("--allow-output-overlap", action="store_true", help="Proceed only with explicit approval for output overlap")
     p.set_defaults(func=validate)
+    p = sub.add_parser("compile", help="Validate and atomically compile deterministic graph indexes")
+    p.add_argument("--output", required=True)
+    p.add_argument("--allow-output-overlap", action="store_true", help="Proceed only with explicit approval for output overlap")
+    p.set_defaults(func=compile_graph)
     p = sub.add_parser("query", help="Traverse graph by node ID")
     p.add_argument("--output", required=True)
     p.add_argument("--node", required=True)

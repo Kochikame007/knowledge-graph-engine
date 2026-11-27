@@ -16,6 +16,7 @@ The tests create temporary fixtures. They need no target application checkout. T
 python -B .agents/skill/scripts/kg_poc.py init --output ./demo-output --app-code TEST-KGE --project mutual-fund
 python -B .agents/skill/scripts/kg_poc.py seed-demo --output ./demo-output
 python -B .agents/skill/scripts/kg_poc.py validate --output ./demo-output
+python -B .agents/skill/scripts/kg_poc.py compile --output ./demo-output
 python -B .agents/skill/scripts/kg_poc.py diagram --output ./demo-output
 ```
 

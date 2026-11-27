@@ -133,6 +133,7 @@ Run:
 ```bash
 python scripts/kg_poc.py coverage --output /path/to/knowledge-poc --minimum-coverage 1.0
 python scripts/kg_poc.py validate --output /path/to/knowledge-poc
+python scripts/kg_poc.py compile --output /path/to/knowledge-poc
 python scripts/kg_poc.py query --output /path/to/knowledge-poc --node project:mutual-fund --depth 3
 python scripts/kg_poc.py diagram --output /path/to/knowledge-poc
 ```

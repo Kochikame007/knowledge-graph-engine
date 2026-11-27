@@ -1,6 +1,6 @@
 # KG-06 — Deterministic graph compiler
 
-**Status:** Not started  
+**Status:** Implemented; deterministic CLI compilation and atomic publication tested on Windows  
 **Depends on:** KG-05 (review its results first)
 
 ## Objective
