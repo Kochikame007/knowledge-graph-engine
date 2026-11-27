@@ -60,7 +60,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
         evidence.update(reviewed["evidence"])
         for candidate in reviewed["candidates"]:
             if candidate["id"] in accepted_ids:
-                facts.append({**candidate["fact"], "kind": candidate["kind"],
+                kind = "config.binding" if candidate["kind"] == "configuration.binding" else candidate["kind"]
+                facts.append({**candidate["fact"], "kind": kind,
                               "evidenceIds": candidate["evidenceIds"]})
     concepts = {}
     assertions = {}
@@ -105,7 +106,15 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             continue
         owner = ownership.pop()
         applications.add(owner)
-        if kind in {"api.operation", "api.reference"}:
+        if kind == "test.declared":
+            symbol = fact.get("symbol")
+            if not isinstance(symbol, str) or not symbol.strip():
+                diagnostics.add("INCOMPLETE_TEST_CANDIDATE")
+                continue
+            evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
+            node(_id("test", repository_id, evidence_paths, symbol), "Test", fact,
+                 {"symbol": symbol, "status": "declared"}, owner=owner)
+        elif kind in {"api.operation", "api.reference"}:
             method, path = fact.get("method"), fact.get("path")
             if not method or not path:
                 diagnostics.add("INCOMPLETE_API_CANDIDATE")

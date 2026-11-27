@@ -30,7 +30,7 @@ This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a ga
 - T02. Fixed and tested alias propagation through reconciliation and compilation, and retention of retired canonical and alias IDs in staged contributions. Publication carries the retired-ID records with the reviewed graph.
 - T03. Fixed and tested revalidation of serialized evidence with a fresh registry and pinned reader. The check derives the expected record from the authorized snapshot and requires an exact match.
 - T04. Fixed and tested partial coverage for unsupported Spring mappings. Supported declarations in the same file remain available.
-- T05. Carry supported semantic candidate types, including declared tests, through to usable graph records.
+- T05. Fixed and tested materialization of independently supported test declarations and configuration bindings. Declaration evidence does not establish execution or coverage.
 - T06. Tie provider bindings to reviewed mapping records through the runtime workflow.
 - T07 and T09. Keep the verified compiler and traversal behavior under regression tests as upstream contracts change.
 - T08. Exercise the ingestion workflow from its runtime entry point and implement and test Git audit recovery.

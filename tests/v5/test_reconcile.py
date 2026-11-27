@@ -97,3 +97,26 @@ class ReconciliationTests(unittest.TestCase):
         self.assertIn(alias["alias"], retired["model"]["tombstones"])
         with self.assertRaisesRegex(ModelError, "^RETIRED_ID_REUSED$"):
             stage_contribution(REGISTRY, retired["contributions"], self.provider)
+
+    def test_reviewed_test_declaration_is_navigable_without_an_execution_claim(self):
+        repo, snap, evidence_id = "repo:consumer", "snap:consumer", "ev:consumer"
+        evidence = {evidence_id: {"snapshotId": snap, "repositoryId": repo, "path": "test_consumer.py"}}
+        extraction = {"snapshotId": snap, "candidates": [], "evidence": {}, "coverage": [], "truncated": False}
+        reviewed = {
+            "repositoryId": repo, "snapshotId": snap, "evidence": evidence,
+            "candidates": [
+                {"id": "candidate:test", "kind": "test.declared",
+                 "fact": {"symbol": "test_accounts", "status": "passed"}, "evidenceIds": [evidence_id]},
+                {"id": "candidate:config", "kind": "configuration.binding",
+                 "fact": {"name": "accounts.enabled"}, "evidenceIds": [evidence_id]},
+            ],
+            "verification": [{"candidateId": name, "outcome": "supported"}
+                             for name in ("candidate:test", "candidate:config")],
+        }
+        prepared = prepare_contribution(repo, "app:consumer", extraction, reviewed=reviewed)
+        graph = compile_graph(reconcile(REGISTRY, {repo: prepared}))
+        query = GraphQuery(graph, allowed=lambda *_: True)
+        record, = query.discover(kind="Test")["items"]
+        self.assertEqual(record["properties"], {"symbol": "test_accounts", "status": "declared"})
+        self.assertEqual(record["evidenceIds"], [evidence_id])
+        self.assertEqual(graph["engineering"][repo][0]["kind"], "config.binding")
