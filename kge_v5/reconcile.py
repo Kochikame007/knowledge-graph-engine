@@ -120,7 +120,23 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                           fact, {"symbol": handler}, owner=application_id)
             ref = node(_id("ref", repository_id, service_key, method, path, version), "ExternalReference", fact,
                        {"serviceKey": service_key, "method": method, "path": path, "version": version})
-            relationship(symbol, "INVOKES", ref, fact, callSite=site)
+            condition = fact.get("condition")
+            attributes = {"properties": {"condition": condition}} if isinstance(condition, str) else {}
+            relationship(symbol, "INVOKES", ref, fact, callSite=site, **attributes)
+        elif kind in {"fallback.observed", "condition.observed"}:
+            fallback = kind == "fallback.observed"
+            handler = fact.get("handler")
+            condition = fact.get("condition")
+            outcome = fact.get("fallback" if fallback else "outcome")
+            if not all(isinstance(value, str) and value for value in (handler, condition, outcome)):
+                diagnostics.add("INCOMPLETE_BEHAVIOR_CANDIDATE")
+                continue
+            evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
+            symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
+                          fact, {"symbol": handler}, owner=application_id)
+            rule = node(_id("rule", repository_id, handler, condition), "BusinessRule", fact,
+                        {"condition": condition, "outcome": outcome, "claimClass": "observed"})
+            relationship(symbol, "HAS_FALLBACK" if fallback else "IMPLEMENTS", rule, fact)
     coverage = extraction["coverage"]
     return {"repositoryId": repository_id, "applicationId": application_id, "snapshotId": snapshot_id,
             "complete": bool(coverage) and not extraction["truncated"]

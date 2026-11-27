@@ -15,7 +15,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T09 Progressive traversal and discovery | READY FOR REVIEW | [Traversal checkpoint](#t09-traversal-checkpoint) |
 | T10 Freshness, incremental maintenance and rollback | READY FOR REVIEW | [Freshness checkpoint](#t10-freshness-checkpoint) |
 | T11 Harness context and authorization | READY FOR REVIEW | [Harness context checkpoint](#t11-harness-context-checkpoint) |
-| T12 End-to-end fixture and adversarial benchmark | NOT STARTED | — |
+| T12 End-to-end fixture and adversarial benchmark | READY FOR REVIEW | [Fixture benchmark checkpoint](#t12-fixture-benchmark-checkpoint) |
 | T13 Native portability and public-repo release gate | NOT STARTED | — |
 | T14 Required basic hierarchical explorer | NOT STARTED | — |
 
@@ -97,3 +97,11 @@ Runtime rollback stages a previously reachable revision for separate approval an
 Branch `feature/kge-v5-t11`, based on `49f9d13`. The harness service pins one accepted revision through an internal reader role. The authorized Discovery scope controls concept, assertion, binding, alias and evidence visibility. Traversal works on this visible topology under work, depth, node and edge limits. The response also has a serialized byte cap and a data trust label. Requests block when critical knowledge or its evidence is missing. Onboarding, refresh and coverage requests stay in a separate intake directory and do not grant membership, checkout access, publication or deployment.
 
 `python -B -m unittest discover -s tests/v5 -q` passed 66 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. `test_context.py` covers AT-23 scoped context, missing or restricted endpoints, raw-export denial, request intake and budget enforcement. Service authentication and process isolation remain host integrations. Development rollback is by Git revert. T12 exercises the workflow against end-to-end fixtures and scores the results.
+
+## T12 fixture benchmark checkpoint
+
+Branch `feature/kge-v5-t12`, based on `c344620`. `test_end_to_end.py` initializes two local Git fixture repositories and drives registry approval, exact source approval, extraction, fake generation and source verification, queue processing, independent publication approval and scoped harness context. Consumer-first remains unresolved until the provider publishes. Both ingestion orders produce equal canonical graphs.
+
+On November 26, 2026, the targeted fixture matched 11 of 11 scored facts, with full precision and recall within the interface, behavior, engineering and enterprise predicates. All 9 sampled evidence digests matched. The context returned `proceed`, the expected link path and 6,549 serialized bytes. The full fixture run took about 4.60 seconds on Windows with Python 3.14.3. The independent source-only predicate check matched 10 of 11 in about 0.86 seconds. Its gap was F06, which checks the engine's binding rather than a source declaration. This is an offline deterministic fixture measurement with fake roles and targeted predicates. Real model accuracy and the full release acceptance matrix remain unverified.
+
+Fixture commits were `652673e82e4957b376c07f33a54dc3945154c928` and `c0bb782d8b075e07cd624063bbf63a06c8cfb419`. Graph revision was `rev:6e28359a2fa99a37dd4428e5ac4b8c3608c81a3cd7922d8039fa8d0616ab8007`. `python -B -m unittest discover -s tests/v5 -q` passed 67 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. Focused suite cases also cover unsupported adapters, adverse source data, authorization, pagination, proposal rejection and queue recovery. Rollback is by Git revert. T13 executes the native matrix and samples the public repositories.

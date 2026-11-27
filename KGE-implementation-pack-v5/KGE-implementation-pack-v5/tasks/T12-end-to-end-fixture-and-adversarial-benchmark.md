@@ -1,5 +1,5 @@
 # T12 — End-to-end fixture and adversarial benchmark
-Status: NOT STARTED | Depends on: T11 | Requirements: R14 R06 R17 R18 R19 R20 R21 R22 R23 R24 R25
+Status: READY FOR REVIEW | Depends on: T11 | Requirements: R14 R06 R17 R18 R19 R20 R21 R22 R23 R24 R25
 Previous backlog: KG-11
 
 ## Implementation
