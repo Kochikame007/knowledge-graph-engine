@@ -26,6 +26,7 @@ class FreshnessTests(SourceFixture, unittest.TestCase):
         graph = {"revision": "rev:fixture",
                  "evidence": {
                      "ev:old": {"repositoryId": REPO, "path": "python/main.py"},
+                     "ev:related": {"repositoryId": REPO, "path": "typescript/routes.ts"},
                      "ev:foreign": {"repositoryId": "repo:other", "path": "python/main.py"},
                  },
                  "indexes": {"evidence": {"ev:old": [{"kind": "concepts", "id": "rule:one"}]}},
@@ -36,7 +37,9 @@ class FreshnessTests(SourceFixture, unittest.TestCase):
         self.assertIn({"status": "M", "path": "python/main.py"}, report["changes"])
         self.assertIn({"status": "R", "path": "typescript/renamed.json",
                        "previousPath": "typescript/package.json"}, report["changes"])
-        self.assertEqual(report["impactedEvidenceIds"], ["ev:old"])
+        self.assertEqual(report["impactedEvidenceIds"], ["ev:old", "ev:related"])
+        self.assertIn("typescript/routes.ts", report["reextractPaths"])
+        self.assertNotIn("typescript/package.json", report["reextractPaths"])
         self.assertEqual(report["normativeConflicts"], ["rule:one"])
         self.assertEqual(graph["revision"], "rev:fixture")
 

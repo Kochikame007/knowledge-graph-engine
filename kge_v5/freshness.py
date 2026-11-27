@@ -80,10 +80,17 @@ def refresh_proposal(workspace, graph, scope, binding, previous_commit, *, actor
         item_id for group, item_id in impacted
         if graph[group][item_id].get("properties", {}).get("claimClass") == "normative"
     )
+    reextract = {change["path"] for change in changes if change["status"] != "D"}
+    if has_build_change:
+        absent = {change["path"] for change in changes if change["status"] == "D"}
+        absent.update(change["previousPath"] for change in changes if change["status"] == "R")
+        reextract.update(graph["evidence"][key]["path"] for key in evidence
+                         if graph["evidence"][key].get("path") and graph["evidence"][key]["path"] not in absent)
     return {
         "repositoryId": scope.repository_id, "fromCommit": previous_commit, "toCommit": scope.commit,
         "baseRevision": graph["revision"], "state": "stale" if previous_commit != scope.commit else "current",
         "changes": changes, "truncated": truncated, "impactedEvidenceIds": evidence,
+        "reextractPaths": sorted(reextract),
         "impacted": [{"kind": group, "id": item_id} for group, item_id in sorted(impacted)],
         "normativeConflicts": conflicts, "requiresReview": previous_commit != scope.commit,
     }
@@ -146,7 +153,8 @@ def stage_refresh(registry, existing, reader, proposal, application_id, *, provi
     inspect = {change["path"] for change in proposal["changes"] if change["status"] != "D"}
     retired = {change["path"] for change in proposal["changes"] if change["status"] == "D"}
     retired.update(change["previousPath"] for change in proposal["changes"] if change["status"] == "R")
-    extraction = extract_snapshot(reader, paths=None if proposal["truncated"] else inspect)
+    paths = proposal.get("reextractPaths", inspect)
+    extraction = extract_snapshot(reader, paths=None if proposal["truncated"] else paths)
     states = {}
     for entry in extraction["coverage"]:
         states.setdefault(entry["path"], set()).add(entry["state"])

@@ -31,10 +31,11 @@ def _budgets(budget):
 class GraphQuery:
     """Query one pinned graph through a trusted visibility callback."""
 
-    def __init__(self, compiled, *, allowed, cursor_key=None):
+    def __init__(self, compiled, *, allowed, cursor_key=None, freshness=None):
         self.revision = compiled["revision"]
         self._compiled = compiled
         self._allowed = allowed
+        self._freshness = freshness
         self._view = visible_graph(compiled, allowed)
         self._cursor_key = secrets.token_bytes(32) if cursor_key is None else cursor_key
         self._bound_incoming = {}
@@ -61,8 +62,13 @@ class GraphQuery:
         coverage = "unknown"
         if repository and self._allowed("coverage", repository) is True:
             coverage = self._compiled.get("coverage", {}).get(repository, "unknown")
+        freshness = "unknown"
+        if repository and self._freshness is not None and self._allowed("freshness", repository) is True:
+            freshness = self._freshness(repository)
+            if freshness not in ("current", "stale", "unknown"):
+                freshness = "unknown"
         evidence = [deepcopy(self._view["evidence"][key]) for key in concept.get("evidenceIds", [])]
-        return {"concept": concept, "coverage": coverage, "evidence": evidence,
+        return {"concept": concept, "coverage": coverage, "freshness": freshness, "evidence": evidence,
                 "connections": self.connections(concept["id"])}
 
     def _pagination(self, records, operation, scope, limit, cursor):

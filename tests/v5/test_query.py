@@ -7,6 +7,19 @@ from test_compiler import CompilerFixture
 
 
 class QueryTests(CompilerFixture, unittest.TestCase):
+    def test_freshness_is_resolved_only_for_authorized_repository(self):
+        seen = []
+
+        def freshness(repository):
+            seen.append(repository)
+            return "stale"
+
+        query = GraphQuery(self.graph, allowed=lambda *_: True, freshness=freshness)
+        self.assertEqual(query.details(self.consumer)["freshness"], "stale")
+        restricted = GraphQuery(self.graph, allowed=lambda kind, _: kind != "freshness", freshness=freshness)
+        self.assertEqual(restricted.details(self.consumer)["freshness"], "unknown")
+        self.assertEqual(seen, ["repo:consumer"])
+
     def setUp(self):
         super().setUp()
         self.query = GraphQuery(self.graph, allowed=self.allow, cursor_key=b"synthetic-key")

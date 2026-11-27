@@ -34,7 +34,7 @@ This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a ga
 - T06. Fixed and tested provider bindings against the approved registry delta. The end-to-end fixture now obtains its mapping through registry approval.
 - T07 and T09. Keep the verified compiler and traversal behavior under regression tests as upstream contracts change.
 - T08. Integrated persisted source onboarding, the ingestion queue and proposal staging through a runtime entry point. Accepted contribution state resumes through the stored proposal. Git audit can replay accepted file records onto a dedicated ref without touching the checkout or switching the active graph.
-- T10. Re-extract the dependencies identified by refresh and carry freshness into query results.
+- T10. Build-impact reports now select related source paths for re-extraction. Query details expose host-supplied freshness through a separate repository permission.
 - T11. Require evidence on the critical claim or path before returning `proceed`.
 - T12. Test unexpected assertions and remaining formal acceptance scenarios beyond the named benchmark predicates.
 - T13. Rerun the native matrix and pinned public samples on the repaired release candidate.
