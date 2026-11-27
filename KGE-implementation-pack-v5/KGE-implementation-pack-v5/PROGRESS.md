@@ -16,7 +16,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T10 Freshness, incremental maintenance and rollback | READY FOR REVIEW | [Freshness checkpoint](#t10-freshness-checkpoint) |
 | T11 Harness context and authorization | READY FOR REVIEW | [Harness context checkpoint](#t11-harness-context-checkpoint) |
 | T12 End-to-end fixture and adversarial benchmark | READY FOR REVIEW | [Fixture benchmark checkpoint](#t12-fixture-benchmark-checkpoint) |
-| T13 Native portability and public-repo release gate | NOT STARTED | — |
+| T13 Native portability and public-repo release gate | IN PROGRESS | [Native release gate](#t13-native-release-gate) |
 | T14 Required basic hierarchical explorer | NOT STARTED | — |
 
 
@@ -105,3 +105,7 @@ Branch `feature/kge-v5-t12`, based on `c344620`. `test_end_to_end.py` initialize
 On November 26, 2026, the targeted fixture matched 11 of 11 scored facts, with full precision and recall within the interface, behavior, engineering and enterprise predicates. All 9 sampled evidence digests matched. The context returned `proceed`, the expected link path and 6,549 serialized bytes. The full fixture run took about 4.60 seconds on Windows with Python 3.14.3. The independent source-only predicate check matched 10 of 11 in about 0.86 seconds. Its gap was F06, which checks the engine's binding rather than a source declaration. This is an offline deterministic fixture measurement with fake roles and targeted predicates. Real model accuracy and the full release acceptance matrix remain unverified.
 
 Fixture commits were `652673e82e4957b376c07f33a54dc3945154c928` and `c0bb782d8b075e07cd624063bbf63a06c8cfb419`. Graph revision was `rev:6e28359a2fa99a37dd4428e5ac4b8c3608c81a3cd7922d8039fa8d0616ab8007`. `python -B -m unittest discover -s tests/v5 -q` passed 67 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. Focused suite cases also cover unsupported adapters, adverse source data, authorization, pagination, proposal rejection and queue recovery. Rollback is by Git revert. T13 executes the native matrix and samples the public repositories.
+
+## T13 native release gate
+
+Branch `feature/kge-v5-t13`, based on `e2dc429`. The release workflow records actual platform, Python and Git versions, verifies fixture tests, and compares graph, context and portability digests from four native jobs. The record command passed locally on Windows x64 with Python 3.14.3 and Git 2.45.1.windows.1. The native runner matrix and independently sampled public fixtures are in progress.
