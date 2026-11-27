@@ -14,7 +14,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T08 Change proposals, approval and publication | READY FOR REVIEW | [Publication checkpoint](#t08-publication-checkpoint) |
 | T09 Progressive traversal and discovery | READY FOR REVIEW | [Traversal checkpoint](#t09-traversal-checkpoint) |
 | T10 Freshness, incremental maintenance and rollback | READY FOR REVIEW | [Freshness checkpoint](#t10-freshness-checkpoint) |
-| T11 Harness context and authorization | NOT STARTED | — |
+| T11 Harness context and authorization | READY FOR REVIEW | [Harness context checkpoint](#t11-harness-context-checkpoint) |
 | T12 End-to-end fixture and adversarial benchmark | NOT STARTED | — |
 | T13 Native portability and public-repo release gate | NOT STARTED | — |
 | T14 Required basic hierarchical explorer | NOT STARTED | — |
@@ -91,3 +91,9 @@ Branch `feature/kge-v5-t10`, based on `a463c2a`. Refresh compares approved Git c
 Runtime rollback stages a previously reachable revision for separate approval and appends a new audit publication. The restored graph retains its original revision and freshness becomes unknown. Queue reuse does not rely on publications before the rollback. Development rollback remains Git revert. T11 will expose a scoped harness context and a request-only update interface.
 
 `python -B -m unittest discover -s tests/v5 -q` passed 62 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. `test_freshness.py` covers Git rename/change mapping and normative impact (AT-18), contribution preservation and absent inventory (AT-19), and the rollback audit and unknown freshness outcome (AT-20). It uses local synthetic Git revisions. Repository hosting and enterprise stewardship policies remain host integrations.
+
+## T11 harness context checkpoint
+
+Branch `feature/kge-v5-t11`, based on `49f9d13`. The harness service pins one accepted revision through an internal reader role. The authorized Discovery scope controls concept, assertion, binding, alias and evidence visibility. Traversal works on this visible topology under work, depth, node and edge limits. The response also has a serialized byte cap and a data trust label. Requests block when critical knowledge or its evidence is missing. Onboarding, refresh and coverage requests stay in a separate intake directory and do not grant membership, checkout access, publication or deployment.
+
+`python -B -m unittest discover -s tests/v5 -q` passed 66 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. `test_context.py` covers AT-23 scoped context, missing or restricted endpoints, raw-export denial, request intake and budget enforcement. Service authentication and process isolation remain host integrations. Development rollback is by Git revert. T12 exercises the workflow against end-to-end fixtures and scores the results.
