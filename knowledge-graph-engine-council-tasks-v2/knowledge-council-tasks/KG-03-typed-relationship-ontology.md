@@ -1,6 +1,6 @@
 # KG-03 — Typed relationship ontology
 
-**Status:** Not started  
+**Status:** Implemented; typed endpoint and traversal tests recorded  
 **Depends on:** KG-02 (review its results first)
 
 ## Objective

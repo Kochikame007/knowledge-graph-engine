@@ -11,7 +11,8 @@ from unittest.mock import patch
 
 from kg_identity import INDEX_PATH, _check_portable_path
 from kg_poc import (
-    _context_bundle, _evaluate_coverage, coverage, init, inventory, main, node, register_repo, validate, write_json
+    _context_bundle, _evaluate_coverage, _traverse, coverage, init, inventory, main, node,
+    register_repo, seed_demo, validate, write_json
 )
 
 
@@ -486,6 +487,56 @@ class IdentityTests(unittest.TestCase):
         for name in ("NUL.md", "aux.txt.md", "COM¹.md", "Trailing ", "bad:name.md"):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Windows-incompatible"):
                 _check_portable_path(("knowledge", name), {})
+
+
+class OntologyTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="kge ontology ")
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name)
+        with redirect_stdout(io.StringIO()):
+            init(SimpleNamespace(output=str(self.output), app_code="TEST", project="ontology"))
+            seed_demo(SimpleNamespace(output=str(self.output)))
+
+    def graph(self):
+        nodes = json.loads((self.output / "knowledge/graph/nodes.json").read_text(encoding="utf-8"))["nodes"]
+        edges = json.loads((self.output / "knowledge/graph/edges.json").read_text(encoding="utf-8"))["edges"]
+        return nodes, edges
+
+    def save_edges(self, edges):
+        write_json(self.output / "knowledge/graph/edges.json", {
+            "schemaVersion": "1.0",
+            "edges": edges,
+        })
+
+    def test_reverse_traversal_derives_direction_without_reversing_edge(self):
+        nodes, edges = self.graph()
+        visited, selected = _traverse(nodes, edges, "api:get-account-list", 1, "in")
+        self.assertIn("service:mutual-fund", {item["id"] for item in visited})
+        edge = next(item for item in selected if item["type"] == "EXPOSES_OPERATION")
+        self.assertEqual((edge["from"], edge["to"]), ("service:mutual-fund", "api:get-account-list"))
+
+    def test_validator_rejects_illegal_endpoint_types(self):
+        _, edges = self.graph()
+        outcome_edge = next(item for item in edges if item["id"] == "edge:19")
+        outcome_edge["type"] = "TARGETS_OPERATION"
+        self.save_edges(edges)
+        with redirect_stdout(io.StringIO()):
+            result = validate(SimpleNamespace(output=str(self.output)))
+        report = json.loads((self.output / "reports/validation.json").read_text(encoding="utf-8"))
+        self.assertEqual(result, 1)
+        self.assertTrue(any("illegal edge endpoints" in error for error in report["errors"]))
+
+    def test_validator_does_not_guess_unknown_endpoint_from_similar_node(self):
+        _, edges = self.graph()
+        target_edge = next(item for item in edges if item["id"] == "edge:08")
+        target_edge["to"] = "ext-api:ccp-list-v2"
+        self.save_edges(edges)
+        with redirect_stdout(io.StringIO()):
+            result = validate(SimpleNamespace(output=str(self.output)))
+        report = json.loads((self.output / "reports/validation.json").read_text(encoding="utf-8"))
+        self.assertEqual(result, 1)
+        self.assertTrue(any("dangling relationship edge:08" in error for error in report["errors"]))
 
 
 class ContextBundleTests(unittest.TestCase):

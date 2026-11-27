@@ -39,3 +39,7 @@ Run `validate --output <bundle>` and hash `knowledge/graph/identity-index.json`.
 ```
 
 Native Linux, Apple Silicon macOS, and Intel macOS remain unverified.
+
+## KG-03 — Typed relationship ontology
+
+**Run date** November 26, 2026, America/Toronto. Windows 11 x64 (build 26200), Python 3.14.3, Git 2.45.1.windows.1. The full suite passed with 27 tests, zero skips, exit 0. Added regression checks confirm invalid endpoint types and unknown endpoints are rejected, and incoming traversal preserves the ontology's canonical edge direction. The existing typed vocabulary was retained rather than adding generic aliases. Native Linux/macOS verification remains pending.

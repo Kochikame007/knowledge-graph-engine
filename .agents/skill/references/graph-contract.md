@@ -60,6 +60,8 @@ These are logical types, not a required inheritance tree. Application is represe
 
 Do not model "service A CALLS service B" alone when the call site is known. The invocation is the anchor of the dependency.
 
+Edges are directed from `from` to `to` exactly as listed above. Reverse traversal derives an incoming view without writing a second inverse edge. For example, represent a known caller with `CodeSymbol -> APIInvocation -> APIOperation`; do not infer an edge to a similarly named but absent endpoint. The ontology's `schemaVersion` and manifest's profile version identify the contract; extend the vocabulary only when a relationship cannot be expressed by an existing typed edge.
+
 ## Identities
 
 Use stable namespaced IDs such as `appcode:sb70`, `project:mutual-fund`, `repo:mf-service`, `repo:mf-web`, `service:mf-service`, `code:get-account-list`, `invocation:ccp-account-list`, `external-api:ccp-accounts`. Do not make branch names part of canonical identities. For source-specific facts use provenance to record the exact repository ID, commit, and code span. Treat all names here as demo examples.
