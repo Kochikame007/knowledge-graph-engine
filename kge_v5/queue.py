@@ -1,0 +1,110 @@
+"""Durable sequential ingestion queue for reviewed source revisions."""
+
+from pathlib import Path
+
+from kge_v5.ingestion_plan import plan_ingestion
+from kge_v5.publication import _atomic, _file, _locked, _read
+from kge_v5.registry import RegistryError, _authorize, _load
+
+
+class IngestionQueue:
+    def __init__(self, directory, workspace, enterprise, store):
+        self.directory = Path(directory)
+        self.workspace = workspace
+        self.enterprise = enterprise
+        self.store = store
+
+    def create(self, scopes, *, actor, policy):
+        plan = plan_ingestion(self.workspace, self.enterprise, scopes, actor=actor, policy=policy)
+        path = _file(self.directory, plan["id"], "plan")
+        with _locked(self.directory, "queue.lock"):
+            previous = _read(path, missing=None)
+            if previous is not None:
+                return previous
+            _atomic(path, plan)
+        return plan
+
+    def _load(self, plan_id):
+        path = _file(self.directory, plan_id, "plan")
+        plan = _read(path)
+        if plan.get("enterpriseId") != self.enterprise or plan.get("id") != plan_id:
+            raise RegistryError("INVALID_SCOPE")
+        return path, plan
+
+    def status(self, plan_id, *, actor, policy):
+        _authorize(actor, policy, "read_ingestion", (self.enterprise, plan_id))
+        return self._load(plan_id)[1]
+
+    def run_next(self, plan_id, work, *, actor, policy):
+        """Run one approved source job or recover an already published proposal."""
+        _authorize(actor, policy, "run_ingestion", (self.enterprise, plan_id))
+        with _locked(self.directory, "queue.lock"):
+            path, plan = self._load(plan_id)
+            publications = list(self.store.history(actor=actor, policy=policy))
+            by_proposal = {item["proposalId"]: item for item in publications}
+            latest_by_repository = {}
+            for entry in publications:
+                latest_by_repository.setdefault(entry["source"]["repositoryId"], entry)
+            for job in plan["jobs"]:
+                if job["state"] == "AWAITING_APPROVAL" and job.get("proposalId") in by_proposal:
+                    job["state"] = "PUBLISHED"
+                    job["revision"] = by_proposal[job["proposalId"]]["revision"]
+            _atomic(path, plan)
+            for job in plan["jobs"]:
+                if job["state"] in {"AWAITING_APPROVAL", "FAILED"}:
+                    return plan
+                if job["state"] not in {"QUEUED", "RUNNING"}:
+                    continue
+                if _load(self.workspace, self.enterprise)["revision"] != plan["registryRevision"]:
+                    job.update(state="FAILED", diagnostic="REGISTRY_STALE_BASE")
+                    _atomic(path, plan)
+                    return plan
+                target = (self.enterprise, job["repositoryId"], job["commit"])
+                _authorize(actor, policy, "queue_approved_source", target)
+                latest = latest_by_repository.get(job["repositoryId"])
+                if (latest and latest["source"]["commit"] == job["commit"]
+                        and latest["source"]["registryRevision"] == plan["registryRevision"]):
+                    job.update(state="REUSED", revision=latest["revision"])
+                    _atomic(path, plan)
+                    return plan
+                job["state"] = "RUNNING"
+                job["attempt"] += 1
+                _atomic(path, plan)
+                try:
+                    proposal_id = work(dict(job), plan["registryRevision"])
+                    proposal = self.store.review(proposal_id, actor=actor, policy=policy)
+                    source = proposal["source"]
+                    if (source["repositoryId"] != job["repositoryId"] or source["commit"] != job["commit"]
+                            or source["registryRevision"] != plan["registryRevision"]):
+                        raise RegistryError("JOB_CONFLICT")
+                    job.update(state="AWAITING_APPROVAL", proposalId=proposal_id)
+                except RegistryError as error:
+                    job.update(state="FAILED", diagnostic=error.code)
+                _atomic(path, plan)
+                return plan
+        return plan
+
+    def change_job(self, plan_id, repository, action, *, actor, policy):
+        transitions = {
+            "retry": ({"FAILED", "DEFERRED", "REJECTED"}, "QUEUED"),
+            "defer": ({"QUEUED", "FAILED", "AWAITING_APPROVAL"}, "DEFERRED"),
+            "cancel": ({"QUEUED", "FAILED", "AWAITING_APPROVAL", "DEFERRED"}, "CANCELLED"),
+            "reject": ({"AWAITING_APPROVAL"}, "REJECTED"),
+        }
+        if action not in transitions:
+            raise RegistryError("INVALID_ACTION")
+        _authorize(actor, policy, "control_ingestion", (self.enterprise, plan_id, repository, action))
+        before, after = transitions[action]
+        with _locked(self.directory, "queue.lock"):
+            path, plan = self._load(plan_id)
+            job = next((job for job in plan["jobs"] if job["repositoryId"] == repository), None)
+            if job is None or job["state"] not in before:
+                raise RegistryError("JOB_CONFLICT")
+            if action in {"cancel", "reject"} and job.get("proposalId"):
+                self.store.reject(job["proposalId"], actor=actor, policy=policy)
+            job["state"] = after
+            if after == "QUEUED":
+                job.pop("diagnostic", None)
+                job.pop("proposalId", None)
+            _atomic(path, plan)
+        return plan

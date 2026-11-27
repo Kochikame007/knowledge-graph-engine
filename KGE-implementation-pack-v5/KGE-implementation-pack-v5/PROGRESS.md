@@ -11,7 +11,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T05 Generation and independent verification agents | READY FOR REVIEW | [Agent roles checkpoint](#t05-agent-roles-checkpoint) |
 | T06 Reconciliation and semantic validation | READY FOR REVIEW | [Reconciliation checkpoint](#t06-reconciliation-checkpoint) |
 | T07 Compiler and hierarchical projections | READY FOR REVIEW | [Compiler checkpoint](#t07-compiler-checkpoint) |
-| T08 Change proposals, approval and publication | NOT STARTED | — |
+| T08 Change proposals, approval and publication | READY FOR REVIEW | [Publication checkpoint](#t08-publication-checkpoint) |
 | T09 Progressive traversal and discovery | NOT STARTED | — |
 | T10 Freshness, incremental maintenance and rollback | NOT STARTED | — |
 | T11 Harness context and authorization | NOT STARTED | — |
@@ -69,3 +69,11 @@ Branch `feature/kge-v5-t06`, based on `def3f99`. A repository contribution stage
 Branch `feature/kge-v5-t07`, based on `c6bfa47`. The compiler validates candidate records and emits canonical JSON, a content-derived revision, forward and reverse assertion indexes, and an evidence index. Hierarchical views operate on approved IDs, suppress redundant legacy membership in a visible Discovery path, distinguish explicit relevance from app-code participation, and expose repository engineering candidates when permitted. Dependency summaries retain assertion proof and yield to exact edges as the hierarchy expands. Filtering happens before projection counts. The API is a Python library. T08 adds protected publication, and T09 adds traversal and pagination.
 
 `python -B -m unittest discover -s tests/v5 -q` passed 48 tests with zero skips on Windows x64 with Python 3.12.12 and 3.14.3. `test_compiler.py` covers stable serialization and indexes, AT-21 exact-link expansion, evidence filtering, shared Discoveries and invalid evidence. Native cross-platform digest comparison remains a T13 gate. Rollback is by Git revert.
+
+## T08 publication checkpoint
+
+Branch `feature/kge-v5-t08`, based on `810bec6`. The runtime stages exact digest-bound changes under approved source scope. A distinct reviewer approves the staged diff and a trusted publisher rechecks source policy and the active base. Immutable graph and audit files precede the atomic active pointer switch. Active-history traversal excludes records orphaned before the switch. The OS releases the writer lock if a process exits. The durable queue supports checkpoints, retry, defer, cancellation, rejection, exact source reuse and recovery after publishing but before recording queue status.
+
+Runtime storage belongs to the trusted host and must be separate from application source. File audit and Git are separate transactions. The host can export the active history for Git audit after a successful pointer switch. If Git recording fails, retry the audit export from active history without switching or republishing. The library does not perform a Git commit itself. Development rollback remains Git revert. T10 adds runtime rollback via an auditable publication.
+
+`python -B -m unittest discover -s tests/v5 -q` passed 54 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. `test_publication.py` covers AT-16 and AT-17 proposal permission, tampering, stale base and queue recovery behavior, plus the crash-before-switch portion of AT-20. The consumer and provider publish in sequence and the original reader retains its pinned view. Production policy integration and native OS CI remain unverified. T09 reads the published graph through bounded discovery and traversal.
