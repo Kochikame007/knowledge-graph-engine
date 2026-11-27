@@ -45,7 +45,10 @@ class ExplorerTests(CompilerFixture, unittest.TestCase):
         proof = payload["proof"][exact["assertionId"]]
         self.assertEqual(proof["evidence"][0]["path"], "consumer.py")
         self.assertEqual(payload["views"][exact["to"]]["concept"]["kind"], "APIOperation")
+        self.assertIn(exact["assertionId"], payload["views"][exact["to"]]["crosslinks"]["incoming"])
         self.assertEqual(payload["views"]["repo:consumer"]["coverage"], "complete")
+        with self.assertRaisesRegex(RegistryError, "^BUDGET_EXCEEDED$"):
+            explorer_payload(self.graph, ["journey:one"], allowed=self.allow, max_bytes=1024)
 
     def test_restricted_export_omits_topology_evidence_and_trace(self):
         call = next(edge["id"] for edge in self.graph["assertions"].values() if edge["type"] == "INVOKES")

@@ -80,16 +80,25 @@ async function smoke(browserPath, documentPath) {
         && !document.querySelector("#panels").innerText.includes("supporting assertion");
       const focus = document.activeElement.textContent;
       press("POST /eligibility");
+      const search = document.querySelector("#find-view");
+      search.value = "AccountsController";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      const controllerGroup = [...document.querySelectorAll("#view-results button")]
+        .some(button => button.textContent === "AccountsController");
       return {
         summary, precise, focus,
         title: document.querySelector("#title").textContent,
         evidence: document.querySelector("#panels").innerText.includes("EligibilityController.java"),
+        coverage: document.querySelector("#panels").innerText.includes("recognized")
+          && document.querySelector("#panels").innerText.includes("unresolved units"),
+        inbound: document.querySelector("#panels").innerText.includes("Incoming connections"),
+        controllerGroup,
         trace: document.querySelector("#panels").innerText.includes("Synthetic traversal trace")
       };
     })()`);
     assert.deepEqual(result, {
       summary: true, precise: true, focus: "Show summaries", title: "POST /eligibility",
-      evidence: true, trace: true,
+      evidence: true, coverage: true, inbound: true, controllerGroup: true, trace: true,
     });
     console.log(JSON.stringify(result));
   } finally {

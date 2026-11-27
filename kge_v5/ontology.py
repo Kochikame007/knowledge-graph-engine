@@ -23,6 +23,7 @@ RELATIONSHIPS = {
     "USES": (({"Journey"}, {"AppCode"}),),
     "RELEVANT_TO": (({"Application"}, {"Discovery"}),),
     "CONTAINS": (
+        ({"Enterprise"}, {"Journey"}),
         ({"AppCode"}, {"AppCode", "Application", "Repository"}),
         ({"Repository", "Application"}, {"Module"}),
         ({"Application", "Module"}, {"EntryPointGroup", "CodeSymbol"}),

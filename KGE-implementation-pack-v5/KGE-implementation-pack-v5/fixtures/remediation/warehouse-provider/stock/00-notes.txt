@@ -1,0 +1,1 @@
+Synthetic fixture notes. The inventory endpoint has a separate implementation file.

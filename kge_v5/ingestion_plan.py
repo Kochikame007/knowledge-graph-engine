@@ -4,7 +4,7 @@ from kge_v5.registry import RegistryError, _authorize, _digest, _load
 from kge_v5.source import SourceScope
 
 
-def plan_ingestion(workspace, enterprise, scopes, *, actor, policy):
+def plan_ingestion(workspace, enterprise, scopes, *, actor, policy, settings=None):
     """Preview one job per approved repository at the current registry revision."""
     _authorize(actor, policy, "plan_ingestion", enterprise)
     registry = _load(workspace, enterprise)
@@ -26,5 +26,9 @@ def plan_ingestion(workspace, enterprise, scopes, *, actor, policy):
         for repository, commit in sorted(by_repository.items())
     ]
     payload = {"enterpriseId": enterprise, "registryRevision": revision, "jobs": jobs}
+    if settings is not None:
+        if settings["refreshFrom"].keys() - by_repository.keys():
+            raise RegistryError("INVALID_SCOPE")
+        payload["settings"] = settings
     return {"id": "plan:" + _digest(payload), **payload,
             "jobs": [{**job, "state": "QUEUED", "attempt": 0} for job in jobs]}

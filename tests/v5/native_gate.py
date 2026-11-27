@@ -1,6 +1,7 @@
 """Emit or compare deterministic evidence for the V5 native release gate."""
 
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -15,6 +16,7 @@ from kge_v5.extraction import extract_snapshot
 from kge_v5.registry import _digest, approve_registry, setup
 from kge_v5.source import LocalBinding, approve_source_scope, propose_source_scope
 from test_end_to_end import ENTERPRISE, _fixture_git, _policy, evaluate_fixture
+from test_unfamiliar_benchmark import run_warehouse
 
 
 def _portable_digests(workspace):
@@ -43,15 +45,22 @@ def record(destination):
         root = Path(directory).resolve()
         (root / "engineering").mkdir()
         (root / "portability").mkdir()
+        (root / "warehouse").mkdir()
         fixture = evaluate_fixture(root / "engineering")
         portability = _portable_digests(root / "portability")
+        warehouse = run_warehouse(root / "warehouse")
+    engine_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    if expected := os.environ.get("GITHUB_SHA"):
+        assert engine_commit == expected, (engine_commit, expected)
     artifact = {
         "system": platform.system(), "machine": platform.machine(),
         "python": platform.python_version(),
+        "engineCommit": engine_commit,
         "git": subprocess.check_output(["git", "--version"], text=True).strip(),
         "fixture": {
             "graph": fixture["revision"], "commits": fixture["commits"],
             "traversal": _digest(fixture["context"]), "portability": portability,
+            "warehouse": {key: warehouse[key] for key in ("revision", "commits", "adapterVersions")},
         },
     }
     destination.write_text(canonical_json(artifact) + "\n", encoding="utf-8")
@@ -64,6 +73,8 @@ def compare(directory):
     expected = {("Windows", "amd64"), ("Linux", "x86_64"), ("Darwin", "arm64"), ("Darwin", "x86_64")}
     observed = {(item["system"], item["machine"].lower()) for item in reports}
     assert len(reports) == 4 and expected == observed, (expected, observed)
+    assert {item["python"] for item in reports} == {"3.12.10"}, reports
+    assert len({item["engineCommit"] for item in reports}) == 1, reports
     assert all(item["fixture"] == reports[0]["fixture"] for item in reports), reports
     print(canonical_json(reports))
 

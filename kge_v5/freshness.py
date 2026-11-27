@@ -145,20 +145,31 @@ def compare_repository_inventory(registered, scan):
     return {"completeness": scan["completeness"], "changes": changes}
 
 
-def stage_refresh(registry, existing, reader, proposal, application_id, *, provider_mappings=()):
-    """Re-extract changed paths and preview precise retirement for proven deletions."""
+def refresh_inputs(reader, proposal):
+    """Get the approved selective extraction and retirement scopes."""
     if (proposal["repositoryId"] != reader._scope.repository_id
             or proposal["toCommit"] != reader._scope.commit):
         raise RegistryError("INVALID_SCOPE")
     inspect = {change["path"] for change in proposal["changes"] if change["status"] != "D"}
     retired = {change["path"] for change in proposal["changes"] if change["status"] == "D"}
     retired.update(change["previousPath"] for change in proposal["changes"] if change["status"] == "R")
-    paths = proposal.get("reextractPaths", inspect)
-    extraction = extract_snapshot(reader, paths=None if proposal["truncated"] else paths)
+    return (None if proposal["truncated"] else proposal.get("reextractPaths", inspect)), inspect, retired
+
+
+def stage_refresh(registry, existing, reader, proposal, application_id, *, provider_mappings=(), ledger=None):
+    """Re-extract changed paths and preview precise retirement for proven deletions."""
+    paths, inspect, retired = refresh_inputs(reader, proposal)
+    modules = {item["sourcePath"]: item["applicationId"] for item in registry.get("modules", [])
+               if item["repositoryId"] == proposal["repositoryId"] and "sourcePath" in item}
+    extraction = extract_snapshot(reader, paths=paths, module_paths=modules, ledger=ledger)
     states = {}
     for entry in extraction["coverage"]:
         states.setdefault(entry["path"], set()).add(entry["state"])
     retired.update(path for path in inspect if states.get(path) == {"INSPECTED"})
-    candidate = prepare_contribution(proposal["repositoryId"], application_id, extraction)
+    if ledger is not None:
+        retired.update(inspect)
+    candidate = prepare_contribution(proposal["repositoryId"], application_id, extraction,
+                                     module_applications=modules, ledger=ledger)
     return stage_contribution(registry, existing, candidate,
-                              provider_mappings=provider_mappings, retired_paths=retired)
+                              provider_mappings=provider_mappings, retired_paths=retired, ledger=ledger,
+                              incomplete_changes=proposal["truncated"])

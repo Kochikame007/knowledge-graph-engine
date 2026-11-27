@@ -96,8 +96,14 @@ def evaluate(name, root, workspace):
         evidence.append(hashlib.sha256(source.encode("utf-8")).hexdigest() == record["contentDigest"])
     report = score_cases(expected, observed, evidence_checked=evidence,
                          duration_ms=round((perf_counter() - start) * 1000, 2))
-    return {"repo": name, "commit": sample["commit"], "revision": graph["revision"],
-            "sampledFiles": [sample["controller"], sample["pom"]], **report}
+    coverage = extraction["coverageReport"]
+    return {"repo": name, "origin": sample["origin"], "commit": sample["commit"], "revision": graph["revision"],
+            "sampledFiles": [sample["controller"], sample["pom"]],
+            "coverage": {"selection": coverage["inventory"]["selection"], "reasons": coverage["reasons"],
+                         "repositoryConstructTotal": None,
+                         "sampledAdapterIssues": [{"path": row["path"], "reason": row["reason"]}
+                                                  for row in extraction["coverage"] if row["state"] != "OMITTED"
+                                                  and "reason" in row]}, **report}
 
 
 def metadata_smoke():

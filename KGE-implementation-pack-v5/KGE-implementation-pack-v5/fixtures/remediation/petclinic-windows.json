@@ -1,0 +1,46 @@
+{
+  "repo": "petclinic",
+  "origin": "https://github.com/spring-projects/spring-petclinic.git",
+  "commit": "3aae6ccdd35535054dc972439a461243d41655e2",
+  "revision": "rev:91e381bc1e48f830beba2830622deeb9675372d0801df589425e1f326e302388",
+  "sampledFiles": [
+    "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+    "pom.xml"
+  ],
+  "coverage": {
+    "selection": "selective",
+    "reasons": [
+      "OUTSIDE_SELECTION",
+      "SELECTIVE_INSPECTION"
+    ],
+    "repositoryConstructTotal": null,
+    "sampledAdapterIssues": []
+  },
+  "facts": {
+    "dependency": {
+      "expected": 2,
+      "observed": 2,
+      "matched": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "missing": [],
+      "unexpected": []
+    },
+    "route": {
+      "expected": 2,
+      "observed": 2,
+      "matched": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "missing": [],
+      "unexpected": []
+    }
+  },
+  "evidence": {
+    "checked": 2,
+    "matched": 2,
+    "accuracy": 1.0
+  },
+  "contextBytes": 0,
+  "durationMs": 1309.49
+}

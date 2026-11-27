@@ -3,6 +3,7 @@
 from copy import deepcopy
 from pathlib import PurePosixPath
 
+from kge_v5.engineering import engineering_projection
 from kge_v5.evidence import Locator
 from kge_v5.ontology import ModelError, build_model
 from kge_v5.registry import COLLECTIONS, _digest
@@ -41,10 +42,18 @@ def _registry_graph(registry):
 
 
 def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None,
-                         module_applications=None):
+                         module_applications=None, ledger=None):
     """Convert a supported subset of extracted and reviewed candidate facts to graph records."""
     evidence = dict(extraction["evidence"])
     snapshot_id = extraction["snapshotId"]
+    if reviewed is not None and ledger is None:
+        raise ModelError("VERIFICATION_REQUIRED")
+    if ledger is not None:
+        extraction_record = ledger.check_extraction(extraction, repository_id)
+        if reviewed is not None:
+            receipt = ledger.check_review(reviewed, repository_id, snapshot_id)
+            if any(receipt[field] != extraction_record[field] for field in ("commit", "registryRevision")):
+                raise ModelError("VERIFICATION_MISMATCH")
     facts = list(extraction["candidates"])
     configured = []
     for prefix, application in (module_applications or {}).items():
@@ -54,19 +63,23 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
         configured.append((parts, application))
     configured.sort(key=lambda item: (-len(item[0]), item[0]))
     if reviewed is not None:
-        if reviewed["repositoryId"] != repository_id or reviewed["snapshotId"] != snapshot_id:
-            raise ModelError("INVALID_CONTRIBUTION")
-        accepted_ids = {item["candidateId"] for item in reviewed["verification"] if item["outcome"] == "supported"}
+        accepted = {item["candidateId"]: item for item in reviewed["verification"] if item["outcome"] == "supported"}
         evidence.update(reviewed["evidence"])
         for candidate in reviewed["candidates"]:
-            if candidate["id"] in accepted_ids:
+            if verification := accepted.get(candidate["id"]):
                 kind = "config.binding" if candidate["kind"] == "configuration.binding" else candidate["kind"]
-                facts.append({**candidate["fact"], "kind": kind,
-                              "evidenceIds": candidate["evidenceIds"]})
+                reviewed_fact = {key: value for key, value in candidate["fact"].items()
+                                 if kind != "config.binding" or key not in {"adapter", "symbol"}}
+                facts.append({**reviewed_fact, "kind": kind, "evidenceIds": candidate["evidenceIds"],
+                              **({"callerEvidenceIds": verification["callerEvidenceIds"]}
+                                 if kind == "call.observed" else {})})
     concepts = {}
     assertions = {}
     diagnostics = set()
     applications = {application_id} if application_id is not None else set()
+    scoped_facts = []
+    exposure_groups = {}
+    operation_facts = {}
 
     def node(item_id, kind, fact, properties=None, owner=None):
         item = {"id": item_id, "kind": kind, "contributionId": repository_id,
@@ -106,6 +119,9 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             continue
         owner = ownership.pop()
         applications.add(owner)
+        scoped_facts.append({**fact, "applicationId": owner}
+                            if fact["kind"].startswith(("build.", "config.", "dependency.", "pipeline."))
+                            and "coverageReport" in extraction else fact)
         if kind == "test.declared":
             symbol = fact.get("symbol")
             if not isinstance(symbol, str) or not symbol.strip():
@@ -131,7 +147,19 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 continue
             operation = node(_id("api", owner, method, path, properties["version"]),
                              "APIOperation", fact, properties, owner=owner)
-            relationship(owner, "EXPOSES", operation, fact)
+            if (extraction.get("entryGroupingVersion") == 1 and isinstance(group_name := fact.get("routeOwner"), str)
+                    and group_name and fact.get("routeOwnerKind") in {"controller", "router", "application"}):
+                scope = PurePosixPath(evidence[citations[0]]["path"])
+                if fact["routeOwnerKind"] == "controller":
+                    scope = next((PurePosixPath(*prefix) for prefix, _ in configured
+                                  if scope.parts[:len(prefix)] == prefix), scope)
+                group = node(_id("entry-group", repository_id, owner, str(scope), group_name),
+                             "EntryPointGroup", fact,
+                             {"symbol": group_name, "subtype": fact["routeOwnerKind"]}, owner=owner)
+                concepts[group]["name"] = fact.get("routeOwnerName", group_name)
+                relationship(owner, "CONTAINS", group, fact)
+                exposure_groups.setdefault(operation, set()).add(group)
+            operation_facts.setdefault(operation, []).append(fact)
             if handler := fact.get("handler"):
                 evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
                 symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
@@ -145,9 +173,10 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 diagnostics.add("INCOMPLETE_CALL_CANDIDATE")
                 continue
             version = fact.get("version", "")
-            evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
+            caller_citations = fact.get("callerEvidenceIds", citations)
+            evidence_paths = sorted({evidence[item_id]["path"] for item_id in caller_citations})
             symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
-                          fact, {"symbol": handler}, owner=owner)
+                          {**fact, "evidenceIds": caller_citations}, {"symbol": handler}, owner=owner)
             ref = node(_id("ref", repository_id, service_key, method, path, version), "ExternalReference", fact,
                        {"serviceKey": service_key, "method": method, "path": path, "version": version})
             condition = fact.get("condition")
@@ -167,13 +196,33 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             rule = node(_id("rule", repository_id, handler, condition), "BusinessRule", fact,
                         {"condition": condition, "outcome": outcome, "claimClass": "observed"})
             relationship(symbol, "HAS_FALLBACK" if fallback else "IMPLEMENTS", rule, fact)
+    for operation, declarations in operation_facts.items():
+        groups = exposure_groups.get(operation, set())
+        if len(groups) > 1:
+            diagnostics.add("ENTRY_POINT_GROUP_AMBIGUOUS")
+        owner = next(iter(groups)) if len(groups) == 1 else concepts[operation]["ownerId"]
+        for declaration in declarations:
+            relationship(owner, "EXPOSES", operation, declaration)
     coverage = extraction["coverage"]
-    return {"repositoryId": repository_id, "applicationId": application_id, "snapshotId": snapshot_id,
+    report = extraction.get("coverageReport")
+    contribution = {"repositoryId": repository_id, "applicationId": application_id, "snapshotId": snapshot_id,
             "applicationIds": sorted(applications),
-            "complete": bool(coverage) and not extraction["truncated"]
+            "complete": report is None and bool(coverage) and not extraction["truncated"]
             and all(item["state"] == "INSPECTED" for item in coverage) and not diagnostics,
             "concepts": list(concepts.values()), "assertions": list(assertions.values()), "evidence": evidence,
-            "engineeringCandidates": facts, "diagnostics": sorted(diagnostics)}
+            "engineeringCandidates": scoped_facts if report is not None else facts,
+            "diagnostics": sorted(diagnostics)}
+    if report is not None:
+        contribution["coverageReport"] = {**report, "snapshotId": snapshot_id, "diagnostics": sorted(diagnostics)}
+        if extraction.get("engineeringSchemaVersion") == 1:
+            contribution["engineeringSchemaVersion"] = 1
+        if extraction.get("entryGroupingVersion") == 1:
+            contribution["entryGroupingVersion"] = 1
+    if ledger is not None:
+        contribution["extractionReceipts"] = [extraction["receiptId"]]
+        contribution["verificationAudit"] = [deepcopy(reviewed)] if reviewed is not None else []
+        return ledger._seal_contribution(contribution)
+    return contribution
 
 
 def _binding_candidates(concepts, mappings):
@@ -208,17 +257,33 @@ def _binding_candidates(concepts, mappings):
     return bindings, sorted(unresolved, key=lambda item: item["referenceId"])
 
 
-def reconcile(registry, contributions, *, provider_mappings=()):
+def _check_attestation(contribution, ledger):
+    if ledger is not None:
+        ledger.check_contribution(contribution)
+    elif "attestation" in contribution or "verificationAudit" in contribution:
+        raise ModelError("VERIFICATION_REQUIRED")
+
+
+def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
     """Build a candidate graph from canonical scope and current repository contributions."""
     registry_concepts, registry_assertions = _registry_graph(registry)
     concepts = {item["id"]: item for item in registry_concepts}
     assertions = {item["id"]: item for item in registry_assertions}
+    if any(item.get("entryGroupingVersion") == 1 for item in contributions.values()):
+        enterprise = registry["enterpriseId"]
+        concepts[enterprise] = {"id": enterprise, "kind": "Enterprise", "name": enterprise.split(":", 1)[-1]}
+        for journey in registry.get("journeys", []):
+            edge = _assertion(enterprise, "CONTAINS", journey["id"])
+            assertions[edge["id"]] = edge
     evidence = {}
     aliases = list(registry.get("aliases", []))
     tombstones = []
     repository_owners = {item["id"]: item["appCodeId"] for item in registry.get("repositories", [])}
     application_owners = {item["id"]: item["appCodeId"] for item in registry.get("applications", [])}
+    if ledger is not None and ledger.enterprise != registry.get("enterpriseId"):
+        raise ModelError("INVALID_SCOPE")
     for repository_id, contribution in sorted(contributions.items()):
+        _check_attestation(contribution, ledger)
         repository_owner = repository_owners.get(repository_id)
         applications = contribution.get("applicationIds", [contribution["applicationId"]])
         if (repository_id != contribution["repositoryId"] or repository_owner is None
@@ -257,35 +322,47 @@ def reconcile(registry, contributions, *, provider_mappings=()):
     if any(mapping not in reviewed_mappings for mapping in scoped):
         raise ModelError("MAPPING_APPROVAL_REQUIRED")
     bindings, unresolved = _binding_candidates(concepts, scoped)
+    engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
     model = build_model(concepts.values(), assertions.values(), aliases=aliases,
                         bindings=bindings, tombstones=tombstones)
-    engineering = {
-        repo_id: [fact for fact in contribution["engineeringCandidates"]
-                  if fact["kind"].startswith(("build.", "config.", "dependency.", "pipeline."))]
-        for repo_id, contribution in sorted(contributions.items())
-    }
+    reports = {repo: item["coverageReport"] for repo, item in contributions.items() if "coverageReport" in item}
     return {**model, "evidence": dict(sorted(evidence.items())), "unresolvedReferences": unresolved,
             "engineering": engineering,
-            "coverage": {repo: "complete" if item["complete"] else "partial"
-                         for repo, item in sorted(contributions.items())}}
+            "coverage": {repo: reports[repo]["state"] if repo in reports else
+                         "complete" if item["complete"] else "partial" for repo, item in sorted(contributions.items())},
+            **({"coverageReports": reports, "coverageModules": {
+                module["id"]: {"repositoryId": module["repositoryId"], "sourcePath": module["sourcePath"]}
+                for module in registry.get("modules", []) if "sourcePath" in module
+                and module["repositoryId"] in reports
+                and module["sourcePath"] in reports[module["repositoryId"]]["modules"]
+            }} if reports else {})}
 
 
-def stage_contribution(registry, existing, candidate, *, provider_mappings=(), retired_paths=()):
+def stage_contribution(registry, existing, candidate, *, provider_mappings=(), retired_paths=None, ledger=None,
+                       incomplete_changes=False):
     """Stage a single repository update and retain older facts on partial coverage."""
     repository = candidate["repositoryId"]
-    before = reconcile(registry, existing, provider_mappings=provider_mappings)
+    _check_attestation(candidate, ledger)
+    before = reconcile(registry, existing, provider_mappings=provider_mappings, ledger=ledger)
     updated = deepcopy(candidate)
     if previous := existing.get(repository):
         if not candidate["complete"]:
             retired = {evidence_id for evidence_id, record in previous["evidence"].items()
-                       if record.get("path") in retired_paths}
+                       if record.get("path") in (retired_paths or ())}
+            if (ledger is not None and (retired_paths is None or incomplete_changes)
+                    and previous["snapshotId"] != candidate["snapshotId"]):
+                # Without a complete change list, previous model evidence cannot prove source is unchanged.
+                retired.update(witness["evidenceId"] for review in previous["verificationAudit"]
+                               for result in review["verification"] if result["outcome"] == "supported"
+                               for witness in result["witnesses"])
             protected = {endpoint for item in previous["assertions"]
                          if item.get("properties", {}).get("claimClass") == "normative"
                          for endpoint in (item["from"], item["to"])}
 
             def retain(item):
                 citations = set(item.get("evidenceIds", []))
-                return (item.get("id") in protected or not citations or not citations <= retired
+                expired = bool(citations & retired) if ledger is not None else bool(citations) and citations <= retired
+                return (item.get("id") in protected or not expired
                         or item.get("properties", {}).get("claimClass") == "normative")
 
             for group in ("concepts", "assertions"):
@@ -301,6 +378,11 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
             merged = {_digest(item): item for item in (*engineering, *candidate["engineeringCandidates"])}
             updated["engineeringCandidates"] = list(merged.values())
             updated["evidence"] = {**previous["evidence"], **candidate["evidence"]}
+            if ledger is not None:
+                for field, key in (("verificationAudit", "receiptId"), ("extractionReceipts", None)):
+                    by_id = {value[key] if key else value: value
+                             for value in (*previous[field], *candidate[field])}
+                    updated[field] = [by_id[item] for item in sorted(by_id)]
             updated["applicationIds"] = sorted(set(
                 previous.get("applicationIds", [previous["applicationId"]])
             ) | set(candidate.get("applicationIds", [candidate["applicationId"]])))
@@ -319,8 +401,8 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
                 retired[alias["alias"]] = {"id": alias["alias"], "kind": "Alias", "contributionId": repository}
         if retired:
             updated["tombstones"] = list(retired.values())
-    staged = {**existing, repository: updated}
-    after = reconcile(registry, staged, provider_mappings=provider_mappings)
+    staged = {**existing, repository: ledger._seal_contribution(updated) if ledger is not None else updated}
+    after = reconcile(registry, staged, provider_mappings=provider_mappings, ledger=ledger)
     diff = {}
     for group in ("concepts", "assertions", "bindings", "aliases", "tombstones"):
         old, new = before.get(group, {}), after.get(group, {})

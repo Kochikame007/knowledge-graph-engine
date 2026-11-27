@@ -59,6 +59,9 @@ class GraphQuery:
         repository = concept.get("contributionId")
         if concept["kind"] == "Repository":
             repository = concept["id"]
+        module = self._compiled.get("coverageModules", {}).get(concept["id"])
+        if module:
+            repository = module["repositoryId"]
         coverage = "unknown"
         if repository and self._allowed("coverage", repository) is True:
             coverage = self._compiled.get("coverage", {}).get(repository, "unknown")
@@ -68,8 +71,35 @@ class GraphQuery:
             if freshness not in ("current", "stale", "unknown"):
                 freshness = "unknown"
         evidence = [deepcopy(self._view["evidence"][key]) for key in concept.get("evidenceIds", [])]
+        report = self.coverage_report(concept["id"])
+        reference = None
+        if concept["kind"] == "ExternalReference" and self._allowed("reference_state", concept["id"]) is True:
+            if target := self._view["resolvedReferences"].get(concept["id"]):
+                reference = {"state": "bound", "targetId": target}
+            else:
+                state = next((item["state"] for item in self._compiled.get("unresolvedReferences", [])
+                              if item["referenceId"] == concept["id"]), "unknown")
+                reference = {"state": state}
         return {"concept": concept, "coverage": coverage, "freshness": freshness, "evidence": evidence,
+                **({"coverageReport": report} if report is not None else {}),
+                **({"reference": reference} if reference is not None else {}),
                 "connections": self.connections(concept["id"])}
+
+    def coverage_report(self, item_id):
+        concept = self._view["concepts"][self._id(item_id)]
+        module = self._compiled.get("coverageModules", {}).get(concept["id"])
+        repository = (module["repositoryId"] if module else concept["id"] if concept["kind"] == "Repository"
+                      else concept.get("contributionId"))
+        if repository not in self._view["concepts"] or self._allowed("coverage", repository) is not True:
+            return None
+        report = self._compiled.get("coverageReports", {}).get(repository)
+        if report is None:
+            return None
+        if module:
+            metrics = report["modules"][module["sourcePath"]]
+            return deepcopy({"schemaVersion": report["schemaVersion"], "state": metrics["totals"]["state"],
+                             **metrics, "reasons": metrics["totals"]["reasons"]})
+        return deepcopy({key: value for key, value in report.items() if key != "modules"})
 
     def _pagination(self, records, operation, scope, limit, cursor):
         if type(limit) is not int or not 1 <= limit <= 100:
@@ -107,14 +137,37 @@ class GraphQuery:
         ]
         return self._pagination(matches, "discover", (needle, kind), limit, cursor)
 
-    def expand(self, item_id, *, expanded=(), limit=20, cursor=None):
+    def expand(self, item_id, *, expanded=(), limit=20, cursor=None, hierarchy="all"):
         root = self._id(item_id)
         if not isinstance(expanded, (tuple, list, set)) or len(expanded) > 100:
             raise ModelError("INVALID_BUDGET")
         expanded = sorted({self._id(item) for item in expanded})
-        view = project(self._compiled, root, allowed=self._allowed, expanded=expanded)
-        children = self._pagination(view.pop("children"), "expand", (root, expanded), limit, cursor)
-        return {**view, "children": children["items"], "nextCursor": children["nextCursor"]}
+        view = project(self._compiled, root, allowed=self._allowed, expanded=expanded,
+                       include_engineering=False, hierarchy=hierarchy)
+        children = self._pagination(view.pop("children"), "expand", (root, expanded, hierarchy), limit, cursor)
+        engineering = self.engineering(root, limit=limit)
+        return {**view, "children": children["items"], "nextCursor": children["nextCursor"],
+                "engineering": engineering["items"], "engineeringCursor": engineering["nextCursor"]}
+
+    def engineering(self, item_id, *, category=None, limit=20, cursor=None):
+        root = self._id(item_id)
+        prefixes = {"build": "build.", "configuration": "config.", "dependencies": "dependency.",
+                    "delivery": "pipeline."}
+        if category is not None and category not in prefixes:
+            raise ModelError("INVALID_QUERY")
+        records = []
+        if self._allowed("engineering", root) is True:
+            for repo, items in self._compiled.get("engineering", {}).items():
+                if repo not in self._view["concepts"]:
+                    continue
+                for item in items:
+                    scopes = {item.get(key) for key in ("applicationId", "moduleId")} - {None}
+                    if (not scopes <= self._view["concepts"].keys() or root not in scopes | {repo}
+                            or category is not None and not item["kind"].startswith(prefixes[category])
+                            or not all(self._allowed("evidence", key) is True for key in item["evidenceIds"])):
+                        continue
+                    records.append(deepcopy(item))
+        return self._pagination(records, "engineering", (root, category), limit, cursor)
 
     def _steps(self, item_id, direction):
         if direction in {"outgoing", "both"}:

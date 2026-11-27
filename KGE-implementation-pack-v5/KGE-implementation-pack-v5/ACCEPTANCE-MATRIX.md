@@ -38,3 +38,40 @@ The automated evidence below supports release review. Scenario rows retain their
 - AT-16–20 use proposal, queue, freshness and rollback tests. They cover stale bases, rejected changes, interrupted pointer replacement and publication-before-status recovery. [T08 report](PROGRESS.md#t08-publication-checkpoint) · [T10 report](PROGRESS.md#t10-freshness-checkpoint)
 - AT-21–23 use compiled projections, bounded traversal, scoped context, export checks and the offline explorer browser smoke. [T09 report](PROGRESS.md#t09-traversal-checkpoint) · [T11 report](PROGRESS.md#t11-harness-context-checkpoint) · [T14 report](PROGRESS.md#t14-explorer-and-release-handoff)
 - AT-24 and AT-25 use the four-runner digest comparison, portable fixtures and explicit adapter extension tests. [T13 report](PROGRESS.md#t13-native-release-gate)
+
+### V5-F02 execution evidence
+
+- **AT-15.** `test_agents.py` and `test_reconcile.py` exercised forged reviews, candidate and evidence tampering, foreign scope, receipt replay after a source change, self-verification, unsupported routes and test execution claims. A valid independent witness survived reopening the ledger. An attested deterministic refresh accepted a replacement route and retired the changed route. Existing `test_evidence.py` regressions covered pinned locators, secret filtering and egress policy.
+- **AT-16 and AT-17.** `test_end_to_end.py` and `test_publication.py` covered digest-bound approval, no self-approval, rejection, stale base and publish recovery. The receipt-backed rollback test restored the earlier graph and audit. When the next approved proposal lost its receipt, publication failed and the active revision remained unchanged.
+- **AT-12 and AT-13.** `test_end_to_end.py` confirmed the consumer remained unresolved until provider publication, both ingestion orders produced equal graphs, and sampled evidence matched pinned source. The harness resolved the approved path after provider publication.
+
+The full V5 suite passed 93 tests on Windows x64 on Python 3.12.12 and 3.14.3. The roles in the end-to-end tests are offline fixtures. The scenario rows retain their formal status pending product-owner review. [F02 reproduction, fixture revision and limitations](PROGRESS.md#v5-f02-verification-integrity-and-evidence-binding)
+
+### V5-F03 execution evidence
+
+- **AT-05–08.** `test_extraction.py` exercised existing Java and polyglot fixtures, plus literal, constant and dynamic Express routes, and literal and unresolved FastAPI prefixes and mounts. Unsupported cases retain known facts and emit diagnostics.
+- **AT-09–11.** The same suite covered minimal Maven coordinates, packaging and modules, and retained the existing Maven dependency, Nx, Spring properties and workflow regressions.
+- **AT-15 and AT-25.** Extraction tests exercised malformed and empty files, unknown language with supported build and delivery inputs, custom adapters in disagreement, incomplete inventories, file budgets and selective inspection. The compiled graph rejects a completeness claim against a bounded coverage report.
+- **AT-23.** `test_context.py`, `test_end_to_end.py` and the headless Chrome smoke verified authorized coverage, separate evidence requirements, and explorer rendering.
+
+All 99 V5 tests passed on Windows x64 on Python 3.12.12 and 3.14.3. Scenario status is pending product-owner review. [F03 reproduction, fixture results and limitations](PROGRESS.md#v5-f03-honest-extraction-coverage)
+
+### V5-F04 execution evidence
+
+- **AT-05, AT-12, AT-15–17 and AT-23.** `test_end_to_end.py` drives the configured runtime with separate fixture roles through ingestion and refresh. It verifies deterministic operation without adapters, no downgrade after typed failures, approval separation, durable execution metadata, withheld unsupported candidates and successful authorized context. The Windows evidence is offline. [F04 execution results and limits](PROGRESS.md#v5-f04-integrated-execution)
+
+### V5-F01 execution evidence
+
+- **AT-01–04, AT-12–14, AT-16–20 and AT-23.** Both CLI system tests passed on Windows x64 with Python 3.12.12 and 3.14.3. The tests used mocked GitHub metadata, separate credentials, approved Git snapshots, resumed jobs, rejected and stale proposals, refresh, rollback and scoped explorer output. [F01 execution results and limits](PROGRESS.md#v5-f01-command-line-workflow)
+
+### V5-F05 execution evidence
+
+- **AT-05–11, AT-15 and AT-23.** The full suite passed 106 tests on Windows x64 with Python 3.12.12 and 3.14.3. Engineering tests verified static declarations, scope and profile separation, shared package identities, meaningful source-backed edges, unsupported-format diagnostics and authorized retrieval. No runtime or effective dependency observation was claimed. [F05 execution results and limits](PROGRESS.md#v5-f05-engineering-knowledge-and-connections)
+
+### V5-F06 execution evidence
+
+- **AT-02–03, AT-13–14, AT-21–23 and AT-25.** The full Windows suite passed 107 tests with both Python versions. Extraction, compiler and explorer tests demonstrated scoped groups, unchanged API identity, shared projections, directional links, restricted output and original proof on expansion. Headless Chrome exercised controller search, inbound links, focus and evidence. [F06 execution results and limits](PROGRESS.md#v5-f06-hierarchical-navigation-and-explorer)
+
+### V5-F07 execution evidence
+
+- **AT-05–15, AT-18–23 and AT-25.** The warehouse fixture matched all 10 static facts, preserved evidence in both publication orders and passed four negative checks. Existing regression fixtures exercise combined roles, refresh, scopes and unsupported technologies. The targeted public reruns matched seven independently checked facts. A matched scripted retrieval trial ran offline. The live-model coding comparison remains unverified. [F07 benchmark results and limits](PROGRESS.md#v5-f07-independent-benchmarks)

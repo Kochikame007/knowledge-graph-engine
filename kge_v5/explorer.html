@@ -48,6 +48,9 @@
   <aside>
     <h1>Knowledge explorer</h1>
     <nav aria-label="Starting points" id="roots"></nav>
+    <label for="find-view">Find a view</label>
+    <input id="find-view" type="search" autocomplete="off">
+    <div id="view-results" aria-live="polite"></div>
     <p>Read-only snapshot</p>
   </aside>
   <main id="content" tabindex="-1">
@@ -71,6 +74,8 @@
   let current = null;
   let breadcrumbs = [];
   let expanded = false;
+  const search = document.getElementById("find-view");
+  const searchResults = document.getElementById("view-results");
 
   function element(parent, tag, text, className) {
     const item = document.createElement(tag);
@@ -99,6 +104,16 @@
     button.addEventListener("click", click || (() => openView(id, [...breadcrumbs, current], true)));
     return button;
   }
+
+  search.addEventListener("input", () => {
+    searchResults.replaceChildren();
+    const term = search.value.trim().toLowerCase();
+    if (!term) return;
+    const hits = Object.keys(model.views).filter(id =>
+      display(id).toLowerCase().includes(term) || id.toLowerCase().includes(term)).slice(0, 12);
+    for (const id of hits) navigate(searchResults, id, () => openView(id, [], true));
+    if (!hits.length) element(searchResults, "p", "No matching exported views.", "muted");
+  });
 
   function section(name) {
     const container = element(panels, "section", undefined, "card");
@@ -196,8 +211,26 @@
         element(detail, "pre", JSON.stringify(record, null, 2));
       }
     }
+    if (view.crosslinks.incoming.length) assertionList(section("Incoming connections"), view.crosslinks.incoming);
+    if (view.crosslinks.outgoing.length) assertionList(section("Outgoing connections"), view.crosslinks.outgoing);
     const evidence = section("Evidence and coverage");
-    element(evidence, "p", "Repository coverage: " + view.coverage, "muted");
+    element(evidence, "p", "Coverage: " + (view.coverageReport?.state || view.coverage), "muted");
+    if (view.freshness !== "unknown") element(evidence, "p", "Freshness: " + view.freshness, "muted");
+    if (view.reference) {
+      const status = element(evidence, "p", "Reference: " + view.reference.state, "muted");
+      if (view.reference.targetId) navigate(status, view.reference.targetId);
+    }
+    if (view.coverageReport) {
+      const report = view.coverageReport;
+      const reasons = [...new Set([...report.reasons, ...(report.diagnostics || [])])];
+      if (reasons.length) element(evidence, "p", reasons.join(", "), "muted");
+      for (const [name, stats] of Object.entries(report.categories)) {
+        const eligible = stats.eligibleUnits === null ? "eligible total unknown" : stats.eligibleUnits + " eligible";
+        element(evidence, "p", name + " · " + stats.inspectedUnits + " inspected · " + eligible
+          + " · " + stats.recognizedConstructs + " recognized · " + stats.unresolvedUnits
+          + " unresolved units · " + stats.omittedUnits + " omitted", "muted");
+      }
+    }
     if (view.evidence.length) {
       const list = element(evidence, "ul");
       for (const record of view.evidence) {

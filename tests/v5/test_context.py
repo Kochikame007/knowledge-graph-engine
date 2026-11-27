@@ -84,6 +84,33 @@ class ContextTests(CompilerFixture, unittest.TestCase):
         self.assertEqual(result["outcome"], "blocked")
         self.assertLessEqual(len(canonical_json(result)), 512)
 
+    def test_partial_coverage_cannot_substitute_for_missing_evidence(self):
+        self.model["coverage"]["repo:consumer"] = "partial"
+        self.model["coverageReports"] = {"repo:consumer": {
+            "schemaVersion": 1, "state": "partial", "reasons": ["FILE_BUDGET"], "diagnostics": [],
+        }}
+        self.store.graph = compile_graph(self.model)
+        broad = ContextRequest("discovery:one", (self.consumer,))
+        outcome = self.service.resolve(broad, actor="harness", policy=self.allowed)
+        self.assertEqual(outcome["outcome"], "expand")
+        self.assertIn("coverage_incomplete", outcome["reasons"])
+        self.assertEqual(outcome["coverage"][0]["reasons"], ["FILE_BUDGET"])
+
+        def hide_coverage(actor, operation, scope):
+            return self.allowed(actor, operation, scope) and operation != "harness_coverage"
+
+        hidden = self.service.resolve(broad, actor="harness", policy=hide_coverage)
+        self.assertNotIn("coverage", hidden)
+        self.assertNotIn("coverage_incomplete", hidden["reasons"])
+        outcome = self.service.resolve(self.request, actor="harness", policy=self.allowed)
+        self.assertEqual(outcome["outcome"], "proceed")
+        self.assertIn("coverage_incomplete", outcome["reasons"])
+
+        required = ContextRequest("discovery:one", (self.consumer,), self.provider, ("HAS_FALLBACK",))
+        unsupported = self.service.resolve(required, actor="harness", policy=self.allowed)
+        self.assertEqual(unsupported["outcome"], "blocked")
+        self.assertEqual(unsupported["reasons"], ["critical_knowledge_unavailable", "coverage_incomplete"])
+
     def test_update_requests_are_idempotent_and_never_supply_access(self):
         request = self.service.request_update("discovery:one", "onboarding",
                                               actor="harness", policy=self.allowed)

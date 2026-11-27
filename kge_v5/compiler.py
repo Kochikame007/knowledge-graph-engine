@@ -9,6 +9,8 @@ from kge_v5.registry import _digest
 
 
 _HIERARCHY = {"CONTAINS", "PARTICIPATES", "EXPOSES", "HANDLED_BY", "USES"}
+_HIERARCHY_VIEWS = {"all": _HIERARCHY, "ownership": {"CONTAINS", "EXPOSES"},
+                    "participation": {"PARTICIPATES", "USES"}, "implementation": {"HANDLED_BY"}}
 
 
 def canonical_json(data):
@@ -46,9 +48,22 @@ def compile_graph(model):
     if "coverage" in model:
         coverage = model["coverage"]
         if any(graph["concepts"].get(repo, {}).get("kind") != "Repository"
-               or state not in ("complete", "partial") for repo, state in coverage.items()):
+               or state not in ("complete", "partial", "inspected") for repo, state in coverage.items()):
             raise ModelError("INVALID_COVERAGE")
         graph["coverage"] = dict(coverage)
+    if "coverageReports" in model:
+        reports = model["coverageReports"]
+        modules = model.get("coverageModules", {})
+        if any(graph["concepts"].get(repo, {}).get("kind") != "Repository"
+               or report.get("schemaVersion") != 1 or report.get("state") not in ("partial", "inspected")
+               or graph.get("coverage", {}).get(repo) != report["state"] for repo, report in reports.items()):
+            raise ModelError("INVALID_COVERAGE")
+        if any(graph["concepts"].get(module, {}).get("kind") != "Module"
+               or details["sourcePath"] not in reports.get(details["repositoryId"], {}).get("modules", {})
+               for module, details in modules.items()):
+            raise ModelError("INVALID_COVERAGE")
+        graph["coverageReports"] = deepcopy(reports)
+        graph["coverageModules"] = deepcopy(modules)
     indexes = {
         "forward": {item_id: [] for item_id in graph["concepts"]},
         "reverse": {item_id: [] for item_id in graph["concepts"]},
@@ -91,6 +106,17 @@ def visible_graph(graph, allowed):
         edge_id: deepcopy(edge) for edge_id, edge in graph["assertions"].items()
         if edge["from"] in concepts and edge["to"] in concepts and allowed("assertion", edge_id) is True
     }
+    visible_packages = {edge["to"] for edge in assertions.values() if edge["type"] == "DEPENDS_ON_LIBRARY"
+                        and edge.get("contributionId") in concepts
+                        and any(allowed("evidence", key) is True for key in edge.get("evidenceIds", []))}
+    hidden_packages = {item_id for item_id, item in concepts.items()
+                       if item["kind"] == "DependencyPackage"
+                       and item.get("properties", {}).get("catalog") == "declared-usage"
+                       and item_id not in visible_packages}
+    if hidden_packages:
+        concepts = {key: item for key, item in concepts.items() if key not in hidden_packages}
+        assertions = {key: edge for key, edge in assertions.items()
+                      if edge["from"] in concepts and edge["to"] in concepts}
     for concept in concepts.values():
         for field in ("ownerId", "contributionId"):
             if concept.get(field) not in concepts:
@@ -142,14 +168,19 @@ def _expanded_nodes(view, root, expanded):
     return seen
 
 
-def project(graph, root, *, allowed, expanded=()):
+def project(graph, root, *, allowed, expanded=(), include_engineering=True, hierarchy="all"):
     """Build a shallow view with exact links or aggregate dependencies, after filtering."""
     view = visible_graph(graph, allowed)
     if root not in view["concepts"]:
         raise ModelError("NOT_FOUND")
+    if hierarchy not in _HIERARCHY_VIEWS:
+        raise ModelError("INVALID_QUERY")
     expanded = set(expanded)
+    for group in tuple(expanded):
+        if view["concepts"].get(group, {}).get("kind") == "EntryPointGroup":
+            expanded.update(_expanded_nodes(view, group, view["concepts"]))
     exact_scope = _expanded_nodes(view, root, expanded)
-    direct_edges = _outgoing(view, root, _HIERARCHY)
+    direct_edges = _outgoing(view, root, _HIERARCHY_VIEWS[hierarchy])
     discovery_targets = {edge["to"] for edge in direct_edges if edge["type"] == "PARTICIPATES"}
     explicit_app_codes = {
         edge["to"] for discovery in discovery_targets
@@ -160,8 +191,11 @@ def project(graph, root, *, allowed, expanded=()):
     for edge in direct_edges:
         if edge["type"] == "USES" and edge["to"] in explicit_app_codes:
             continue
-        child = children.setdefault(edge["to"], {"concept": view["concepts"][edge["to"]], "relationshipIds": []})
+        child = children.setdefault(edge["to"], {"concept": view["concepts"][edge["to"]], "relationshipIds": [],
+                                                 "relationshipTypes": []})
         child["relationshipIds"].append(edge["id"])
+        if edge["type"] not in child["relationshipTypes"]:
+            child["relationshipTypes"].append(edge["type"])
     confirmed = [
         view["assertions"][edge_id]["from"] for edge_id in view["reverse"][root]
         if view["assertions"][edge_id]["type"] == "RELEVANT_TO"
@@ -177,7 +211,7 @@ def project(graph, root, *, allowed, expanded=()):
             else:
                 summaries.setdefault(target, []).append(edge["id"])
     engineering = []
-    if allowed("engineering", root) is True:
+    if include_engineering and allowed("engineering", root) is True:
         engineering = [deepcopy(item) for item in graph["engineering"].get(root, [])
                        if all(allowed("evidence", item_id) is True for item_id in item["evidenceIds"])]
     return {"root": view["concepts"][root], "children": list(children.values()),

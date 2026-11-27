@@ -80,8 +80,11 @@ class RevisionStore:
     """File store for a trusted runtime and one enterprise namespace."""
 
     def __init__(self, directory, enterprise):
+        from kge_v5.verification import VerificationLedger
+
         self.directory = Path(directory)
         self.enterprise = enterprise
+        self.verification_ledger = VerificationLedger(self.directory / "verification", enterprise)
 
     def _pointer(self):
         pointer = _read(self.directory / "active.json", missing=None)
@@ -106,7 +109,26 @@ class RevisionStore:
             raise RegistryError("STORE_CORRUPT")
         return data
 
-    def propose(self, model, scope, *, base_revision, actor, policy, diff=None, contributions=None):
+    def _check_verified_graph(self, graph, contributions, registry, source, *, rollback=False):
+        if contributions is None:
+            if registry is not None:
+                raise RegistryError("VERIFICATION_REQUIRED")
+            return
+        from kge_v5.reconcile import reconcile
+
+        if (not isinstance(registry, dict) or registry.get("enterpriseId") != self.enterprise
+                or registry.get("revision") != source["registryRevision"]):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        if not rollback:
+            repository = source["repositoryId"]
+            snapshot = "snap:" + _digest({"enterprise": self.enterprise, "repository": repository,
+                                           "commit": source["commit"]})
+            if contributions.get(repository, {}).get("snapshotId") != snapshot:
+                raise RegistryError("VERIFICATION_MISMATCH")
+        if compile_graph(reconcile(registry, contributions, ledger=self.verification_ledger)) != graph:
+            raise RegistryError("VERIFICATION_MISMATCH")
+
+    def propose(self, model, scope, *, base_revision, actor, policy, diff=None, contributions=None, registry=None):
         """Compile and stage a review document from a trusted scoped extraction."""
         if not isinstance(scope, SourceScope) or scope.enterprise != self.enterprise:
             raise RegistryError("SOURCE_SCOPE_REQUIRED")
@@ -114,10 +136,14 @@ class RevisionStore:
                   "registryRevision": scope.registry_revision}
         _authorize(actor, policy, "stage_change", (self.enterprise, scope.repository_id, scope.commit))
         graph = compile_graph(model)
+        self._check_verified_graph(graph, contributions, registry, source)
         with _locked(self.directory, "publisher.lock"):
             active = self._pointer()
             if base_revision != (active["revision"] if active else None):
                 raise RegistryError("STALE_BASE")
+            if (active is not None and contributions is None
+                    and "contributions" in self._proposal(active["proposalId"])):
+                raise RegistryError("VERIFICATION_REQUIRED")
             accepted = self._graph(active["revision"]) if active is not None else {}
             changes = {}
             for group in ("concepts", "assertions", "evidence", "engineering", "bindings", "aliases", "tombstones"):
@@ -133,10 +159,11 @@ class RevisionStore:
                     if key != scope.repository_id and (
                             accepted.get("engineering", {}).get(key) or graph["engineering"].get(key)):
                         raise RegistryError("OUTSIDE_CONTRIBUTION")
-            old_coverage, new_coverage = accepted.get("coverage", {}), graph.get("coverage", {})
-            if any(key != scope.repository_id and old_coverage.get(key) != new_coverage.get(key)
-                   for key in old_coverage.keys() | new_coverage.keys()):
-                raise RegistryError("OUTSIDE_CONTRIBUTION")
+            for field in ("coverage", "coverageReports"):
+                old_coverage, new_coverage = accepted.get(field, {}), graph.get(field, {})
+                if any(key != scope.repository_id and old_coverage.get(key) != new_coverage.get(key)
+                       for key in old_coverage.keys() | new_coverage.keys()):
+                    raise RegistryError("OUTSIDE_CONTRIBUTION")
             for group in ("concepts", "assertions", "evidence", "tombstones"):
                 before, after = accepted.get(group, {}), graph.get(group, {})
                 for key in before.keys() | after.keys():
@@ -157,6 +184,7 @@ class RevisionStore:
                        "proposedBy": actor, "graph": graph, "diff": changes, "report": diff}
             if contributions is not None:
                 payload["contributions"] = contributions
+                payload["registry"] = registry
             digest = _digest(payload)
             proposal = {"id": "kcp:" + digest, "digest": digest, **payload}
             _immutable(_file(self.directory / "proposals", proposal["id"], "kcp"), proposal)
@@ -176,9 +204,14 @@ class RevisionStore:
             payload = {"enterpriseId": self.enterprise, "baseRevision": active["revision"],
                        "source": target["source"], "proposedBy": actor, "graph": graph,
                        "kind": "rollback", "restoresPublicationId": target["publicationId"]}
-            contributions = self._proposal(target["proposalId"]).get("contributions")
+            original = self._proposal(target["proposalId"])
+            contributions = original.get("contributions")
             if contributions is not None:
                 payload["contributions"] = contributions
+                payload["registry"] = original.get("registry")
+            elif "contributions" in self._proposal(active["proposalId"]):
+                raise RegistryError("VERIFICATION_REQUIRED")
+            self._check_verified_graph(graph, contributions, payload.get("registry"), payload["source"], rollback=True)
             digest = _digest(payload)
             proposal = {"id": "kcp:" + digest, "digest": digest, **payload}
             _immutable(_file(self.directory / "proposals", proposal["id"], "kcp"), proposal)
@@ -201,6 +234,8 @@ class RevisionStore:
             active = self._pointer()
             if proposal["baseRevision"] != (active["revision"] if active else None):
                 raise RegistryError("STALE_BASE")
+            self._check_verified_graph(proposal["graph"], proposal.get("contributions"), proposal.get("registry"),
+                                       proposal["source"], rollback=proposal.get("kind") == "rollback")
             previous = _read(path, missing=None)
             if previous is not None:
                 return previous
@@ -249,6 +284,8 @@ class RevisionStore:
                            source["repositoryId"], source["commit"], source["registryRevision"]))
             if compile_graph(graph) != graph:
                 raise RegistryError("STORE_CORRUPT")
+            self._check_verified_graph(graph, proposal.get("contributions"), proposal.get("registry"),
+                                       source, rollback=rollback)
             audit = {
                 "enterpriseId": self.enterprise, "proposalId": proposal_id, "revision": graph["revision"],
                 "previousPublicationId": active["publicationId"] if active else None,

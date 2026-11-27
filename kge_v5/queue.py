@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from kge_v5.ingestion_plan import plan_ingestion
+from kge_v5.ontology import ModelError
 from kge_v5.publication import _atomic, _file, _locked, _read
 from kge_v5.registry import RegistryError, _authorize, _load
 
@@ -14,8 +15,8 @@ class IngestionQueue:
         self.enterprise = enterprise
         self.store = store
 
-    def create(self, scopes, *, actor, policy):
-        plan = plan_ingestion(self.workspace, self.enterprise, scopes, actor=actor, policy=policy)
+    def create(self, scopes, *, actor, policy, settings=None):
+        plan = plan_ingestion(self.workspace, self.enterprise, scopes, actor=actor, policy=policy, settings=settings)
         path = _file(self.directory, plan["id"], "plan")
         with _locked(self.directory, "queue.lock"):
             previous = _read(path, missing=None)
@@ -50,7 +51,7 @@ class IngestionQueue:
                          if graph["concepts"][item_id]["kind"] == "Application"}
         return repository in owned and current_apps == previous_apps
 
-    def run_next(self, plan_id, work, *, actor, policy):
+    def run_next(self, plan_id, work, *, actor, policy, checkpoint_work=False):
         """Run one approved source job or recover an already published proposal."""
         _authorize(actor, policy, "run_ingestion", (self.enterprise, plan_id))
         with _locked(self.directory, "queue.lock"):
@@ -66,6 +67,13 @@ class IngestionQueue:
                 if job["state"] == "AWAITING_APPROVAL" and job.get("proposalId") in by_proposal:
                     job["state"] = "PUBLISHED"
                     job["revision"] = by_proposal[job["proposalId"]]["revision"]
+                elif job["state"] == "AWAITING_APPROVAL":
+                    try:
+                        self.store._check_rejected(job["proposalId"])
+                    except RegistryError as error:
+                        if error.code != "PROPOSAL_REJECTED":
+                            raise
+                        job.update(state="REJECTED", diagnostic=error.code)
             _atomic(path, plan)
             for job in plan["jobs"]:
                 if job["state"] in {"AWAITING_APPROVAL", "FAILED"}:
@@ -80,23 +88,32 @@ class IngestionQueue:
                 target = (self.enterprise, job["repositoryId"], job["commit"])
                 _authorize(actor, policy, "queue_approved_source", target)
                 latest = latest_by_repository.get(job["repositoryId"])
-                if (latest and latest["source"]["commit"] == job["commit"]
+                settings = plan.get("settings")
+                if (settings is None and latest and latest["source"]["commit"] == job["commit"]
                         and self._compatible_registry_scope(latest, registry, job["repositoryId"])):
                     job.update(state="REUSED", revision=latest["revision"])
                     _atomic(path, plan)
                     return plan
                 job["state"] = "RUNNING"
                 job["attempt"] += 1
+                if settings is not None:
+                    job["execution"] = {"mode": settings["mode"], "limits": settings["limits"],
+                                        "profile": settings["profile"]}
                 _atomic(path, plan)
                 try:
-                    proposal_id = work(dict(job), plan["registryRevision"])
+                    def checkpoint(fields):
+                        job.setdefault("execution", {}).update(fields)
+                        _atomic(path, plan)
+
+                    arguments = (dict(job), plan["registryRevision"])
+                    proposal_id = (work(*arguments, settings, checkpoint) if checkpoint_work else work(*arguments))
                     proposal = self.store.review(proposal_id, actor=actor, policy=policy)
                     source = proposal["source"]
                     if (source["repositoryId"] != job["repositoryId"] or source["commit"] != job["commit"]
                             or source["registryRevision"] != plan["registryRevision"]):
                         raise RegistryError("JOB_CONFLICT")
                     job.update(state="AWAITING_APPROVAL", proposalId=proposal_id)
-                except RegistryError as error:
+                except (RegistryError, ModelError) as error:
                     job.update(state="FAILED", diagnostic=error.code)
                 _atomic(path, plan)
                 return plan

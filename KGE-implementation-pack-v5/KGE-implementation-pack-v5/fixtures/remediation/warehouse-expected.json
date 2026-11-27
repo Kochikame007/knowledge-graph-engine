@@ -1,0 +1,21 @@
+{
+  "facts": [
+    ["identity", "app:picking owns PickController"],
+    ["identity", "app:stock owns api"],
+    ["identity", "app:backup owns router"],
+    ["api", "app:picking GET /picks"],
+    ["api", "app:stock GET /stock"],
+    ["api", "app:backup GET /stock"],
+    ["binding", "warehouse-stock -> app:stock"],
+    ["configuration", "warehouse.retry-limit=3"],
+    ["build", "example.warehouse:pick:1.0"],
+    ["delivery", "verify -> bundle"]
+  ],
+  "negative": [
+    "consumer invents a provider route",
+    "consumer reference binds to backup",
+    "workflow claims observed execution",
+    "unresolved dynamic route is marked complete"
+  ],
+  "retrieval": {"path": "stock/inventory.py", "symbol": "stock"}
+}

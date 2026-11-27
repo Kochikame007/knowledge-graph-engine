@@ -1,0 +1,113 @@
+{
+  "facts": {
+    "api": {
+      "expected": 3,
+      "observed": 3,
+      "matched": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "missing": [],
+      "unexpected": []
+    },
+    "binding": {
+      "expected": 1,
+      "observed": 1,
+      "matched": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "missing": [],
+      "unexpected": []
+    },
+    "build": {
+      "expected": 1,
+      "observed": 1,
+      "matched": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "missing": [],
+      "unexpected": []
+    },
+    "configuration": {
+      "expected": 1,
+      "observed": 1,
+      "matched": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "missing": [],
+      "unexpected": []
+    },
+    "delivery": {
+      "expected": 1,
+      "observed": 1,
+      "matched": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "missing": [],
+      "unexpected": []
+    },
+    "identity": {
+      "expected": 3,
+      "observed": 3,
+      "matched": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "missing": [],
+      "unexpected": []
+    }
+  },
+  "evidence": {
+    "checked": 7,
+    "matched": 7,
+    "accuracy": 1.0
+  },
+  "contextBytes": 0,
+  "durationMs": 4620.21,
+  "commits": {
+    "repo:picking": "d1547a53fb755aee8a2f05b9cae06006419965ce",
+    "repo:inventory": "dae3f7242bd3c6cd354315f31453d86347c7bc96"
+  },
+  "revision": "rev:c4f5eab7655816349d0d24f6efd90e46fee691bdb1bdb750a4c0eb40846a752f",
+  "mode": "deterministic",
+  "maxFilesPerRepository": 500,
+  "adapterVersions": {
+    "github-actions": "2",
+    "java-spring": "3",
+    "maven": "2",
+    "node": "2",
+    "python-project": "1",
+    "python-source": "3",
+    "spring-properties": "2",
+    "spring-yaml": "1",
+    "typescript-express": "3"
+  },
+  "orderEquivalent": true,
+  "consumerUnresolved": true,
+  "negativeFailures": [],
+  "retrievalTrials": {
+    "sourceOnly": {
+      "result": {
+        "path": "stock/inventory.py",
+        "symbol": "stock"
+      },
+      "reads": 2,
+      "bytesRead": 186,
+      "readBudget": 2,
+      "elapsedMs": 182.69
+    },
+    "withGraph": {
+      "result": {
+        "path": "stock/inventory.py",
+        "symbol": "stock"
+      },
+      "reads": 1,
+      "bytesRead": 102,
+      "readBudget": 2,
+      "elapsedMs": 125.88
+    }
+  },
+  "retrievalExpected": {
+    "path": "stock/inventory.py",
+    "symbol": "stock"
+  },
+  "retrievalContextBytes": 22
+}

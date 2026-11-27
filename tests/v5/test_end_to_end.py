@@ -6,20 +6,25 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from threading import Event
 from time import perf_counter
 import unittest
 
-from kge_v5.agents import RoleAdapter, run_roles
+from kge_v5.agents import RoleAdapter, RoleBudget
 from kge_v5.benchmark import score_cases
 from kge_v5.compiler import canonical_json, compile_graph
 from kge_v5.context import ContextBudget, ContextRequest, HarnessContext
 from kge_v5.evidence import Locator, SnapshotReader
+from kge_v5.execution import AdapterFactory
+from kge_v5.explorer import explorer_payload
 from kge_v5.onboarding import SourceOnboarding
+from kge_v5.ontology import ModelError
 from kge_v5.publication import RevisionStore
 from kge_v5.query import GraphQuery, TraversalBudget
 from kge_v5.queue import IngestionQueue
 from kge_v5.reconcile import stage_contribution
-from kge_v5.registry import approve_registry, setup
+from verification_fixture import observation
+from kge_v5.registry import RegistryError, approve_registry, setup
 from kge_v5.runtime import IngestionRuntime
 from kge_v5.source import LocalBinding, propose_source_scope
 
@@ -67,7 +72,8 @@ def _fixture_git(root, name):
 def _policy(actor, operation, scope):
     permissions = {
         "approve_registry": "reviewer", "approve_source_scope": "reviewer",
-        "approve_change": "reviewer", "publish_change": "publisher",
+        "approve_change": "reviewer", "reject_change": "reviewer", "publish_change": "publisher",
+        "stage_rollback": "operator", "publish_rollback": "publisher",
         "publish_source_revision": "publisher", "read_revision": "reader",
         "request_context": "harness", "read_publication_history": "operator",
         "review_change": "operator", "propose_registry": "operator",
@@ -77,6 +83,7 @@ def _policy(actor, operation, scope):
         "stage_change": "operator", "plan_ingestion": "operator",
         "queue_approved_source": "operator", "run_ingestion": "operator",
         "bind_local_source": "operator", "resume_source_onboarding": "operator",
+        "read_ingestion": "operator", "control_ingestion": "operator", "refresh_source": "operator",
     }
     if operation.startswith("harness_"):
         return actor == "harness" and scope[1] == "discovery:switch"
@@ -93,31 +100,42 @@ def _fake_generate(request):
         return []
     facts = [("call.observed", {"handler": "accounts", "serviceKey": "switch-provider", "method": "POST",
                                 "path": "/eligibility", "callSite": "accounts:eligible", "condition": "enabled"})]
+    facts.append(("api.operation", {"handler": "invented", "method": "GET", "path": "/invented"}))
     for condition, outcome in [("disabled", "DDA_ONLY"), ("denied", "DDA_ONLY"),
                                ("error", "DDA_ONLY"), ("allowed", "DDA_AND_SDS")]:
         facts.append(("fallback.observed", {"handler": "accounts", "condition": condition, "fallback": outcome}))
     return [{"kind": kind, "repositoryId": request["repositoryId"], "fact": fact,
-             "evidenceIds": [evidence["evidenceId"]]} for kind, fact in facts]
+             "evidenceIds": [item["evidenceId"] for item in request["source"]]
+             if kind == "call.observed" else [evidence["evidenceId"]]} for kind, fact in facts]
 
 
 def _fake_verify(request):
-    text = request["source"][0]["text"]
-    candidate = request["candidate"]
-    fact = candidate["fact"]
-    if candidate["kind"] == "call.observed":
-        supported = 'if (!enabled) return "DDA_ONLY";' in text and "client.eligible()" in text
-    elif candidate["kind"] == "condition.observed":
-        supported = "boolean eligible() { return true; }" in text and fact.get("outcome") == "true"
-    else:
-        snippets = {
-            "disabled": 'if (!enabled) return "DDA_ONLY";',
-            "denied": ': "DDA_ONLY";', "allowed": '? "DDA_AND_SDS"',
-            "error": 'catch (RuntimeException ex) { return "DDA_ONLY"; }',
-        }
-        expected = "DDA_AND_SDS" if fact.get("condition") == "allowed" else "DDA_ONLY"
-        snippet = snippets.get(fact.get("condition"))
-        supported = snippet is not None and snippet in text and fact.get("fallback") == expected
-    return {"outcome": "supported" if supported else "insufficient"}
+    source = request["source"][0]
+    text = source["text"]
+    found = []
+    if "boolean eligible() { return true; }" in text:
+        found.append(observation(source, "condition.observed",
+                                 {"handler": "eligible", "condition": "invoked", "outcome": "true"},
+                                 "boolean eligible()"))
+    if "client.eligible()" in text and 'if (!enabled) return "DDA_ONLY";' in text:
+        declared = next(item for item in request["source"] if '@FeignClient(name="switch-provider"' in item["text"])
+        fact = {"handler": "accounts", "serviceKey": "switch-provider", "method": "POST",
+                "path": "/eligibility", "callSite": "accounts:eligible", "condition": "enabled"}
+        call = observation(source, "call.observed", fact, '@GetMapping("/accounts")', "client.eligible()")
+        call["witnesses"].extend(observation(declared, "call.observed", fact, '@PostMapping("/eligibility")')
+                                 ["witnesses"])
+        found.append(call)
+    for condition, outcome, anchor in (
+        ("disabled", "DDA_ONLY", 'if (!enabled) return "DDA_ONLY";'),
+        ("denied", "DDA_ONLY", ': "DDA_ONLY";'),
+        ("allowed", "DDA_AND_SDS", '? "DDA_AND_SDS"'),
+        ("error", "DDA_ONLY", 'catch (RuntimeException ex) { return "DDA_ONLY"; }'),
+    ):
+        if anchor in text:
+            found.append(observation(source, "fallback.observed",
+                                     {"handler": "accounts", "condition": condition, "fallback": outcome},
+                                     '@GetMapping("/accounts")', anchor))
+    return {"observations": found}
 
 
 def _observed(graph):
@@ -210,7 +228,14 @@ def _source_only(readers, registry):
     return {(group, fact) for group, facts in _CATEGORIES.items() for fact in facts if checks[fact]}
 
 
-def evaluate_fixture(workspace):
+def _adapter_factory(generate=_fake_generate, verify=_fake_verify):
+    return AdapterFactory({"fixture": {
+        "generation": lambda: RoleAdapter("fixture-generator", "fake-generate", generate),
+        "verification": lambda: RoleAdapter("fixture-verifier", "fake-verify", verify),
+    }})
+
+
+def evaluate_fixture(workspace, *, verify_publication=None, verify_execution=None):
     begin = perf_counter()
     knowledge = workspace / "knowledge"
     knowledge.mkdir()
@@ -247,23 +272,20 @@ def evaluate_fixture(workspace):
         readers[repository_id] = reader
     store = RevisionStore(workspace / "runtime", ENTERPRISE)
     queue = IngestionQueue(workspace / "queue", knowledge, ENTERPRISE, store)
-    runtime = IngestionRuntime(onboarding, queue, store)
-    plan = runtime.create(approvals, actor="operator", policy=_policy)
+    factory = _adapter_factory()
+    runtime = IngestionRuntime(onboarding, queue, store, adapter_factory=factory)
+    if verify_execution is not None:
+        verify_execution(runtime, approvals, store)
+    plan = runtime.create(approvals, actor="operator", policy=_policy, mode="combined", profile="fixture")
     consumer_only = None
 
-    def review_source(reader):
-        path = ROUTE if reader.inventory["repositoryId"] == "repo:consumer" else PROVIDER
-        return run_roles(reader, [Locator(path)],
-                         RoleAdapter("fixture-generator", "fake", _fake_generate),
-                         RoleAdapter("fixture-verifier", "fake", _fake_verify),
-                         actor="operator", policy=_policy)
-
     for next_repository in ("repo:consumer", "repo:provider"):
-        runtime = IngestionRuntime(SourceOnboarding(knowledge, workspace / "machine-state", ENTERPRISE), queue, store)
-        checkpoint = runtime.run_next(plan["id"], approvals, actor="operator", policy=_policy,
-                                      review_source=review_source)
+        runtime = IngestionRuntime(SourceOnboarding(knowledge, workspace / "machine-state", ENTERPRISE),
+                                   queue, store, adapter_factory=factory)
+        checkpoint = runtime.run_next(plan["id"], approvals, actor="operator", policy=_policy)
         pending = next(item for item in checkpoint["jobs"] if item["state"] == "AWAITING_APPROVAL")
         assert pending["repositoryId"] == next_repository
+        assert pending["execution"]["verificationExecutionId"]
         proposal = store.review(pending["proposalId"], actor="operator", policy=_policy)
         store.approve(proposal["id"], proposal["digest"], actor="reviewer", policy=_policy)
         store.publish(proposal["id"], actor="publisher", policy=_policy)
@@ -272,7 +294,7 @@ def evaluate_fixture(workspace):
     graph = store.published(actor="reader", policy=_policy)
     prepared = proposal["contributions"]
     reversed_stage = stage_contribution(registry, {"repo:provider": prepared["repo:provider"]},
-                                        prepared["repo:consumer"])
+                                        prepared["repo:consumer"], ledger=store.verification_ledger)
     query = GraphQuery(graph, allowed=lambda *_: True)
     consumer = query.discover("/accounts", kind="APIOperation")["items"][0]["id"]
     provider = query.discover("/eligibility", kind="APIOperation")["items"][0]["id"]
@@ -297,10 +319,156 @@ def evaluate_fixture(workspace):
     source_facts = _source_only(readers, registry)
     report["sourceOnly"] = score_cases(expected, source_facts,
                                        duration_ms=round((perf_counter() - source_started) * 1000, 2))
+    if verify_publication is not None:
+        verify_publication(store, proposal, graph, consumer_only, scopes)
     return report
 
 
 class EndToEndTests(unittest.TestCase):
+    def test_combined_refresh_uses_pinned_delta_and_same_execution_pipeline(self):
+        def check(store, proposal, graph, consumer_only, scopes):
+            knowledge = store.directory.parent / "knowledge"
+            onboarding = SourceOnboarding(knowledge, store.directory.parent / "machine-state", ENTERPRISE)
+            queue = IngestionQueue(store.directory.parent / "queue", knowledge, ENTERPRISE, store)
+            runtime = IngestionRuntime(onboarding, queue, store, adapter_factory=_adapter_factory())
+            root = store.directory.parent / "provider"
+            source = root / PROVIDER
+            source.write_text(source.read_text(encoding="utf-8").replace('"/eligibility"', '"/assessment"'),
+                              encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-am", "Change fixture endpoint"], check=True,
+                           capture_output=True)
+            sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            requested = propose_source_scope(knowledge, ENTERPRISE, "repo:provider", sha,
+                                              actor="operator", policy=_policy)
+            approval = onboarding.approve(requested, requested["digest"], actor="reviewer", policy=_policy)
+            plan = runtime.create([approval], mode="combined", profile="fixture",
+                                  refresh_from={"repo:provider": scopes["repo:provider"].commit},
+                                  actor="operator", policy=_policy)
+            pending, = runtime.run_next(plan["id"], [approval], actor="operator", policy=_policy)["jobs"]
+            self.assertEqual(pending["state"], "AWAITING_APPROVAL")
+            execution = pending["execution"]
+            self.assertEqual(execution["operation"], "refresh")
+            self.assertEqual(execution["attemptedRoles"], ["generation", "verification"])
+            self.assertEqual(execution["coverage"]["inventory"]["selection"], "selective")
+            staged = store.review(pending["proposalId"], actor="operator", policy=_policy)
+            query = GraphQuery(staged["graph"], allowed=lambda *_: True)
+            self.assertFalse(query.discover("/eligibility", kind="APIOperation")["items"])
+            self.assertTrue(query.discover("/assessment", kind="APIOperation")["items"])
+            self.assertEqual(store.published(actor="reader", policy=_policy), graph)
+
+        with tempfile.TemporaryDirectory() as directory:
+            evaluate_fixture(Path(directory).resolve(), verify_publication=check)
+
+    def test_configured_job_blockers_resume_and_deterministic_mode_stays_offline(self):
+        def check(runtime, approvals, store):
+            actor = {"actor": "operator", "policy": _policy}
+            deterministic = runtime.create(approvals, mode="deterministic", **actor)
+            no_models = IngestionRuntime(runtime.onboarding, runtime.queue, store)
+            pending = no_models.run_next(deterministic["id"], approvals, **actor)["jobs"][0]
+            self.assertEqual(pending["state"], "AWAITING_APPROVAL")
+            self.assertEqual(pending["execution"]["mode"], "deterministic")
+            self.assertNotIn("verificationReceiptId", pending["execution"])
+            with self.assertRaisesRegex(RegistryError, "^APPROVAL_REQUIRED$"):
+                store.publish(pending["proposalId"], actor="publisher", policy=_policy)
+
+            combined = runtime.create(approvals, mode="combined", profile="fixture", **actor)
+            plan_id = combined["id"]
+
+            def run_and_retry(host, diagnostic, policy=_policy):
+                job = host.run_next(plan_id, approvals, actor="operator", policy=policy)["jobs"][0]
+                self.assertEqual(job["state"], "FAILED")
+                self.assertEqual(job["diagnostic"], diagnostic)
+                self.assertEqual(job["execution"]["mode"], "combined")
+                self.assertIn("coverage", job["execution"])
+                runtime.queue.change_job(plan_id, job["repositoryId"], "retry", **actor)
+
+            incomplete = IngestionRuntime(runtime.onboarding, runtime.queue, store, adapter_factory=AdapterFactory({
+                "fixture": {"generation": lambda: RoleAdapter("missing-verifier", "fake-generate", _fake_generate)},
+            }))
+            run_and_retry(incomplete, "MODEL_ADAPTER_REQUIRED")
+
+            def deny_verifier(actor, operation, scope):
+                return _policy(actor, operation, scope) and not (
+                    operation == "model_egress" and scope[-1] == "fake-verify")
+
+            called = []
+
+            def fail(request):
+                called.append(request["role"])
+                raise RuntimeError("provider error includes private credentials")
+
+            failing = IngestionRuntime(runtime.onboarding, runtime.queue, store, adapter_factory=_adapter_factory(fail))
+            run_and_retry(failing, "MODEL_EGRESS_DENIED", deny_verifier)
+            self.assertEqual(called, [])
+            run_and_retry(failing, "MODEL_ADAPTER_FAILED")
+            self.assertEqual(called, ["generation"])
+            malformed = IngestionRuntime(runtime.onboarding, runtime.queue, store,
+                                         adapter_factory=_adapter_factory(lambda _: {"unexpected": True}))
+            run_and_retry(malformed, "INVALID_AGENT_OUTPUT")
+            oversized = IngestionRuntime(runtime.onboarding, runtime.queue, store,
+                                         adapter_factory=_adapter_factory(lambda _: ["x" * 40000]))
+            run_and_retry(oversized, "BUDGET_EXCEEDED")
+            persisted = runtime.queue.status(plan_id, **actor)["jobs"][0]
+            self.assertEqual(persisted["attempt"], 5)
+            self.assertNotIn("private credentials", canonical_json(persisted))
+            self.assertIsNone(store.published(actor="reader", policy=_policy))
+
+        with tempfile.TemporaryDirectory() as directory:
+            evaluate_fixture(Path(directory).resolve(), verify_execution=check)
+
+    def test_role_timeout_blocks_additional_work_until_provider_returns(self):
+        release = Event()
+        finished = Event()
+
+        def slow(_):
+            try:
+                release.wait(5)
+            finally:
+                finished.set()
+
+        factory = _adapter_factory(slow)
+        generator, _ = factory.roles("fixture")
+        try:
+            with self.assertRaisesRegex(RegistryError, "^MODEL_TIMEOUT$"):
+                factory.invocation(1, 2)(generator, {})
+            with self.assertRaisesRegex(RegistryError, "^MODEL_ADAPTER_BUSY$"):
+                factory.invocation(1, 2)(generator, {})
+        finally:
+            release.set()
+            self.assertTrue(finished.wait(2))
+
+    def test_verification_survives_rollback_and_missing_receipt_blocks_publication(self):
+        def check(store, proposal, active, consumer_only, scopes):
+            original = store.propose_rollback(consumer_only["revision"], actor="operator", policy=_policy)
+            contribution = original["contributions"]["repo:consumer"]
+            audit, = contribution["verificationAudit"]
+            self.assertEqual(audit, proposal["contributions"]["repo:consumer"]["verificationAudit"][0])
+            store.approve(original["id"], original["digest"], actor="reviewer", policy=_policy)
+            store.publish(original["id"], actor="publisher", policy=_policy)
+            self.assertEqual(store.published(actor="reader", policy=_policy), consumer_only)
+
+            forged = {**proposal["contributions"], "repo:provider": {
+                **proposal["contributions"]["repo:provider"], "verificationAudit": [],
+            }}
+            with self.assertRaisesRegex(RegistryError, "^VERIFICATION_MISMATCH$"):
+                store.propose(active, scopes["repo:provider"], base_revision=consumer_only["revision"],
+                              actor="operator", policy=_policy, contributions=forged, registry=proposal["registry"])
+
+            restored = store.propose_rollback(active["revision"], actor="operator", policy=_policy)
+            store.approve(restored["id"], restored["digest"], actor="reviewer", policy=_policy)
+            receipt_id = restored["contributions"]["repo:provider"]["verificationAudit"][0]["receiptId"]
+            receipt = store.verification_ledger.directory / "review" / (receipt_id.split(":")[1] + ".json")
+            receipt.unlink()
+            with self.assertRaisesRegex(RegistryError, "^VERIFICATION_REQUIRED$"):
+                store.publish(restored["id"], actor="publisher", policy=_policy)
+            store.reject(restored["id"], actor="reviewer", policy=_policy)
+            with self.assertRaisesRegex(RegistryError, "^PROPOSAL_REJECTED$"):
+                store.publish(restored["id"], actor="publisher", policy=_policy)
+            self.assertEqual(store.published(actor="reader", policy=_policy), consumer_only)
+
+        with tempfile.TemporaryDirectory() as directory:
+            evaluate_fixture(Path(directory).resolve(), verify_publication=check)
+
     def test_consumer_provider_publication_and_harness_fixture(self):
         with tempfile.TemporaryDirectory() as directory:
             result = evaluate_fixture(Path(directory).resolve())
@@ -311,6 +479,23 @@ class EndToEndTests(unittest.TestCase):
         self.assertTrue(all(row["recall"] == 1.0 and row["precision"] == 1.0
                             for row in result["facts"].values()), result["facts"])
         self.assertEqual(len(result["context"]["paths"]), 1)
+        self.assertFalse(GraphQuery(result["graph"], allowed=lambda *_: True)
+                         .discover("/invented", kind="APIOperation")["items"])
+        self.assertIn("coverage", result["context"])
+        query = GraphQuery(result["graph"], allowed=lambda *_: True)
+        report = query.details("repo:consumer")["coverageReport"]
+        self.assertIn(report["state"], {"inspected", "partial"})
+        self.assertGreater(report["categories"]["build"]["recognizedConstructs"], 0)
+        module = query.details("module:consumer")["coverageReport"]
+        self.assertGreater(module["totals"]["inspectedUnits"], 0)
+        visible = explorer_payload(result["graph"], ("repo:consumer",), allowed=lambda *_: True)
+        self.assertEqual(visible["views"]["repo:consumer"]["coverageReport"], report)
+        concealed = explorer_payload(result["graph"], ("repo:consumer",),
+                                     allowed=lambda kind, _: kind != "coverage")
+        self.assertNotIn("coverageReport", concealed["views"]["repo:consumer"])
+        forged = {**result["graph"], "coverage": {**result["graph"]["coverage"], "repo:consumer": "complete"}}
+        with self.assertRaisesRegex(ModelError, "^INVALID_COVERAGE$"):
+            compile_graph(forged)
 
     def test_benchmark_penalizes_unexpected_route_alongside_expected_facts(self):
         graph = {"concepts": {

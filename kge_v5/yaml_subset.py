@@ -1,0 +1,100 @@
+"""Bounded static YAML mappings and sequences for trusted extraction adapters."""
+
+import json
+import re
+
+
+_ENTRY = re.compile(r"""(['"]?[A-Za-z0-9_.@/-]+['"]?):(?:[ \t]+(.*)|$)""")
+_COMMENT = re.compile(r"""'(?:[^']|'')*'|"(?:\\.|[^"\\])*"|(?<!\S)#.*""")
+
+
+def _scalar(value):
+    if value.startswith('"'):
+        result = json.loads(value)
+        if not isinstance(result, str):
+            raise ValueError("unsupported scalar")
+        return result
+    if value.startswith("'"):
+        if not value.endswith("'") or len(value) < 2:
+            raise ValueError("unsupported scalar")
+        return value[1:-1].replace("''", "'")
+    if value == "[]":
+        return []
+    if value == "{}":
+        return {}
+    if value.startswith("[") and value.endswith("]"):
+        values = value[1:-1].split(",")
+        if any(not part.strip() or part.strip().startswith(("'", '"')) for part in values):
+            raise ValueError("unsupported flow sequence")
+        return [_scalar(part.strip()) for part in values]
+    if value.startswith(("&", "*", "!", "{", "[", ">", "|", "`")):
+        raise ValueError("unsupported YAML construct")
+    return value
+
+
+def documents(text):
+    """Parse a finite YAML subset. Recognize unsupported shapes instead of guessing."""
+    lines = text.splitlines()
+    batches = [[]]
+    for raw in lines:
+        if raw == "---":
+            batches.append([])
+        elif raw.strip() and not raw.lstrip().startswith("#"):
+            indent = len(raw) - len(raw.lstrip(" "))
+            if "\t" in raw[:indent + 1]:
+                raise ValueError("unsupported indentation")
+            batches[-1].append((indent, raw[indent:]))
+
+    def block(rows, index, indent, depth):
+        if depth > 32:
+            raise ValueError("unsupported nesting")
+        sequence = rows[index][1] == "-" or rows[index][1].startswith("- ")
+        result = [] if sequence else {}
+        while index < len(rows) and rows[index][0] == indent:
+            raw = rows[index][1]
+            value = _COMMENT.sub(lambda match: "" if match[0].startswith("#") else match[0], raw).rstrip()
+            index += 1
+            if sequence:
+                if value != "-" and not value.startswith("- "):
+                    raise ValueError("mixed sequence")
+                tail = value[1:].strip()
+                if _ENTRY.fullmatch(tail):
+                    rows.insert(index, (indent + 2, tail))
+                    tail = ""
+            else:
+                match = _ENTRY.fullmatch(value)
+                if match is None:
+                    raise ValueError("unsupported mapping")
+                key = _scalar(match[1])
+                tail = match[2] or ""
+                if key in result:
+                    raise ValueError("duplicate mapping key")
+            if tail in {"|", "|-", "|+", ">", ">-", ">+"}:
+                chunks = []
+                if index < len(rows) and rows[index][0] > indent:
+                    baseline = rows[index][0]
+                    while index < len(rows) and rows[index][0] >= baseline:
+                        next_indent, line = rows[index]
+                        chunks.append(" " * (next_indent - baseline) + line)
+                        index += 1
+                value = ("\n" if tail.startswith("|") else " ").join(chunks)
+            elif tail:
+                value = _scalar(tail)
+            elif index < len(rows) and (rows[index][0] > indent or (
+                    not sequence and rows[index][0] == indent and rows[index][1].startswith("- "))):
+                value, index = block(rows, index, rows[index][0], depth + 1)
+            else:
+                value = ""
+            if sequence:
+                result.append(value)
+            else:
+                result[key] = value
+        return result, index
+
+    for rows in batches:
+        if not rows:
+            continue
+        data, end = block(rows, 0, 0, 0)
+        if end != len(rows) or not isinstance(data, dict):
+            raise ValueError("unsupported document")
+        yield data

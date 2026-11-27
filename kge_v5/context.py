@@ -18,6 +18,7 @@ class ContextRequest:
     required_types: tuple[str, ...] = ()
     direction: str = "outgoing"
     require_evidence: bool = True
+    engineering_category: str | None = None
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,8 @@ def _prune(response):
     response["paths"] = [path for path in response["paths"]
                          if all(node in nodes for node in path["nodeIds"])
                          and all(assertion in edges for assertion in path["assertionIds"])]
-    citations = {citation for item in (*response["concepts"], *response["assertions"])
+    citations = {citation for item in (*response["concepts"], *response["assertions"],
+                                       *response.get("engineering", []))
                  for citation in item.get("evidenceIds", [])}
     response["evidence"] = [item for item in response["evidence"] if item["id"] in citations]
     retained = {item["id"] for item in response["evidence"]}
@@ -72,7 +74,8 @@ def _cap(response, limit):
         response["outcome"] = "expand"
         response["reasons"] = ["context_budget"]
         response["truncated"] = True
-        field = next((key for key in ("evidence", "paths", "assertions", "concepts") if response[key]), None)
+        field = next((key for key in ("coverage", "engineering", "evidence", "paths", "assertions", "concepts")
+                      if response.get(key)), None)
         if field is None:
             raise RegistryError("INVALID_BUDGET")
         response[field].pop()
@@ -121,6 +124,8 @@ class HarnessContext:
                 or not isinstance(request.seeds, (tuple, list)) or not request.seeds
                 or not isinstance(request.required_types, (tuple, list))
                 or any(not isinstance(item, str) for item in request.required_types)
+                or request.engineering_category is not None
+                and not isinstance(request.engineering_category, str)
                 or type(request.require_evidence) is not bool):
             raise RegistryError("INVALID_CONTEXT_REQUEST")
         if type(budget.max_bytes) is not int or not 512 <= budget.max_bytes <= 1024 * 1024:
@@ -147,12 +152,28 @@ class HarnessContext:
         concepts = [_node_view(item) for item in result["concepts"]]
         assertions = [{key: value for key, value in item.items() if key in _ASSERTION_FIELDS}
                       for item in result["assertions"]]
-        citations = {citation for item in (*concepts, *assertions) for citation in item.get("evidenceIds", [])}
+        engineering = {}
+        engineering_truncated = False
+        if request.engineering_category is not None:
+            for seed in request.seeds[:budget.traversal.nodes]:
+                page = query.engineering(seed, category=request.engineering_category, limit=10)
+                engineering.update({_digest(item): item for item in page["items"]})
+                engineering_truncated |= page["nextCursor"] is not None
+        citations = {citation for item in (*concepts, *assertions, *engineering.values())
+                     for citation in item.get("evidenceIds", [])}
         evidence = [
-            {**{key: value for key, value in query._view["evidence"][citation].items()
+            {**{key: value for key, value in graph["evidence"][citation].items()
                 if key in _EVIDENCE_FIELDS}, "id": citation}
             for citation in sorted(citations)
         ]
+        coverage = {}
+        for item in result["concepts"]:
+            if report := query.coverage_report(item["id"]):
+                key = (item["id"] if item["kind"] in {"Repository", "Module"}
+                       else item.get("contributionId", item["id"]))
+                coverage[key] = {"scopeId": key, "state": report["state"], "reasons": report["reasons"],
+                                 "diagnostics": report.get("diagnostics", [])}
+        partial = any(item["state"] == "partial" or item["diagnostics"] for item in coverage.values())
         response = {
             "outcome": "expand" if result["truncated"] else "proceed",
             "reasons": ["traversal_budget"] if result["truncated"] else [],
@@ -160,9 +181,25 @@ class HarnessContext:
             "assertions": assertions, "paths": result["paths"], "evidence": evidence,
             "truncated": result["truncated"],
         }
+        if coverage:
+            response["coverage"] = [coverage[key] for key in sorted(coverage)]
+        if partial:
+            response["reasons"].append("coverage_incomplete")
+        if coverage and request.target is None and not request.required_types:
+            response["outcome"] = "expand"
+            if not partial:
+                response["reasons"].append("coverage_limited_to_supported_subset")
+        if request.engineering_category is not None:
+            response["engineering"] = list(engineering.values())
+            if not engineering or engineering_truncated:
+                response["outcome"] = "expand"
+                response["reasons"].append("engineering_budget" if engineering_truncated else "engineering_unavailable")
         _cap(response, budget.max_bytes)
         if not _sufficient(response, request):
-            return _blocked("critical_knowledge_unavailable")
+            blocked = _blocked("critical_knowledge_unavailable")
+            if partial:
+                blocked["reasons"].append("coverage_incomplete")
+            return blocked
         return response
 
     def request_update(self, discovery_id, category, *, actor, policy):
