@@ -170,8 +170,13 @@ def _workflow(path, text):
     return facts
 
 
-_ROUTE = re.compile(r'@(Get|Post|Put|Patch|Delete)Mapping\(\s*"(/[^"\r\n]*)"\s*\)'
-                    r"\s*(?:public\s+)?[\w<>.?\[\]]+\s+(\w+)\s*\(")
+_HANDLER = r"\s*(?:public\s+)?[\w<>.?\[\]]+\s+(\w+)\s*\("
+_ROUTE = re.compile(r'(?m)^\s*@(Get|Post|Put|Patch|Delete)Mapping\(\s*"(/[^"\r\n]*)"\s*\)' + _HANDLER)
+_REQUEST_MAPPING = re.compile(
+    r'(?m)^\s*@RequestMapping\(\s*(?:path|value)\s*=\s*"(/[^"\r\n]*)"\s*,\s*'
+    r'method\s*=\s*RequestMethod\.(GET|POST|PUT|PATCH|DELETE)\s*\)' + _HANDLER,
+)
+_CLASS_MAPPING = re.compile(r'@RequestMapping\(\s*(?:(?:path|value)\s*=\s*)?"(/[^"\r\n]*)"\s*\)')
 _FEIGN = re.compile(r'@FeignClient\(\s*name\s*=\s*"([\w.-]+)"')
 _CONFIG_BINDING = re.compile(r'\$\{([\w.-]+)(?::[^}"\r\n]*)?\}')
 
@@ -179,17 +184,31 @@ _CONFIG_BINDING = re.compile(r'\$\{([\w.-]+)(?::[^}"\r\n]*)?\}')
 def _java(path, text):
     facts = []
     # Strip ordinary comments without treating quoted URL text as a comment.
-    comments_or_literals = re.compile(r'''/(?:/[^\n]*|\*[\s\S]*?\*/)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''',
+    comments_or_literals = re.compile(r'''"""[\s\S]*?"""|/(?:/[^\n]*|\*[\s\S]*?\*/)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''',
                                       re.VERBOSE)
-    text = comments_or_literals.sub(lambda match: match[0] if match[0][0] in "\"'" else "\n" * match[0].count("\n"), text)
+    text = comments_or_literals.sub(
+        lambda match: match[0] if match[0][0] in "\"'" and not match[0].startswith('"""')
+        else "\n" * match[0].count("\n"), text,
+    )
     service = _FEIGN.search(text)
-    for match in _ROUTE.finditer(text):
-        method, route, symbol = match.groups()
+    class_start = re.search(r"(?m)^\s*(?:public\s+)?(?:final\s+)?(?:class|interface)\s+\w+", text)
+    header = text[:class_start.start()] if class_start else ""
+    controller = re.search(r"(?m)^\s*@(RestController|Controller)\b", header)
+    prefix = ""
+    if "@RequestMapping" in header:
+        class_mapping = _CLASS_MAPPING.search(header)
+        if class_mapping is None:
+            raise ValueError("unsupported class route mapping")
+        prefix = class_mapping[1].rstrip("/")
+    routes = [(match[1].upper(), match[2], match[3]) for match in _ROUTE.finditer(text)]
+    routes.extend((match[2], match[1], match[3]) for match in _REQUEST_MAPPING.finditer(text))
+    for method, route, symbol in routes:
+        route = prefix + route
         if service:
-            facts.append({"kind": "api.reference", "method": method.upper(), "path": route,
+            facts.append({"kind": "api.reference", "method": method, "path": route,
                           "symbol": symbol, "serviceKey": service[1]})
-        elif re.search(r"(?m)^\s*@RestController\b", text) and "@RequestMapping" not in text:
-            facts.append({"kind": "api.operation", "method": method.upper(), "path": route, "handler": symbol})
+        elif controller:
+            facts.append({"kind": "api.operation", "method": method, "path": route, "handler": symbol})
     for declaration in re.finditer(r"(?m)^\s*@(Value|FeignClient)\([^\r\n]*", text):
         facts.extend({"kind": "config.binding", "name": key, "binding": declaration[1]}
                      for key in _CONFIG_BINDING.findall(declaration[0]))

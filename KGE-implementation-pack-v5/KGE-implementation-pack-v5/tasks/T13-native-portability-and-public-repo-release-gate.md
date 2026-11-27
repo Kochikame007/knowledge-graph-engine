@@ -1,5 +1,5 @@
 # T13 — Native portability and public-repo release gate
-Status: NOT STARTED | Depends on: T12 | Requirements: R13 R14 R20 R25
+Status: READY FOR REVIEW | Depends on: T12 | Requirements: R13 R14 R20 R25
 Previous backlog: KG-11
 
 ## Implementation

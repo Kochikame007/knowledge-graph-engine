@@ -16,7 +16,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T10 Freshness, incremental maintenance and rollback | READY FOR REVIEW | [Freshness checkpoint](#t10-freshness-checkpoint) |
 | T11 Harness context and authorization | READY FOR REVIEW | [Harness context checkpoint](#t11-harness-context-checkpoint) |
 | T12 End-to-end fixture and adversarial benchmark | READY FOR REVIEW | [Fixture benchmark checkpoint](#t12-fixture-benchmark-checkpoint) |
-| T13 Native portability and public-repo release gate | IN PROGRESS | [Native release gate](#t13-native-release-gate) |
+| T13 Native portability and public-repo release gate | READY FOR REVIEW | [Native release gate](#t13-native-release-gate) |
 | T14 Required basic hierarchical explorer | NOT STARTED | — |
 
 
@@ -108,4 +108,8 @@ Fixture commits were `652673e82e4957b376c07f33a54dc3945154c928` and `c0bb782d8b0
 
 ## T13 native release gate
 
-Branch `feature/kge-v5-t13`, based on `e2dc429`. The release workflow records actual platform, Python and Git versions, verifies fixture tests, and compares graph, context and portability digests from four native jobs. The record command passed locally on Windows x64 with Python 3.14.3 and Git 2.45.1.windows.1. The native runner matrix and independently sampled public fixtures are in progress.
+Branch `feature/kge-v5-t13`, based on `e2dc429`. [Native run 45932576868](https://github.com/Kochikame007/knowledge-graph-engine/actions/runs/45932576868) completed all four jobs and the comparison. It exercised Windows x64 (Python 3.12.10, Git 2.56.1.windows.1), Linux x64 (Python 3.12.16, Git 2.56.1), macOS ARM64 (Python 3.12.10, Git 2.56.1), and macOS Intel (Python 3.12.10, Git 2.55.0). All emitted `rev:6e28359a2fa99a37dd4428e5ac4b8c3608c81a3cd7922d8039fa8d0616ab8007`, equal normalized context output, and equal polyglot, library, infrastructure and unsupported-format fixture digests.
+
+The pinned public sample initially missed all four selected Spring routes. The adapter now handles static MVC controllers and the sampled legacy `@RequestMapping` form. The rerun matched all 3 targeted PiggyMetrics facts at `6bb2cf9ddbca980b664d3edbb6ff775d75369278` and all 4 PetClinic facts at `3aae6ccdd35535054dc972439a461243d41655e2`. All 4 returned file evidence digests matched. The one-page public GitHub metadata smoke returned one visible repository and a continuation without implying complete visibility. The live response exercised canonical organization-ID pagination. These samples cover route declarations and selected direct dependencies. Runtime behavior, build execution, enterprise GitHub, Helios and real model quality remain unverified. `tests/v5/public_benchmark.py` records exact commands through its checkout and metadata modes.
+
+After the public regression fixes, the V5 suite passed 69 tests with zero skips on Windows x64 on Python 3.12.12 and 3.14.3. The final feature push reruns the native matrix against the amended code. T14 adds the read-only explorer and final review handoff.

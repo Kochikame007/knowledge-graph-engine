@@ -58,6 +58,14 @@ class GitHubInventory:
             raise RegistryError("RATE_LIMITED")
         if status != 200 or not isinstance(payload, list) or len(payload) > limit:
             raise RegistryError("INVENTORY_INCOMPLETE")
+        authorized_paths = {self.path}
+        for entry in payload:
+            owner = entry.get("owner") if isinstance(entry, dict) else None
+            if (isinstance(owner, dict) and isinstance(owner.get("login"), str)
+                    and owner["login"].casefold() == organization.casefold()
+                    and type(owner.get("id")) is int and owner["id"] > 0):
+                prefix = "/api/v3" if self.path.startswith("/api/v3/") else ""
+                authorized_paths.add(f"{prefix}/organizations/{owner['id']}/repos")
         next_cursor = None
         if link:
             for part in link.split(","):
@@ -65,7 +73,7 @@ class GitHubInventory:
                     continue
                 target = urlsplit(next_link[1])
                 if (target.scheme != "https" or target.netloc.casefold() != self.api_host.casefold()
-                        or target.path != self.path or target.fragment):
+                        or target.path not in authorized_paths or target.fragment):
                     raise RegistryError("INVENTORY_INCOMPLETE")
                 pages = parse_qs(target.query).get("page", [])
                 if (len(pages) != 1 or not re.fullmatch(r"[1-9][0-9]{0,8}", pages[0])

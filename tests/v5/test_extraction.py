@@ -1,7 +1,8 @@
 import unittest
+from pathlib import PurePosixPath
 
 from kge_v5.evidence import SnapshotReader
-from kge_v5.extraction import Adapter, extract_snapshot
+from kge_v5.extraction import Adapter, _java, extract_snapshot
 from kge_v5.ingestion_plan import plan_ingestion
 from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture
 
@@ -69,3 +70,20 @@ class ConsumerExtractionTests(SourceFixture, unittest.TestCase):
         self.assertNotIn("executionStatus", jobs["test"])
         self.assertEqual({item["name"] for item in by_kind["build.project-target"]}, {"build", "test"})
         self.assertEqual(by_kind["dependency.npm.declared"][0]["range"], "^17.0.0")
+
+
+class JavaRouteTests(unittest.TestCase):
+    def test_mvc_class_prefix_and_legacy_method_mapping(self):
+        source = """
+@Controller
+@RequestMapping("/owners")
+public class OwnerController {
+  @GetMapping("/new") public String form() { return "form"; }
+  @RequestMapping(path = "/new", method = RequestMethod.POST)
+  public String submit() { return "done"; }
+  // @GetMapping("/fake") public String hidden() { return "bad"; }
+}
+"""
+        facts = _java(PurePosixPath("OwnerController.java"), source)
+        self.assertEqual([(item["method"], item["path"], item["handler"]) for item in facts],
+                         [("GET", "/owners/new", "form"), ("POST", "/owners/new", "submit")])

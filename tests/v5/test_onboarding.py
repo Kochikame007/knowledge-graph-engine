@@ -181,3 +181,20 @@ class InventoryTests(unittest.TestCase):
             read_inventory_page(provider, ENTERPRISE, host, org, actor="operator", policy=policy)
         self.assertEqual(len(seen), 1)
         self.assertTrue(seen[0].startswith("https://github.example.invalid/api/v3/orgs/fixture-org/repos?"))
+
+    def test_github_numeric_org_cursor_is_rebuilt_at_the_reviewed_endpoint(self):
+        seen = []
+        host, org = "github.example.invalid", "fixture-org"
+
+        def response(url):
+            seen.append(url)
+            next_page = f'<https://{host}/organizations/42/repos?page=2>; rel="next"' if len(seen) == 1 else None
+            return 200, [{"id": 1, "name": "1001-demo", "owner": {"id": 42, "login": org}}], next_page
+
+        provider = GitHubInventory(host, org, response)
+        first = read_inventory_page(provider, ENTERPRISE, host, org, actor="operator", policy=policy)
+        self.assertEqual(first["nextCursor"], "2")
+        read_inventory_page(provider, ENTERPRISE, host, org, actor="operator", policy=policy,
+                            cursor=first["nextCursor"])
+        self.assertIn("/orgs/fixture-org/repos?", seen[1])
+        self.assertTrue(seen[1].endswith("page=2"))
