@@ -1,6 +1,6 @@
 # KG-09 — Harness context resolver and autonomy
 
-**Status:** Not started  
+**Status:** Callable resolver complete; native Linux/macOS checks and host-specific identity-provider wiring remain pending
 **Depends on:** KG-08 (review its results first)
 
 ## Objective

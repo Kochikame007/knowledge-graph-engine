@@ -10,7 +10,7 @@
 | KG-06 | Deterministic compile command emits revision, adjacency and source indexes; failure preserves prior artifact | [KG-06 test evidence](TEST-EVIDENCE.md#kg-06--deterministic-graph-compiler) |
 | KG-07 | Exact lookup, text search, neighbors, bounded traversal, multi-path search, cycle handling, and truncation are covered by tests | [KG-07 test evidence](TEST-EVIDENCE.md#kg-07--graph-traversal-and-discovery) |
 | KG-08 | Complete for the local Windows baseline; native Linux/macOS checks remain pending | [KG-08 test evidence](TEST-EVIDENCE.md#kg-08--validation-and-coverage) |
-| KG-09 | Not started | |
+| KG-09 | Callable task resolver complete; host must supply a trusted identity/authorization callback | [KG-09 test evidence](TEST-EVIDENCE.md#kg-09--harness-context-resolver-and-autonomy) |
 | KG-10 | Not started | |
 | KG-11 | Not started | |
 
@@ -18,7 +18,7 @@
 
 | Platform | Status | Evidence |
 |---|---|---|
-| Windows x64 | KG-08 passed: 48 tests, zero skips; Windows junction and validation fixtures passed | [KG-08 results](TEST-EVIDENCE.md#kg-08--validation-and-coverage) |
+| Windows x64 | KG-09 passed: 56 tests, zero skips; resolver authorization, restricted coverage, and budget fixtures passed | [KG-09 results](TEST-EVIDENCE.md#kg-09--harness-context-resolver-and-autonomy) |
 | Linux | Not verified | |
 | macOS Apple Silicon | Not verified | |
 | macOS Intel | Not verified | |

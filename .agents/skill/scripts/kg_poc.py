@@ -806,16 +806,7 @@ def validate(args):
     return 0 if not errors else 1
 
 
-def compile_graph(args):
-    out = output_root(args.output)
-    validation_args = argparse.Namespace(
-        output=str(out),
-        allow_output_overlap=getattr(args, "allow_output_overlap", False),
-    )
-    if validate(validation_args) != 0:
-        raise ValueError("Compilation refused because graph validation failed")
-    scope, nodes, edges, sources = get_data(out)
-    ontology = read_json(out / "schema/ontology.json")
+def _canonical_graph(scope, nodes, edges, sources, ontology):
     nodes = sorted(nodes, key=lambda item: item["id"])
     edges = sorted(edges, key=lambda item: item["id"])
     nodes = [{**item, "sourceIds": sorted(item["sourceIds"])} for item in nodes]
@@ -862,6 +853,23 @@ def compile_graph(args):
     revision = hashlib.sha256(
         json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
+    return canonical, revision
+
+
+def compile_graph(args):
+    out = output_root(args.output)
+    validation_args = argparse.Namespace(
+        output=str(out),
+        allow_output_overlap=getattr(args, "allow_output_overlap", False),
+    )
+    if validate(validation_args) != 0:
+        raise ValueError("Compilation refused because graph validation failed")
+    scope, nodes, edges, sources = get_data(out)
+    ontology = read_json(out / "schema/ontology.json")
+    canonical, revision = _canonical_graph(scope, nodes, edges, sources, ontology)
+    nodes = canonical["nodes"]
+    edges = canonical["edges"]
+    stable_sources = canonical["sources"]
     outgoing = {item["id"]: [] for item in nodes}
     incoming = {item["id"]: [] for item in nodes}
     source_index = {item["id"]: {"nodes": [], "edges": []} for item in stable_sources}

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from kg_identity import INDEX_PATH, _check_portable_path
+from kg_resolver import PERSONA_DEFAULTS, resolve_task_context
 from kg_poc import (
     COMPILED_PATH, _atomic_json, _context_bundle, _evaluate_coverage, _traverse,
     compile_graph, coverage, find_concepts, find_paths, get_concept, get_neighbors,
@@ -945,6 +946,132 @@ class ContextBundleTests(unittest.TestCase):
         self.assertLessEqual(size, 1200)
         self.assertEqual(bundle["budget"]["serializedChars"], size)
         json.dumps(bundle)
+
+
+class ResolverTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="kge resolver ")
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name)
+        with redirect_stdout(io.StringIO()):
+            init(SimpleNamespace(output=str(self.output), app_code="TEST", project="resolver"))
+            seed_demo(SimpleNamespace(output=str(self.output)))
+
+    def request(self, **overrides):
+        request = {
+            "application": "TEST",
+            "principal": "user:tester",
+            "task": "Trace the eligibility rule to code and tests",
+            "seedIds": ["rule:dda-fallback", "test:eligibility-error"],
+            "persona": "developer",
+        }
+        request.update(overrides)
+        return request
+
+    def authorize(self, principal, application):
+        return principal == "user:tester" and application == "TEST"
+
+    def test_denial_happens_before_bundle_reads(self):
+        with patch("kg_resolver.get_data", side_effect=AssertionError("bundle was read")):
+            result = resolve_task_context(
+                self.output, self.request(), lambda principal, application: False
+            )
+        self.assertEqual(result["outcome"], "blocked")
+        self.assertEqual(result["reasonCodes"], ["principal_not_authorized"])
+        self.assertEqual(result["concepts"], [])
+        self.assertFalse(result["approvalGranted"])
+
+    def test_resolver_returns_revision_paths_evidence_constraints_and_explicit_gaps(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["compile", "--output", str(self.output)]), 0)
+        compiled = json.loads((self.output / COMPILED_PATH).read_text(encoding="utf-8"))
+        result = resolve_task_context(self.output, self.request(), self.authorize)
+        self.assertEqual(result["revision"], compiled["knowledgeRevision"])
+        self.assertIn("rule:dda-fallback", {item["id"] for item in result["concepts"]})
+        self.assertTrue(result["paths"])
+        self.assertTrue(result["evidence"])
+        self.assertTrue(result["constraints"])
+        self.assertEqual(result["outcome"], "expand")
+        self.assertIn("coverage_incomplete", result["reasonCodes"])
+        self.assertFalse(result["approvalGranted"])
+        self.assertFalse(result["workflowStateIncluded"])
+        self.assertEqual(
+            result["budgets"]["serializedChars"],
+            len(json.dumps(result, ensure_ascii=False, separators=(",", ":"))),
+        )
+        self.assertLessEqual(result["budgets"]["serializedChars"], result["budgets"]["maxChars"])
+
+    def test_resolver_enforces_node_budget_and_reports_omissions(self):
+        result = resolve_task_context(
+            self.output,
+            self.request(budgets={"maxNodes": 1}),
+            self.authorize,
+        )
+        self.assertLessEqual(len(result["concepts"]), 1)
+        self.assertTrue(result["truncated"])
+        self.assertIn("maxNodes", result["truncationReasons"])
+        self.assertIn("test:eligibility-error", result["omissions"]["seedIds"])
+        self.assertEqual(result["outcome"], "expand")
+
+    def test_depth_truncation_provides_a_concrete_expansion_request(self):
+        result = resolve_task_context(
+            self.output,
+            self.request(budgets={"depth": 0}),
+            self.authorize,
+        )
+        self.assertIn("maxDepth", result["truncationReasons"])
+        self.assertEqual(result["expansionRequest"]["suggestedDepth"], 1)
+
+    def test_application_mismatch_returns_no_graph_data(self):
+        with patch("kg_resolver.get_data", side_effect=AssertionError("graph was read")):
+            result = resolve_task_context(
+                self.output,
+                self.request(application="OTHER"),
+                lambda principal, application: True,
+            )
+        self.assertEqual(result["reasonCodes"], ["application_scope_mismatch"])
+        self.assertEqual(result["concepts"], [])
+        self.assertEqual(result["edges"], [])
+
+    def test_restricted_coverage_blocks_without_returning_graph_content(self):
+        write_json(self.output / "reports/repo-inventory.json", {
+            "repositories": [{"repositoryId": "repo:test", "commit": "abc123"}],
+            "repositoryCommits": {"repo:test": "abc123"},
+            "filePaths": [{"repositoryId": "repo:test", "path": "src/secret.java"}],
+            "truncated": False,
+        })
+        write_json(self.output / "reports/extraction-coverage-manifest.json", {
+            "repositoryCommits": {"repo:test": "abc123"},
+            "files": [{
+                "repositoryId": "repo:test",
+                "path": "src/secret.java",
+                "status": "restricted",
+                "reason": "Not authorized for this principal",
+            }],
+        })
+        result = resolve_task_context(self.output, self.request(), self.authorize)
+        self.assertEqual(result["outcome"], "blocked")
+        self.assertEqual(result["reasonCodes"], ["coverage_restricted"])
+        self.assertEqual(result["concepts"], [])
+        self.assertNotIn("secret.java", json.dumps(result))
+
+    def test_unanchored_claims_are_explicit_and_request_expansion(self):
+        nodes_path = self.output / "knowledge/graph/nodes.json"
+        graph = json.loads(nodes_path.read_text(encoding="utf-8"))
+        target = next(item for item in graph["nodes"] if item["id"] == "rule:dda-fallback")
+        target["sourceIds"] = []
+        write_json(nodes_path, graph)
+        result = resolve_task_context(self.output, self.request(), self.authorize)
+        self.assertIn("rule:dda-fallback", result["omissions"]["unanchoredEntityIds"])
+        self.assertIn("missing_evidence", result["reasonCodes"])
+        self.assertEqual(result["outcome"], "expand")
+
+    def test_persona_defaults_are_bounded_and_distinct(self):
+        self.assertLessEqual(PERSONA_DEFAULTS["tester"]["maxNodes"], 100)
+        self.assertNotEqual(
+            PERSONA_DEFAULTS["developer"]["edgeTypes"],
+            PERSONA_DEFAULTS["reviewer"]["edgeTypes"],
+        )
 
 
 if __name__ == "__main__":
