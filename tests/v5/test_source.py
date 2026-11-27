@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from kge_v5.registry import RegistryError, approve_registry, setup
+from kge_v5.onboarding import SourceOnboarding
 from kge_v5.source import (
     LocalBinding, approve_source_scope, discover_local_source, propose_source_scope,
 )
@@ -82,6 +83,29 @@ class SourceFixture:
 
 
 class SourceTests(SourceFixture, unittest.TestCase):
+    def test_persisted_approval_and_binding_resume_in_a_new_host_instance(self):
+        state = self.workspace / "machine-state"
+
+        def policy(actor, operation, scope):
+            if operation == "bind_local_source":
+                return actor == "operator" and scope == (ENTERPRISE, REPO, self.root)
+            if operation == "resume_source_onboarding":
+                return actor == "operator" and scope[0] == ENTERPRISE
+            return self.policy(actor, operation, scope)
+
+        onboarding = SourceOnboarding(self.known, state, ENTERPRISE)
+        onboarding.bind(self.binding, actor="operator", policy=policy)
+        proposal = propose_source_scope(self.known, ENTERPRISE, REPO, self.commit,
+                                        actor="operator", policy=policy)
+        approval = onboarding.approve(proposal, proposal["digest"], actor="reviewer", policy=policy)
+        reopened = SourceOnboarding(self.known, state, ENTERPRISE)
+        with self.assertRaisesRegex(RegistryError, "^ACCESS_DENIED$"):
+            reopened.resume(approval, actor="stranger", policy=policy)
+        scope, binding = reopened.resume(approval, actor="operator", policy=policy)
+        result = self.discover(scope, binding)
+        self.assertEqual(result["commit"], self.commit)
+        self.assertNotIn(str(self.root), (self.known / "config/scope.json").read_text(encoding="utf-8"))
+
 
     def test_repo_only_polyglot_candidates_from_pinned_checkout(self):
         result = self.discover()

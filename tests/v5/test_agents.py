@@ -75,8 +75,9 @@ class AgentRoleTests(SourceFixture, unittest.TestCase):
                                    actor="operator", policy=self.policy, approved_context_egress=allowed)
         self.assertEqual(proposal["changes"], {})
         self.assertEqual(proposal["reusedIds"], ["appcode:local"])
+        self.assertEqual(propose_context(self.known, context, actor="operator", policy=self.policy)["changes"], {})
         with self.assertRaisesRegex(RegistryError, "^NEEDS_INPUT$"):
-            propose_context(self.known, context, actor="operator", policy=self.policy)
+            propose_context(self.workspace, context, actor="operator", policy=self.policy)
         with self.assertRaisesRegex(RegistryError, "^INVALID_AGENT_OUTPUT$"):
             propose_context(
                 self.known, context,

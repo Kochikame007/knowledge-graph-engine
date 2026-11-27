@@ -3,7 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from kge_v5.inventory import FixtureInventory, GitHubInventory, discover_repositories, read_inventory_page
+from kge_v5.inventory import (
+    FixtureInventory, GitHubInventory, discover_registered_repositories, discover_repositories, read_inventory_page,
+)
 from kge_v5.registry import RegistryError, approve_registry, setup
 
 
@@ -75,6 +77,39 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(asked, ["appCodes"])
         self.assertEqual(len(proposal["changes"]["appCodes"]), 4)
         self.assertEqual(list(self.workspace.iterdir()), [])
+
+    def test_onboarding_manifest_binds_discovery_rule_to_review_and_inventory(self):
+        manifest_path = FIXTURES.parents[1] / "examples" / "onboarding-request.json"
+        request = json.loads(manifest_path.read_text(encoding="utf-8"))
+        proposal = self.preview(request)
+        self.assertEqual(proposal["changes"]["repositoryDiscovery"], request["repositoryDiscovery"])
+        pages = json.loads((FIXTURES / "github-pages.json").read_text(encoding="utf-8"))["pages"]
+        provider = FixtureInventory("github.example.invalid", "fixture-org", pages)
+        with self.assertRaisesRegex(RegistryError, "^NEEDS_INPUT$"):
+            discover_registered_repositories(self.workspace, provider, ENTERPRISE, actor="operator", policy=policy)
+        self.approve(proposal)
+        found = discover_registered_repositories(self.workspace, provider, ENTERPRISE, actor="operator", policy=policy)
+        self.assertEqual([item["id"] for item in found["repositories"] if item["disposition"] == "candidate"],
+                         [101, 102, 105, 111])
+        self.assertEqual(self.preview({"enterpriseId": ENTERPRISE})["changes"], {})
+
+    def test_interactive_and_headless_report_exact_nested_missing_fields(self):
+        request = {"enterpriseId": ENTERPRISE, "journeys": [{"id": "journey:one"}]}
+        with self.assertRaisesRegex(RegistryError, "^NEEDS_INPUT$") as error:
+            self.preview(request)
+        self.assertEqual(error.exception.fields, ("journeys[0].name",))
+        calls = []
+
+        def prompt(field):
+            calls.append(field)
+            return "Journey one"
+
+        proposal = self.preview(request, prompt=prompt)
+        self.assertEqual(calls, ["journeys[0].name"])
+        self.assertFalse(self.path.exists())
+        self.approve(proposal)
+        self.assertEqual(self.preview(request, prompt=prompt)["changes"], {})
+        self.assertEqual(calls, ["journeys[0].name"])
 
     def test_cycle_case_collision_and_unknown_owner_rejected(self):
         cases = [

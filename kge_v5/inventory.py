@@ -5,7 +5,7 @@ import re
 from typing import Protocol
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from kge_v5.registry import RegistryError, _authorize
+from kge_v5.registry import RegistryError, _authorize, _load
 
 
 class InventoryProvider(Protocol):
@@ -109,6 +109,18 @@ _EXCLUSION_FLAGS = {
     "archived": "includeArchived", "fork": "includeForks",
     "disabled": "includeDisabled", "isTemplate": "includeTemplates",
 }
+
+
+def discover_registered_repositories(workspace, provider, enterprise, *, actor, policy,
+                                     page_limit=100, max_pages=10):
+    """Use the approved registry rule, with independent provider permissions."""
+    registry = _load(workspace, enterprise)
+    rule = registry.get("repositoryDiscovery")
+    if rule is None:
+        raise RegistryError("NEEDS_INPUT", ("repositoryDiscovery",))
+    app_codes = {item["id"]: item["code"] for item in registry["appCodes"]}
+    return discover_repositories(provider, enterprise, rule, app_codes, actor=actor, policy=policy,
+                                 page_limit=page_limit, max_pages=max_pages)
 
 
 def _classify(item, app_codes, rule):

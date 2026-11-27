@@ -22,6 +22,24 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 
 Reviewer alone marks ACCEPTED. Each task handoff must record commit, requirement/test IDs, actual commands and results, source/adapter coverage, blockers, migration/rollback notes and next dependency. See IMPLEMENTATION-GUIDE.md.
 
+## Conformance gaps
+
+This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a gap unless they exercise the relevant contract.
+
+- T01. Fixed and tested discovery settings in the approval delta, nested missing-field prompts, and durable source approvals and machine-local bindings. Open: verify the V5 knowledge layout and authority map with a round-trip fixture.
+- T02. Carry approved aliases through reconciliation and publication. Define and verify identity retirement where old references survive.
+- T03. Revalidate stored evidence against a pinned snapshot in a fresh process.
+- T04. Report unsupported route declarations explicitly rather than counting those files as fully inspected.
+- T05. Carry supported semantic candidate types, including declared tests, through to usable graph records.
+- T06. Tie provider bindings to reviewed mapping records through the runtime workflow.
+- T07 and T09. Keep the verified compiler and traversal behavior under regression tests as upstream contracts change.
+- T08. Exercise the ingestion workflow from its runtime entry point and implement and test Git audit recovery.
+- T10. Re-extract the dependencies identified by refresh and carry freshness into query results.
+- T11. Require evidence on the critical claim or path before returning `proceed`.
+- T12. Test unexpected assertions and remaining formal acceptance scenarios beyond the named benchmark predicates.
+- T13. Rerun the native matrix and pinned public samples on the repaired release candidate.
+- T14. Exercise a recorded runtime trace through authorization-filtered export.
+
 ## T01 registry and onboarding checkpoint
 
 Branch `feature/kge-v5-t01`. The registry has one authority at `config/scope.json` in the selected knowledge workspace. It stores stable IDs, explicit relationships and approved change history. The registry accepts journey and Discovery participation and preserves explicitly supplied legacy direct links. The V5 format is a clean start without an import from the previous engine. Rollback of this development checkpoint is by Git revert. The OKF profile remains unverified.
