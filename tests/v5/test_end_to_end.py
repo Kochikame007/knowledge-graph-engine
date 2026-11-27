@@ -14,13 +14,14 @@ from kge_v5.benchmark import score_cases
 from kge_v5.compiler import canonical_json, compile_graph
 from kge_v5.context import ContextBudget, ContextRequest, HarnessContext
 from kge_v5.evidence import Locator, SnapshotReader
-from kge_v5.extraction import extract_snapshot
+from kge_v5.onboarding import SourceOnboarding
 from kge_v5.publication import RevisionStore
 from kge_v5.query import GraphQuery, TraversalBudget
 from kge_v5.queue import IngestionQueue
-from kge_v5.reconcile import prepare_contribution, stage_contribution
+from kge_v5.reconcile import stage_contribution
 from kge_v5.registry import approve_registry, setup
-from kge_v5.source import LocalBinding, approve_source_scope, propose_source_scope
+from kge_v5.runtime import IngestionRuntime
+from kge_v5.source import LocalBinding, propose_source_scope
 
 
 FIXTURE = (Path(__file__).resolve().parents[2]
@@ -75,6 +76,7 @@ def _policy(actor, operation, scope):
         "verify_candidates": "operator", "include_registry_revision": "operator",
         "stage_change": "operator", "plan_ingestion": "operator",
         "queue_approved_source": "operator", "run_ingestion": "operator",
+        "bind_local_source": "operator", "resume_source_onboarding": "operator",
     }
     if operation.startswith("harness_"):
         return actor == "harness" and scope[1] == "discovery:switch"
@@ -201,7 +203,9 @@ def _source_only(readers, registry):
 
 def evaluate_fixture(workspace):
     begin = perf_counter()
-    registry_plan = setup(workspace, {
+    knowledge = workspace / "knowledge"
+    knowledge.mkdir()
+    registry_plan = setup(knowledge, {
         "enterpriseId": ENTERPRISE,
         "journeys": [{"id": f"journey:{name}", "name": name, "discoveryRefs": [f"discovery:{name}"]}
                      for name in ("switch", "shared")],
@@ -213,49 +217,51 @@ def evaluate_fixture(workspace):
         "repositories": [{"id": f"repo:{name}", "name": name, "appCodeId": "appcode:shared"}
                          for name in ("consumer", "provider")],
         "providerMappings": [{"serviceKey": "switch-provider", "applicationId": "app:provider"}],
+        "modules": [{"id": f"module:{name}", "name": name, "applicationId": f"app:{name}",
+                     "repositoryId": f"repo:{name}", "sourcePath": "."} for name in ("consumer", "provider")],
     }, actor="operator", policy=_policy)
-    registry = approve_registry(workspace, registry_plan, registry_plan["digest"], actor="reviewer", policy=_policy)
-    prepared, scopes, readers = {}, {}, {}
+    registry = approve_registry(knowledge, registry_plan, registry_plan["digest"], actor="reviewer", policy=_policy)
+    onboarding = SourceOnboarding(knowledge, workspace / "machine-state", ENTERPRISE)
+    approvals, scopes, readers = [], {}, {}
     for name in ("consumer", "provider"):
         root = workspace / name
         commit = _fixture_git(root, name)
         repository_id = f"repo:{name}"
-        requested = propose_source_scope(workspace, ENTERPRISE, repository_id, commit,
+        requested = propose_source_scope(knowledge, ENTERPRISE, repository_id, commit,
                                           actor="operator", policy=_policy)
-        scopes[repository_id] = approve_source_scope(workspace, requested, requested["digest"],
-                                                     actor="reviewer", policy=_policy)
-        reader = SnapshotReader(workspace, scopes[repository_id], LocalBinding(repository_id, root),
+        onboarding.bind(LocalBinding(repository_id, root), actor="operator", policy=_policy)
+        approvals.append(onboarding.approve(requested, requested["digest"], actor="reviewer", policy=_policy))
+        scope, binding = onboarding.resume(approvals[-1], actor="operator", policy=_policy)
+        scopes[repository_id] = scope
+        reader = SnapshotReader(knowledge, scope, binding,
                                 actor="operator", policy=_policy)
         readers[repository_id] = reader
-        reviewed = run_roles(reader, [Locator(ROUTE if name == "consumer" else PROVIDER)],
-                             RoleAdapter("fixture-generator", "fake", _fake_generate),
-                             RoleAdapter("fixture-verifier", "fake", _fake_verify),
-                             actor="operator", policy=_policy)
-        prepared[repository_id] = prepare_contribution(repository_id, f"app:{name}",
-                                                        extract_snapshot(reader), reviewed=reviewed)
     store = RevisionStore(workspace / "runtime", ENTERPRISE)
-    queue = IngestionQueue(workspace / "queue", workspace, ENTERPRISE, store)
-    plan = queue.create(scopes.values(), actor="operator", policy=_policy)
-    accepted = {}
-    base = None
+    queue = IngestionQueue(workspace / "queue", knowledge, ENTERPRISE, store)
+    runtime = IngestionRuntime(onboarding, queue, store)
+    plan = runtime.create(approvals, actor="operator", policy=_policy)
     consumer_only = None
-    for next_repository in ("repo:consumer", "repo:provider"):
-        def work(job, _registry_revision):
-            assert job["repositoryId"] == next_repository
-            stage = stage_contribution(registry, accepted, prepared[next_repository])
-            staged = store.propose(stage["model"], scopes[next_repository], base_revision=base,
-                                   actor="operator", policy=_policy, diff=stage["diff"])
-            return staged["id"]
 
-        checkpoint = queue.run_next(plan["id"], work, actor="operator", policy=_policy)
+    def review_source(reader):
+        path = ROUTE if reader.inventory["repositoryId"] == "repo:consumer" else PROVIDER
+        return run_roles(reader, [Locator(path)],
+                         RoleAdapter("fixture-generator", "fake", _fake_generate),
+                         RoleAdapter("fixture-verifier", "fake", _fake_verify),
+                         actor="operator", policy=_policy)
+
+    for next_repository in ("repo:consumer", "repo:provider"):
+        runtime = IngestionRuntime(SourceOnboarding(knowledge, workspace / "machine-state", ENTERPRISE), queue, store)
+        checkpoint = runtime.run_next(plan["id"], approvals, actor="operator", policy=_policy,
+                                      review_source=review_source)
         pending = next(item for item in checkpoint["jobs"] if item["state"] == "AWAITING_APPROVAL")
+        assert pending["repositoryId"] == next_repository
         proposal = store.review(pending["proposalId"], actor="operator", policy=_policy)
         store.approve(proposal["id"], proposal["digest"], actor="reviewer", policy=_policy)
-        base = store.publish(proposal["id"], actor="publisher", policy=_policy)["revision"]
-        accepted[next_repository] = prepared[next_repository]
+        store.publish(proposal["id"], actor="publisher", policy=_policy)
         if consumer_only is None:
             consumer_only = store.published(actor="reader", policy=_policy)
     graph = store.published(actor="reader", policy=_policy)
+    prepared = proposal["contributions"]
     reversed_stage = stage_contribution(registry, {"repo:provider": prepared["repo:provider"]},
                                         prepared["repo:consumer"])
     query = GraphQuery(graph, allowed=lambda *_: True)

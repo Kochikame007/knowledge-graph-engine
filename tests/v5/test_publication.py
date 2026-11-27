@@ -1,10 +1,12 @@
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from kge_v5.publication import RevisionStore
+from kge_v5.git_audit import GitPublicationAudit
 from kge_v5.queue import IngestionQueue
 from kge_v5.registry import RegistryError
 from kge_v5.reconcile import reconcile
@@ -27,6 +29,7 @@ def policy(actor, operation, scope):
         "read_ingestion": {"operator"}, "run_ingestion": {"operator"},
         "control_ingestion": {"operator"}, "reject_change": {"operator", "reviewer"},
         "stage_rollback": {"operator"}, "publish_rollback": {"publisher"},
+        "write_publication_audit": {"operator"},
     }.get(operation, ())
 
 
@@ -76,6 +79,23 @@ class PublicationFixture:
 
 
 class PublicationTests(PublicationFixture, unittest.TestCase):
+    def test_git_audit_recovers_after_pointer_switch_and_sync_is_idempotent(self):
+        repository = self.workspace / "audit"
+        repository.mkdir()
+        for args in (("init", "--quiet"), ("config", "user.name", "Fixture"),
+                     ("config", "user.email", "fixture@example.invalid")):
+            subprocess.run(["git", "-C", str(repository), *args], check=True, capture_output=True)
+        initial = self.proposal()
+        self.approve(initial)
+        published = self.publish(initial)
+        audit = GitPublicationAudit(repository)
+        self.assertEqual(audit.sync(self.store, actor="operator", policy=policy), 1)
+        self.assertEqual(audit.sync(self.store, actor="operator", policy=policy), 0)
+        snapshot = subprocess.check_output(["git", "-C", str(repository), "show",
+                                            f"{audit.ref}:snapshot.json"])
+        record = json.loads(snapshot)
+        self.assertEqual(record["publication"], published)
+        self.assertEqual(record["graph"]["revision"], published["revision"])
     def test_publish_consumer_then_provider_and_reader_pins_revision(self):
         consumer = self.proposal()
         self.assertIsNone(self.active())

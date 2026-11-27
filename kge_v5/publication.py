@@ -106,7 +106,7 @@ class RevisionStore:
             raise RegistryError("STORE_CORRUPT")
         return data
 
-    def propose(self, model, scope, *, base_revision, actor, policy, diff=None):
+    def propose(self, model, scope, *, base_revision, actor, policy, diff=None, contributions=None):
         """Compile and stage a review document from a trusted scoped extraction."""
         if not isinstance(scope, SourceScope) or scope.enterprise != self.enterprise:
             raise RegistryError("SOURCE_SCOPE_REQUIRED")
@@ -155,6 +155,8 @@ class RevisionStore:
                             raise RegistryError("OUTSIDE_CONTRIBUTION")
             payload = {"enterpriseId": self.enterprise, "baseRevision": base_revision, "source": source,
                        "proposedBy": actor, "graph": graph, "diff": changes, "report": diff}
+            if contributions is not None:
+                payload["contributions"] = contributions
             digest = _digest(payload)
             proposal = {"id": "kcp:" + digest, "digest": digest, **payload}
             _immutable(_file(self.directory / "proposals", proposal["id"], "kcp"), proposal)
@@ -174,6 +176,9 @@ class RevisionStore:
             payload = {"enterpriseId": self.enterprise, "baseRevision": active["revision"],
                        "source": target["source"], "proposedBy": actor, "graph": graph,
                        "kind": "rollback", "restoresPublicationId": target["publicationId"]}
+            contributions = self._proposal(target["proposalId"]).get("contributions")
+            if contributions is not None:
+                payload["contributions"] = contributions
             digest = _digest(payload)
             proposal = {"id": "kcp:" + digest, "digest": digest, **payload}
             _immutable(_file(self.directory / "proposals", proposal["id"], "kcp"), proposal)

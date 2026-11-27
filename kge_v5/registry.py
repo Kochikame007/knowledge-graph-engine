@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import tempfile
 
@@ -25,7 +25,7 @@ FIELDS = {
     "appCodes": {"code", "name", "parentId"},
     "applications": {"name", "appCodeId"},
     "repositories": {"name", "appCodeId"},
-    "modules": {"name", "applicationId", "repositoryId"},
+    "modules": {"name", "applicationId", "repositoryId", "sourcePath"},
 }
 LINKS = {
     ("journeys", "discoveryRefs"): "discoveries",
@@ -122,10 +122,20 @@ def _validate_records(records):
 
     applications = records["applications"]
     repositories = records["repositories"]
+    module_paths = set()
     for module in records["modules"].values():
         if (applications[module["applicationId"]]["appCodeId"]
                 != repositories[module["repositoryId"]]["appCodeId"]):
             raise RegistryError("INVALID_SCOPE", ("modules.repositoryId",))
+        if "sourcePath" in module:
+            raw = module["sourcePath"]
+            path = PurePosixPath(raw)
+            if path.is_absolute() or str(path) != raw or ".." in path.parts or "\\" in raw or ":" in raw:
+                raise RegistryError("INVALID_SCOPE", ("modules.sourcePath",))
+            key = (module["repositoryId"], raw.casefold())
+            if key in module_paths:
+                raise RegistryError("CASE_COLLISION", ("modules.sourcePath",))
+            module_paths.add(key)
 
     checked = set()
     app_codes = records["appCodes"]
