@@ -26,7 +26,7 @@ Reviewer alone marks ACCEPTED. Each task handoff must record commit, requirement
 
 This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a gap unless they exercise the relevant contract.
 
-- T01. Fixed and tested discovery settings in the approval delta, nested missing-field prompts, and durable source approvals and machine-local bindings. Open: verify the V5 knowledge layout and authority map with a round-trip fixture.
+- T01. Fixed and tested discovery settings in the approval delta, nested missing-field prompts, and durable source approvals and machine-local bindings. The generated graph and evidence round-trip through the V5 knowledge paths while preserving the authored workspace. OKF compatibility and migration of an existing production knowledge workspace remain unverified.
 - T02. Fixed and tested alias propagation through reconciliation and compilation, and retention of retired canonical and alias IDs in staged contributions. Publication carries the retired-ID records with the reviewed graph.
 - T03. Fixed and tested revalidation of serialized evidence with a fresh registry and pinned reader. The check derives the expected record from the authorized snapshot and requires an exact match.
 - T04. Fixed and tested partial coverage for unsupported Spring mappings. Supported declarations in the same file remain available.
@@ -43,6 +43,8 @@ This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a ga
 ## T01 registry and onboarding checkpoint
 
 Branch `feature/kge-v5-t01`. The registry has one authority at `config/scope.json` in the selected knowledge workspace. It stores stable IDs, explicit relationships and approved change history. The registry accepts journey and Discovery participation and preserves explicitly supplied legacy direct links. The V5 format is a clean start without an import from the previous engine. Rollback of this development checkpoint is by Git revert. The OKF profile remains unverified.
+
+In the repaired runtime, the accepted revision store owns published technical facts and evidence. The V5 knowledge layout exposes their generated, revision-tagged views under `knowledge/graph` and `knowledge/sources`. The generated pointer advances after both views are complete. Authored category Markdown and existing workspace metadata stay under their existing ownership. `test_knowledge_layout.py` round-trips published data in a V5-layout fixture and checks that those files retain their original bytes. Machine bindings and source approvals live in a separate host-local directory.
 
 The host supplies the trusted actor and policy callback. A deterministic manifest or host prompt can preview a delta without writing. Approval is bound to the reviewed digest and base revision, and a writer lock and atomic replacement protect the transaction. The host retains source approval records and machine-local bindings and is responsible for authentication and filesystem isolation. Repository registration supplies a canonical ID. The metadata mock serves the approved host and organization. A separate approval and runtime permission authorize inventory of an exact Git repository and commit. Inventory returns bounded metadata and manifest-based module candidates. Source paths remain outside the canonical registry. Source discovery currently supports standalone local Git checkouts. Remote acquisition and real provider inventory are outside this checkpoint.
 
