@@ -8,7 +8,7 @@
 | KG-04 | Implemented; clean pinned evidence, portable locators, approval references, and conflict groups are validated | [KG-04 test evidence](TEST-EVIDENCE.md#kg-04--evidence-and-knowledge-trust) |
 | KG-05 | Synthetic flow covers API invocation, success/denied/error outcomes, and candidate-test caveat; branch regression test passes | [KG-05 test evidence](TEST-EVIDENCE.md#kg-05--behavior-and-implementation-traceability) |
 | KG-06 | Deterministic compile command emits revision, adjacency and source indexes; failure preserves prior artifact | [KG-06 test evidence](TEST-EVIDENCE.md#kg-06--deterministic-graph-compiler) |
-| KG-07 | Not started | |
+| KG-07 | Exact lookup, text search, neighbors, bounded traversal, multi-path search, cycle handling, and truncation are covered by tests | [KG-07 test evidence](TEST-EVIDENCE.md#kg-07--graph-traversal-and-discovery) |
 | KG-08 | Not started | |
 | KG-09 | Not started | |
 | KG-10 | Not started | |

@@ -1,6 +1,6 @@
 # KG-07 — Graph traversal and discovery
 
-**Status:** Not started  
+**Status:** Implemented; bounded CLI discovery and path tests pass on Windows  
 **Depends on:** KG-06 (review its results first)
 
 ## Objective

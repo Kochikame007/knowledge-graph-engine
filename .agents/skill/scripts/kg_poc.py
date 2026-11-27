@@ -883,59 +883,71 @@ def _validate_conflict_groups(records, errors):
             errors.append(f"{group}: conflict group requires at least two assertions and two evidence sources")
 
 
-def query(args):
-    out = output_root(args.output)
-    scope, nodes, edges, sources = get_data(out)
+def get_concept(nodes, concept_id):
     nmap = {n["id"]: n for n in nodes}
-    if args.node not in nmap:
-        raise ValueError(f"Unknown node {args.node}; see knowledge/graph/nodes.json")
-    max_depth = max(0, min(args.depth, 8))
-    visited = {args.node}
-    q = deque([(args.node, 0)])
-    seen_edges = set()
-    selected = []
-    while q:
-        cur, depth = q.popleft()
-        if depth >= max_depth:
+    if concept_id not in nmap:
+        raise ValueError(f"Unknown node {concept_id}; see knowledge/graph/nodes.json")
+    return nmap[concept_id]
+
+
+def find_concepts(nodes, text, node_type=None, limit=50):
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Search text must be nonempty")
+    if limit < 1:
+        raise ValueError("Search limit must be positive")
+    needle = text.casefold()
+    matches = sorted(
+        (
+            item for item in nodes
+            if (node_type is None or item.get("type") == node_type)
+            and (needle in item.get("id", "").casefold() or needle in item.get("name", "").casefold())
+        ),
+        key=lambda item: item["id"],
+    )
+    return {"matches": matches[:limit], "truncated": len(matches) > limit}
+
+
+def get_neighbors(nodes, edges, root, direction="out", relation=None):
+    get_concept(nodes, root)
+    if direction not in ("out", "in", "both"):
+        raise ValueError("direction must be out, in, or both")
+    node_map = {item["id"]: item for item in nodes}
+    neighbors = set()
+    selected_edges = []
+    for item in sorted(edges, key=lambda edge: edge["id"]):
+        if relation and item["type"] != relation:
             continue
-        for e in edges:
-            if args.relation and e["type"] != args.relation:
-                continue
-            neighbor = None
-            if e["from"] == cur and args.direction in ("out", "both"):
-                neighbor = e["to"]
-            elif e["to"] == cur and args.direction in ("in", "both"):
-                neighbor = e["from"]
-            if neighbor is None:
-                continue
-            if e["id"] not in seen_edges:
-                selected.append(e)
-                seen_edges.add(e["id"])
-            if neighbor not in visited:
-                visited.add(neighbor)
-                q.append((neighbor, depth + 1))
-    used_sources = {sid for x in [nmap[n] for n in visited] + selected for sid in x.get("sourceIds", [])}
-    result = {"root": args.node, "direction": args.direction, "depth": max_depth,
-              "nodes": [n for n in nodes if n["id"] in visited], "edges": selected,
-              "sources": [s for s in sources if s["id"] in used_sources]}
-    print(json.dumps(result, indent=2))
+        if item["from"] == root and direction in ("out", "both"):
+            neighbors.add(item["to"])
+            selected_edges.append(item)
+        elif item["to"] == root and direction in ("in", "both"):
+            neighbors.add(item["from"])
+            selected_edges.append(item)
+    return {
+        "root": root,
+        "direction": direction,
+        "nodes": [node_map[item] for item in sorted(neighbors)],
+        "edges": selected_edges,
+    }
 
 
 def _traverse(nodes, edges, root, depth, direction, relation=None):
-    nmap = {n["id"]: n for n in nodes}
-    if root not in nmap:
-        raise ValueError(f"Unknown node {root}; see knowledge/graph/nodes.json")
+    get_concept(nodes, root)
+    if direction not in ("out", "in", "both"):
+        raise ValueError("direction must be out, in, or both")
+    node_map = {item["id"]: item for item in nodes}
     max_depth = max(0, min(depth, 8))
     visited_order = [root]
     visited = {root}
     queue = deque([(root, 0)])
     selected = []
     seen_edges = set()
+    ordered_edges = sorted(edges, key=lambda item: item["id"])
     while queue:
         current, current_depth = queue.popleft()
         if current_depth >= max_depth:
             continue
-        for item in edges:
+        for item in ordered_edges:
             if relation and item["type"] != relation:
                 continue
             neighbor = None
@@ -952,7 +964,149 @@ def _traverse(nodes, edges, root, depth, direction, relation=None):
                 visited.add(neighbor)
                 visited_order.append(neighbor)
                 queue.append((neighbor, current_depth + 1))
-    return [nmap[item] for item in visited_order], selected
+    return [node_map[item] for item in visited_order], selected
+
+
+def traverse(nodes, edges, root, depth=2, direction="out", relation=None, max_nodes=500, max_edges=2000):
+    if max_nodes < 1 or max_edges < 0:
+        raise ValueError("max_nodes must be positive and max_edges non-negative")
+    visited, selected = _traverse(nodes, edges, root, depth, direction, relation)
+    truncation_reasons = []
+    if len(visited) > max_nodes:
+        truncation_reasons.append("max_nodes")
+    bounded_nodes = visited[:max_nodes]
+    bounded_ids = {item["id"] for item in bounded_nodes}
+    eligible_edges = [
+        item for item in selected
+        if item["from"] in bounded_ids and item["to"] in bounded_ids
+    ]
+    if len(eligible_edges) > max_edges or len(eligible_edges) < len(selected):
+        truncation_reasons.append("max_edges")
+    bounded_edges = eligible_edges[:max_edges]
+    return {
+        "root": root,
+        "direction": direction,
+        "depth": max(0, min(depth, 8)),
+        "nodes": bounded_nodes,
+        "edges": bounded_edges,
+        "unresolved": sorted(
+            item["id"] for item in bounded_nodes
+            if item.get("verificationStatus") == "UNRESOLVED"
+        ),
+        "truncated": bool(truncation_reasons),
+        "truncationReasons": sorted(set(truncation_reasons)),
+    }
+
+
+def find_paths(nodes, edges, start, target, max_depth=6, direction="out", relation=None, max_paths=20):
+    get_concept(nodes, start)
+    get_concept(nodes, target)
+    if direction not in ("out", "in", "both"):
+        raise ValueError("direction must be out, in, or both")
+    if max_paths < 1 or max_paths > 100:
+        raise ValueError("max_paths must be between 1 and 100")
+    depth_limit = max(0, min(max_depth, 8))
+    adjacency = {}
+    for item in sorted(edges, key=lambda edge: edge["id"]):
+        if relation and item["type"] != relation:
+            continue
+        if direction in ("out", "both"):
+            adjacency.setdefault(item["from"], []).append((item["to"], item, "forward"))
+        if direction in ("in", "both"):
+            adjacency.setdefault(item["to"], []).append((item["from"], item, "reverse"))
+    paths = []
+    truncated = False
+    expansions = 0
+
+    def visit(current, path_nodes, path_edges):
+        nonlocal truncated, expansions
+        if current == target:
+            paths.append({"nodes": list(path_nodes), "steps": list(path_edges)})
+            if len(paths) > max_paths:
+                truncated = True
+                paths.pop()
+            return
+        if len(path_edges) >= depth_limit or len(paths) > max_paths:
+            return
+        for neighbor, item, orientation in adjacency.get(current, []):
+            expansions += 1
+            if expansions > 10000:
+                truncated = True
+                return
+            if neighbor in path_nodes:
+                continue
+            visit(
+                neighbor,
+                path_nodes + [neighbor],
+                path_edges + [{"edge": item, "traversedAs": orientation}],
+            )
+            if len(paths) > max_paths or expansions > 10000:
+                return
+
+    visit(start, [start], [])
+    return {
+        "start": start,
+        "target": target,
+        "direction": direction,
+        "maxDepth": depth_limit,
+        "paths": paths,
+        "truncated": truncated,
+    }
+
+
+def query(args):
+    out = output_root(args.output)
+    scope, nodes, edges, sources = get_data(out)
+    result = traverse(
+        nodes,
+        edges,
+        args.node,
+        args.depth,
+        args.direction,
+        args.relation,
+        getattr(args, "max_nodes", 500),
+        getattr(args, "max_edges", 2000),
+    )
+    used_sources = {
+        sid
+        for item in result["nodes"] + result["edges"]
+        for sid in item.get("sourceIds", [])
+    }
+    result["sources"] = sorted(
+        (source for source in sources if source["id"] in used_sources),
+        key=lambda source: source["id"],
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+def find(args):
+    _, nodes, _, _ = get_data(output_root(args.output))
+    print(json.dumps(
+        {"query": args.text, **find_concepts(nodes, args.text, args.type, args.limit)},
+        indent=2,
+        ensure_ascii=False,
+    ))
+
+
+def neighbors(args):
+    _, nodes, edges, _ = get_data(output_root(args.output))
+    print(json.dumps(
+        get_neighbors(nodes, edges, args.node, args.direction, args.relation),
+        indent=2,
+        ensure_ascii=False,
+    ))
+
+
+def paths(args):
+    _, nodes, edges, _ = get_data(output_root(args.output))
+    print(json.dumps(
+        find_paths(
+            nodes, edges, args.start, args.target, args.max_depth,
+            args.direction, args.relation, args.max_paths,
+        ),
+        indent=2,
+        ensure_ascii=False,
+    ))
 
 
 def _context_bundle(scope, nodes, edges, sources, args):
@@ -1390,7 +1544,30 @@ def main(argv=None):
     p.add_argument("--depth", type=int, default=2)
     p.add_argument("--direction", choices=["out", "in", "both"], default="out")
     p.add_argument("--relation")
+    p.add_argument("--max-nodes", type=int, default=500)
+    p.add_argument("--max-edges", type=int, default=2000)
     p.set_defaults(func=query)
+    p = sub.add_parser("find", help="Find concepts by case-insensitive ID or name text")
+    p.add_argument("--output", required=True)
+    p.add_argument("--text", required=True)
+    p.add_argument("--type")
+    p.add_argument("--limit", type=int, default=50)
+    p.set_defaults(func=find)
+    p = sub.add_parser("neighbors", help="Get one-hop neighbors without reversing stored edges")
+    p.add_argument("--output", required=True)
+    p.add_argument("--node", required=True)
+    p.add_argument("--direction", choices=["out", "in", "both"], default="out")
+    p.add_argument("--relation")
+    p.set_defaults(func=neighbors)
+    p = sub.add_parser("paths", help="Find bounded simple paths between two concepts")
+    p.add_argument("--output", required=True)
+    p.add_argument("--start", required=True)
+    p.add_argument("--target", required=True)
+    p.add_argument("--max-depth", type=int, default=6)
+    p.add_argument("--direction", choices=["out", "in", "both"], default="out")
+    p.add_argument("--relation")
+    p.add_argument("--max-paths", type=int, default=20)
+    p.set_defaults(func=paths)
     p = sub.add_parser("context", help="Emit a bounded, provenance-bearing JSON context bundle")
     p.add_argument("--output", required=True)
     p.add_argument("--node", required=True)

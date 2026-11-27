@@ -12,8 +12,9 @@ from unittest.mock import patch
 from kg_identity import INDEX_PATH, _check_portable_path
 from kg_poc import (
     COMPILED_PATH, _atomic_json, _context_bundle, _evaluate_coverage, _traverse,
-    compile_graph, coverage, init, inventory, main, node, register_repo, seed_demo,
-    validate, write_json, _verified_source, _validate_conflict_groups
+    compile_graph, coverage, find_concepts, find_paths, get_concept, get_neighbors,
+    init, inventory, main, node, register_repo, seed_demo, traverse, validate,
+    write_json, _verified_source, _validate_conflict_groups
 )
 
 
@@ -706,6 +707,78 @@ class CompilerTests(unittest.TestCase):
                 _atomic_json(destination, {"replacement": True})
         self.assertEqual(destination.read_text(encoding="utf-8"), '{"previous":true}\n')
         self.assertEqual(list(self.output.glob("atomic.json.*.tmp")), [])
+
+
+class TraversalTests(unittest.TestCase):
+    def setUp(self):
+        self.nodes = [
+            node("node:a", "Service", "Alpha"),
+            node("node:b", "Service", "Beta"),
+            node("node:c", "Service", "Gamma"),
+            node("node:d", "CodeSymbol", "Delta"),
+        ]
+        self.nodes[-1]["verificationStatus"] = "UNRESOLVED"
+        self.edges = [
+            {"id": "edge:ab", "from": "node:a", "to": "node:b", "type": "LINK"},
+            {"id": "edge:ba", "from": "node:b", "to": "node:a", "type": "LINK"},
+            {"id": "edge:ac", "from": "node:a", "to": "node:c", "type": "LINK"},
+            {"id": "edge:bd", "from": "node:b", "to": "node:d", "type": "LINK"},
+            {"id": "edge:cd", "from": "node:c", "to": "node:d", "type": "LINK"},
+        ]
+
+    def test_find_concepts_and_exact_lookup(self):
+        result = find_concepts(self.nodes, "ALP", node_type="Service", limit=1)
+        self.assertEqual([item["id"] for item in result["matches"]], ["node:a"])
+        self.assertFalse(result["truncated"])
+        self.assertEqual(get_concept(self.nodes, "node:b")["name"], "Beta")
+        self.assertEqual(find_concepts(self.nodes, "missing")["matches"], [])
+        with self.assertRaisesRegex(ValueError, "Unknown node"):
+            get_concept(self.nodes, "node:missing")
+
+    def test_neighbors_and_traversal_are_stable_bounded_and_keep_unresolved(self):
+        incoming = get_neighbors(self.nodes, self.edges, "node:a", "in")
+        self.assertEqual([item["id"] for item in incoming["nodes"]], ["node:b"])
+        self.assertEqual((incoming["edges"][0]["from"], incoming["edges"][0]["to"]), ("node:b", "node:a"))
+        first = traverse(self.nodes, self.edges, "node:a", 3, "out", max_nodes=4, max_edges=2)
+        second = traverse(list(reversed(self.nodes)), list(reversed(self.edges)), "node:a", 3, "out", max_nodes=4, max_edges=2)
+        self.assertEqual(first, second)
+        self.assertEqual(first["unresolved"], ["node:d"])
+        self.assertTrue(first["truncated"])
+        self.assertIn("max_edges", first["truncationReasons"])
+
+    def test_find_paths_handles_cycles_multiple_paths_and_reverse_edges(self):
+        result = find_paths(self.nodes, self.edges, "node:a", "node:d", max_depth=3, max_paths=2)
+        self.assertEqual([path["nodes"] for path in result["paths"]], [
+            ["node:a", "node:b", "node:d"],
+            ["node:a", "node:c", "node:d"],
+        ])
+        self.assertFalse(result["truncated"])
+        limited = find_paths(self.nodes, self.edges, "node:a", "node:d", max_depth=3, max_paths=1)
+        self.assertTrue(limited["truncated"])
+        reverse = find_paths(self.nodes, self.edges, "node:d", "node:a", max_depth=2, direction="in")
+        self.assertEqual(len(reverse["paths"]), 2)
+        self.assertTrue(all(
+            step["traversedAs"] == "reverse"
+            for path in reverse["paths"] for step in path["steps"]
+        ))
+
+    def test_cli_find_and_paths_commands(self):
+        with tempfile.TemporaryDirectory(prefix="kge traversal ") as temp_dir:
+            output = Path(temp_dir)
+            with redirect_stdout(io.StringIO()):
+                init(SimpleNamespace(output=str(output), app_code="TEST", project="traversal"))
+                seed_demo(SimpleNamespace(output=str(output)))
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                self.assertEqual(main(["find", "--output", str(output), "--text", "mutual", "--type", "Service"]), 0)
+            self.assertEqual(json.loads(stdout.getvalue())["matches"][0]["id"], "service:mutual-fund")
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                self.assertEqual(main([
+                    "paths", "--output", str(output), "--start", "code:get-account-list",
+                    "--target", "ext-api:ccp-list", "--max-depth", "3",
+                ]), 0)
+            self.assertEqual(len(json.loads(stdout.getvalue())["paths"]), 1)
 
 
 class ContextBundleTests(unittest.TestCase):

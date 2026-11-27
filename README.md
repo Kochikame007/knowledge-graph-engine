@@ -20,6 +20,14 @@ python -B .agents/skill/scripts/kg_poc.py compile --output ./demo-output
 python -B .agents/skill/scripts/kg_poc.py diagram --output ./demo-output
 ```
 
+Explore the resulting graph with exact lookup, text search, one-hop neighbors, bounded traversal, or explicit paths:
+
+```sh
+python -B .agents/skill/scripts/kg_poc.py find --output ./demo-output --text account
+python -B .agents/skill/scripts/kg_poc.py neighbors --output ./demo-output --node code:get-account-list --direction both
+python -B .agents/skill/scripts/kg_poc.py paths --output ./demo-output --start code:get-account-list --target ext-api:ccp-list --direction out
+```
+
 ## Analyze a public repository
 
 Clone an explicitly selected Git repository separately. Pin it to the commit you want to inspect, then give the engine its local path. A GitHub-hosted runner can perform the same steps in a separate checkout. For source inspection, keep the checked-out project read-only and skip its build, installer, and scripts.

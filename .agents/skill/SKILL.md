@@ -138,6 +138,8 @@ python scripts/kg_poc.py query --output /path/to/knowledge-poc --node project:mu
 python scripts/kg_poc.py diagram --output /path/to/knowledge-poc
 ```
 
+Use `find`, `neighbors`, and `paths` for text discovery, one-hop inspection, and explicit bounded routes. Reverse traversal returns original edge direction and labels traversal orientation; treat unresolved records as unknown, not as absent dependencies.
+
 Repository-backed `validate` requires a passing coverage report matching the inventory's complete repository-to-commit map. Provenance sources must identify both `repoId` and `filePath`, so identical relative paths in different repositories cannot satisfy one another's evidence. Resolve coverage and validation errors before calling the graph usable. Generated Mermaid diagram is at `diagrams/graph.mmd` and can be rendered using an approved local Mermaid renderer; don't require an external diagram service.
 
 ### 6. Demonstrate agent retrieval
