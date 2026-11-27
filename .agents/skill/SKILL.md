@@ -72,6 +72,14 @@ python scripts/kg_poc.py inventory --output /path/to/knowledge-poc
 
 This produces a sanitized file inventory and a separate pinned snapshot for every registered repository under `reports/`; each file identity is the pair `(repositoryId, relative path)`. **It does not prove code dependencies.** Check `truncated` in `repo-inventory.json`; any truncated repository prevents the coverage gate from passing. Read only needed source files using the agent's authorized local file tools. Inspect routes, controllers, injected services, Java/TypeScript HTTP clients, OpenAPI files, relevant error handling and tests. Avoid `node_modules`, `.git`, build outputs, caches, database dump directories, secrets, raw customer data, and symlinks. Read `references/extraction-playbook.md` for a structured approach.
 
+To stage a review-only proposal after repository commits change, run:
+
+```bash
+python scripts/kg_poc.py refresh --output /path/to/knowledge-poc
+```
+
+The command requires clean, verifiable Git working trees and pinned commits. It reports changed paths, stale source evidence, impacted graph entities, and extraction candidates in `reports/refresh-proposal.json`. It does not update the scope pins, provenance, graph, or approved claims; resolve and approve proposed changes separately, then rerun inventory and validation. Bundle-writing CLI commands use one portable exclusive lock per bundle. If a process stops while holding the lock, verify no writer is active before removing `reports/writer.lock`.
+
 ### 2. Extract entity and invocation candidates
 
 For each relevant code path, create a minimal entity chain:

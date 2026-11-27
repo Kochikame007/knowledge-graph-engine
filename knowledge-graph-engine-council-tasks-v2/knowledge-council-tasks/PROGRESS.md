@@ -11,14 +11,14 @@
 | KG-07 | Exact lookup, text search, neighbors, bounded traversal, multi-path search, cycle handling, and truncation are covered by tests | [KG-07 test evidence](TEST-EVIDENCE.md#kg-07--graph-traversal-and-discovery) |
 | KG-08 | Complete for the local Windows baseline; native Linux/macOS checks remain pending | [KG-08 test evidence](TEST-EVIDENCE.md#kg-08--validation-and-coverage) |
 | KG-09 | Callable task resolver complete; host must supply a trusted identity/authorization callback | [KG-09 test evidence](TEST-EVIDENCE.md#kg-09--harness-context-resolver-and-autonomy) |
-| KG-10 | Not started | |
+| KG-10 | Complete for the local Windows baseline; native Linux/macOS runs remain pending | [KG-10 test evidence](TEST-EVIDENCE.md#kg-10--git-freshness-and-knowledge-stewardship) |
 | KG-11 | Not started | |
 
 ## Platform verification
 
 | Platform | Status | Evidence |
 |---|---|---|
-| Windows x64 | KG-09 passed: 56 tests, zero skips; resolver authorization, restricted coverage, and budget fixtures passed | [KG-09 results](TEST-EVIDENCE.md#kg-09--harness-context-resolver-and-autonomy) |
+| Windows x64 | KG-10 passed: 65 tests, zero skips; refresh diff mapping, approved-claim preservation, CRLF, case-only rename, deletion, writer locking, and atomic publication fixtures passed | [KG-10 results](TEST-EVIDENCE.md#kg-10--git-freshness-and-knowledge-stewardship) |
 | Linux | Not verified | |
 | macOS Apple Silicon | Not verified | |
 | macOS Intel | Not verified | |

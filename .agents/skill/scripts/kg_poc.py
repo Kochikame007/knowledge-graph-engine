@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, deque
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -100,6 +101,30 @@ def output_root(s: str) -> Path:
     if p == Path(p.anchor):
         raise ValueError("Refusing filesystem root as output directory")
     return p
+
+
+@contextmanager
+def _bundle_write_lock(out):
+    reports = out / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    lock_path = reports / "writer.lock"
+    try:
+        descriptor = os.open(
+            str(lock_path),
+            os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+            0o600,
+        )
+    except FileExistsError as exc:
+        raise ValueError(
+            f"Another bundle writer is active or left a lock at {lock_path}; "
+            "verify no writer is active before removing it"
+        ) from exc
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as lock_file:
+            lock_file.write(f"pid={os.getpid()}\n")
+        yield
+    finally:
+        lock_path.unlink()
 
 
 def relative_or_parent(a: Path, b: Path) -> bool:
@@ -316,6 +341,28 @@ def _concept(kind, body, *, concept_id=None):
 
 
 def init(args):
+    out = output_root(args.output)
+    app = validate_slug(args.app_code, "app code")
+    project = validate_slug(args.project, "project")
+    requested_app_id = getattr(args, "app_id", None)
+    app_id = validate_slug(requested_app_id if requested_app_id is not None else app, "application ID")
+    scope_path = out / "config/scope.json"
+    if scope_path.exists():
+        scope = read_json(scope_path)
+        if (scope["appCode"] != app or scope["project"]["id"] != project
+                or (requested_app_id is not None and scope.get("appId", app) != app_id)):
+            raise ValueError("Output already belongs to a different application or project")
+        approved = {repository_path(repo["path"], registered=True) for repo in scope["repositories"]}
+        for path in _as_list(getattr(args, "repo", None)):
+            if repository_path(path) not in approved:
+                raise ValueError("Existing scope preserved; use register-repo to approve another repository")
+    else:
+        _repo_records(args, out)
+    with _bundle_write_lock(out):
+        return _init_unlocked(args)
+
+
+def _init_unlocked(args):
     out = output_root(args.output)
     app = validate_slug(args.app_code, "app code")
     project = validate_slug(args.project, "project")
@@ -1775,6 +1822,13 @@ def inventory(args):
     print(f"Wrote inventory: {dest}; {len(file_paths)} permitted filenames across {len(repository_results)} repositories. No source files modified.")
 
 
+def refresh_command(args):
+    from kg_refresh import refresh
+
+    report = refresh(args.output)
+    print(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Offline file-based app knowledge graph POC")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1859,9 +1913,19 @@ def main(argv=None):
     p.add_argument("--max-files", type=int, default=600)
     p.add_argument("--allow-output-overlap", action="store_true", help="Proceed only with explicit approval for output overlap")
     p.set_defaults(func=inventory)
+    p = sub.add_parser("refresh", help="Stage a review-only proposal for changed repository evidence")
+    p.add_argument("--output", required=True)
+    p.set_defaults(func=refresh_command)
     args = parser.parse_args(argv)
     try:
-        res = args.func(args)
+        if args.command in {
+            "register-repo", "seed-demo", "validate", "compile",
+            "coverage", "diagram", "inventory",
+        }:
+            with _bundle_write_lock(output_root(args.output)):
+                res = args.func(args)
+        else:
+            res = args.func(args)
         return res if isinstance(res, int) else 0
     except (ValueError, OSError, KeyError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

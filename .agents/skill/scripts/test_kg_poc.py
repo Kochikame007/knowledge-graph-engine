@@ -11,8 +11,9 @@ from unittest.mock import patch
 
 from kg_identity import INDEX_PATH, _check_portable_path
 from kg_resolver import PERSONA_DEFAULTS, resolve_task_context
+from kg_refresh import refresh
 from kg_poc import (
-    COMPILED_PATH, _atomic_json, _context_bundle, _evaluate_coverage, _traverse,
+    COMPILED_PATH, _atomic_json, _bundle_write_lock, _context_bundle, _evaluate_coverage, _traverse,
     compile_graph, coverage, find_concepts, find_paths, get_concept, get_neighbors,
     init, inventory, main, node, read_json, register_repo, seed_demo, traverse, validate,
     write_json, _verified_source, _validate_conflict_groups
@@ -1072,6 +1073,214 @@ class ResolverTests(unittest.TestCase):
             PERSONA_DEFAULTS["developer"]["edgeTypes"],
             PERSONA_DEFAULTS["reviewer"]["edgeTypes"],
         )
+
+
+class RefreshTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="kge refresh ")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.repo = self.root / "source repo"
+        self.repo.mkdir()
+        (self.repo / "src").mkdir()
+        (self.repo / ".gitattributes").write_text("*.java text eol=crlf\n", encoding="utf-8")
+        self.source_file = self.repo / "src/Api.java"
+        self.source_file.write_text("class Api {}\n", encoding="utf-8")
+        self.rule_file = self.repo / "src/Rule.java"
+        self.rule_file.write_text("class Rule {}\n", encoding="utf-8")
+        self.git("init")
+        self.git("config", "core.ignorecase", "false")
+        self.git("config", "user.name", "KGE test")
+        self.git("config", "user.email", "kge-test@example.invalid")
+        self.git("add", "--", ".gitattributes", "src/Api.java", "src/Rule.java")
+        self.git("commit", "-m", "Add source fixture")
+        self.commit = self.git("rev-parse", "HEAD")
+
+        self.output = self.root / "knowledge bundle"
+        with redirect_stdout(io.StringIO()):
+            init(SimpleNamespace(
+                output=str(self.output),
+                app_code="TEST",
+                project="refresh",
+                repo=[str(self.repo)],
+                repo_id=["app"],
+            ))
+        sources = [{
+            "id": "src:api",
+            "type": "SOURCE_CODE",
+            "repoId": "repo:app",
+            "commit": self.commit,
+            "filePath": "src/Api.java",
+            "lineStart": 1,
+            "lineEnd": 1,
+        }, {
+            "id": "src:rule",
+            "type": "SOURCE_CODE",
+            "repoId": "repo:app",
+            "commit": self.commit,
+            "filePath": "src/Rule.java",
+            "lineStart": 1,
+            "lineEnd": 1,
+        }]
+        write_json(self.output / "knowledge/sources/provenance.json", {
+            "schemaVersion": "1.0",
+            "sources": sources,
+        })
+        write_json(self.output / "knowledge/graph/nodes.json", {
+            "schemaVersion": "1.0",
+            "nodes": [
+                {
+                    "id": "api:account",
+                    "type": "APIOperation",
+                    "name": "Account endpoint",
+                    "sourceIds": ["src:api"],
+                    "verificationStatus": "APPROVED",
+                    "properties": {"approvalReference": "decision:api"},
+                },
+                {
+                    "id": "rule:api",
+                    "type": "BusinessRule",
+                    "name": "Account rule",
+                    "sourceIds": ["src:rule"],
+                    "verificationStatus": "APPROVED",
+                    "properties": {"approvalReference": "decision:rule"},
+                },
+            ],
+        })
+
+    def git(self, *args):
+        result = subprocess.run(
+            ["git", "-C", str(self.repo), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            self.fail(f"git {' '.join(args)} failed: {result.stderr}")
+        return result.stdout.strip()
+
+    def refresh_report(self):
+        return refresh(str(self.output))
+
+    def test_change_stages_approved_claim_conflict_without_mutating_graph(self):
+        nodes_path = self.output / "knowledge/graph/nodes.json"
+        sources_path = self.output / "knowledge/sources/provenance.json"
+        before = (nodes_path.read_bytes(), sources_path.read_bytes())
+        self.source_file.write_text("class Api { void changed() {} }\n", encoding="utf-8")
+        self.git("add", "--", "src/Api.java")
+        self.git("commit", "-m", "Change API behavior")
+
+        report = self.refresh_report()
+
+        self.assertEqual(report["status"], "review_required")
+        self.assertEqual(report["changes"][0]["status"], "M")
+        self.assertEqual(report["staleEvidence"][0]["sourceId"], "src:api")
+        self.assertEqual(report["impactedEntityIds"], ["api:account"])
+        self.assertEqual(report["conflicts"][0]["reason"], "approved_claim_depends_on_stale_source")
+        self.assertTrue(report["conflicts"][0]["requiresHumanApproval"])
+        self.assertFalse(report["graphMutated"])
+        self.assertEqual((nodes_path.read_bytes(), sources_path.read_bytes()), before)
+        self.assertEqual(report["reExtractionCandidates"][0]["entityIds"], ["api:account"])
+
+    def test_endpoint_and_rule_changes_are_both_staged_for_review(self):
+        self.source_file.write_text("class Api { void endpointV2() {} }\n", encoding="utf-8")
+        self.rule_file.write_text("class Rule { boolean allow() { return false; } }\n", encoding="utf-8")
+        self.git("add", "--", "src/Api.java", "src/Rule.java")
+        self.git("commit", "-m", "Change endpoint and rule implementation")
+
+        report = self.refresh_report()
+
+        self.assertEqual(
+            {item["path"] for item in report["reExtractionCandidates"]},
+            {"src/Api.java", "src/Rule.java"},
+        )
+        self.assertEqual(report["impactedEntityIds"], ["api:account", "rule:api"])
+        self.assertEqual(len(report["conflicts"]), 2)
+
+    def test_noop_is_idempotent_and_cli_is_connected(self):
+        from kg_poc import main
+
+        self.assertFalse(subprocess.run(
+            ["git", "-C", str(self.repo), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip())
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(main(["refresh", "--output", str(self.output)]), 0)
+        cli_report = json.loads(output.getvalue())
+        report_path = self.output / "reports/refresh-proposal.json"
+        first = report_path.read_bytes()
+        second_report = self.refresh_report()
+        self.assertEqual(cli_report["status"], "no_changes")
+        self.assertEqual(second_report["status"], "no_changes")
+        self.assertEqual(report_path.read_bytes(), first)
+
+    def test_dirty_worktree_is_rejected_without_publishing(self):
+        self.source_file.write_text("uncommitted change\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unclean or unverifiable"):
+            self.refresh_report()
+        self.assertFalse((self.output / "reports/refresh-proposal.json").exists())
+
+    def test_empty_commit_still_requires_snapshot_review(self):
+        self.git("commit", "--allow-empty", "-m", "Advance source snapshot")
+        report = self.refresh_report()
+        self.assertEqual(report["status"], "review_required")
+        self.assertEqual(report["repositories"][0]["changeCount"], 0)
+
+    def test_case_only_rename_is_reported_with_original_path_casing(self):
+        self.git("mv", "src/Api.java", "src/intermediate.java")
+        self.git("mv", "src/intermediate.java", "src/api.java")
+        self.git("commit", "-m", "Rename API source casing")
+        report = self.refresh_report()
+
+        rename = next(change for change in report["changes"] if change["status"].startswith("R"))
+        self.assertEqual(rename["oldPath"], "src/Api.java")
+        self.assertEqual(rename["newPath"], "src/api.java")
+        self.assertEqual(report["deletedOrRenamedEvidence"][0]["sourceIds"], ["src:api"])
+
+    def test_deletion_is_reported_as_evidence_requiring_resolution(self):
+        self.git("rm", "--", "src/Api.java")
+        self.git("commit", "-m", "Delete API source")
+        report = self.refresh_report()
+
+        self.assertEqual(report["changes"][0]["status"], "D")
+        self.assertEqual(report["deletedOrRenamedEvidence"][0]["sourceIds"], ["src:api"])
+        self.assertTrue(report["deletedOrRenamedEvidence"][0]["requiresHumanResolution"])
+
+    def test_concurrent_refresh_writer_is_blocked_by_exclusive_lock(self):
+        from kg_poc import main
+
+        with _bundle_write_lock(self.output):
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["inventory", "--output", str(self.output)]), 2)
+                self.assertEqual(main([
+                    "init",
+                    "--output", str(self.output),
+                    "--app-code", "TEST",
+                    "--project", "refresh",
+                    "--repo", str(self.repo),
+                    "--repo-id", "app",
+                ]), 2)
+            with self.assertRaisesRegex(ValueError, "Another bundle writer is active"):
+                self.refresh_report()
+        self.assertFalse((self.output / "reports/writer.lock").exists())
+
+    def test_interrupted_publication_preserves_previous_proposal(self):
+        self.refresh_report()
+        report_path = self.output / "reports/refresh-proposal.json"
+        previous = report_path.read_bytes()
+        self.source_file.write_text("class Api { void next() {} }\n", encoding="utf-8")
+        self.git("add", "--", "src/Api.java")
+        self.git("commit", "-m", "Change API source before interrupted refresh")
+        with patch("kg_poc.os.replace", side_effect=OSError("simulated publication failure")):
+            with self.assertRaisesRegex(OSError, "simulated publication failure"):
+                self.refresh_report()
+
+        self.assertEqual(report_path.read_bytes(), previous)
+        self.assertFalse((self.output / "reports/refresh.lock").exists())
+        self.assertEqual(list(report_path.parent.glob("refresh-proposal.json.*.tmp")), [])
 
 
 if __name__ == "__main__":
