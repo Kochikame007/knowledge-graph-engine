@@ -13,7 +13,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T07 Compiler and hierarchical projections | READY FOR REVIEW | [Compiler checkpoint](#t07-compiler-checkpoint) |
 | T08 Change proposals, approval and publication | READY FOR REVIEW | [Publication checkpoint](#t08-publication-checkpoint) |
 | T09 Progressive traversal and discovery | READY FOR REVIEW | [Traversal checkpoint](#t09-traversal-checkpoint) |
-| T10 Freshness, incremental maintenance and rollback | NOT STARTED | — |
+| T10 Freshness, incremental maintenance and rollback | READY FOR REVIEW | [Freshness checkpoint](#t10-freshness-checkpoint) |
 | T11 Harness context and authorization | NOT STARTED | — |
 | T12 End-to-end fixture and adversarial benchmark | NOT STARTED | — |
 | T13 Native portability and public-repo release gate | NOT STARTED | — |
@@ -83,3 +83,11 @@ Runtime storage belongs to the trusted host and must be separate from applicatio
 Branch `feature/kge-v5-t09`, based on `6371aad`. The read-only query API supports direct canonical lookup, filtered search, expansion, paginated connections, paths and reverse impact. Signed cursors bind revision, query and visible result. Traversal budgets bound depth, unique nodes, edges and examined links. Resolved dependency paths preserve the underlying assertion and original direction. Concept details show visible source evidence and known repository coverage. Published graph queries do not access source directories or start ingestion. T11 adds authenticated harness integration and a context byte budget.
 
 `python -B -m unittest discover -s tests/v5 -q` passed 58 tests with zero skips on Windows x64 on Python 3.12.12 and 3.14.3. `test_query.py` checks shared canonical identity through two journeys, direct API entry, AT-22 typed forward and reverse traversal, cursor visibility, dependency cycles and truncation. Rollback is by Git revert. T10 records source freshness and auditable runtime rollback.
+
+## T10 freshness checkpoint
+
+Branch `feature/kge-v5-t10`, based on `a463c2a`. Refresh compares approved Git commits and maps changes, renames and deletions through evidence to the affected records. Build manifest changes conservatively mark the repository's evidence for review. Changed supported files can be re-extracted independently, and reviewed deletions affect only the owning contribution. Normative conflicts remain visible for approval. Freshness metadata is separate from the graph. Missing inventory entries create availability diagnostics and do not remove registered repositories.
+
+Runtime rollback stages a previously reachable revision for separate approval and appends a new audit publication. The restored graph retains its original revision and freshness becomes unknown. Queue reuse does not rely on publications before the rollback. Development rollback remains Git revert. T11 will expose a scoped harness context and a request-only update interface.
+
+`python -B -m unittest discover -s tests/v5 -q` passed 62 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. `test_freshness.py` covers Git rename/change mapping and normative impact (AT-18), contribution preservation and absent inventory (AT-19), and the rollback audit and unknown freshness outcome (AT-20). It uses local synthetic Git revisions. Repository hosting and enterprise stewardship policies remain host integrations.

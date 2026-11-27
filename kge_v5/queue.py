@@ -44,6 +44,8 @@ class IngestionQueue:
             by_proposal = {item["proposalId"]: item for item in publications}
             latest_by_repository = {}
             for entry in publications:
+                if entry.get("kind") == "rollback":
+                    break
                 latest_by_repository.setdefault(entry["source"]["repositoryId"], entry)
             for job in plan["jobs"]:
                 if job["state"] == "AWAITING_APPROVAL" and job.get("proposalId") in by_proposal:

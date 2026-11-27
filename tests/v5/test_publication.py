@@ -26,6 +26,7 @@ def policy(actor, operation, scope):
         "plan_ingestion": {"operator"}, "queue_approved_source": {"operator"},
         "read_ingestion": {"operator"}, "run_ingestion": {"operator"},
         "control_ingestion": {"operator"}, "reject_change": {"operator", "reviewer"},
+        "stage_rollback": {"operator"}, "publish_rollback": {"publisher"},
     }.get(operation, ())
 
 

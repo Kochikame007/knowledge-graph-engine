@@ -255,7 +255,7 @@ BUILTINS = (
 )
 
 
-def extract_snapshot(reader, *, adapters=BUILTINS, max_files=500):
+def extract_snapshot(reader, *, adapters=BUILTINS, max_files=500, paths=None):
     """Run explicitly registered, trusted adapters and return candidate facts and coverage."""
     if type(max_files) is not int or not 1 <= max_files <= 10000:
         raise RegistryError("INVALID_BUDGET")
@@ -267,6 +267,9 @@ def extract_snapshot(reader, *, adapters=BUILTINS, max_files=500):
     candidates = []
     coverage = []
     files = reader.inventory["files"]
+    if paths is not None:
+        selected = set(paths)
+        files = [item for item in files if item["path"] in selected]
     for item in files[:max_files]:
         locator = Locator(item["path"])
         path = PurePosixPath(locator.path)
@@ -302,7 +305,7 @@ def extract_snapshot(reader, *, adapters=BUILTINS, max_files=500):
                                    "evidenceIds": [record["id"]]})
     return {
         "snapshotId": reader.snapshot_id, "candidates": candidates, "evidence": evidence,
-        "coverage": coverage, "truncated": reader.inventory["truncated"] or len(files) > max_files,
+        "coverage": coverage, "truncated": paths is not None or reader.inventory["truncated"] or len(files) > max_files,
         "adapterVersions": {adapter.id: adapter.version for adapter in adapters},
         "unsupportedCapabilities": ["helios"] if "helios" not in adapter_ids else [],
     }

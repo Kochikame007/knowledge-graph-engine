@@ -158,6 +158,25 @@ class RevisionStore:
             _immutable(_file(self.directory / "proposals", proposal["id"], "kcp"), proposal)
         return proposal
 
+    def propose_rollback(self, target_revision, *, actor, policy):
+        """Stage restoration of a reachable published revision for separate review."""
+        _authorize(actor, policy, "stage_rollback", (self.enterprise, target_revision))
+        with _locked(self.directory, "publisher.lock"):
+            active = self._pointer()
+            target = next((entry for entry in self._history() if entry["revision"] == target_revision), None)
+            if target is None:
+                raise RegistryError("NOT_FOUND")
+            if active["revision"] == target_revision:
+                raise RegistryError("ALREADY_ACTIVE")
+            graph = self._graph(target_revision)
+            payload = {"enterpriseId": self.enterprise, "baseRevision": active["revision"],
+                       "source": target["source"], "proposedBy": actor, "graph": graph,
+                       "kind": "rollback", "restoresPublicationId": target["publicationId"]}
+            digest = _digest(payload)
+            proposal = {"id": "kcp:" + digest, "digest": digest, **payload}
+            _immutable(_file(self.directory / "proposals", proposal["id"], "kcp"), proposal)
+            return proposal
+
     def review(self, proposal_id, *, actor, policy):
         _authorize(actor, policy, "review_change", (self.enterprise, proposal_id))
         return self._proposal(proposal_id)
@@ -214,9 +233,13 @@ class RevisionStore:
             if proposal["baseRevision"] != (active["revision"] if active else None):
                 raise RegistryError("STALE_BASE")
             source = proposal["source"]
-            _authorize(actor, policy, "publish_source_revision", (self.enterprise,
-                       source["repositoryId"], source["commit"], source["registryRevision"]))
             graph = proposal["graph"]
+            rollback = proposal.get("kind") == "rollback"
+            if rollback:
+                _authorize(actor, policy, "publish_rollback", (self.enterprise, graph["revision"]))
+            else:
+                _authorize(actor, policy, "publish_source_revision", (self.enterprise,
+                           source["repositoryId"], source["commit"], source["registryRevision"]))
             if compile_graph(graph) != graph:
                 raise RegistryError("STORE_CORRUPT")
             audit = {
@@ -224,6 +247,9 @@ class RevisionStore:
                 "previousPublicationId": active["publicationId"] if active else None,
                 "approvedBy": approved["actor"], "publishedBy": actor, "source": source,
             }
+            if rollback:
+                audit.update(kind="rollback", restoresPublicationId=proposal["restoresPublicationId"],
+                             sourceFreshness="unknown")
             publication_id = "pub:" + _digest(audit)
             active = {**audit, "publicationId": publication_id}
             _immutable(_file(self.directory / "revisions", graph["revision"], "rev"), graph)

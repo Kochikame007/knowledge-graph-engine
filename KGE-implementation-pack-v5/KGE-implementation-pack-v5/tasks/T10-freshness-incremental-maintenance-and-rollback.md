@@ -1,5 +1,5 @@
 # T10 — Freshness, incremental maintenance and rollback
-Status: NOT STARTED | Depends on: T09 | Requirements: R11 R09 R22 R23 R24
+Status: READY FOR REVIEW | Depends on: T09 | Requirements: R11 R09 R22 R23 R24
 Previous backlog: KG-10
 
 ## Implementation

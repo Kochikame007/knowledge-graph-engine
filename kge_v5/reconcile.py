@@ -203,17 +203,36 @@ def reconcile(registry, contributions, *, provider_mappings=()):
                          for repo, item in sorted(contributions.items())}}
 
 
-def stage_contribution(registry, existing, candidate, *, provider_mappings=()):
+def stage_contribution(registry, existing, candidate, *, provider_mappings=(), retired_paths=()):
     """Stage a single repository update and retain older facts on partial coverage."""
     repository = candidate["repositoryId"]
     before = reconcile(registry, existing, provider_mappings=provider_mappings)
     updated = deepcopy(candidate)
     if previous := existing.get(repository):
         if not candidate["complete"]:
+            retired = {evidence_id for evidence_id, record in previous["evidence"].items()
+                       if record.get("path") in retired_paths}
+            protected = {endpoint for item in previous["assertions"]
+                         if item.get("properties", {}).get("claimClass") == "normative"
+                         for endpoint in (item["from"], item["to"])}
+
+            def retain(item):
+                citations = set(item.get("evidenceIds", []))
+                return (item.get("id") in protected or not citations or not citations <= retired
+                        or item.get("properties", {}).get("claimClass") == "normative")
+
             for group in ("concepts", "assertions"):
-                entries = {item["id"]: item for item in previous[group]}
+                entries = {item["id"]: item for item in previous[group] if retain(item)}
                 entries.update({item["id"]: item for item in candidate[group]})
                 updated[group] = list(entries.values())
+            retained_concepts = {item["id"] for item in updated["concepts"]}
+            previous_concepts = {item["id"] for item in previous["concepts"]}
+            removed = previous_concepts - retained_concepts
+            updated["assertions"] = [item for item in updated["assertions"]
+                                     if item["from"] not in removed and item["to"] not in removed]
+            engineering = [item for item in previous["engineeringCandidates"] if retain(item)]
+            merged = {_digest(item): item for item in (*engineering, *candidate["engineeringCandidates"])}
+            updated["engineeringCandidates"] = list(merged.values())
             updated["evidence"] = {**previous["evidence"], **candidate["evidence"]}
     staged = {**existing, repository: updated}
     after = reconcile(registry, staged, provider_mappings=provider_mappings)
