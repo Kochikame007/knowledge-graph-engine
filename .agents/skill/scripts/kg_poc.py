@@ -114,11 +114,16 @@ def repository_path(value, *, registered=False):
 
 
 def repo_snapshot(repo: Path):
-    if not repo.is_dir() or repo.is_symlink():
+    if not repo.is_dir() or _is_reparse_point(repo):
         raise ValueError("Selected repository must be an existing non-symlink directory")
     git_metadata = repo / ".git"
-    if not git_metadata.exists() or git_metadata.is_symlink():
-        return {"branch": "UNKNOWN", "commit": "UNVERSIONED", "dirtyTrackedFiles": None}
+    if not git_metadata.exists() or _is_reparse_point(git_metadata):
+        return {
+            "branch": "UNKNOWN",
+            "commit": "UNVERSIONED",
+            "dirtyTrackedFiles": None,
+            "dirtyWorkingTree": None,
+        }
 
     def run_git(*args):
         result = subprocess.run(
@@ -129,13 +134,22 @@ def repo_snapshot(repo: Path):
     try:
         top_level = run_git("rev-parse", "--show-toplevel")
         if not top_level or Path(top_level) != repo:
-            return {"branch": "UNKNOWN", "commit": "UNVERSIONED", "dirtyTrackedFiles": None}
+            return {
+                "branch": "UNKNOWN", "commit": "UNVERSIONED",
+                "dirtyTrackedFiles": None, "dirtyWorkingTree": None,
+            }
         commit = run_git("rev-parse", "HEAD") or "UNVERSIONED"
         branch = run_git("branch", "--show-current") or "DETACHED_OR_UNKNOWN"
-        dirty_text = run_git("status", "--porcelain", "--untracked-files=no")
+        dirty_tracked = run_git("status", "--porcelain", "--untracked-files=no")
+        dirty_working_tree = run_git("status", "--porcelain", "--untracked-files=all")
     except (OSError, subprocess.TimeoutExpired):
-        commit, branch, dirty_text = "UNVERSIONED", "UNKNOWN", None
-    return {"branch": branch, "commit": commit, "dirtyTrackedFiles": bool(dirty_text) if dirty_text is not None else None}
+        commit, branch, dirty_tracked, dirty_working_tree = "UNVERSIONED", "UNKNOWN", None, None
+    return {
+        "branch": branch,
+        "commit": commit,
+        "dirtyTrackedFiles": bool(dirty_tracked) if dirty_tracked is not None else None,
+        "dirtyWorkingTree": bool(dirty_working_tree) if dirty_working_tree is not None else None,
+    }
 
 
 def _as_list(value):
@@ -607,6 +621,7 @@ def validate(args):
             errors.append(f"duplicate/missing source ID: {s_id}")
         sourceids.add(s_id)
     source_map = {s.get("id"): s for s in sources}
+    repository_map = [repo for repo in repos if isinstance(repo, dict)]
     for n in nodes:
         i = n.get("id")
         if not i or i in ids:
@@ -616,7 +631,7 @@ def validate(args):
             errors.append(f"invalid node type: {i} -> {n.get('type')}")
         if not n.get("name") or not isinstance(n.get("properties", {}), dict):
             errors.append(f"node missing name or properties object: {i}")
-        _check_evidence(n, source_map, f"node {i}", errors)
+        _check_evidence(n, source_map, f"node {i}", errors, repository_map)
     nmap = {n.get("id"): n for n in nodes}
     for e in edges:
         i = e.get("id")
@@ -635,7 +650,8 @@ def validate(args):
                 errors.append(f"illegal edge endpoints: {i} ({nmap[a].get('type')} --{relation}--> {nmap[b].get('type')})")
         if not isinstance(e.get("properties", {}), dict):
             errors.append(f"edge properties not object: {i}")
-        _check_evidence(e, source_map, f"edge {i}", errors)
+        _check_evidence(e, source_map, f"edge {i}", errors, repository_map)
+    _validate_conflict_groups(nodes + edges, errors)
     if not errors:
         try:
             index = build_identity_index(out, nodes)
@@ -648,7 +664,7 @@ def validate(args):
     return 0 if not errors else 1
 
 
-def _check_evidence(item, source_map, label, errors):
+def _check_evidence(item, source_map, label, errors, repositories):
     sids = item.get("sourceIds")
     if not isinstance(sids, list) or not sids:
         errors.append(f"{label}: missing sourceIds[]")
@@ -660,20 +676,106 @@ def _check_evidence(item, source_map, label, errors):
     if st not in STATUSES:
         errors.append(f"{label}: invalid verification status {st}")
     if st == "SOURCE_VERIFIED":
-        ok = any(_verified_source(source_map.get(sid, {})) for sid in sids)
+        ok = any(_verified_source(source_map.get(sid, {}), repositories) for sid in sids)
         if not ok:
             errors.append(f"{label}: SOURCE_VERIFIED requires pinned source-code location or approved contract evidence")
     if st == "APPROVED":
-        if not any(source_map.get(sid, {}).get("approvalReference") for sid in sids):
+        if not any(
+            isinstance(source_map.get(sid, {}).get("approvalReference"), str)
+            and source_map[sid]["approvalReference"].strip()
+            for sid in sids if sid in source_map
+        ):
             errors.append(f"{label}: APPROVED requires an approvalReference")
 
 
-def _verified_source(s):
-    if s.get("type") == "APPROVED_CONTRACT" and s.get("approvalReference"):
+def _verified_source(s, repositories):
+    if s.get("type") == "APPROVED_CONTRACT" and isinstance(s.get("approvalReference"), str) and s["approvalReference"].strip():
         return True
     if s.get("type") != "SOURCE_CODE":
         return False
-    return bool(s.get("repoId") and s.get("commit") and s.get("commit") != "UNVERSIONED" and s.get("filePath") and isinstance(s.get("lineStart"), int) and s.get("lineStart") >= 1)
+    repo_id = s.get("repoId")
+    repo = next((item for item in repositories if item.get("id") == repo_id), None)
+    relative_path = s.get("filePath")
+    line_start = s.get("lineStart")
+    line_end = s.get("lineEnd", line_start)
+    if (
+        repo is None
+        or not isinstance(relative_path, str)
+        or not relative_path
+        or "\\" in relative_path
+        or relative_path.startswith("/")
+        or re.match(r"^[A-Za-z]:", relative_path)
+        or any(part in ("", ".", "..") for part in relative_path.split("/"))
+        or not isinstance(line_start, int)
+        or isinstance(line_start, bool)
+        or line_start < 1
+        or not isinstance(line_end, int)
+        or isinstance(line_end, bool)
+        or line_end < line_start
+        or not s.get("commit")
+        or s["commit"] == "UNVERSIONED"
+        or repo.get("commit") != s.get("commit")
+        or repo.get("dirtyWorkingTree") is not False
+    ):
+        return False
+    try:
+        root = repository_path(repo.get("path"), registered=True)
+        snapshot = repo_snapshot(root)
+        if snapshot.get("commit") != s["commit"] or snapshot.get("dirtyWorkingTree") is not False:
+            return False
+        source_path = root
+        for part in relative_path.split("/"):
+            source_path = source_path / part
+            if _is_reparse_point(source_path):
+                return False
+        resolved_source = source_path.resolve(strict=True)
+        if root not in resolved_source.parents or not resolved_source.is_file():
+            return False
+        tracked = subprocess.run(
+            [
+                "git", "--literal-pathspecs", "-C", str(root), "ls-files",
+                "--error-unmatch", "--", relative_path,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if tracked.returncode != 0:
+            return False
+        with resolved_source.open("rb") as handle:
+            line_count = sum(1 for _ in handle)
+        return line_end <= line_count
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def _validate_conflict_groups(records, errors):
+    groups = {}
+    allowed_statuses = {"REPORTED", "INFERRED", "UNRESOLVED"}
+    for item in records:
+        properties = item.get("properties", {})
+        if not isinstance(properties, dict):
+            continue
+        group = properties.get("conflictGroup")
+        if group is None:
+            continue
+        label = item.get("id", "<unknown>")
+        if not isinstance(group, str) or not re.fullmatch(r"conflict:[A-Za-z0-9][A-Za-z0-9._:-]*", group):
+            errors.append(f"{label}: conflictGroup must be a namespaced conflict ID")
+            continue
+        if item.get("verificationStatus") not in allowed_statuses:
+            errors.append(f"{label}: conflicting assertions cannot be SOURCE_VERIFIED or APPROVED")
+        groups.setdefault(group, []).append(item)
+    for group, items in groups.items():
+        sources = {
+            source_id
+            for item in items
+            for source_id in (item.get("sourceIds") if isinstance(item.get("sourceIds"), list) else [])
+            if isinstance(source_id, str)
+        }
+        if len(items) < 2 or len(sources) < 2:
+            errors.append(f"{group}: conflict group requires at least two assertions and two evidence sources")
 
 
 def query(args):

@@ -1,6 +1,6 @@
 # KG-04 — Evidence and knowledge trust
 
-**Status:** Not started  
+**Status:** Implemented; source trust and conflict-group checks pass on Windows  
 **Depends on:** KG-03 (review its results first)
 
 ## Objective

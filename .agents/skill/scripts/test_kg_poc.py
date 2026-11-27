@@ -12,7 +12,7 @@ from unittest.mock import patch
 from kg_identity import INDEX_PATH, _check_portable_path
 from kg_poc import (
     _context_bundle, _evaluate_coverage, _traverse, coverage, init, inventory, main, node,
-    register_repo, seed_demo, validate, write_json
+    register_repo, seed_demo, validate, write_json, _verified_source, _validate_conflict_groups
 )
 
 
@@ -537,6 +537,95 @@ class OntologyTests(unittest.TestCase):
         report = json.loads((self.output / "reports/validation.json").read_text(encoding="utf-8"))
         self.assertEqual(result, 1)
         self.assertTrue(any("dangling relationship edge:08" in error for error in report["errors"]))
+
+
+class EvidenceTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="kge evidence ")
+        self.addCleanup(temporary.cleanup)
+        self.repo = Path(temporary.name) / "source repo"
+        self.repo.mkdir()
+        self.source_path = self.repo / "Règle de test.md"
+        self.source_path.write_bytes("first line\r\nsecond line\r\n".encode("utf-8"))
+        self.git("init")
+        self.git("config", "user.name", "KGE test")
+        self.git("config", "user.email", "kge-test@example.invalid")
+        self.git("add", "--", "Règle de test.md")
+        self.git("commit", "-m", "Add evidence fixture")
+        self.commit = self.git("rev-parse", "HEAD")
+        self.repositories = [{
+            "id": "repo:test",
+            "path": str(self.repo),
+            "commit": self.commit,
+            "dirtyWorkingTree": False,
+        }]
+        self.source = {
+            "id": "src:test",
+            "type": "SOURCE_CODE",
+            "repoId": "repo:test",
+            "commit": self.commit,
+            "filePath": "Règle de test.md",
+            "lineStart": 1,
+            "lineEnd": 2,
+        }
+
+    def git(self, *args):
+        result = subprocess.run(
+            ["git", "-C", str(self.repo), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            self.fail(f"git {' '.join(args)} failed: {result.stderr}")
+        return result.stdout.strip()
+
+    def test_source_verified_requires_clean_pinned_tracked_file_and_valid_lines(self):
+        self.assertTrue(_verified_source(self.source, self.repositories))
+        self.source["lineEnd"] = 3
+        self.assertFalse(_verified_source(self.source, self.repositories))
+
+    def test_source_verified_rejects_dirty_tracked_and_untracked_worktrees(self):
+        self.source_path.write_text("changed source\n", encoding="utf-8")
+        self.assertFalse(_verified_source(self.source, self.repositories))
+        self.source_path.write_bytes("first line\r\nsecond line\r\n".encode("utf-8"))
+        (self.repo / "untracked.java").write_text("class Untracked {}", encoding="utf-8")
+        self.assertFalse(_verified_source(self.source, self.repositories))
+
+    def test_source_verified_rejects_escaping_and_absolute_locators(self):
+        for path in ("../outside.md", "/outside.md", "C:/outside.md", "folder\\source.md"):
+            with self.subTest(path=path):
+                self.source["filePath"] = path
+                self.assertFalse(_verified_source(self.source, self.repositories))
+
+    def test_approved_contract_requires_approval_reference(self):
+        source = {"type": "APPROVED_CONTRACT", "approvalReference": "decision:approved"}
+        self.assertTrue(_verified_source(source, []))
+        source.pop("approvalReference")
+        self.assertFalse(_verified_source(source, []))
+
+    def test_conflicting_claims_remain_visible_but_cannot_be_verified(self):
+        claims = [
+            {
+                "id": "rule:eligibility",
+                "sourceIds": ["src:rule"],
+                "verificationStatus": "UNRESOLVED",
+                "properties": {"conflictGroup": "conflict:eligibility"},
+            },
+            {
+                "id": "edge:eligibility",
+                "sourceIds": ["src:contract"],
+                "verificationStatus": "REPORTED",
+                "properties": {"conflictGroup": "conflict:eligibility"},
+            },
+        ]
+        errors = []
+        _validate_conflict_groups(claims, errors)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(claims), 2)
+        claims[0]["verificationStatus"] = "SOURCE_VERIFIED"
+        _validate_conflict_groups(claims, errors := [])
+        self.assertTrue(any("cannot be SOURCE_VERIFIED" in error for error in errors))
 
 
 class ContextBundleTests(unittest.TestCase):
