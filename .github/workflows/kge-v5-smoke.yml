@@ -1,0 +1,42 @@
+name: KGE V5 registry smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            system: Windows
+            arch: AMD64
+          - runner: ubuntu-latest
+            system: Linux
+            arch: x86_64
+          - runner: macos-15
+            system: Darwin
+            arch: arm64
+          - runner: macos-15-intel
+            system: Darwin
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify native runner
+        env:
+          EXPECTED_SYSTEM: ${{ matrix.system }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: python -c "import os, platform; print(platform.platform(), platform.machine()); assert platform.system() == os.environ['EXPECTED_SYSTEM']; assert platform.machine().lower() == os.environ['EXPECTED_ARCH'].lower()"
+      - name: Run offline V5 tests
+        run: python -B -m unittest discover -s tests/v5 -v

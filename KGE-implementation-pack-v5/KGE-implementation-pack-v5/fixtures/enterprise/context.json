@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "1.0",
+  "enterpriseId": "enterprise:fixture",
+  "journeys": [
+    {
+      "id": "journey:fund-switch",
+      "name": "Investment management",
+      "discoveryRefs": [
+        "discovery:fund-switch"
+      ]
+    },
+    {
+      "id": "journey:shared",
+      "name": "Account management",
+      "discoveryRefs": [
+        "discovery:shared"
+      ]
+    }
+  ],
+  "discoveries": [
+    {
+      "id": "discovery:fund-switch",
+      "name": "Fund switching",
+      "appCodeRefs": [
+        "appcode:1001",
+        "appcode:1002"
+      ]
+    },
+    {
+      "id": "discovery:shared",
+      "name": "Shared eligibility",
+      "appCodeRefs": [
+        "appcode:1002",
+        "appcode:001",
+        "appcode:1001-sub"
+      ]
+    }
+  ],
+  "appCodes": [
+    {
+      "id": "appcode:1001",
+      "code": "1001"
+    },
+    {
+      "id": "appcode:1002",
+      "code": "1002"
+    },
+    {
+      "id": "appcode:001",
+      "code": "001"
+    },
+    {
+      "id": "appcode:1001-sub",
+      "code": "1001-sub"
+    }
+  ],
+  "repositoryDiscovery": {
+    "provider": "github",
+    "host": "github.example.invalid",
+    "organization": "fixture-org",
+    "delimiter": "-",
+    "caseSensitive": true,
+    "includeArchived": false,
+    "includeForks": false,
+    "includeTemplates": false,
+    "includeDisabled": false
+  },
+  "note": "Mock context proposal only. No permission implied; host deliberately invalid."
+}

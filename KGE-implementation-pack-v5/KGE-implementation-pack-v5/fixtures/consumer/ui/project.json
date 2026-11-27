@@ -1,0 +1,1 @@
+{"name":"consumer-ui","targets":{"build":{"executor":"@nx/angular:application"},"test":{"executor":"@nx/jest:jest"}}}

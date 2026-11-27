@@ -1,0 +1,36 @@
+{
+  "journeys": [
+    {
+      "id": "journey:fund-switch",
+      "appCodes": [
+        "appcode:fund",
+        "appcode:switch"
+      ]
+    },
+    {
+      "id": "journey:shared",
+      "appCodes": [
+        "appcode:switch"
+      ]
+    }
+  ],
+  "repositories": [
+    {
+      "id": "repo:consumer",
+      "appCode": "appcode:fund",
+      "application": "app:consumer",
+      "path": "consumer",
+      "revision": "REPLACE_WITH_SHA"
+    },
+    {
+      "id": "repo:provider",
+      "appCode": "appcode:switch",
+      "application": "app:provider",
+      "path": "provider",
+      "revision": "REPLACE_WITH_SHA"
+    }
+  ],
+  "providerMappings": {
+    "switch-provider": "app:provider"
+  }
+}

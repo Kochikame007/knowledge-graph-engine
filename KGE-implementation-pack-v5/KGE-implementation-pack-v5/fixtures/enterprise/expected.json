@@ -1,0 +1,35 @@
+{
+  "candidateIds": [
+    101,
+    102,
+    105,
+    111
+  ],
+  "ambiguousIds": [
+    104
+  ],
+  "excludedIds": [
+    103,
+    107,
+    109,
+    110
+  ],
+  "nonmatchingIds": [
+    106,
+    108
+  ],
+  "uniqueVisibleRepositories": 11,
+  "sharedAppCode": "appcode:1002",
+  "sharedRepoProviderId": 102,
+  "expectedUniqueJobsIfAllCandidatesApproved": 4,
+  "negativeCases": [
+    "No source access before exact repo approval",
+    "Incomplete page means unknown inventory completeness",
+    "Ambiguous prefix requires review, not longest match",
+    "Missing repo does not retire facts",
+    "Shared app code not duplicated",
+    "No automatic approval",
+    "No numeric conversion of 001",
+    "No inferred application relevance"
+  ]
+}

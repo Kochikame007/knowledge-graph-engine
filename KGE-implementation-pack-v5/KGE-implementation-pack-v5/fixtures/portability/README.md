@@ -1,0 +1,2 @@
+# Additional extraction-only fixtures
+Each child directory is a prospective source root; create separate Git snapshots in the test harness or register polyglot as one root with two approved module bindings. No runnable service or install required. Java equivalent lives in original consumer fixture; use expected facts below for these additional fixtures. All ownership IDs and source paths are synthetic. Do not execute code.

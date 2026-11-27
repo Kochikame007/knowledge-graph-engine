@@ -1,0 +1,33 @@
+# Progress tracker
+
+Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW / ACCEPTED. Only reviewer marks ACCEPTED.
+
+| Task | Status | Review / commit |
+|---|---|---|
+| T01 Baseline and registry | READY FOR REVIEW | [Registry and onboarding checkpoint](#t01-registry-and-onboarding-checkpoint) |
+| T02 Canonical identities and ontology | NOT STARTED | — |
+| T03 Evidence, trust and source safety | NOT STARTED | — |
+| T04 Engineering extractors | NOT STARTED | — |
+| T05 Generation and independent verification agents | NOT STARTED | — |
+| T06 Reconciliation and semantic validation | NOT STARTED | — |
+| T07 Compiler and hierarchical projections | NOT STARTED | — |
+| T08 Change proposals, approval and publication | NOT STARTED | — |
+| T09 Progressive traversal and discovery | NOT STARTED | — |
+| T10 Freshness, incremental maintenance and rollback | NOT STARTED | — |
+| T11 Harness context and authorization | NOT STARTED | — |
+| T12 End-to-end fixture and adversarial benchmark | NOT STARTED | — |
+| T13 Native portability and public-repo release gate | NOT STARTED | — |
+| T14 Required basic hierarchical explorer | NOT STARTED | — |
+
+
+Reviewer alone marks ACCEPTED. Each task handoff must record commit, requirement/test IDs, actual commands and results, source/adapter coverage, blockers, migration/rollback notes and next dependency. See IMPLEMENTATION-GUIDE.md.
+
+## T01 registry and onboarding checkpoint
+
+Branch `feature/kge-v5-t01`. The registry has one authority at `config/scope.json` in the selected knowledge workspace. It stores stable IDs, explicit relationships and approved change history. The registry accepts journey and Discovery participation and preserves explicitly supplied legacy direct links. The V5 format is a clean start without an import from the previous engine. Rollback of this development checkpoint is by Git revert. The OKF profile remains unverified.
+
+The host supplies the trusted actor and policy callback. A deterministic manifest or host prompt can preview a delta without writing. Approval is bound to the reviewed digest and base revision, and a writer lock and atomic replacement protect the transaction. The host retains source approval records and machine-local bindings and is responsible for authentication and filesystem isolation. Repository registration supplies a canonical ID. The metadata mock serves the approved host and organization. A separate approval and runtime permission authorize inventory of an exact Git repository and commit. Inventory returns bounded metadata and manifest-based module candidates. Source paths remain outside the canonical registry. Source discovery currently supports standalone local Git checkouts. Remote acquisition and real provider inventory are outside this checkpoint.
+
+On November 26, 2026, `python -B -m unittest discover -s tests/v5 -v` passed 16 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. `test_onboarding.py` covers AT-01, the registry portions of AT-02 and AT-03, denied and stale approvals, and scoped mock metadata pages. `test_source.py` verifies repo-only onboarding, relocation, pinned revisions, dirty-checkout rejection, wrong origin, missing roots, denied siblings, tracked links, secret exclusions and bounded polyglot inventory using temporary Git checkouts from V5 fixtures. The manual four-runner smoke workflow awaits CI execution. No live provider or real source was accessed.
+
+T02 extends canonical registry identities into graph concepts, typed relations and reference bindings. Review remains pending.

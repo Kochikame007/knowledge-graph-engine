@@ -1,0 +1,152 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from kge_v5.inventory import FixtureInventory, read_inventory_page
+from kge_v5.registry import RegistryError, approve_registry, setup
+
+
+FIXTURES = (
+    Path(__file__).resolve().parents[2]
+    / "KGE-implementation-pack-v5/KGE-implementation-pack-v5/fixtures/enterprise"
+)
+ENTERPRISE = "enterprise:fixture"
+
+
+def policy(actor, operation, scope):
+    grants = {
+        "propose_registry": ("operator", ENTERPRISE),
+        "approve_registry": ("reviewer", ENTERPRISE),
+        "list_repository_metadata": (
+            "operator", (ENTERPRISE, "github.example.invalid", "fixture-org")
+        ),
+    }
+    return grants.get(operation) == (actor, scope)
+
+
+class RegistryTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.workspace = Path(directory.name)
+        self.path = self.workspace / "config" / "scope.json"
+        self.request = json.loads((FIXTURES / "context.json").read_text(encoding="utf-8"))
+
+    def preview(self, request=None, **kwargs):
+        return setup(self.workspace, self.request if request is None else request,
+                     actor="operator", policy=policy, **kwargs)
+
+    def approve(self, proposal, digest=None):
+        return approve_registry(self.workspace, proposal, digest or proposal["digest"],
+                                actor="reviewer", policy=policy)
+
+    def test_shared_app_code_registered_once_for_two_discoveries(self):
+        self.request["repositories"] = [
+            {"id": "repo:one", "name": "service", "appCodeId": "appcode:1002"},
+            {"id": "repo:two", "name": "service", "appCodeId": "appcode:1002"},
+        ]
+        proposal = self.preview()
+        self.assertFalse(self.path.exists())
+        accepted = self.approve(proposal)
+        self.assertEqual(len(accepted["journeys"]), 2)
+        self.assertEqual(len(accepted["repositories"]), 2)
+        self.assertEqual(sum(app["code"] == "1002" for app in accepted["appCodes"]), 1)
+        self.assertTrue(all("appcode:1002" in item["appCodeRefs"]
+                            for item in accepted["discoveries"]))
+        self.assertIn("001", {app["code"] for app in accepted["appCodes"]})
+        self.assertEqual(self.preview()["changes"], {})
+        self.assertIn("appcode:1002", self.preview()["reusedIds"])
+
+    def test_headless_missing_input_writes_nothing(self):
+        with self.assertRaisesRegex(RegistryError, "^NEEDS_INPUT$") as error:
+            self.preview({"enterpriseId": ENTERPRISE})
+        self.assertEqual(error.exception.fields, ("appCodes",))
+        self.assertEqual(list(self.workspace.iterdir()), [])
+
+    def test_interactive_host_prompts_only_for_missing_field(self):
+        asked = []
+
+        def prompt(field):
+            asked.append(field)
+            return self.request[field]
+
+        proposal = self.preview({"enterpriseId": ENTERPRISE}, prompt=prompt)
+        self.assertEqual(asked, ["appCodes"])
+        self.assertEqual(len(proposal["changes"]["appCodes"]), 4)
+        self.assertEqual(list(self.workspace.iterdir()), [])
+
+    def test_cycle_case_collision_and_unknown_owner_rejected(self):
+        cases = [
+            ("CONTAINMENT_CYCLE", "appCodes", [
+                {"id": "appcode:a", "code": "a", "parentId": "appcode:b"},
+                {"id": "appcode:b", "code": "b", "parentId": "appcode:a"},
+            ]),
+            ("CASE_COLLISION", "appCodes", [
+                {"id": "appcode:a", "code": "Foo"},
+                {"id": "appcode:b", "code": "foo"},
+            ]),
+            ("INVALID_SCOPE", "repositories", [
+                {"id": "repo:bad", "name": "Unknown", "appCodeId": "appcode:absent"},
+            ]),
+        ]
+        for code, field, values in cases:
+            with self.subTest(code=code), self.assertRaisesRegex(RegistryError, f"^{code}$"):
+                self.preview({"enterpriseId": ENTERPRISE, field: values})
+        self.assertEqual(list(self.workspace.iterdir()), [])
+
+    def test_unauthorized_actor_and_tampered_digest_cannot_write(self):
+        self.request["principal"] = "reviewer"
+        with self.assertRaisesRegex(RegistryError, "^ACCESS_DENIED$"):
+            setup(self.workspace, self.request, actor="stranger", policy=policy)
+        proposal = self.preview()
+        proposal["changes"]["journeys"][0]["name"] = "Changed after review"
+        with self.assertRaisesRegex(RegistryError, "^APPROVAL_MISMATCH$"):
+            self.approve(proposal)
+        self.assertFalse(self.path.exists())
+
+    def test_same_actor_cannot_approve_own_proposal(self):
+        proposal = self.preview()
+        with self.assertRaisesRegex(RegistryError, "^SELF_APPROVAL$"):
+            approve_registry(self.workspace, proposal, proposal["digest"],
+                             actor="operator", policy=lambda *_: True)
+        self.assertFalse(self.path.exists())
+
+    def test_stale_proposal_keeps_accepted_revision(self):
+        stale = self.preview()
+        self.request["journeys"][0]["name"] = "Reviewed name"
+        accepted = self.approve(self.preview())
+        old_bytes = self.path.read_bytes()
+        with self.assertRaisesRegex(RegistryError, "^REGISTRY_STALE_BASE$"):
+            self.approve(stale)
+        self.assertEqual(self.path.read_bytes(), old_bytes)
+        self.assertEqual(json.loads(old_bytes)["revision"], accepted["revision"])
+
+    def test_legacy_links_remain_when_new_participation_is_added(self):
+        self.request["journeys"][0]["legacyAppCodeRefs"] = ["appcode:1002"]
+        self.approve(self.preview())
+        request = {
+            "enterpriseId": ENTERPRISE,
+            "journeys": [{"id": "journey:fund-switch", "discoveryRefs": ["discovery:shared"]}],
+        }
+        accepted = self.approve(self.preview(request))
+        journey = accepted["journeys"][0]
+        self.assertEqual(journey["legacyAppCodeRefs"], ["appcode:1002"])
+        self.assertEqual(journey["discoveryRefs"], ["discovery:fund-switch", "discovery:shared"])
+        self.assertEqual(len(accepted["approvals"]), 2)
+
+
+class InventoryTests(unittest.TestCase):
+    def test_mock_pages_are_bounded_to_approved_scope(self):
+        pages = json.loads((FIXTURES / "github-pages.json").read_text(encoding="utf-8"))["pages"]
+        host, org = "github.example.invalid", "fixture-org"
+        provider = FixtureInventory(host, org, pages)
+        first = read_inventory_page(provider, ENTERPRISE, host, org, actor="operator", policy=policy)
+        second = read_inventory_page(provider, ENTERPRISE, host, org, actor="operator",
+                                     policy=policy, cursor=first["nextCursor"])
+        self.assertIsNone(second["nextCursor"])
+        with self.assertRaisesRegex(RegistryError, "^ACCESS_DENIED$"):
+            read_inventory_page(None, ENTERPRISE, host, "denied", actor="operator", policy=policy)
+        with self.assertRaisesRegex(RegistryError, "^INVENTORY_INCOMPLETE$"):
+            read_inventory_page(provider, ENTERPRISE, host, org,
+                                actor="operator", policy=policy, limit=1)

@@ -1,0 +1,53 @@
+name: KGE portability (template)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            system: Windows
+            arch: AMD64
+          - os: ubuntu-latest
+            system: Linux
+            arch: x86_64
+          - os: macos-15
+            system: Darwin
+            arch: arm64
+          - os: macos-15-intel
+            system: Darwin
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify runner architecture
+        run: python -c "import platform; print(platform.system(), platform.machine()); assert platform.system() == '${{ matrix.system }}'; assert platform.machine().lower() == '${{ matrix.arch }}'.lower()"
+      - name: Install engine (adapt)
+        run: python -m pip install -e .
+      - name: Run tests (adapt)
+        run: python -m unittest discover -s tests -v
+      - name: Write canonical digest (implement this test utility)
+        run: python tests/write_fixture_digest.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.os }}
+          path: fixture-digest.txt
+          if-no-files-found: error
+  compare:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: digests
+      - name: Compare four canonical digests
+        run: python -c "from pathlib import Path; import re; p=list(Path('digests').rglob('fixture-digest.txt')); d=[x.read_text().strip() for x in p]; print(d); assert len(d)==4 and all(re.fullmatch('[0-9a-f]{64}', x) for x in d) and len(set(d))==1"

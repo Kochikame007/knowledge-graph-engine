@@ -1,0 +1,136 @@
+{
+  "pages": [
+    {
+      "cursor": null,
+      "nextCursor": "page2",
+      "repositories": [
+        {
+          "id": 101,
+          "name": "1001-services",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 102,
+          "name": "1002-services",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 103,
+          "name": "1001-legacy",
+          "owner": "fixture-org",
+          "archived": true,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 104,
+          "name": "1001-sub-api",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 105,
+          "name": "001-ui",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 106,
+          "name": "x1001-other",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        }
+      ]
+    },
+    {
+      "cursor": "page2",
+      "nextCursor": null,
+      "repositories": [
+        {
+          "id": 102,
+          "name": "1002-services",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 107,
+          "name": "1002-fork",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": true,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 108,
+          "name": "10010-other",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 109,
+          "name": "1001-template",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": true,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 110,
+          "name": "1002-disabled",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": true,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        },
+        {
+          "id": 111,
+          "name": "1001-ui",
+          "owner": "fixture-org",
+          "archived": false,
+          "fork": false,
+          "disabled": false,
+          "isTemplate": false,
+          "defaultBranch": "main"
+        }
+      ]
+    }
+  ]
+}

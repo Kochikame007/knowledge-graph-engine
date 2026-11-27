@@ -1,0 +1,46 @@
+{
+  "typescript": {
+    "operation": {
+      "method": "GET",
+      "path": "/accounts"
+    },
+    "handlerRequired": true,
+    "declaredDependency": "express"
+  },
+  "python": {
+    "operation": {
+      "method": "GET",
+      "path": "/accounts"
+    },
+    "handlerRequired": true,
+    "declaredDependency": "fastapi"
+  },
+  "library": {
+    "apiOperations": 0,
+    "controllerRequired": false
+  },
+  "unsupported": {
+    "language": "Rust",
+    "ifAdapterAbsent": "UNSUPPORTED",
+    "noFabricatedOperations": true
+  },
+  "infrastructure": {
+    "controllerRequired": false,
+    "deploymentName": "demo",
+    "ifAdapterAbsent": "UNSUPPORTED"
+  },
+  "polyglot": {
+    "moduleCandidates": [
+      "typescript",
+      "python"
+    ],
+    "languages": [
+      "TypeScript",
+      "Python"
+    ],
+    "distinctProviderIdentities": true
+  },
+  "crossFixture": {
+    "mergeByPathAlone": false
+  }
+}

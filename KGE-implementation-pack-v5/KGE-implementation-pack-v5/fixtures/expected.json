@@ -1,0 +1,56 @@
+{
+  "criticalFacts": [
+    {
+      "id": "F01",
+      "fact": "consumer exposes GET /accounts via AccountsController.accounts"
+    },
+    {
+      "id": "F02",
+      "fact": "accounts calls EligibilityClient.eligible only when enabled"
+    },
+    {
+      "id": "F03",
+      "fact": "client declares POST /eligibility, service key switch-provider"
+    },
+    {
+      "id": "F04",
+      "fact": "disabled, denied or RuntimeException yields DDA_ONLY; allowed yields DDA_AND_SDS"
+    },
+    {
+      "id": "F05",
+      "fact": "provider exposes POST /eligibility via EligibilityController.eligible; returns true in fixture"
+    },
+    {
+      "id": "F06",
+      "fact": "provider API canonical count one after reconciliation; no invented provider internals before ingestion"
+    },
+    {
+      "id": "F07",
+      "fact": "switch.eligibility.enabled consumed by controller; dev override false; URL consumed by Feign declaration; timeout declared but no consumption shown"
+    },
+    {
+      "id": "F08",
+      "fact": "Maven spring-boot-starter-web declared without resolved version; Java version property 21, not proven compiler target"
+    },
+    {
+      "id": "F09",
+      "fact": "workflow package job needs test; commands declared, no run observed"
+    },
+    {
+      "id": "F10",
+      "fact": "UI build/test targets and @angular/core declared range ^17.0.0; resolved version unknown"
+    },
+    {
+      "id": "F11",
+      "fact": "provider app participates in two journeys without duplicate identity"
+    }
+  ],
+  "negativeAssertions": [
+    "No test execution or coverage proven",
+    "No effective Maven version proven",
+    "No actual deployment or Helios pipeline proven",
+    "No runtime timeout consumption proven",
+    "No actual production behavior proven",
+    "No provider implementation before provider ingestion"
+  ]
+}
