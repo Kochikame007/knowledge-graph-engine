@@ -5,7 +5,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | Task | Status | Review / commit |
 |---|---|---|
 | T01 Baseline and registry | READY FOR REVIEW | [Registry and onboarding checkpoint](#t01-registry-and-onboarding-checkpoint) |
-| T02 Canonical identities and ontology | NOT STARTED | — |
+| T02 Canonical identities and ontology | READY FOR REVIEW | [Canonical model checkpoint](#t02-canonical-model-checkpoint) |
 | T03 Evidence, trust and source safety | NOT STARTED | — |
 | T04 Engineering extractors | NOT STARTED | — |
 | T05 Generation and independent verification agents | NOT STARTED | — |
@@ -31,3 +31,9 @@ The host supplies the trusted actor and policy callback. A deterministic manifes
 On November 26, 2026, `python -B -m unittest discover -s tests/v5 -v` passed 16 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. `test_onboarding.py` covers AT-01, the registry portions of AT-02 and AT-03, denied and stale approvals, and scoped mock metadata pages. `test_source.py` verifies repo-only onboarding, relocation, pinned revisions, dirty-checkout rejection, wrong origin, missing roots, denied siblings, tracked links, secret exclusions and bounded polyglot inventory using temporary Git checkouts from V5 fixtures. The manual four-runner smoke workflow awaits CI execution. No live provider or real source was accessed.
 
 T02 extends canonical registry identities into graph concepts, typed relations and reference bindings. Review remains pending.
+
+## T02 canonical model checkpoint
+
+Branch `feature/kge-v5-t02`, based on T01 commit `e891a6f`. The versioned model in `kge_v5/ontology.py` validates canonical identities, scope, relationship endpoints, explicit participation, separate repository contributions, and reviewed bindings and aliases. The T01 registry ID becomes the canonical concept ID. An explicitly supplied legacy journey link maps to `USES` with its legacy flag and original evidence. Rename aliases point to that same approved identity. A resolved external reference retains its original assertion and evidence alongside the reviewed binding. There is no V2 data importer.
+
+The V5 suite passed 24 tests with zero skips on Windows x64 with Python 3.12.12 and 3.14.3. `test_ontology.py` covers same-route APIs across providers, shared app-code participation, source-scoped call sites, alias continuity, inverse relationships, legacy links, optional entry-point groups, host-scoped repository identities and combined ownership cycles. This contributes to AT-02 and AT-03. Evidence verification, review-record authentication and published projections are later tasks. Rollback of the development checkpoint is by Git revert. T03 adds evidence and safe source reads.
