@@ -8,7 +8,7 @@ Windows 11 x64, Python 3.14.3, Git 2.45.1.windows.1. Unit suite passed with 17 t
 
 Ubuntu 24.04 on WSL 2 x86-64, Python 3.12.3, Git 2.43.0. The 17-test baseline passed with zero skips and exit 0 on the Linux filesystem.
 
-The separate Windows containment probe failed. A junction in a registered temporary repository pointed outside that root, and inventory listed `junction/outside.md`. This remains an open source-inventory issue.
+An earlier Windows containment probe failed: a junction in a registered temporary repository pointed outside that root, and inventory listed `junction/outside.md`. The November 26 regression run below verifies that inventory no longer follows it.
 
 **Run date** November 26, 2026, America/Toronto. Windows 11 x64 (build 26200), Python 3.14.3, Git 2.45.1.windows.1. The full suite passed with 24 tests, zero skips, exit 0. A Windows junction from a registered source root to an outside directory was not traversed or inventoried. Native Linux/macOS verification remains pending.
 

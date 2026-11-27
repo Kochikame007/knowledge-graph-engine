@@ -1,6 +1,6 @@
 # KG-02 — Stable concept identity and granularity
 
-**Status:** Not started  
+**Status:** Implemented; native macOS validation pending  
 **Depends on:** KG-01 (review its results first)
 
 ## Objective
