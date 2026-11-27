@@ -205,6 +205,8 @@ def reconcile(registry, contributions, *, provider_mappings=()):
     concepts = {item["id"]: item for item in registry_concepts}
     assertions = {item["id"]: item for item in registry_assertions}
     evidence = {}
+    aliases = list(registry.get("aliases", []))
+    tombstones = []
     repository_owners = {item["id"]: item["appCodeId"] for item in registry.get("repositories", [])}
     application_owners = {item["id"]: item["appCodeId"] for item in registry.get("applications", [])}
     for repository_id, contribution in sorted(contributions.items()):
@@ -227,10 +229,20 @@ def reconcile(registry, contributions, *, provider_mappings=()):
             if evidence_id in evidence and evidence[evidence_id] != record:
                 raise ModelError("EVIDENCE_CONFLICT", evidence_id)
             evidence[evidence_id] = record
+        owned = {item["id"] for item in contribution["concepts"]}
+        for alias in contribution.get("aliases", []):
+            if alias.get("conceptId") not in owned:
+                raise ModelError("CONTRIBUTION_CONFLICT", alias.get("alias"))
+            aliases.append(alias)
+        for retired in contribution.get("tombstones", []):
+            if retired.get("contributionId") != repository_id:
+                raise ModelError("CONTRIBUTION_CONFLICT", retired.get("id"))
+            tombstones.append(retired)
     scoped = [mapping for mapping in provider_mappings
               if mapping.get("enterpriseId", registry.get("enterpriseId")) == registry.get("enterpriseId")]
     bindings, unresolved = _binding_candidates(concepts, scoped)
-    model = build_model(concepts.values(), assertions.values(), bindings=bindings)
+    model = build_model(concepts.values(), assertions.values(), aliases=aliases,
+                        bindings=bindings, tombstones=tombstones)
     engineering = {
         repo_id: [fact for fact in contribution["engineeringCandidates"]
                   if fact["kind"].startswith(("build.", "config.", "dependency.", "pipeline."))]
@@ -276,11 +288,26 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
             updated["applicationIds"] = sorted(set(
                 previous.get("applicationIds", [previous["applicationId"]])
             ) | set(candidate.get("applicationIds", [candidate["applicationId"]])))
+        active_ids = {item["id"] for item in updated["concepts"]}
+        old_aliases = {item["alias"]: item for item in previous.get("aliases", [])}
+        for alias in updated.get("aliases", []):
+            if alias["conceptId"] not in active_ids or old_aliases.setdefault(alias["alias"], alias) != alias:
+                raise ModelError("INVALID_ALIAS", alias["alias"])
+        updated["aliases"] = [alias for alias in old_aliases.values() if alias["conceptId"] in active_ids]
+        retired = {item["id"]: item for item in previous.get("tombstones", [])}
+        for item in previous["concepts"]:
+            if item["id"] not in active_ids:
+                retired[item["id"]] = {"id": item["id"], "kind": item["kind"], "contributionId": repository}
+        for alias in old_aliases.values():
+            if alias["conceptId"] not in active_ids:
+                retired[alias["alias"]] = {"id": alias["alias"], "kind": "Alias", "contributionId": repository}
+        if retired:
+            updated["tombstones"] = list(retired.values())
     staged = {**existing, repository: updated}
     after = reconcile(registry, staged, provider_mappings=provider_mappings)
     diff = {}
-    for group in ("concepts", "assertions", "bindings"):
-        old, new = before[group], after[group]
+    for group in ("concepts", "assertions", "bindings", "aliases", "tombstones"):
+        old, new = before.get(group, {}), after.get(group, {})
         diff[group] = {
             "added": sorted(new.keys() - old.keys()), "retired": sorted(old.keys() - new.keys()),
             "updated": sorted(key for key in old.keys() & new.keys() if old[key] != new[key]),

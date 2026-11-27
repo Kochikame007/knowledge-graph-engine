@@ -1,6 +1,8 @@
 import unittest
 
+from kge_v5.compiler import compile_graph
 from kge_v5.ontology import ModelError
+from kge_v5.query import GraphQuery
 from kge_v5.reconcile import prepare_contribution, reconcile, stage_contribution
 
 
@@ -82,3 +84,16 @@ class ReconciliationTests(unittest.TestCase):
             reconcile(REGISTRY, {"repo:consumer": malicious})
         with self.assertRaisesRegex(ModelError, "^EVIDENCE_MISSING$"):
             reconcile(REGISTRY, {"repo:consumer": {**self.consumer, "evidence": {}}})
+
+    def test_reviewed_alias_survives_staging_and_retired_ids_cannot_be_reused(self):
+        api = next(item["id"] for item in self.provider["concepts"] if item["kind"] == "APIOperation")
+        alias = {"alias": "api:old-provider", "conceptId": api, "approvalId": "approval:rename"}
+        initial = stage_contribution(REGISTRY, {}, {**self.provider, "aliases": [alias]})
+        updated = stage_contribution(REGISTRY, initial["contributions"], self.provider)
+        query = GraphQuery(compile_graph(updated["model"]), allowed=lambda *_: True)
+        self.assertEqual(query.get(alias["alias"])["id"], api)
+        retired = stage_contribution(REGISTRY, updated["contributions"], contribution("provider", []))
+        self.assertIn(api, retired["model"]["tombstones"])
+        self.assertIn(alias["alias"], retired["model"]["tombstones"])
+        with self.assertRaisesRegex(ModelError, "^RETIRED_ID_REUSED$"):
+            stage_contribution(REGISTRY, retired["contributions"], self.provider)

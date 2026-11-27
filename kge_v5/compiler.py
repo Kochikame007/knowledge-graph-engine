@@ -23,6 +23,7 @@ def compile_graph(model):
     graph = build_model(
         model["concepts"].values(), model["assertions"].values(),
         aliases=model.get("aliases", {}).values(), bindings=model.get("bindings", {}).values(),
+        tombstones=model.get("tombstones", {}).values(),
     )
     evidence = dict(sorted(deepcopy(model.get("evidence", {})).items()))
     for record in evidence.values():

@@ -193,14 +193,17 @@ def _check_bindings(concepts, bindings):
         reviewed.add(ref_id)
 
 
-def build_model(concepts, assertions, *, aliases=(), bindings=()):
+def build_model(concepts, assertions, *, aliases=(), bindings=(), tombstones=()):
     """Validate and copy canonical records. Unbound references remain explicit."""
     by_id, by_assertion, by_binding = _indexed(concepts), _indexed(assertions), _indexed(bindings)
+    retired = _indexed(tombstones)
+    if {item.casefold() for item in retired} & {item.casefold() for item in by_id}:
+        raise ModelError("RETIRED_ID_REUSED")
     containment = _check_concepts(by_id)
     _check_assertions(by_id, by_assertion, containment)
     _check_bindings(by_id, by_binding)
     alias_map = {}
-    taken = {item_id.casefold() for item_id in by_id}
+    taken = {item_id.casefold() for item_id in (*by_id, *retired)}
     for alias in aliases:
         if not isinstance(alias, dict):
             raise ModelError("INVALID_ALIAS")
@@ -210,13 +213,16 @@ def build_model(concepts, assertions, *, aliases=(), bindings=()):
             raise ModelError("INVALID_ALIAS", previous)
         alias_map[previous] = deepcopy(alias)
         taken.add(previous.casefold())
-    return {
+    model = {
         "ontologyVersion": VERSION,
         "concepts": dict(sorted(by_id.items())),
         "assertions": dict(sorted(by_assertion.items())),
         "bindings": dict(sorted(by_binding.items())),
         "aliases": dict(sorted(alias_map.items())),
     }
+    if retired:
+        model["tombstones"] = dict(sorted(retired.items()))
+    return model
 
 
 def resolve_id(model, identifier):

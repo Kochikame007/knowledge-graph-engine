@@ -120,8 +120,8 @@ class RevisionStore:
                 raise RegistryError("STALE_BASE")
             accepted = self._graph(active["revision"]) if active is not None else {}
             changes = {}
-            for group in ("concepts", "assertions", "evidence", "engineering", "bindings", "aliases"):
-                before, after = accepted.get(group, {}), graph[group]
+            for group in ("concepts", "assertions", "evidence", "engineering", "bindings", "aliases", "tombstones"):
+                before, after = accepted.get(group, {}), graph.get(group, {})
                 changes[group] = {
                     "added": sorted(after.keys() - before.keys()),
                     "retired": sorted(before.keys() - after.keys()),
@@ -137,11 +137,13 @@ class RevisionStore:
             if any(key != scope.repository_id and old_coverage.get(key) != new_coverage.get(key)
                    for key in old_coverage.keys() | new_coverage.keys()):
                 raise RegistryError("OUTSIDE_CONTRIBUTION")
-            for group in ("concepts", "assertions", "evidence"):
-                before, after = accepted.get(group, {}), graph[group]
+            for group in ("concepts", "assertions", "evidence", "tombstones"):
+                before, after = accepted.get(group, {}), graph.get(group, {})
                 for key in before.keys() | after.keys():
                     if before.get(key) == after.get(key):
                         continue
+                    if group == "tombstones" and key in before:
+                        raise RegistryError("RETIRED_ID_REUSED")
                     for item in (before.get(key), after.get(key)):
                         if item is None:
                             continue

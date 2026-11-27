@@ -27,7 +27,7 @@ Reviewer alone marks ACCEPTED. Each task handoff must record commit, requirement
 This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a gap unless they exercise the relevant contract.
 
 - T01. Fixed and tested discovery settings in the approval delta, nested missing-field prompts, and durable source approvals and machine-local bindings. Open: verify the V5 knowledge layout and authority map with a round-trip fixture.
-- T02. Carry approved aliases through reconciliation and publication. Define and verify identity retirement where old references survive.
+- T02. Fixed and tested alias propagation through reconciliation and compilation, and retention of retired canonical and alias IDs in staged contributions. Publication carries the retired-ID records with the reviewed graph.
 - T03. Revalidate stored evidence against a pinned snapshot in a fresh process.
 - T04. Report unsupported route declarations explicitly rather than counting those files as fully inspected.
 - T05. Carry supported semantic candidate types, including declared tests, through to usable graph records.
