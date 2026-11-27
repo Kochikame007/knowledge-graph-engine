@@ -1,6 +1,6 @@
 # KG-05 — Behavior and implementation traceability
 
-**Status:** Not started  
+**Status:** Synthetic branch traceability verified; repository-specific extraction remains task-scoped  
 **Depends on:** KG-04 (review its results first)
 
 ## Objective

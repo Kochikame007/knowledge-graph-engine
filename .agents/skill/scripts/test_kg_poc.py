@@ -538,6 +538,28 @@ class OntologyTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertTrue(any("dangling relationship edge:08" in error for error in report["errors"]))
 
+    def test_behavior_branches_keep_distinct_rules_and_outcomes(self):
+        _, edges = self.graph()
+        branches = {
+            (item["from"], item["properties"].get("when")): item["to"]
+            for item in edges
+            if item["type"] == "PRODUCES_OUTCOME"
+        }
+        self.assertEqual(branches, {
+            ("rule:sds-eligibility", "allowed"): "outcome:dda-sds",
+            ("rule:sds-eligibility", "not-allowed"): "outcome:dda-only",
+            ("rule:dda-fallback", "error"): "outcome:dda-only",
+        })
+        invocations = {
+            (item["from"], item["to"])
+            for item in edges if item["type"] == "PERFORMS_INVOCATION"
+        }
+        self.assertIn(("code:get-account-list", "invocation:ccp-list"), invocations)
+        self.assertIn(("code:get-account-list", "invocation:switch-eligibility"), invocations)
+        self.assertNotIn(("service:mutual-fund", "invocation:rbis-restraint"), invocations)
+        candidate_test = next(item for item in edges if item["id"] == "edge:22")
+        self.assertIn("not executed", candidate_test["properties"]["note"])
+
 
 class EvidenceTests(unittest.TestCase):
     def setUp(self):

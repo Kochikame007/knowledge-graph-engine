@@ -47,3 +47,7 @@ Native Linux, Apple Silicon macOS, and Intel macOS remain unverified.
 ## KG-04 — Evidence and knowledge trust
 
 **Run date** November 26, 2026, America/Toronto. Windows 11 x64 (build 26200), Python 3.14.3, Git 2.45.1.windows.1. The full suite passed with 32 tests, zero skips, exit 0. Git-backed fixtures verify clean pinned tracked source and valid line ranges; dirty tracked/untracked worktrees, absolute or escaping locators, and missing approval references fail verification. Conflicting claims remain present as unresolved/reported records only when a conflict group has multiple evidence sources. Native Linux/macOS verification remains pending.
+
+## KG-05 — Behavior and implementation traceability
+
+**Run date** November 26, 2026, America/Toronto. Windows 11 x64 (build 26200), Python 3.14.3, Git 2.45.1.windows.1. The full suite passed with 33 tests, zero skips, exit 0. The synthetic flow regression verifies distinct allowed, denied, and error outcomes, caller-to-invocation links, the reported downstream call direction, and that the candidate test is not presented as executed. This is synthetic behavior evidence, not a Piggymetrics source-analysis result. Native Linux/macOS verification remains pending.
