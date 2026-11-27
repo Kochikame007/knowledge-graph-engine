@@ -158,7 +158,16 @@ def _observed(graph):
         "F11": sum(item["type"] == "PARTICIPATES" and item["to"] == "appcode:shared"
                    for item in graph["assertions"].values()) == 2,
     }
-    return {(group, fact) for group, facts in _CATEGORIES.items() for fact in facts if checks[fact]}
+    observed = {(group, fact) for group, facts in _CATEGORIES.items() for fact in facts if checks[fact]}
+    expected_routes = {("app:consumer", "GET", "/accounts"), ("app:provider", "POST", "/eligibility")}
+    for owner, method, path in set(api) - expected_routes:
+        observed.add(("interface", f"unexpected route {owner} {method} {path}"))
+    if len(calls) > 1:
+        observed.add(("behavior", "unexpected invocation"))
+    if any(item.get("properties", {}).get("status") in ("PASSED", "FAILED", "passed", "failed")
+           for item in graph["concepts"].values() if item["kind"] == "Test"):
+        observed.add(("behavior", "unsupported test execution result"))
+    return observed
 
 
 def _source_only(readers, registry):
@@ -302,3 +311,14 @@ class EndToEndTests(unittest.TestCase):
         self.assertTrue(all(row["recall"] == 1.0 and row["precision"] == 1.0
                             for row in result["facts"].values()), result["facts"])
         self.assertEqual(len(result["context"]["paths"]), 1)
+
+    def test_benchmark_penalizes_unexpected_route_alongside_expected_facts(self):
+        graph = {"concepts": {
+            "api:extra": {"id": "api:extra", "kind": "APIOperation", "ownerId": "app:provider",
+                          "properties": {"method": "GET", "path": "/invented"}}
+        }, "assertions": {}, "engineering": {}, "bindings": {}}
+        observed = _observed(graph)
+        score = score_cases({("interface", "F01")}, observed)
+        self.assertEqual(score["facts"]["interface"]["precision"], 0.0)
+        self.assertEqual(score["facts"]["interface"]["unexpected"],
+                         ["unexpected route app:provider GET /invented"])
