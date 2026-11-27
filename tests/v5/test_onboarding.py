@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from kge_v5.inventory import FixtureInventory, read_inventory_page
+from kge_v5.inventory import FixtureInventory, GitHubInventory, discover_repositories, read_inventory_page
 from kge_v5.registry import RegistryError, approve_registry, setup
 
 
@@ -150,3 +150,34 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(RegistryError, "^INVENTORY_INCOMPLETE$"):
             read_inventory_page(provider, ENTERPRISE, host, org,
                                 actor="operator", policy=policy, limit=1)
+
+    def test_enterprise_fixture_expected_prefix_results_and_incomplete_visibility(self):
+        context = json.loads((FIXTURES / "context.json").read_text(encoding="utf-8"))
+        expected = json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8"))
+        pages = json.loads((FIXTURES / "github-pages.json").read_text(encoding="utf-8"))["pages"]
+        rule = context["repositoryDiscovery"]
+        provider = FixtureInventory(rule["host"], rule["organization"], pages)
+        codes = {app["id"]: app["code"] for app in context["appCodes"]}
+        result = discover_repositories(provider, ENTERPRISE, rule, codes, actor="operator", policy=policy)
+        for classification in ("candidate", "ambiguous", "excluded", "nonmatching"):
+            found = [repo["id"] for repo in result["repositories"] if repo["disposition"] == classification]
+            self.assertEqual(found, expected[f"{classification}Ids"])
+        self.assertEqual(len(result["repositories"]), expected["uniqueVisibleRepositories"])
+        self.assertEqual(result["completeness"], "complete")
+        limited = discover_repositories(provider, ENTERPRISE, rule, codes, actor="operator",
+                                        policy=policy, max_pages=1)
+        self.assertEqual(limited["completeness"], "incomplete")
+
+    def test_github_pagination_does_not_follow_cross_host_links(self):
+        seen = []
+
+        def response(url):
+            seen.append(url)
+            return 200, [], '<https://wrong.invalid/api/v3/orgs/fixture-org/repos?page=2>; rel="next"'
+
+        host, org = "github.example.invalid", "fixture-org"
+        provider = GitHubInventory(host, org, response, enterprise_server=True)
+        with self.assertRaisesRegex(RegistryError, "^INVENTORY_INCOMPLETE$"):
+            read_inventory_page(provider, ENTERPRISE, host, org, actor="operator", policy=policy)
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(seen[0].startswith("https://github.example.invalid/api/v3/orgs/fixture-org/repos?"))

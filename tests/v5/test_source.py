@@ -26,12 +26,14 @@ def git(root, *args):
 
 
 class SourceFixture:
+    fixture_path = FIXTURE
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.workspace = Path(directory.name).resolve()
         self.root = self.workspace / "source"
-        shutil.copytree(FIXTURE, self.root)
+        shutil.copytree(self.fixture_path, self.root)
         (self.root / ".env.private").write_text("fixture only", encoding="utf-8")
         git(self.root, "init", "--quiet")
         git(self.root, "config", "user.name", "Fixture")

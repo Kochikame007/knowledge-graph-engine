@@ -1,0 +1,71 @@
+import unittest
+
+from kge_v5.evidence import SnapshotReader
+from kge_v5.extraction import Adapter, extract_snapshot
+from kge_v5.ingestion_plan import plan_ingestion
+from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture
+
+
+class PolyglotExtractionTests(SourceFixture, unittest.TestCase):
+    def reader(self):
+        return SnapshotReader(self.known, self.scope, self.binding, actor="operator", policy=self.policy)
+
+    def test_polyglot_routes_are_static_evidenced_candidates(self):
+        result = extract_snapshot(self.reader())
+        operations = [fact for fact in result["candidates"] if fact["kind"] == "api.operation"]
+        self.assertEqual({(fact["method"], fact["path"]) for fact in operations}, {("GET", "/accounts")})
+        self.assertEqual({fact["adapter"] for fact in operations}, {"python-source", "typescript-express"})
+        self.assertTrue(all(fact["handler"] and fact["evidenceIds"][0] in result["evidence"]
+                            for fact in operations))
+
+    def test_trusted_adapter_can_be_added_without_core_change(self):
+        adapter = Adapter("fake", "1", lambda path: path.name == "main.py",
+                          lambda path, text: [{"kind": "fixture.observation", "name": "test"}])
+        result = extract_snapshot(self.reader(), adapters=[adapter])
+        self.assertEqual(result["adapterVersions"], {"fake": "1"})
+        self.assertEqual([fact["kind"] for fact in result["candidates"]], ["fixture.observation"])
+        self.assertIn("UNSUPPORTED", {entry["state"] for entry in result["coverage"]})
+
+    def test_budget_marks_truncation(self):
+        self.assertTrue(extract_snapshot(self.reader(), max_files=1)["truncated"])
+
+    def test_plan_reuses_job_for_repeated_approved_repository(self):
+        def allowed(actor, operation, scope):
+            return actor == "operator" and (
+                operation == "plan_ingestion" and scope == ENTERPRISE
+                or operation == "queue_approved_source" and scope == (ENTERPRISE, REPO, self.commit)
+            )
+
+        single = plan_ingestion(self.known, ENTERPRISE, [self.scope], actor="operator", policy=allowed)
+        repeated = plan_ingestion(self.known, ENTERPRISE, [self.scope, self.scope],
+                                  actor="operator", policy=allowed)
+        self.assertEqual(single, repeated)
+        self.assertEqual([job["state"] for job in single["jobs"]], ["QUEUED"])
+
+
+class ConsumerExtractionTests(SourceFixture, unittest.TestCase):
+    fixture_path = FIXTURE.parents[1] / "consumer"
+
+    def test_static_maven_spring_workflow_and_nx_expectations(self):
+        reader = SnapshotReader(self.known, self.scope, self.binding, actor="operator", policy=self.policy)
+        result = extract_snapshot(reader)
+        by_kind = {}
+        for item in result["candidates"]:
+            by_kind.setdefault(item["kind"], []).append(item)
+        dependency, = by_kind["dependency.maven.declared"]
+        self.assertEqual(dependency["artifactId"], "spring-boot-starter-web")
+        self.assertIsNone(dependency["declaredVersion"])
+        self.assertNotIn("resolvedVersion", dependency)
+        route, = by_kind["api.operation"]
+        self.assertEqual((route["method"], route["path"], route["handler"]), ("GET", "/accounts", "accounts"))
+        reference, = by_kind["api.reference"]
+        self.assertEqual((reference["method"], reference["path"], reference["serviceKey"]),
+                         ("POST", "/eligibility", "switch-provider"))
+        used = {item["name"] for item in by_kind["config.binding"]}
+        self.assertEqual(used, {"switch.eligibility.enabled", "switch.eligibility.url"})
+        self.assertIn("switch.eligibility.timeout", {item["name"] for item in by_kind["config.declared"]})
+        jobs = {item["name"]: item for item in by_kind["pipeline.job.declared"]}
+        self.assertEqual(jobs["package"]["needs"], ["test"])
+        self.assertNotIn("executionStatus", jobs["test"])
+        self.assertEqual({item["name"] for item in by_kind["build.project-target"]}, {"build", "test"})
+        self.assertEqual(by_kind["dependency.npm.declared"][0]["range"], "^17.0.0")

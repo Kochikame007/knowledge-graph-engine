@@ -7,7 +7,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T01 Baseline and registry | READY FOR REVIEW | [Registry and onboarding checkpoint](#t01-registry-and-onboarding-checkpoint) |
 | T02 Canonical identities and ontology | READY FOR REVIEW | [Canonical model checkpoint](#t02-canonical-model-checkpoint) |
 | T03 Evidence, trust and source safety | READY FOR REVIEW | [Evidence checkpoint](#t03-evidence-checkpoint) |
-| T04 Engineering extractors | NOT STARTED | — |
+| T04 Engineering extractors | READY FOR REVIEW | [Engineering extraction checkpoint](#t04-engineering-extraction-checkpoint) |
 | T05 Generation and independent verification agents | NOT STARTED | — |
 | T06 Reconciliation and semantic validation | NOT STARTED | — |
 | T07 Compiler and hierarchical projections | NOT STARTED | — |
@@ -43,3 +43,11 @@ The V5 suite passed 24 tests with zero skips on Windows x64 with Python 3.12.12 
 Branch `feature/kge-v5-t03`, based on `7bcba71`. The pinned snapshot reader enforces reviewed repository and commit, runtime checkout and model-egress permission, safe relative locators, bounded inventory, UTF-8 decoding and redaction. The evidence registry records a SHA-256 digest of the redacted text, snapshot ID, path and optional range/symbol. `EVIDENCE_CHECKED` means locator and digest checked. It does not imply semantic review or approval. Registry approval history records context authorship and review separately.
 
 The V5 suite passed 29 tests with zero skips on Windows x64 with Python 3.12.12 and 3.14.3. `test_evidence.py` covers denied and revoked access, missing or changed locators and digests, hostile fixture text labelled as untrusted source, and credential sentinels absent from the model block and evidence record. T01 Git fixtures additionally cover denied siblings and tracked links. Tests use synthetic local Git checkouts and an in-process host policy. Native junction handling, production authentication and a live provider remain unverified. The host controls process/filesystem isolation and supplies additional sensitive literals for redaction. Rollback is by Git revert. T04 adds provider inventory and engineering adapters.
+
+## T04 engineering extraction checkpoint
+
+Branch `feature/kge-v5-t04`, based on `8fe018e`. Explicitly registered adapters produce evidence-linked candidates for Maven declarations, npm and project JSON, Spring properties and binding references, statically declared Spring, Express and FastAPI routes, Python project dependencies and a subset of GitHub Actions job syntax. The extractor records coverage and budget truncation. Equivalent observations from overlapping adapters in the same file share a candidate and record their contributors. Helios is unsupported, and the built-in TOML adapter requires Python 3.11 or newer. Dynamic routes, arbitrary YAML, effective dependency versions and runtime execution are outside these adapters.
+
+The host-authorized inventory adapter translates paginated GitHub repository metadata and applies reviewed prefix rules to deduplicated host-scoped IDs. Completeness is explicit. Host controls credentials and HTTP transport, including redirects and response limits. The queue plan previews one job per approved repository and commit. T08 provides the durable coordinator. Tests use the V5 fixture pages and local synthetic Git checkouts. The live GitHub smoke, native platforms and full acceptance scenarios remain pending. T05 adds candidate-only generation and independent verification.
+
+`python -B -m unittest discover -s tests/v5 -q` passed 36 tests with zero skips on Windows x64 with Python 3.12.12 and 3.14.3. `test_extraction.py` covers F01, F03 and F07–F10 in the supported engineering fixtures, a polyglot snapshot, budget truncation, a separately registered fake adapter and duplicate queue inputs. `test_onboarding.py` checks fixture ground truth and incomplete pagination for AT-04. Rollback is by Git revert.
