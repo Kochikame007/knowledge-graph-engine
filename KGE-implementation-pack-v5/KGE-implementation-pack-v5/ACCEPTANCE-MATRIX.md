@@ -6,7 +6,7 @@ All 25 scenarios mandatory at final release. Each row needs executable test(s), 
 | AT-01 | R01 R17 R21 R24 | T01 T05 | Empty registry onboarding interactive + headless missing input | Only missing fields requested; no writes on missing scope; context delta approved; deterministic fallback works | NOT RUN |
 | AT-02 | R21 R08 | T01 T07 T09 | Two journeys | Both projections refer to canonical shared entities | NOT RUN |
 | AT-03 | R21 R24 | T01 T02 | Multiple Discoveries | Approved membership only; unknown relevance explicit | NOT RUN |
-| AT-04 | R22 R24 | T03 T04 T10 | Mock GitHub inventory + authorized smoke | Exact prefix, pagination/dedupe, ambiguity/exclusions; no read before scope approval; incomplete results marked | NOT RUN |
+| AT-04 | R22 R24 | T03 T04 T10 | Mock GitHub inventory + authorized smoke | Exact prefix, pagination/dedupe, ambiguity/exclusions; no read before scope approval; incomplete results marked | BLOCKED |
 | AT-05 | R04 R05 R18 | T04 T05 T12 | Java fixture | F01–04 supported; no invented facts | NOT RUN |
 | AT-06 | R18 R19 R20 | T04 T12 | TypeScript fixture | Expected route/handler shape; distinct provider ID | NOT RUN |
 | AT-07 | R18 R19 R20 | T04 T12 | Python fixture | Expected route/handler shape; no core changes | NOT RUN |
@@ -58,7 +58,7 @@ All 99 V5 tests passed on Windows x64 on Python 3.12.12 and 3.14.3. Scenario sta
 
 ### V5-F04 execution evidence
 
-- **AT-05, AT-12, AT-15–17 and AT-23.** `test_end_to_end.py` drives the configured runtime with separate fixture roles through ingestion and refresh. It verifies deterministic operation without adapters, no downgrade after typed failures, approval separation, durable execution metadata, withheld unsupported candidates and successful authorized context. The Windows evidence is offline. [F04 execution results and limits](PROGRESS.md#v5-f04-integrated-execution)
+- **AT-05, AT-12, AT-15–17 and AT-23.** `test_end_to_end.py` drives the configured runtime with separate fixture roles through ingestion and refresh. It verifies deterministic operation without adapters, no downgrade after typed failures, approval separation, durable execution metadata, withheld unsupported candidates and successful authorized context. The separate local-model smoke withheld the invented route and matched evidence on the synthetic fixture. [F04 execution results and limits](PROGRESS.md#v5-f04-integrated-execution)
 
 ### V5-F01 execution evidence
 
@@ -74,4 +74,34 @@ All 99 V5 tests passed on Windows x64 on Python 3.12.12 and 3.14.3. Scenario sta
 
 ### V5-F07 execution evidence
 
-- **AT-05–15, AT-18–23 and AT-25.** The warehouse fixture matched all 10 static facts, preserved evidence in both publication orders and passed four negative checks. Existing regression fixtures exercise combined roles, refresh, scopes and unsupported technologies. The targeted public reruns matched seven independently checked facts. A matched scripted retrieval trial ran offline. The live-model coding comparison remains unverified. [F07 benchmark results and limits](PROGRESS.md#v5-f07-independent-benchmarks)
+- **AT-05–15, AT-18–23 and AT-25.** The warehouse fixture matched all 10 static facts, preserved evidence in both publication orders and passed four negative checks. Existing regression fixtures exercise combined roles, refresh, scopes and unsupported technologies. The targeted public reruns matched seven independently checked facts. Both local-model modes passed the independent grading checks on a single structured editing fixture. [F07 benchmark results and limits](PROGRESS.md#v5-f07-independent-benchmarks)
+
+## Candidate scenario evidence
+
+The candidate code SHA is `97e79628dd0e92a0debdf0def45cc297271dbc45`. The test paths below are relative to `tests/v5`. Product-owner sign-off is pending for each row. The formal status above is separate from the observed automated evidence below.
+
+- **AT-01** `test_onboarding.py`, `test_agents.py`, `test_cli.py`. Missing headless input left the registry unwritten. Approved setup and deterministic fallback succeeded.
+- **AT-02** `test_compiler.py`, `test_cli.py`. Multiple Journeys and Discoveries shared a canonical app code.
+- **AT-03** `test_onboarding.py`, `test_compiler.py`. Participation followed approved membership. Unconfirmed app relevance was omitted.
+- **AT-04** `test_onboarding.py`, `test_cli.py`, `public_benchmark.py --metadata-smoke`. Fixture coverage and the one-page public smoke ran. Enterprise scope and access block the complete scenario.
+- **AT-05** `test_extraction.py`, `test_end_to_end.py`. The Spring fixture preserved its supported routes, call and fallback predicates. An invented route was withheld.
+- **AT-06** `test_extraction.py`, `test_unfamiliar_benchmark.py`. Static TypeScript routes had a distinct provider. Dynamic paths yielded partial coverage.
+- **AT-07** `test_extraction.py`, `test_cli.py`. Python routes and static mount prefixes were recognized. The unrelated FastAPI repository completed CLI ingestion.
+- **AT-08** `test_extraction.py`, `native_gate.py`. Module ownership distinguished same-path providers. Portability fixtures include group-less libraries and infrastructure-only repositories.
+- **AT-09** `test_extraction.py`. Maven coordinates, declared dependency ranges, Nx targets and build links were observed. Effective dependency versions remained unknown.
+- **AT-10** `test_extraction.py`. Profile overrides remained distinct. Configuration edges required supported source bindings.
+- **AT-11** `test_extraction.py`, `test_unfamiliar_benchmark.py`. Declared prerequisites and artifacts were linked. Workflow success and Helios behavior were absent from observed facts.
+- **AT-12** `test_end_to_end.py`, `test_cli.py`, `test_unfamiliar_benchmark.py`. A consumer reference remained unresolved until the approved provider arrived.
+- **AT-13** `test_end_to_end.py`, `test_unfamiliar_benchmark.py`. Both ingestion orders yielded equal graphs and retained original evidence.
+- **AT-14** `test_cli.py`, `test_publication.py`. A membership-only update reused a pinned contribution.
+- **AT-15** `test_agents.py`, `test_evidence.py`, `test_reconcile.py`. Fabricated or replayed verification was rejected. Unsupported execution claims and sensitive source were filtered.
+- **AT-16** `test_publication.py`, `test_context.py`, `test_cli.py`. Intake granted no write authority. Publication required independent digest-bound approval.
+- **AT-17** `test_publication.py`, `test_end_to_end.py`, `test_cli.py`. Stale, rejected and missing-receipt proposals could not change the active graph.
+- **AT-18** `test_freshness.py`, `test_end_to_end.py`. Affected evidence was identified from the change and refreshed under an approved commit.
+- **AT-19** `test_freshness.py`, `test_reconcile.py`. Selective refresh retained unrelated contributions and missing inventory did not retire repositories.
+- **AT-20** `test_publication.py`, `test_freshness.py`, `test_cli.py`. Interrupted publication preserved the active pointer. Rollback rechecked receipts and wrote a separate audit entry.
+- **AT-21** `test_compiler.py`, `test_extraction.py`, `explorer_browser_smoke.cjs`. Expanded groups showed exact proof. Controller search and focus worked in headless Chrome.
+- **AT-22** `test_query.py`, `test_explorer.py`, `explorer_browser_smoke.cjs`. Direction, cycle handling and query limits were exercised. Incoming connections retained original assertions.
+- **AT-23** `test_context.py`, `test_explorer.py`, `test_cli.py`. Evidence and coverage limits were surfaced. Restricted topology and records were omitted.
+- **AT-24** `native_gate.py`. Windows x64, Linux x64, macOS ARM64 and macOS Intel each passed 108 tests using Python 3.12.10. The comparison job and local recheck matched graph, context and portability digests on the exact candidate. [Native run](https://github.com/Kochikame007/knowledge-graph-engine/actions/runs/45949038942) · [Archived digest records](fixtures/remediation/native-45949038942.json)
+- **AT-25** `test_extraction.py`, `test_unfamiliar_benchmark.py`. Unsupported inputs produced coverage gaps. Fixture adapters extended the parser interface without graph changes.

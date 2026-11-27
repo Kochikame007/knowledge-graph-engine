@@ -38,3 +38,18 @@ Previous KG-01–KG-11 mapping is in each task. Baseline is preserved for refere
 | R25 Release | T12 T13 T14 |
 
 See ACCEPTANCE-MATRIX.md for requirement-to-test IDs. T14 basic explorer is required; advanced replay is deferred.
+
+## Release candidate remediation
+
+- F01 covers the CLI, approved onboarding, scoped reads and human publication workflow for R01, R02, R08–12, R15, R17 and R21–24.
+- F02 covers evidence, independent verification, reconciliation and approval integrity for R02, R03, R05–07, R09, R11, R23 and R24.
+- F03 covers extractor scope, incomplete inventory and coverage reporting for R04, R06, R12 and R18–20.
+- F04 covers source-approved execution modes and durable queue checkpoints for R05, R06, R09, R18 and R23–24.
+- F05 covers evidence-backed engineering definitions and declared relationships for R03–04, R06–08, R10 and R15.
+- F06 covers stable group identity, hierarchy and authorized navigation for R02, R07–08, R10, R12, R15 and R19.
+- F07 covers independent static and live-fixture benchmark evidence for R14 and R25. The local model trial covered a single bounded editing task.
+- F08 covers native equivalence for R13, R20 and R25. The acceptance record identifies the tested commit and run.
+- F09 covers enterprise discovery and exact source governance for R22–25. Enterprise authorization is pending.
+- F10 keeps R01–25 traceable to the scenario evidence and product-owner decision. R16 compatibility is covered by the knowledge-layout tests and preserved baseline. OKF compatibility remains unverified.
+
+See the [candidate acceptance record](ACCEPTANCE-MATRIX.md#candidate-scenario-evidence) and [release checklist](RELEASE-CHECKLIST.md).

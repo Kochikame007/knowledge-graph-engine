@@ -1,0 +1,60 @@
+{
+  "serverVersion": "0.40.16",
+  "model": "qwen3.5:9b",
+  "modelDigest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "commits": {
+    "repo:picking": "d1547a53fb755aee8a2f05b9cae06006419965ce",
+    "repo:inventory": "dae3f7242bd3c6cd354315f31453d86347c7bc96"
+  },
+  "graphRevision": "rev:c4f5eab7655816349d0d24f6efd90e46fee691bdb1bdb750a4c0eb40846a752f",
+  "options": {
+    "temperature": 0,
+    "seed": 41,
+    "num_ctx": 2048,
+    "num_predict": 96
+  },
+  "trials": [
+    {
+      "mode": "source-only",
+      "sourceReads": 2,
+      "sourceBytes": 296,
+      "contextBytes": 0,
+      "sourceReadBudget": 2,
+      "promptTokens": 205,
+      "outputTokens": 32,
+      "elapsedMs": 8615.23,
+      "modelLoadMs": 7328.2,
+      "proposal": {
+        "path": "stock/inventory.py",
+        "oldUnits": 2,
+        "newUnits": 5
+      },
+      "grade": {
+        "correctSourceAndValue": true,
+        "fixtureAssertionsPassed": true
+      }
+    },
+    {
+      "mode": "graph-assisted",
+      "sourceReads": 1,
+      "sourceBytes": 102,
+      "contextBytes": 33,
+      "sourceReadBudget": 2,
+      "promptTokens": 147,
+      "outputTokens": 24,
+      "elapsedMs": 853.59,
+      "modelLoadMs": 5.48,
+      "proposal": {
+        "path": "stock/inventory.py",
+        "oldUnits": 2,
+        "newUnits": 5
+      },
+      "grade": {
+        "correctSourceAndValue": true,
+        "fixtureAssertionsPassed": true
+      }
+    }
+  ],
+  "sampleSizePerMode": 1,
+  "cost": null
+}
