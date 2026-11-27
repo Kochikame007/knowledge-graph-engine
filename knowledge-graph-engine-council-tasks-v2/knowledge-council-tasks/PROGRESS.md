@@ -12,17 +12,17 @@
 | KG-08 | Complete for the local Windows baseline; native Linux/macOS checks remain pending | [KG-08 test evidence](TEST-EVIDENCE.md#kg-08--validation-and-coverage) |
 | KG-09 | Callable task resolver complete; host must supply a trusted identity/authorization callback | [KG-09 test evidence](TEST-EVIDENCE.md#kg-09--harness-context-resolver-and-autonomy) |
 | KG-10 | Complete for the local Windows baseline; native Linux/macOS runs remain pending | [KG-10 test evidence](TEST-EVIDENCE.md#kg-10--git-freshness-and-knowledge-stewardship) |
-| KG-11 | Not started | |
+| KG-11 | Partial. Synthetic benchmark verified on Windows. Independent public-repository benchmarks and native digest comparison are pending. | [KG-11 test evidence](TEST-EVIDENCE.md#kg-11--independent-benchmark-and-harness-demonstration) |
 
 ## Platform verification
 
 | Platform | Status | Evidence |
 |---|---|---|
-| Windows x64 | KG-10 passed: 65 tests, zero skips; refresh diff mapping, approved-claim preservation, CRLF, case-only rename, deletion, writer locking, and atomic publication fixtures passed | [KG-10 results](TEST-EVIDENCE.md#kg-10--git-freshness-and-knowledge-stewardship) |
+| Windows x64 | 69 tests passed with zero skips on Python 3.12.12 and 3.14.3, including four KG-11 tests | [KG-11 results](TEST-EVIDENCE.md#kg-11--independent-benchmark-and-harness-demonstration) |
 | Linux | Not verified | |
 | macOS Apple Silicon | Not verified | |
 | macOS Intel | Not verified | |
 | Ubuntu 24.04 on WSL 2, x86-64 | KG-02 passed | [WSL results](TEST-EVIDENCE.md) |
 | Other Unix | Not verified | |
 
-KG-02 defines and verifies the portable filename and case/Unicode policy for identity inputs. Windows junction containment in source inventory and native CI verification remain open. Absolute checkout paths are stored in scope metadata and repeated in the manifest, so these files are machine-specific. The [native workflow](../../.github/workflows/kge-tests.yml) is prepared for the standalone repository. Canonical graph digest comparison is part of KG-11.
+KG-02 defines and verifies the portable filename and case/Unicode policy for identity inputs. Windows junction containment passed locally. Absolute checkout paths are stored in scope metadata and repeated in the manifest, so these files are machine-specific. The [native workflow](../../.github/workflows/kge-tests.yml) runs the unit suite. Cross-platform canonical digest comparison remains pending.
