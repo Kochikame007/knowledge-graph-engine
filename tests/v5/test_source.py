@@ -25,7 +25,7 @@ def git(root, *args):
     return result.stdout.decode().strip()
 
 
-class SourceTests(unittest.TestCase):
+class SourceFixture:
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -37,6 +37,7 @@ class SourceTests(unittest.TestCase):
         git(self.root, "config", "user.name", "Fixture")
         git(self.root, "config", "user.email", "fixture@example.invalid")
         git(self.root, "config", "core.hooksPath", str(self.workspace / "disabled-hooks"))
+        git(self.root, "config", "core.autocrlf", "false")
         git(self.root, "remote", "add", "origin", ORIGIN)
         git(self.root, "add", "--force", ".")
         git(self.root, "commit", "--quiet", "-m", "Fixture")
@@ -75,6 +76,9 @@ class SourceTests(unittest.TestCase):
             self.known, self.scope if scope is None else scope,
             self.binding if binding is None else binding, actor="operator", policy=self.policy, **kwargs,
         )
+
+
+class SourceTests(SourceFixture, unittest.TestCase):
 
     def test_repo_only_polyglot_candidates_from_pinned_checkout(self):
         result = self.discover()

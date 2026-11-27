@@ -6,7 +6,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 |---|---|---|
 | T01 Baseline and registry | READY FOR REVIEW | [Registry and onboarding checkpoint](#t01-registry-and-onboarding-checkpoint) |
 | T02 Canonical identities and ontology | READY FOR REVIEW | [Canonical model checkpoint](#t02-canonical-model-checkpoint) |
-| T03 Evidence, trust and source safety | NOT STARTED | — |
+| T03 Evidence, trust and source safety | READY FOR REVIEW | [Evidence checkpoint](#t03-evidence-checkpoint) |
 | T04 Engineering extractors | NOT STARTED | — |
 | T05 Generation and independent verification agents | NOT STARTED | — |
 | T06 Reconciliation and semantic validation | NOT STARTED | — |
@@ -37,3 +37,9 @@ T02 extends canonical registry identities into graph concepts, typed relations a
 Branch `feature/kge-v5-t02`, based on T01 commit `e891a6f`. The versioned model in `kge_v5/ontology.py` validates canonical identities, scope, relationship endpoints, explicit participation, separate repository contributions, and reviewed bindings and aliases. The T01 registry ID becomes the canonical concept ID. An explicitly supplied legacy journey link maps to `USES` with its legacy flag and original evidence. Rename aliases point to that same approved identity. A resolved external reference retains its original assertion and evidence alongside the reviewed binding. There is no V2 data importer.
 
 The V5 suite passed 24 tests with zero skips on Windows x64 with Python 3.12.12 and 3.14.3. `test_ontology.py` covers same-route APIs across providers, shared app-code participation, source-scoped call sites, alias continuity, inverse relationships, legacy links, optional entry-point groups, host-scoped repository identities and combined ownership cycles. This contributes to AT-02 and AT-03. Evidence verification, review-record authentication and published projections are later tasks. Rollback of the development checkpoint is by Git revert. T03 adds evidence and safe source reads.
+
+## T03 evidence checkpoint
+
+Branch `feature/kge-v5-t03`, based on `7bcba71`. The pinned snapshot reader enforces reviewed repository and commit, runtime checkout and model-egress permission, safe relative locators, bounded inventory, UTF-8 decoding and redaction. The evidence registry records a SHA-256 digest of the redacted text, snapshot ID, path and optional range/symbol. `EVIDENCE_CHECKED` means locator and digest checked. It does not imply semantic review or approval. Registry approval history records context authorship and review separately.
+
+The V5 suite passed 29 tests with zero skips on Windows x64 with Python 3.12.12 and 3.14.3. `test_evidence.py` covers denied and revoked access, missing or changed locators and digests, hostile fixture text labelled as untrusted source, and credential sentinels absent from the model block and evidence record. T01 Git fixtures additionally cover denied siblings and tracked links. Tests use synthetic local Git checkouts and an in-process host policy. Native junction handling, production authentication and a live provider remain unverified. The host controls process/filesystem isolation and supplies additional sensitive literals for redaction. Rollback is by Git revert. T04 adds provider inventory and engineering adapters.
