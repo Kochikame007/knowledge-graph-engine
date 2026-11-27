@@ -1,0 +1,220 @@
+"""Stage repository contributions and resolve approved references."""
+
+from copy import deepcopy
+
+from kge_v5.ontology import ModelError, build_model
+from kge_v5.registry import COLLECTIONS, _digest
+
+
+def _id(prefix, *parts):
+    return f"{prefix}:" + _digest(parts)
+
+
+def _assertion(source, relation, target, **fields):
+    return {"id": _id("assert", source, relation, target, fields.get("contributionId"), fields.get("callSite")),
+            "from": source, "type": relation, "to": target, **fields}
+
+
+def _registry_graph(registry):
+    concepts = []
+    assertions = []
+    kinds = {
+        "journeys": "Journey", "discoveries": "Discovery", "appCodes": "AppCode",
+        "applications": "Application", "repositories": "Repository", "modules": "Module",
+    }
+    for collection in COLLECTIONS:
+        for record in registry.get(collection, []):
+            item_id = record["id"]
+            attributes = {name: record[name] for name in ("code", "purpose") if name in record}
+            concepts.append({"id": item_id, "kind": kinds[collection],
+                             "name": record.get("name", record.get("code", item_id)), "properties": attributes})
+            for field in ("parentId", "appCodeId", "repositoryId", "applicationId"):
+                if field in record:
+                    assertions.append(_assertion(record[field], "CONTAINS", item_id))
+            assertions.extend(_assertion(item_id, "PARTICIPATES", target) for target in
+                              (*record.get("discoveryRefs", []), *record.get("appCodeRefs", [])))
+            assertions.extend(_assertion(item_id, "USES", target, legacy=True)
+                              for target in record.get("legacyAppCodeRefs", []))
+    return concepts, assertions
+
+
+def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None):
+    """Convert a supported subset of extracted and reviewed candidate facts to graph records."""
+    evidence = dict(extraction["evidence"])
+    snapshot_id = extraction["snapshotId"]
+    facts = list(extraction["candidates"])
+    if reviewed is not None:
+        if reviewed["repositoryId"] != repository_id or reviewed["snapshotId"] != snapshot_id:
+            raise ModelError("INVALID_CONTRIBUTION")
+        accepted_ids = {item["candidateId"] for item in reviewed["verification"] if item["outcome"] == "supported"}
+        evidence.update(reviewed["evidence"])
+        for candidate in reviewed["candidates"]:
+            if candidate["id"] in accepted_ids:
+                facts.append({**candidate["fact"], "kind": candidate["kind"],
+                              "evidenceIds": candidate["evidenceIds"]})
+    concepts = {}
+    assertions = {}
+    diagnostics = set()
+
+    def node(item_id, kind, fact, properties=None, owner=None):
+        item = {"id": item_id, "kind": kind, "contributionId": repository_id,
+                "evidenceIds": sorted(set(fact["evidenceIds"])), "properties": properties or {}}
+        if owner is not None:
+            item["ownerId"] = owner
+        previous = concepts.get(item_id)
+        if previous is not None:
+            if previous["properties"] != item["properties"] or previous["kind"] != kind:
+                raise ModelError("CANDIDATE_CONFLICT", item_id)
+            item["evidenceIds"] = sorted(set(item["evidenceIds"]) | set(previous["evidenceIds"]))
+        concepts[item_id] = item
+        return item_id
+
+    def relationship(source, relation, target, fact, **attributes):
+        item = _assertion(source, relation, target, contributionId=repository_id,
+                          evidenceIds=sorted(set(fact["evidenceIds"])), **attributes)
+        previous = assertions.get(item["id"])
+        if previous is not None:
+            item["evidenceIds"] = sorted(set(item["evidenceIds"]) | set(previous["evidenceIds"]))
+        assertions[item["id"]] = item
+
+    for fact in facts:
+        citations = fact.get("evidenceIds")
+        if (not isinstance(citations, list) or not citations or any(
+                item not in evidence or evidence[item].get("snapshotId") != snapshot_id
+                or evidence[item].get("repositoryId") != repository_id for item in citations)):
+            raise ModelError("EVIDENCE_MISSING")
+        kind = fact["kind"]
+        if kind in {"api.operation", "api.reference"}:
+            method, path = fact.get("method"), fact.get("path")
+            if not method or not path:
+                diagnostics.add("INCOMPLETE_API_CANDIDATE")
+                continue
+            properties = {"method": method, "path": path, "version": fact.get("version", "")}
+            if kind == "api.reference":
+                service_key = fact.get("serviceKey")
+                if not service_key:
+                    diagnostics.add("INCOMPLETE_API_CANDIDATE")
+                    continue
+                properties["serviceKey"] = service_key
+                node(_id("ref", repository_id, service_key, method, path, properties["version"]),
+                     "ExternalReference", fact, properties)
+                continue
+            operation = node(_id("api", application_id, method, path, properties["version"]),
+                             "APIOperation", fact, properties, owner=application_id)
+            relationship(application_id, "EXPOSES", operation, fact)
+            if handler := fact.get("handler"):
+                evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
+                symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
+                              fact, {"symbol": handler}, owner=application_id)
+                relationship(operation, "HANDLED_BY", symbol, fact)
+        elif kind == "call.observed":
+            handler, service_key, method, path, site = (
+                fact.get(field) for field in ("handler", "serviceKey", "method", "path", "callSite")
+            )
+            if not all(isinstance(value, str) and value for value in (handler, service_key, method, path, site)):
+                diagnostics.add("INCOMPLETE_CALL_CANDIDATE")
+                continue
+            version = fact.get("version", "")
+            evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
+            symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
+                          fact, {"symbol": handler}, owner=application_id)
+            ref = node(_id("ref", repository_id, service_key, method, path, version), "ExternalReference", fact,
+                       {"serviceKey": service_key, "method": method, "path": path, "version": version})
+            relationship(symbol, "INVOKES", ref, fact, callSite=site)
+    coverage = extraction["coverage"]
+    return {"repositoryId": repository_id, "applicationId": application_id, "snapshotId": snapshot_id,
+            "complete": bool(coverage) and not extraction["truncated"]
+            and all(item["state"] == "INSPECTED" for item in coverage) and not diagnostics,
+            "concepts": list(concepts.values()), "assertions": list(assertions.values()), "evidence": evidence,
+            "engineeringCandidates": facts, "diagnostics": sorted(diagnostics)}
+
+
+def _binding_candidates(concepts, mappings):
+    by_route = {}
+    for concept in concepts.values():
+        if concept["kind"] == "APIOperation":
+            properties = concept["properties"]
+            provider = properties.get("providerId", concept.get("ownerId"))
+            key = (provider, properties.get("method"), properties.get("path"), properties.get("version", ""))
+            by_route.setdefault(key, []).append(concept["id"])
+    by_service = {}
+    for mapping in mappings:
+        if not mapping.get("approvalId"):
+            raise ModelError("MAPPING_APPROVAL_REQUIRED")
+        by_service.setdefault(mapping["serviceKey"], {}).setdefault(
+            mapping["applicationId"], set()).add(mapping["approvalId"])
+    bindings, unresolved = [], []
+    for reference in concepts.values():
+        if reference["kind"] != "ExternalReference":
+            continue
+        properties = reference.get("properties", {})
+        providers = by_service.get(properties.get("serviceKey"), {})
+        if len(providers) == 1:
+            (provider, approvals), = providers.items()
+            key = (provider, properties.get("method"), properties.get("path"), properties.get("version", ""))
+            matches = by_route.get(key, [])
+            if len(matches) == 1:
+                bindings.append({"id": _id("binding", reference["id"]), "referenceId": reference["id"],
+                                 "apiId": matches[0], "approvalId": sorted(approvals)[0]})
+                continue
+        unresolved.append({"referenceId": reference["id"], "state": "ambiguous" if len(providers) > 1 else "unresolved"})
+    return bindings, sorted(unresolved, key=lambda item: item["referenceId"])
+
+
+def reconcile(registry, contributions, *, provider_mappings=()):
+    """Build a candidate graph from canonical scope and current repository contributions."""
+    registry_concepts, registry_assertions = _registry_graph(registry)
+    concepts = {item["id"]: item for item in registry_concepts}
+    assertions = {item["id"]: item for item in registry_assertions}
+    evidence = {}
+    repository_owners = {item["id"]: item["appCodeId"] for item in registry.get("repositories", [])}
+    application_owners = {item["id"]: item["appCodeId"] for item in registry.get("applications", [])}
+    for repository_id, contribution in sorted(contributions.items()):
+        repository_owner = repository_owners.get(repository_id)
+        if (repository_id != contribution["repositoryId"] or repository_owner is None
+                or application_owners.get(contribution["applicationId"]) != repository_owner):
+            raise ModelError("INVALID_CONTRIBUTION", repository_id)
+        for bucket, records in ((concepts, contribution["concepts"]), (assertions, contribution["assertions"])):
+            for item in records:
+                if item.get("contributionId") != repository_id or item["id"] in bucket:
+                    raise ModelError("CONTRIBUTION_CONFLICT", item["id"])
+                if not item.get("evidenceIds"):
+                    raise ModelError("EVIDENCE_MISSING", item["id"])
+                for citation in item["evidenceIds"]:
+                    if contribution["evidence"].get(citation, {}).get("repositoryId") != repository_id:
+                        raise ModelError("EVIDENCE_MISSING", item["id"])
+                bucket[item["id"]] = item
+        for evidence_id, record in contribution["evidence"].items():
+            if evidence_id in evidence and evidence[evidence_id] != record:
+                raise ModelError("EVIDENCE_CONFLICT", evidence_id)
+            evidence[evidence_id] = record
+    scoped = [mapping for mapping in provider_mappings
+              if mapping.get("enterpriseId", registry.get("enterpriseId")) == registry.get("enterpriseId")]
+    bindings, unresolved = _binding_candidates(concepts, scoped)
+    model = build_model(concepts.values(), assertions.values(), bindings=bindings)
+    return {**model, "evidence": dict(sorted(evidence.items())), "unresolvedReferences": unresolved}
+
+
+def stage_contribution(registry, existing, candidate, *, provider_mappings=()):
+    """Stage a single repository update and retain older facts on partial coverage."""
+    repository = candidate["repositoryId"]
+    before = reconcile(registry, existing, provider_mappings=provider_mappings)
+    updated = deepcopy(candidate)
+    if previous := existing.get(repository):
+        if not candidate["complete"]:
+            for group in ("concepts", "assertions"):
+                entries = {item["id"]: item for item in previous[group]}
+                entries.update({item["id"]: item for item in candidate[group]})
+                updated[group] = list(entries.values())
+            updated["evidence"] = {**previous["evidence"], **candidate["evidence"]}
+    staged = {**existing, repository: updated}
+    after = reconcile(registry, staged, provider_mappings=provider_mappings)
+    diff = {}
+    for group in ("concepts", "assertions", "bindings"):
+        old, new = before[group], after[group]
+        diff[group] = {
+            "added": sorted(new.keys() - old.keys()), "retired": sorted(old.keys() - new.keys()),
+            "updated": sorted(key for key in old.keys() & new.keys() if old[key] != new[key]),
+        }
+    return {"contributions": staged, "model": after, "diff": diff,
+            "diagnostics": candidate["diagnostics"], "complete": candidate["complete"]}

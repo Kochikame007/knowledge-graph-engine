@@ -1,5 +1,5 @@
 # T06 — Reconciliation and semantic validation
-Status: NOT STARTED | Depends on: T05 | Requirements: R02 R06 R07 R18 R21 R23 R24
+Status: READY FOR REVIEW | Depends on: T05 | Requirements: R02 R06 R07 R18 R21 R23 R24
 Previous backlog: KG-02 KG-03 KG-08
 
 ## Implementation
