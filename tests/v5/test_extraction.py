@@ -93,6 +93,24 @@ class ConsumerExtractionTests(SourceFixture, unittest.TestCase):
 
 
 class JavaRouteTests(unittest.TestCase):
+    def test_dynamic_route_marks_partial_without_discarding_static_route(self):
+        class SyntheticReader:
+            snapshot_id = "snap:fixture"
+            inventory = {"files": [{"path": "Example.java"}], "truncated": False}
+
+            def read(self, locator):
+                return ('@RestController\npublic class Example {\n'
+                        '@GetMapping("/static") public String known() { return ""; }\n'
+                        '@GetMapping(BASE_PATH) public String dynamic() { return ""; }\n}')
+
+        from unittest.mock import patch
+
+        with patch("kge_v5.extraction.EvidenceRegistry.record", return_value={"id": "ev:fixture"}):
+            result = extract_snapshot(SyntheticReader())
+        self.assertEqual(result["coverage"][0]["state"], "PARTIAL")
+        self.assertEqual(result["coverage"][0]["reason"], "UNSUPPORTED_ROUTE_DECLARATION")
+        self.assertEqual([item["path"] for item in result["candidates"]], ["/static"])
+
     def test_mvc_class_prefix_and_legacy_method_mapping(self):
         source = """
 @Controller

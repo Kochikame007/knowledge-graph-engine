@@ -29,7 +29,7 @@ This list tracks the audit of `2bf8d29`. Passing fixture tests do not close a ga
 - T01. Fixed and tested discovery settings in the approval delta, nested missing-field prompts, and durable source approvals and machine-local bindings. Open: verify the V5 knowledge layout and authority map with a round-trip fixture.
 - T02. Fixed and tested alias propagation through reconciliation and compilation, and retention of retired canonical and alias IDs in staged contributions. Publication carries the retired-ID records with the reviewed graph.
 - T03. Fixed and tested revalidation of serialized evidence with a fresh registry and pinned reader. The check derives the expected record from the authorized snapshot and requires an exact match.
-- T04. Report unsupported route declarations explicitly rather than counting those files as fully inspected.
+- T04. Fixed and tested partial coverage for unsupported Spring mappings. Supported declarations in the same file remain available.
 - T05. Carry supported semantic candidate types, including declared tests, through to usable graph records.
 - T06. Tie provider bindings to reviewed mapping records through the runtime workflow.
 - T07 and T09. Keep the verified compiler and traversal behavior under regression tests as upstream contracts change.

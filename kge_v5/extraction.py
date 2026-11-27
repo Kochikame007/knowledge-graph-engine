@@ -25,6 +25,13 @@ class Adapter:
     parse: Callable
 
 
+class PartialInspection(ValueError):
+    def __init__(self, facts, reason):
+        super().__init__(reason)
+        self.facts = facts
+        self.reason = reason
+
+
 def _maven(path, text):
     if re.search(r"<!\s*(?:DOCTYPE|ENTITY)", text, re.IGNORECASE):
         raise ValueError("unsupported XML declaration")
@@ -212,6 +219,11 @@ def _java(path, text):
     for declaration in re.finditer(r"(?m)^\s*@(Value|FeignClient)\([^\r\n]*", text):
         facts.extend({"kind": "config.binding", "name": key, "binding": declaration[1]}
                      for key in _CONFIG_BINDING.findall(declaration[0]))
+    if controller or service:
+        declarations = re.findall(r"(?m)^\s*@(?:Request|Get|Post|Put|Patch|Delete|Head|Options|Trace)Mapping\b", text)
+        class_mapping_count = int("@RequestMapping" in header)
+        if len(declarations) > len(routes) + class_mapping_count:
+            raise PartialInspection(facts, "UNSUPPORTED_ROUTE_DECLARATION")
     return facts
 
 
@@ -307,10 +319,15 @@ def extract_snapshot(reader, *, adapters=BUILTINS, max_files=500, paths=None):
         for adapter in matching:
             try:
                 facts = adapter.parse(path, text)
+            except PartialInspection as error:
+                facts = error.facts
+                coverage.append({"path": locator.path, "state": "PARTIAL",
+                                 "adapter": adapter.id, "reason": error.reason})
             except (ValueError, SyntaxError, ET.ParseError):
                 coverage.append({"path": locator.path, "state": "UNSUPPORTED", "adapter": adapter.id})
                 continue
-            coverage.append({"path": locator.path, "state": "INSPECTED", "adapter": adapter.id})
+            else:
+                coverage.append({"path": locator.path, "state": "INSPECTED", "adapter": adapter.id})
             for fact in facts:
                 candidate = file_facts.setdefault(_digest(fact), {**fact, "adapters": []})
                 if adapter.id not in candidate["adapters"]:
