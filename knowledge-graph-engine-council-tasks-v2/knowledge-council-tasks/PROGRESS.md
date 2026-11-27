@@ -9,7 +9,7 @@
 | KG-05 | Synthetic flow covers API invocation, success/denied/error outcomes, and candidate-test caveat; branch regression test passes | [KG-05 test evidence](TEST-EVIDENCE.md#kg-05--behavior-and-implementation-traceability) |
 | KG-06 | Deterministic compile command emits revision, adjacency and source indexes; failure preserves prior artifact | [KG-06 test evidence](TEST-EVIDENCE.md#kg-06--deterministic-graph-compiler) |
 | KG-07 | Exact lookup, text search, neighbors, bounded traversal, multi-path search, cycle handling, and truncation are covered by tests | [KG-07 test evidence](TEST-EVIDENCE.md#kg-07--graph-traversal-and-discovery) |
-| KG-08 | Not started | |
+| KG-08 | Complete for the local Windows baseline; native Linux/macOS checks remain pending | [KG-08 test evidence](TEST-EVIDENCE.md#kg-08--validation-and-coverage) |
 | KG-09 | Not started | |
 | KG-10 | Not started | |
 | KG-11 | Not started | |
@@ -18,7 +18,7 @@
 
 | Platform | Status | Evidence |
 |---|---|---|
-| Windows x64 | KG-02 passed. Source inventory containment gap remains | [Windows results](TEST-EVIDENCE.md) |
+| Windows x64 | KG-08 passed: 48 tests, zero skips; Windows junction and validation fixtures passed | [KG-08 results](TEST-EVIDENCE.md#kg-08--validation-and-coverage) |
 | Linux | Not verified | |
 | macOS Apple Silicon | Not verified | |
 | macOS Intel | Not verified | |

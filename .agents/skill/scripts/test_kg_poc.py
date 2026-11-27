@@ -13,7 +13,7 @@ from kg_identity import INDEX_PATH, _check_portable_path
 from kg_poc import (
     COMPILED_PATH, _atomic_json, _context_bundle, _evaluate_coverage, _traverse,
     compile_graph, coverage, find_concepts, find_paths, get_concept, get_neighbors,
-    init, inventory, main, node, register_repo, seed_demo, traverse, validate,
+    init, inventory, main, node, read_json, register_repo, seed_demo, traverse, validate,
     write_json, _verified_source, _validate_conflict_groups
 )
 
@@ -116,6 +116,40 @@ class CoverageTests(unittest.TestCase):
         result = _evaluate_coverage(self.inventory, self.manifest, self.source_paths, 1.0)
         self.assertFalse(result["passed"])
         self.assertTrue(any("commits do not match" in error for error in result["errors"]))
+        self.assertEqual(result["coverageState"], "stale")
+
+    def test_malformed_utf8_is_not_replaced_with_success_shaped_data(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "malformed.json"
+            path.write_bytes(b'{"value":"\xff"}')
+            with self.assertRaises(UnicodeDecodeError):
+                read_json(path)
+
+    def test_inaccessible_json_file_fails_explicitly(self):
+        path = Path("unreadable.json")
+        with patch.object(Path, "open", side_effect=PermissionError("access denied")):
+            with self.assertRaisesRegex(PermissionError, "access denied"):
+                read_json(path)
+
+    def test_category_states_distinguish_complete_and_not_indexed_scope(self):
+        self.inventory["filePaths"] = [
+            {"repositoryId": "repo:test", "path": "src/Main.java"},
+            {"repositoryId": "repo:test", "path": "src/test/MainTest.java"},
+        ]
+        self.source_paths = {"src:main": ("repo:test", "src/Main.java")}
+        self.manifest["files"] = [
+            {"repositoryId": "repo:test", "path": "src/Main.java", "status": "inspected_no_findings", "reason": "Reviewed"},
+            {"repositoryId": "repo:test", "path": "src/test/MainTest.java", "status": "not_indexed", "reason": "Test extraction is unavailable"},
+        ]
+        result = _evaluate_coverage(self.inventory, self.manifest, self.source_paths, 0.5)
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["coverageState"], "partial")
+        self.assertEqual(result["coverageByCategory"]["code"]["coverageState"], "complete_for_scope")
+        self.assertEqual(result["coverageByCategory"]["tests"]["coverageState"], "not_indexed")
+        finding = next(item for item in result["findings"] if "not_indexed" in item["message"])
+        self.assertEqual(finding["severity"], "ERROR")
+        self.assertEqual(finding["entityIds"], ["repo:test::src/test/MainTest.java"])
+        self.assertFalse(result["confirmedAbsence"])
 
     def test_coverage_command_writes_machine_readable_gate_result(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -458,6 +492,23 @@ class IdentityTests(unittest.TestCase):
                        node("service:accounts", "ExternalService", "Accounts"))
         self.assertIn("duplicate/missing node ID", self.check_validation(1)["errors"][0])
 
+    def test_duplicate_service_identity_is_reported_with_distinct_node_ids(self):
+        self.set_nodes(
+            node("service:accounts", "Service", "Accounts", props={"serviceIdentity": "accounts-api"}),
+            node("external:accounts", "ExternalService", "Accounts API", props={"serviceIdentity": "ACCOUNTS-api"}),
+        )
+        report = self.check_validation(1)
+        self.assertTrue(any("duplicate service identity" in error for error in report["errors"]))
+        finding = next(item for item in report["findings"] if "duplicate service identity" in item["message"])
+        self.assertEqual(finding["severity"], "ERROR")
+        self.assertEqual(finding["entityIds"], ["external:accounts", "service:accounts"])
+
+    def test_empty_graph_warns_without_confirming_absence(self):
+        report = self.check_validation(0)
+        self.assertFalse(report["confirmedAbsence"])
+        self.assertIn("empty", report["warnings"][0])
+        self.assertEqual(report["warningFindings"][0]["severity"], "WARNING")
+
     def test_same_http_route_for_distinct_owners_does_not_merge(self):
         def operation(identifier, kind, owner, route="/accounts"):
             return node(identifier, kind, "Get accounts", props={
@@ -562,6 +613,61 @@ class OntologyTests(unittest.TestCase):
         candidate_test = next(item for item in edges if item["id"] == "edge:22")
         self.assertIn("not executed", candidate_test["properties"]["note"])
 
+    def test_test_pass_claim_requires_execution_evidence(self):
+        nodes, edges = self.graph()
+        edge = next(item for item in edges if item["id"] == "edge:22")
+        edge["properties"]["executionStatus"] = "PASSED"
+        edge["properties"]["passed"] = True
+        edge["sourceIds"] = ["src:demo"]
+        self.save_edges(edges)
+        with redirect_stdout(io.StringIO()):
+            result = validate(SimpleNamespace(output=str(self.output)))
+        report = json.loads((self.output / "reports/validation.json").read_text(encoding="utf-8"))
+        self.assertEqual(result, 1)
+        self.assertTrue(any("needs cited TEST_EXECUTION evidence" in error for error in report["errors"]))
+        finding = next(item for item in report["findings"] if "needs cited TEST_EXECUTION evidence" in item["message"])
+        self.assertEqual(finding["entityIds"], ["edge:22"])
+        self.assertEqual(finding["evidenceIds"], ["src:demo"])
+
+    def test_test_pass_claim_accepts_cited_execution_evidence(self):
+        _, edges = self.graph()
+        edge = next(item for item in edges if item["id"] == "edge:22")
+        edge["properties"]["executionStatus"] = "PASSED"
+        edge["sourceIds"] = ["src:test-run"]
+        self.save_edges(edges)
+        provenance_path = self.output / "knowledge/sources/provenance.json"
+        provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+        provenance["sources"].append({
+            "id": "src:test-run",
+            "type": "TEST_EXECUTION",
+            "runId": "run:123",
+            "command": "python -m unittest",
+            "commit": "abc123",
+            "testCount": 45,
+            "exitCode": 0,
+        })
+        write_json(provenance_path, provenance)
+        with redirect_stdout(io.StringIO()):
+            result = validate(SimpleNamespace(output=str(self.output)))
+        report = json.loads((self.output / "reports/validation.json").read_text(encoding="utf-8"))
+        self.assertEqual(result, 0)
+        self.assertFalse(any("test pass claim" in error for error in report["errors"]))
+
+    def test_verified_edge_cannot_point_to_an_unresolved_node(self):
+        nodes, edges = self.graph()
+        target = next(item for item in nodes if item["id"] == "test:eligibility-error")
+        target["verificationStatus"] = "UNRESOLVED"
+        edge = next(item for item in edges if item["id"] == "edge:22")
+        edge["verificationStatus"] = "SOURCE_VERIFIED"
+        write_json(self.output / "knowledge/graph/nodes.json", {"schemaVersion": "1.0", "nodes": nodes})
+        self.save_edges(edges)
+        with redirect_stdout(io.StringIO()):
+            result = validate(SimpleNamespace(output=str(self.output)))
+        report = json.loads((self.output / "reports/validation.json").read_text(encoding="utf-8"))
+        self.assertEqual(result, 1)
+        self.assertTrue(any("points to unresolved node" in error for error in report["errors"]))
+        self.assertTrue(any(item["id"] == "test:eligibility-error" for item in report["unknowns"]))
+
 
 class EvidenceTests(unittest.TestCase):
     def setUp(self):
@@ -617,7 +723,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(_verified_source(self.source, self.repositories))
 
     def test_source_verified_rejects_escaping_and_absolute_locators(self):
-        for path in ("../outside.md", "/outside.md", "C:/outside.md", "folder\\source.md"):
+        for path in ("../outside.md", "/outside.md", "C:/outside.md", "C:outside.md", "folder\\source.md"):
             with self.subTest(path=path):
                 self.source["filePath"] = path
                 self.assertFalse(_verified_source(self.source, self.repositories))

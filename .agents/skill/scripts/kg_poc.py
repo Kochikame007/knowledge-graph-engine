@@ -548,11 +548,76 @@ Do not use this demonstration as a live authorization or eligibility source of t
     print(f"Seeded synthetic demo: {len(nodes)} nodes / {len(edges)} edges. No real repository was scanned.")
 
 
+def _validate_test_claims(edges, sources, errors):
+    source_map = {source.get("id"): source for source in sources if isinstance(source, dict)}
+    execution_statuses = {"NOT_RUN", "PASSED", "FAILED", "SKIPPED"}
+    for edge in edges:
+        if not isinstance(edge, dict) or edge.get("type") != "VERIFIED_BY":
+            continue
+        edge_id = edge.get("id")
+        properties = edge.get("properties", {})
+        if not isinstance(properties, dict):
+            continue
+        status = properties.get("executionStatus")
+        if status is not None and (not isinstance(status, str) or status not in execution_statuses):
+            errors.append(f"invalid test executionStatus on edge {edge_id}: {status}")
+            continue
+        if properties.get("passed") is True and status != "PASSED":
+            errors.append(f"test pass claim on edge {edge_id} needs executionStatus PASSED")
+        if status != "PASSED":
+            continue
+        source_ids = edge.get("sourceIds")
+        evidence = [
+            source_map.get(source_id)
+            for source_id in source_ids if isinstance(source_id, str)
+        ] if isinstance(source_ids, list) else []
+        valid_execution = any(
+            source
+            and source.get("type") == "TEST_EXECUTION"
+            and isinstance(source.get("runId"), str) and source["runId"].strip()
+            and isinstance(source.get("command"), str) and source["command"].strip()
+            and isinstance(source.get("commit"), str) and source["commit"].strip()
+            and type(source.get("testCount")) is int and source["testCount"] > 0
+            and type(source.get("exitCode")) is int and source["exitCode"] == 0
+            for source in evidence
+        )
+        if not valid_execution:
+            errors.append(
+                f"test pass claim on edge {edge_id} needs cited TEST_EXECUTION evidence "
+                "with runId, command, commit, positive testCount, and exitCode 0"
+            )
+
+
+def _validate_service_identities(nodes, errors):
+    identities = {}
+    for node in nodes:
+        if not isinstance(node, dict) or node.get("type") not in {"Service", "ExternalService"}:
+            continue
+        properties = node.get("properties", {})
+        if not isinstance(properties, dict):
+            continue
+        identity = properties.get("serviceIdentity")
+        if identity is None:
+            continue
+        if not isinstance(identity, str) or not identity.strip():
+            errors.append(f"invalid serviceIdentity on node {node.get('id')}")
+            continue
+        key = identity.strip().casefold()
+        if key in identities:
+            errors.append(
+                f"duplicate service identity {identity!r}: {identities[key]} and {node.get('id')}"
+            )
+        else:
+            identities[key] = node.get("id")
+
+
 def validate(args):
     out = output_root(args.output)
     ontology = read_json(out / "schema/ontology.json")
     scope, nodes, edges, sources = get_data(out)
     errors = []
+    warnings = []
+    coverage_state = "not_indexed"
     if scope.get("schemaVersion") != SCHEMA_VERSION:
         errors.append("scope schemaVersion not supported")
     project = scope.get("project")
@@ -628,11 +693,14 @@ def validate(args):
                     "repositoryCount", "repositoryCommits", "inventoryFileCount",
                     "accountedFileCount", "inScopeFileCount", "inspectedFileCount",
                     "excludedFileCount", "deferredFileCount", "unaccountedFileCount",
-                    "inspectionCoverage", "minimumCoverage", "inventoryTruncated", "passed",
+                    "notIndexedFileCount", "staleFileCount", "restrictedFileCount",
+                    "inspectionCoverage", "coverageState", "coverageByCategory",
+                    "minimumCoverage", "inventoryTruncated", "passed",
                 ):
                     if coverage.get(key) != current.get(key):
                         errors.append("extraction coverage report is stale or inconsistent; rerun coverage")
                         break
+                coverage_state = current["coverageState"]
     kinds = set(ontology["nodeTypes"])
     constraints = ontology["edgeTypes"]
     ids = set(); sourceids = set(); edgeids = set()
@@ -673,13 +741,66 @@ def validate(args):
             errors.append(f"edge properties not object: {i}")
         _check_evidence(e, source_map, f"edge {i}", errors, repository_map)
     _validate_conflict_groups(nodes + edges, errors)
+    _validate_test_claims(edges, sources, errors)
+    _validate_service_identities(nodes, errors)
+    for edge in edges:
+        if not isinstance(edge, dict) or edge.get("verificationStatus") not in {"SOURCE_VERIFIED", "APPROVED"}:
+            continue
+        for endpoint in (edge.get("from"), edge.get("to")):
+            endpoint_node = nmap.get(endpoint)
+            if endpoint_node and endpoint_node.get("verificationStatus") == "UNRESOLVED":
+                errors.append(
+                    f"verified edge {edge.get('id')} points to unresolved node {endpoint}"
+                )
+    if not nodes and not edges:
+        warnings.append("knowledge graph is empty; this does not confirm absence of application behavior")
     if not errors:
         try:
             index = build_identity_index(out, nodes)
             write_json(out / INDEX_PATH, index, newline="\n")
         except (ValueError, OSError) as exc:
             errors.append(f"identity index: {exc}")
-    result = {"valid": not errors, "nodeCount": len(nodes), "edgeCount": len(edges), "sourceCount": len(sources), "errors": errors, "checkedAt": now()}
+    unknowns = []
+    for item in nodes + edges:
+        if not isinstance(item, dict) or item.get("verificationStatus") != "UNRESOLVED":
+            continue
+        properties = item.get("properties")
+        properties = properties if isinstance(properties, dict) else {}
+        source_ids = item.get("sourceIds")
+        source_ids = source_ids if isinstance(source_ids, list) else []
+        unknowns.append({
+            "id": item.get("id"),
+            "type": item.get("type"),
+            "description": (
+                properties.get("unknownReason")
+                or properties.get("note")
+                or "The recorded claim remains unresolved."
+            ),
+            "evidenceIds": sorted(source_id for source_id in source_ids if isinstance(source_id, str)),
+        })
+    unknowns.sort(key=lambda item: str(item["id"]))
+    result = {
+        "valid": not errors,
+        "nodeCount": len(nodes),
+        "edgeCount": len(edges),
+        "sourceCount": len(sources),
+        "coverageState": coverage_state,
+        "confirmedAbsence": False,
+        "unknowns": unknowns,
+        "errors": errors,
+        "warnings": warnings,
+        "findings": _structured_findings(errors, nodes + edges, sources),
+        "warningFindings": [
+            {
+                **finding,
+                "severity": "WARNING",
+                "ruleId": "KGE_COVERAGE",
+                "remediation": "Inspect the declared scope and evidence; an empty graph is not proof of absence.",
+            }
+            for finding in _structured_findings(warnings, nodes + edges, sources)
+        ],
+        "checkedAt": now(),
+    }
     write_json(out / "reports/validation.json", result)
     print(json.dumps(result, indent=2))
     return 0 if not errors else 1
@@ -1247,6 +1368,54 @@ def _coverage_key(item, default_repo_id):
     return None, None
 
 
+def _coverage_category(path):
+    normalized = path.casefold().replace("\\", "/")
+    parts = normalized.split("/")
+    name = parts[-1]
+    if any(part in ("test", "tests", "__tests__") for part in parts) or name.startswith("test_") or name.endswith(("_test.py", "test.java", "spec.ts", "spec.js")):
+        return "tests"
+    suffix = Path(name).suffix
+    if suffix in {".java", ".ts", ".tsx", ".js", ".jsx", ".py", ".cs", ".go", ".rs", ".kt", ".scala"}:
+        return "code"
+    if suffix in {".xml", ".json", ".yml", ".yaml", ".properties", ".toml", ".ini", ".gradle"}:
+        return "configuration"
+    if suffix in {".md", ".rst", ".adoc", ".txt"}:
+        return "documentation"
+    return "other"
+
+
+def _structured_findings(messages, entities=(), sources=()):
+    findings = []
+    for index, message in enumerate(messages, 1):
+        matched_records = [
+            item for item in entities
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"] in message
+        ]
+        matched_entities = sorted(
+            item["id"] for item in matched_records
+        )
+        evidence_ids = {
+            source_id
+            for item in matched_records
+            for source_id in (item.get("sourceIds") if isinstance(item.get("sourceIds"), list) else [])
+            if isinstance(source_id, str)
+        }
+        evidence_ids.update(
+            item["id"] for item in sources
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"] in message
+        )
+        findings.append({
+            "id": f"finding:{index:04d}",
+            "severity": "ERROR",
+            "ruleId": "KGE_VALIDATION",
+            "message": message,
+            "entityIds": matched_entities,
+            "evidenceIds": sorted(evidence_ids),
+            "remediation": "Resolve the reported validation issue and rerun the gate.",
+        })
+    return findings
+
+
 def _evaluate_coverage(inventory, manifest, source_paths, minimum_coverage):
     errors = []
     if not 0 <= minimum_coverage <= 1:
@@ -1260,16 +1429,27 @@ def _evaluate_coverage(inventory, manifest, source_paths, minimum_coverage):
     repository_commits = _repository_commits(inventory)
     default_repo_id = next(iter(repository_commits)) if len(repository_commits) == 1 else None
     expected = set()
+    categories = {}
     for item in inventory_paths:
         repo_id, path = _coverage_key(item, default_repo_id)
         if not isinstance(repo_id, str) or not isinstance(path, str):
             errors.append("inventory file paths must include repositoryId and relative path")
             continue
-        expected.add((repo_id, path.replace("\\", "/").removeprefix("./")))
+        normalized_path = path.replace("\\", "/").removeprefix("./")
+        key = (repo_id, normalized_path)
+        expected.add(key)
+        categories[key] = _coverage_category(normalized_path)
     seen = set()
-    inspected = excluded = deferred = 0
-    in_scope_total = 0
-    allowed_statuses = {"inspected", "inspected_no_findings", "excluded", "deferred"}
+    status_by_path = {}
+    category_by_path = dict(categories)
+    allowed_statuses = {
+        "inspected", "inspected_no_findings", "excluded", "deferred",
+        "not_indexed", "stale", "restricted",
+    }
+    valid_categories = {"code", "tests", "configuration", "documentation", "other"}
+    stale_repository_map = manifest.get("repositoryCommits") != repository_commits
+    if stale_repository_map:
+        errors.append("coverage manifest repository commits do not match repository inventory")
     for entry in entries:
         if not isinstance(entry, dict):
             errors.append("coverage manifest entries must be objects")
@@ -1284,22 +1464,22 @@ def _evaluate_coverage(inventory, manifest, source_paths, minimum_coverage):
             errors.append(f"coverage manifest repeats path: {repo_id}::{path}")
             continue
         seen.add(key)
-        if status not in allowed_statuses:
+        if not isinstance(status, str) or status not in allowed_statuses:
             errors.append(f"coverage manifest has invalid status for {repo_id}::{path}: {status}")
             continue
-        if status == "excluded":
-            excluded += 1
+        status_by_path[key] = status
+        category = entry.get("category", categories[key])
+        if not isinstance(category, str) or category not in valid_categories:
+            errors.append(f"invalid coverage category for {repo_id}::{path}: {category}")
+            category = categories[key]
+        category_by_path[key] = category
+        if status in {"excluded", "deferred", "not_indexed", "stale", "restricted"}:
             if not isinstance(entry.get("reason"), str) or not entry["reason"].strip():
-                errors.append(f"excluded path needs a reason: {repo_id}::{path}")
-            continue
-        in_scope_total += 1
-        if status == "deferred":
-            deferred += 1
-            if not isinstance(entry.get("reason"), str) or not entry["reason"].strip():
-                errors.append(f"deferred path needs a reason: {repo_id}::{path}")
+                errors.append(f"{status} path needs a reason: {repo_id}::{path}")
+            if status != "excluded":
+                errors.append(f"coverage includes {status} path: {repo_id}::{path}")
             continue
         if status == "inspected":
-            inspected += 1
             cited_source_ids = entry.get("sourceIds")
             if not isinstance(cited_source_ids, list) or not cited_source_ids:
                 errors.append(f"inspected path needs sourceIds or use inspected_no_findings: {repo_id}::{path}")
@@ -1309,25 +1489,82 @@ def _evaluate_coverage(inventory, manifest, source_paths, minimum_coverage):
                     errors.append(f"unknown sourceId {source_id} for {repo_id}::{path}")
                 elif key != source_paths[source_id]:
                     errors.append(f"sourceId {source_id} does not cite {repo_id}::{path}")
-        else:
-            inspected += 1
+        elif status == "inspected_no_findings":
             if not isinstance(entry.get("reason"), str) or not entry["reason"].strip():
                 errors.append(f"inspected_no_findings needs a short review note: {repo_id}::{path}")
     missing = expected - seen
     if missing:
         errors.append(f"coverage manifest omits {len(missing)} inventoried file(s)")
-    manifest_commits = manifest.get("repositoryCommits")
-    if manifest_commits != repository_commits:
-        errors.append("coverage manifest repository commits do not match repository inventory")
+    for key in missing:
+        status_by_path[key] = None
+    category_counts = {}
+    for key in sorted(expected):
+        category = category_by_path[key]
+        summary = category_counts.setdefault(category, {
+            "inventoryFileCount": 0,
+            "inScopeFileCount": 0,
+            "inspectedFileCount": 0,
+            "excludedFileCount": 0,
+            "notIndexedFileCount": 0,
+            "staleFileCount": 0,
+            "restrictedFileCount": 0,
+            "deferredFileCount": 0,
+        })
+        summary["inventoryFileCount"] += 1
+        status = status_by_path.get(key)
+        if status == "excluded":
+            summary["excludedFileCount"] += 1
+            continue
+        summary["inScopeFileCount"] += 1
+        if status in {"inspected", "inspected_no_findings"}:
+            summary["inspectedFileCount"] += 1
+        elif status == "not_indexed":
+            summary["notIndexedFileCount"] += 1
+        elif status == "stale":
+            summary["staleFileCount"] += 1
+        elif status == "restricted":
+            summary["restrictedFileCount"] += 1
+        elif status == "deferred":
+            summary["deferredFileCount"] += 1
+    for summary in category_counts.values():
+        scope_count = summary["inScopeFileCount"]
+        summary["inspectionCoverage"] = round(
+            summary["inspectedFileCount"] / scope_count if scope_count else 0.0, 4
+        )
+        summary["completeForScope"] = (
+            scope_count > 0 and summary["inspectionCoverage"] >= minimum_coverage
+            and not any(summary[key] for key in (
+                "notIndexedFileCount", "staleFileCount", "restrictedFileCount", "deferredFileCount",
+            ))
+        )
+        if summary["staleFileCount"]:
+            summary["coverageState"] = "stale"
+        elif summary["restrictedFileCount"]:
+            summary["coverageState"] = "restricted"
+        elif not scope_count:
+            summary["coverageState"] = "partial"
+        elif not summary["inspectedFileCount"]:
+            summary["coverageState"] = "not_indexed"
+        elif summary["completeForScope"]:
+            summary["coverageState"] = "complete_for_scope"
+        else:
+            summary["coverageState"] = "partial"
+    in_scope_total = sum(item["inScopeFileCount"] for item in category_counts.values())
+    inspected = sum(item["inspectedFileCount"] for item in category_counts.values())
+    excluded = sum(item["excludedFileCount"] for item in category_counts.values())
+    not_indexed = sum(item["notIndexedFileCount"] for item in category_counts.values())
+    stale = sum(item["staleFileCount"] for item in category_counts.values())
+    restricted = sum(item["restrictedFileCount"] for item in category_counts.values())
+    deferred = sum(item["deferredFileCount"] for item in category_counts.values())
     ratio = inspected / in_scope_total if in_scope_total else 0.0
+    if deferred:
+        errors.append(f"coverage includes {deferred} deferred file(s)")
     truncated_inventory = inventory.get("truncated")
     if not isinstance(truncated_inventory, bool):
         errors.append("inventory must include an explicit boolean truncated field; rerun inventory")
         truncated_inventory = True
     elif truncated_inventory:
         errors.append("repository inventory is truncated")
-    if deferred:
-        errors.append(f"coverage includes {deferred} deferred file(s)")
     if in_scope_total == 0:
         errors.append("coverage has no in-scope files")
     elif ratio < minimum_coverage:
@@ -1342,6 +1579,18 @@ def _evaluate_coverage(inventory, manifest, source_paths, minimum_coverage):
         and in_scope_total > 0
         and ratio >= minimum_coverage
     )
+    if stale or stale_repository_map:
+        coverage_state = "stale"
+    elif restricted:
+        coverage_state = "restricted"
+    elif not inspected and in_scope_total:
+        coverage_state = "not_indexed"
+    elif not in_scope_total:
+        coverage_state = "partial"
+    elif passed:
+        coverage_state = "complete_for_scope"
+    else:
+        coverage_state = "partial"
     return {
         "schemaVersion": SCHEMA_VERSION,
         "repositoryCount": len(repository_commits),
@@ -1352,12 +1601,23 @@ def _evaluate_coverage(inventory, manifest, source_paths, minimum_coverage):
         "inspectedFileCount": inspected,
         "excludedFileCount": excluded,
         "deferredFileCount": deferred,
+        "notIndexedFileCount": not_indexed,
+        "staleFileCount": stale,
+        "restrictedFileCount": restricted,
         "unaccountedFileCount": len(missing),
         "inspectionCoverage": round(ratio, 4),
+        "coverageState": coverage_state,
+        "coverageByCategory": category_counts,
         "minimumCoverage": minimum_coverage,
         "inventoryTruncated": truncated_inventory,
         "passed": passed,
         "errors": errors,
+        "findings": _structured_findings(
+            errors,
+            entities=[{"id": f"{repo_id}::{path}"} for repo_id, path in expected],
+            sources=[{"id": source_id} for source_id in source_paths],
+        ),
+        "confirmedAbsence": False,
         "checkedAt": now(),
     }
 

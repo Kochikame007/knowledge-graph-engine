@@ -1,6 +1,6 @@
 # KG-08 — Validation and coverage
 
-**Status:** Not started  
+**Status:** Complete for the local Windows baseline; native Linux/macOS checks remain pending
 **Depends on:** KG-07 (review its results first)
 
 ## Objective

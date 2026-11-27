@@ -118,13 +118,13 @@ After extraction, create `reports/extraction-coverage-manifest.json` with one en
   "files": [
     {"repositoryId": "repo:api", "path": "src/main/java/example/Foo.java", "status": "inspected", "sourceIds": ["src:foo"]},
     {"repositoryId": "repo:api", "path": "src/main/resources/banner.txt", "status": "excluded", "reason": "Non-semantic presentation asset"},
-    {"repositoryId": "repo:web", "path": "src/test/java/example/FooTest.java", "status": "deferred", "reason": "Not inspected in this run"},
+    {"repositoryId": "repo:web", "path": "src/test/java/example/FooTest.java", "status": "not_indexed", "reason": "Test extraction is unavailable"},
     {"repositoryId": "repo:web", "path": "docs/overview.md", "status": "inspected_no_findings", "reason": "Read completely; no graph facts to extract"}
   ]
 }
 ```
 
-Allowed statuses: `inspected` (must cite provenance source IDs for this file), `inspected_no_findings` (must state why no facts were extracted), `excluded` (must state why it is outside this run's scope), or `deferred`. Every inventoried path must have exactly one status. Deferred or missing paths prevent a passing gate. Excluded files are reported separately and do not count as inspected. Do not mark a file inspected unless it was read completely.
+Allowed statuses: `inspected` (must cite provenance source IDs for this file), `inspected_no_findings` (must state why no facts were extracted), `excluded` (must state why it is outside this run's scope), `deferred`, `not_indexed`, `stale`, or `restricted`. Every inventoried path must have exactly one status. Deferred, not-indexed, stale, restricted, or missing paths prevent a passing gate and remain visible in category-level coverage. Excluded files are reported separately and do not count as inspected. A manifest entry may set `category` to `code`, `tests`, `configuration`, `documentation`, or `other`; otherwise the engine infers a category from the path. Do not mark a file inspected unless it was read completely.
 
 Run the coverage gate before graph validation. The default threshold is 100% of in-scope inventory files inspected; exclusions must be explicit and justified.
 
@@ -140,7 +140,7 @@ python scripts/kg_poc.py diagram --output /path/to/knowledge-poc
 
 Use `find`, `neighbors`, and `paths` for text discovery, one-hop inspection, and explicit bounded routes. Reverse traversal returns original edge direction and labels traversal orientation; treat unresolved records as unknown, not as absent dependencies.
 
-Repository-backed `validate` requires a passing coverage report matching the inventory's complete repository-to-commit map. Provenance sources must identify both `repoId` and `filePath`, so identical relative paths in different repositories cannot satisfy one another's evidence. Resolve coverage and validation errors before calling the graph usable. Generated Mermaid diagram is at `diagrams/graph.mmd` and can be rendered using an approved local Mermaid renderer; don't require an external diagram service.
+Repository-backed `validate` requires a passing coverage report matching the inventory's complete repository-to-commit map. Provenance sources must identify both `repoId` and `filePath`, so identical relative paths in different repositories cannot satisfy one another's evidence. Reports include structured errors/warnings with severity, IDs, evidence references, and remediation. A passed-test claim requires cited `TEST_EXECUTION` provenance with a run ID, command, commit, positive test count, and zero exit code. An empty graph is a warning, not evidence that behavior is absent. Resolve coverage and validation errors before calling the graph usable. Generated Mermaid diagram is at `diagrams/graph.mmd` and can be rendered using an approved local Mermaid renderer; don't require an external diagram service.
 
 ### 6. Demonstrate agent retrieval
 

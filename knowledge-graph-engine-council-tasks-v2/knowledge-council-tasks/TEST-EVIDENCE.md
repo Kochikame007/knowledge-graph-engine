@@ -59,3 +59,9 @@ Native Linux, Apple Silicon macOS, and Intel macOS remain unverified.
 ## KG-07 — Graph traversal and discovery
 
 **Run date** November 26, 2026, America/Toronto. Windows 11 x64 (build 26200), Python 3.14.3, Git 2.45.1.windows.1. The full suite passed with 40 tests, zero skips, exit 0. CLI search and path queries work from a directory containing spaces. Tests cover exact lookup, empty search, type filtering, incoming edge direction, cycles, deterministic ordering, multiple paths, unresolved nodes, missing IDs, and node/edge/path budgets. Native Linux/macOS verification remains pending.
+
+## KG-08 — Validation and coverage
+
+**Run date** November 26, 2026, America/Toronto. Windows 11 x64 (build 26200), Python 3.14.3, Git 2.45.1.windows.1. Command: `py -3.14 -B -m unittest discover -s .agents/skill/scripts -v`. The full suite passed with 48 tests, zero skips, exit 0.
+
+Coverage fixtures verify category-level `complete_for_scope`, `not_indexed`, and aggregate `partial`/`stale` states, structured findings, and explicit non-confirmation of absence. Validator fixtures cover duplicate service identities across internal/external node types, dangling links, verified links to unresolved nodes, false and evidenced test-pass claims, unknowns, and empty-graph warnings. Safety regression checks include parent/absolute/drive-relative source locators, Windows junction containment, malformed UTF-8, and explicit `PermissionError` propagation through a simulated inaccessible-file read. The junction fixture ran natively on Windows; permission denial was simulated, not induced through an OS ACL. Native Linux/macOS runs and actual ACL-denial testing remain pending.
