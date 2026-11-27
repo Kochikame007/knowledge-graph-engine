@@ -1,5 +1,5 @@
 # T09 — Progressive traversal and discovery
-Status: NOT STARTED | Depends on: T08 | Requirements: R10 R08 R17 R19 R21
+Status: READY FOR REVIEW | Depends on: T08 | Requirements: R10 R08 R17 R19 R21
 Previous backlog: KG-07
 
 ## Implementation

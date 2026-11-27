@@ -1,0 +1,214 @@
+"""Read-only discovery, navigable hierarchy and bounded graph traversal."""
+
+from collections import deque
+from copy import deepcopy
+from dataclasses import dataclass
+import hashlib
+import hmac
+import secrets
+
+from kge_v5.compiler import project, visible_graph
+from kge_v5.ontology import ModelError
+from kge_v5.registry import _digest
+
+
+@dataclass(frozen=True)
+class TraversalBudget:
+    depth: int = 3
+    nodes: int = 40
+    edges: int = 80
+    work: int = 500
+    paths: int = 8
+
+
+def _budgets(budget):
+    checks = ((budget.depth, 0, 20), (budget.nodes, 1, 5000), (budget.edges, 1, 10000),
+              (budget.work, 1, 50000), (budget.paths, 1, 1000))
+    if any(type(value) is not int or not lower <= value <= upper for value, lower, upper in checks):
+        raise ModelError("INVALID_BUDGET")
+
+
+class GraphQuery:
+    """Query one pinned graph through a trusted visibility callback."""
+
+    def __init__(self, compiled, *, allowed, cursor_key=None):
+        self.revision = compiled["revision"]
+        self._compiled = compiled
+        self._allowed = allowed
+        self._view = visible_graph(compiled, allowed)
+        self._cursor_key = secrets.token_bytes(32) if cursor_key is None else cursor_key
+        self._bound_incoming = {}
+        for source, target in self._view["resolvedReferences"].items():
+            self._bound_incoming.setdefault(target, []).extend(self._view["reverse"][source])
+
+    def _id(self, item_id):
+        if not isinstance(item_id, str):
+            raise ModelError("NOT_FOUND")
+        resolved = self._view["aliases"].get(item_id, item_id)
+        if resolved not in self._view["concepts"]:
+            raise ModelError("NOT_FOUND")
+        return resolved
+
+    def get(self, item_id):
+        return deepcopy(self._view["concepts"][self._id(item_id)])
+
+    def details(self, item_id):
+        """Provide an entry point or concept hub with visible evidence and coverage."""
+        concept = self.get(item_id)
+        repository = concept.get("contributionId")
+        if concept["kind"] == "Repository":
+            repository = concept["id"]
+        coverage = "unknown"
+        if repository and self._allowed("coverage", repository) is True:
+            coverage = self._compiled.get("coverage", {}).get(repository, "unknown")
+        evidence = [deepcopy(self._view["evidence"][key]) for key in concept.get("evidenceIds", [])]
+        return {"concept": concept, "coverage": coverage, "evidence": evidence,
+                "connections": self.connections(concept["id"])}
+
+    def _pagination(self, records, operation, scope, limit, cursor):
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ModelError("INVALID_BUDGET")
+        key = _digest((self.revision, operation, scope, limit, records))
+
+        def token(offset):
+            message = f"{key}:{offset}"
+            signature = hmac.new(self._cursor_key, message.encode("ascii"), hashlib.sha256).hexdigest()
+            return f"{offset}.{signature}"
+
+        offset = 0
+        if cursor is not None:
+            if not isinstance(cursor, str) or len(cursor) > 90 or "." not in cursor:
+                raise ModelError("INVALID_CURSOR")
+            start, signature = cursor.split(".", 1)
+            if not start.isascii() or not start.isdecimal() or len(start) > 10 or not signature.isascii():
+                raise ModelError("INVALID_CURSOR")
+            offset = int(start)
+            if not hmac.compare_digest(cursor, token(offset)) or offset >= len(records):
+                raise ModelError("INVALID_CURSOR")
+        end = offset + limit
+        return {"items": records[offset:end], "nextCursor": token(end) if end < len(records) else None}
+
+    def discover(self, text="", *, kind=None, limit=20, cursor=None):
+        if not isinstance(text, str) or len(text) > 256 or (kind is not None and not isinstance(kind, str)):
+            raise ModelError("INVALID_QUERY")
+        needle = text.casefold().strip()
+        matches = [
+            self.get(item_id) for item_id, item in self._view["concepts"].items()
+            if (kind is None or item["kind"] == kind)
+            and (not needle or needle in item_id.casefold()
+                 or needle in str(item.get("name", "")).casefold()
+                 or needle in str(item.get("properties", {}).get("path", "")).casefold())
+        ]
+        return self._pagination(matches, "discover", (needle, kind), limit, cursor)
+
+    def expand(self, item_id, *, expanded=(), limit=20, cursor=None):
+        root = self._id(item_id)
+        if not isinstance(expanded, (tuple, list, set)) or len(expanded) > 100:
+            raise ModelError("INVALID_BUDGET")
+        expanded = sorted({self._id(item) for item in expanded})
+        view = project(self._compiled, root, allowed=self._allowed, expanded=expanded)
+        children = self._pagination(view.pop("children"), "expand", (root, expanded), limit, cursor)
+        return {**view, "children": children["items"], "nextCursor": children["nextCursor"]}
+
+    def _steps(self, item_id, direction):
+        if direction in {"outgoing", "both"}:
+            for assertion_id in self._view["forward"][item_id]:
+                edge = self._view["assertions"][assertion_id]
+                target = self._view["resolvedReferences"].get(edge["to"], edge["to"])
+                yield assertion_id, target, "outgoing"
+        if direction in {"incoming", "both"}:
+            for assertion_id in (*self._view["reverse"][item_id], *self._bound_incoming.get(item_id, [])):
+                edge = self._view["assertions"][assertion_id]
+                yield assertion_id, edge["from"], "incoming"
+
+    def _edge(self, assertion_id):
+        edge = deepcopy(self._view["assertions"][assertion_id])
+        if resolved := self._view["resolvedReferences"].get(edge["to"]):
+            edge["resolvedTargetId"] = resolved
+        return edge
+
+    def connections(self, item_id, *, direction="both", limit=20, cursor=None):
+        root = self._id(item_id)
+        if direction not in ("outgoing", "incoming", "both"):
+            raise ModelError("INVALID_QUERY")
+        records = [{"assertion": self._edge(key), "neighborId": adjacent, "direction": orientation}
+                   for key, adjacent, orientation in self._steps(root, direction)]
+        return self._pagination(records, "connections", (root, direction), limit, cursor)
+
+    def traverse(self, seeds, *, direction="outgoing", edge_types=(), target=None, budget=TraversalBudget()):
+        """Find shortest actual graph paths and stop at explicit work and output limits."""
+        _budgets(budget)
+        if (direction not in ("outgoing", "incoming", "both")
+                or not isinstance(seeds, (tuple, list)) or not seeds or len(seeds) > budget.nodes
+                or not isinstance(edge_types, (tuple, list, set))
+                or any(not isinstance(kind, str) for kind in edge_types)):
+            raise ModelError("INVALID_QUERY")
+        allowed_types = set(edge_types)
+        target = self._id(target) if target is not None else None
+        roots = sorted({self._id(seed) for seed in seeds})
+        nodes = dict.fromkeys(roots)
+        edges = {}
+        paths = []
+        work = 0
+        truncated = False
+        pending = deque((root, (root,), (), ()) for root in roots)
+        while pending and work < budget.work:
+            current, route, steps, orientations = pending.popleft()
+            if target == current and len(paths) < budget.paths:
+                paths.append({"nodeIds": list(route), "assertionIds": list(steps),
+                              "directions": list(orientations)})
+            for edge_id, adjacent, orientation in self._steps(current, direction):
+                if work >= budget.work:
+                    truncated = True
+                    break
+                work += 1
+                edge = self._view["assertions"][edge_id]
+                if allowed_types and edge["type"] not in allowed_types:
+                    continue
+                if (len(steps) == budget.depth or edge_id not in edges and len(edges) == budget.edges
+                        or adjacent not in nodes and len(nodes) == budget.nodes):
+                    truncated = True
+                    continue
+                edges.setdefault(edge_id, self._edge(edge_id))
+                if adjacent not in nodes:
+                    nodes[adjacent] = None
+                    pending.append((adjacent, (*route, adjacent), (*steps, edge_id), (*orientations, orientation)))
+        return {"revision": self.revision, "concepts": [self.get(node) for node in nodes],
+                "assertions": list(edges.values()), "paths": paths, "truncated": truncated or bool(pending),
+                "work": work}
+
+    def paths(self, source, target, *, direction="outgoing", edge_types=(), budget=TraversalBudget()):
+        _budgets(budget)
+        root, destination = self._id(source), self._id(target)
+        if (direction not in ("outgoing", "incoming", "both")
+                or not isinstance(edge_types, (tuple, list, set))
+                or any(not isinstance(kind, str) for kind in edge_types)):
+            raise ModelError("INVALID_QUERY")
+        edge_types = set(edge_types)
+        queue = deque([(root, (root,), (), ())])
+        known_nodes, known_edges = {root}, set()
+        paths, work, truncated = [], 0, False
+        while queue and len(paths) < budget.paths and work < budget.work:
+            current, route, steps, orientations = queue.popleft()
+            if current == destination:
+                paths.append({"nodeIds": list(route), "assertionIds": list(steps),
+                              "directions": list(orientations)})
+                continue
+            for edge_id, adjacent, orientation in self._steps(current, direction):
+                if work >= budget.work:
+                    truncated = True
+                    break
+                work += 1
+                if adjacent in route or edge_types and self._view["assertions"][edge_id]["type"] not in edge_types:
+                    continue
+                if (len(steps) == budget.depth or edge_id not in known_edges and len(known_edges) == budget.edges
+                        or adjacent not in known_nodes and len(known_nodes) == budget.nodes):
+                    truncated = True
+                    continue
+                known_nodes.add(adjacent)
+                known_edges.add(edge_id)
+                queue.append((adjacent, (*route, adjacent), (*steps, edge_id), (*orientations, orientation)))
+        return {"revision": self.revision, "paths": paths, "work": work, "truncated": truncated or bool(queue)}
+
+    def impact(self, item_id, *, budget=TraversalBudget()):
+        return self.traverse([item_id], direction="incoming", budget=budget)

@@ -12,7 +12,7 @@ Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW 
 | T06 Reconciliation and semantic validation | READY FOR REVIEW | [Reconciliation checkpoint](#t06-reconciliation-checkpoint) |
 | T07 Compiler and hierarchical projections | READY FOR REVIEW | [Compiler checkpoint](#t07-compiler-checkpoint) |
 | T08 Change proposals, approval and publication | READY FOR REVIEW | [Publication checkpoint](#t08-publication-checkpoint) |
-| T09 Progressive traversal and discovery | NOT STARTED | — |
+| T09 Progressive traversal and discovery | READY FOR REVIEW | [Traversal checkpoint](#t09-traversal-checkpoint) |
 | T10 Freshness, incremental maintenance and rollback | NOT STARTED | — |
 | T11 Harness context and authorization | NOT STARTED | — |
 | T12 End-to-end fixture and adversarial benchmark | NOT STARTED | — |
@@ -77,3 +77,9 @@ Branch `feature/kge-v5-t08`, based on `810bec6`. The runtime stages exact digest
 Runtime storage belongs to the trusted host and must be separate from application source. File audit and Git are separate transactions. The host can export the active history for Git audit after a successful pointer switch. If Git recording fails, retry the audit export from active history without switching or republishing. The library does not perform a Git commit itself. Development rollback remains Git revert. T10 adds runtime rollback via an auditable publication.
 
 `python -B -m unittest discover -s tests/v5 -q` passed 54 tests with zero skips on Windows x64 under Python 3.12.12 and 3.14.3. `test_publication.py` covers AT-16 and AT-17 proposal permission, tampering, stale base and queue recovery behavior, plus the crash-before-switch portion of AT-20. The consumer and provider publish in sequence and the original reader retains its pinned view. Production policy integration and native OS CI remain unverified. T09 reads the published graph through bounded discovery and traversal.
+
+## T09 traversal checkpoint
+
+Branch `feature/kge-v5-t09`, based on `6371aad`. The read-only query API supports direct canonical lookup, filtered search, expansion, paginated connections, paths and reverse impact. Signed cursors bind revision, query and visible result. Traversal budgets bound depth, unique nodes, edges and examined links. Resolved dependency paths preserve the underlying assertion and original direction. Concept details show visible source evidence and known repository coverage. Published graph queries do not access source directories or start ingestion. T11 adds authenticated harness integration and a context byte budget.
+
+`python -B -m unittest discover -s tests/v5 -q` passed 58 tests with zero skips on Windows x64 on Python 3.12.12 and 3.14.3. `test_query.py` checks shared canonical identity through two journeys, direct API entry, AT-22 typed forward and reverse traversal, cursor visibility, dependency cycles and truncation. Rollback is by Git revert. T10 records source freshness and auditable runtime rollback.

@@ -198,7 +198,9 @@ def reconcile(registry, contributions, *, provider_mappings=()):
         for repo_id, contribution in sorted(contributions.items())
     }
     return {**model, "evidence": dict(sorted(evidence.items())), "unresolvedReferences": unresolved,
-            "engineering": engineering}
+            "engineering": engineering,
+            "coverage": {repo: "complete" if item["complete"] else "partial"
+                         for repo, item in sorted(contributions.items())}}
 
 
 def stage_contribution(registry, existing, candidate, *, provider_mappings=()):

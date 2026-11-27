@@ -133,6 +133,10 @@ class RevisionStore:
                     if key != scope.repository_id and (
                             accepted.get("engineering", {}).get(key) or graph["engineering"].get(key)):
                         raise RegistryError("OUTSIDE_CONTRIBUTION")
+            old_coverage, new_coverage = accepted.get("coverage", {}), graph.get("coverage", {})
+            if any(key != scope.repository_id and old_coverage.get(key) != new_coverage.get(key)
+                   for key in old_coverage.keys() | new_coverage.keys()):
+                raise RegistryError("OUTSIDE_CONTRIBUTION")
             for group in ("concepts", "assertions", "evidence"):
                 before, after = accepted.get(group, {}), graph[group]
                 for key in before.keys() | after.keys():

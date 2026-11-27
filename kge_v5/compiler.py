@@ -42,6 +42,12 @@ def compile_graph(model):
                 raise ModelError("EVIDENCE_MISSING", repo_id)
         engineering[repo_id] = sorted(deepcopy(records), key=canonical_json)
     graph["engineering"] = engineering
+    if "coverage" in model:
+        coverage = model["coverage"]
+        if any(graph["concepts"].get(repo, {}).get("kind") != "Repository"
+               or state not in ("complete", "partial") for repo, state in coverage.items()):
+            raise ModelError("INVALID_COVERAGE")
+        graph["coverage"] = dict(coverage)
     indexes = {
         "forward": {item_id: [] for item_id in graph["concepts"]},
         "reverse": {item_id: [] for item_id in graph["concepts"]},

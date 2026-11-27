@@ -6,7 +6,7 @@ from kge_v5.reconcile import reconcile
 from test_reconcile import MAPPING, REGISTRY, contribution
 
 
-class CompilerTests(unittest.TestCase):
+class CompilerFixture:
     def setUp(self):
         consumer = contribution("consumer", [
             {"kind": "api.operation", "method": "GET", "path": "/accounts", "handler": "accounts"},
@@ -21,6 +21,9 @@ class CompilerTests(unittest.TestCase):
                                provider_mappings=[MAPPING])
         self.graph = compile_graph(self.model)
         self.allow = lambda *_: True
+
+
+class CompilerTests(CompilerFixture, unittest.TestCase):
 
     def test_compiler_indexes_are_stable_under_record_reordering(self):
         reordered = {**self.model}
