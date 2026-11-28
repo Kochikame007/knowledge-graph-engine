@@ -87,7 +87,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         raise RegistryError("INVALID_BUDGET")
     scope = tools.reader._scope
     binding = _digest((VERSION, TOOL_VERSION, requirement, configuration, scope.enterprise,
-                       tools.reader.snapshot_id, scope.registry_revision, tools.destination, tools.root, limits,
+                       tools.reader.snapshot_id, scope.registry_revision, tools.destination, tools.root,
+                       tools.excluded_roots, limits,
                        tools.max_reads, tools.max_bytes))
     if resume is not None and resume.get("binding") != binding:
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")

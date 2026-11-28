@@ -72,13 +72,14 @@ class InvestigationTools:
     """Host-bound operations. Textual results carry no semantic or execution authority."""
 
     def __init__(self, reader, *, destination=None, root=".", max_reads=32, max_bytes=256 * 1024,
-                 extraction=None, ledger=None, mechanisms=MECHANISMS, verified=()):
+                 extraction=None, ledger=None, mechanisms=MECHANISMS, verified=(), excluded_roots=()):
         if (type(max_reads) is not int or not 1 <= max_reads <= 1000
                 or type(max_bytes) is not int or not 1 <= max_bytes <= 8 * 1024 * 1024):
             raise RegistryError("INVALID_BUDGET")
         self.reader = reader
         self.destination = destination
         self.root = root if root == "." else _path(root)
+        self.excluded_roots = tuple(sorted(_path(path) for path in excluded_roots))
         self.max_reads = max_reads
         self.max_bytes = max_bytes
         self.source_reads = self.source_bytes = 0
@@ -93,7 +94,8 @@ class InvestigationTools:
         return path in self.inventory and self._in_scope(path)
 
     def _in_scope(self, path):
-        return self.root == "." or path.startswith(self.root + "/")
+        return (self.root == "." or path.startswith(self.root + "/")) and not any(
+            path.startswith(root + "/") for root in self.excluded_roots)
 
     def validate(self, name, arguments):
         validate_action(name, arguments)
@@ -191,7 +193,7 @@ class InvestigationTools:
         bounded.read = self._read
         if record is None:
             replay = original.get("observationReplay", {})
-            if self.root != "." or replay.get("version") != 1:
+            if self.root != "." or self.excluded_roots or replay.get("version") != 1:
                 return unavailable
             recovered = {}
 

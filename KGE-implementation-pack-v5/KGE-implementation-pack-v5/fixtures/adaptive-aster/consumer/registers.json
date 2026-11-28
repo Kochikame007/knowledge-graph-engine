@@ -1,0 +1,14 @@
+{
+  "format": "kge-static-registration/1",
+  "declarations": [
+    {"kind": "reference", "attributes": {"namespace": "aster.runtime", "name": "Quote", "version": "1", "operation": "amount", "serviceKey": "quote-live", "protocol": "rpc"}},
+    {"kind": "reference", "attributes": {"namespace": "aster.runtime", "name": "Quote", "version": "1", "operation": "amount", "serviceKey": "quote-ambiguous", "protocol": "rpc"}}
+  ],
+  "registrations": [
+    {
+      "kind": "invoke",
+      "attributes": {"namespace": "aster.runtime", "name": "Quote", "version": "1", "operation": "amount", "serviceKey": "quote-live", "protocol": "rpc", "symbol": "call_quote"},
+      "site": {"path": "client.aster", "startLine": 2, "endLine": 2, "contentDigest": "3d0c5a22df9b59425b9510e602b3d7ce4d7752556603c0541e25d1e1b3dc3f2d"}
+    }
+  ]
+}

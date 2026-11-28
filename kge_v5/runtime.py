@@ -3,6 +3,7 @@
 from pathlib import PurePosixPath
 
 from kge_v5 import structure
+from kge_v5.adaptive_execution import execute_adaptive_job
 from kge_v5.agents import RoleBudget
 from kge_v5.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
@@ -36,6 +37,8 @@ class IngestionRuntime:
 
     def create(self, approvals, *, actor, policy, mode=None, profile=None, budget=RoleBudget(),
                max_files=500, timeout=30, refresh_from=None):
+        if mode == "adaptive":
+            raise RegistryError("GUIDED_LIFECYCLE_REQUIRED")
         scopes = [self.onboarding.resume(item, actor=actor, policy=policy)[0] for item in approvals]
         settings = (ingestion_settings(mode, profile, budget, max_files, timeout, refresh_from)
                     if mode is not None else None)
@@ -79,7 +82,7 @@ class IngestionRuntime:
         return active, previous
 
     def stage(self, scope, binding, settings, previous, existing, checkpoint, *,
-              actor, policy, review_source=None, fingerprint=None, configuration=None):
+              actor, policy, review_source=None, fingerprint=None, configuration=None, adaptive=None):
         repository_id = scope.repository_id
         registry = _load(self.onboarding.workspace, scope.enterprise)
         explicit, apps, modules = repository_ownership(registry, repository_id)
@@ -89,6 +92,9 @@ class IngestionRuntime:
             raise RegistryError("NEEDS_INPUT", ("moduleApplications",))
         if settings is not None and review_source is not None:
             raise RegistryError("INVALID_INGESTION_MODE")
+        adaptive_mode = bool(settings and settings["mode"] == "adaptive")
+        if adaptive_mode != (adaptive is not None):
+            raise RegistryError("GUIDED_LIFECYCLE_REQUIRED")
         reader = SnapshotReader(self.onboarding.workspace, scope, binding, actor=actor, policy=policy,
                                 protected_values=self.protected_values)
         ledger = self.store.verification_ledger
@@ -119,7 +125,7 @@ class IngestionRuntime:
             cross_file_change = any(MECHANISMS.has_correlation_input(path) for path in manifests)
             if not same_mechanisms:
                 paths = None
-            if change["changes"] and (cross_file_facts or cross_file_change):
+            if change["changes"] and (cross_file_facts or cross_file_change or adaptive_mode):
                 # A source addition or rename can change an existing cross-file join.
                 paths = None
                 retired.update(prior["evidence"][key]["path"]
@@ -143,8 +149,10 @@ class IngestionRuntime:
                         "extractorVersions": report["adapterVersions"], "operation": "reuse"})
         else:
             extracted = extract_snapshot(reader, module_paths=modules.keys() | independent.keys(), paths=paths, ledger=ledger,
-                                         max_files=settings["limits"]["maxFiles"] if settings else 500)
-            reviewed = None
+                                         max_files=settings["limits"]["maxFiles"] if settings else 500,
+                                         replayable=adaptive_mode)
+            reviewed = semantic_review = adaptive_report = None
+            preserve = False
             if settings is not None:
                 report = extracted["coverageReport"]
                 checkpoint({"coverage": {key: report[key] for key in ("state", "inventory", "totals", "reasons")},
@@ -154,11 +162,19 @@ class IngestionRuntime:
                 if settings["mode"] == "combined":
                     reviewed = review_extraction(reader, extracted, settings, self.adapter_factory, ledger,
                                                  checkpoint, actor=actor, policy=policy)
+                elif adaptive_mode:
+                    extracted, semantic_review, preserve, adaptive_report = execute_adaptive_job(
+                        reader, extracted, factory=self.adapter_factory, settings=settings, previous=previous,
+                        prior=prior, ledger=ledger, actor=actor, policy=policy, **adaptive)
+                    checkpoint({"adaptive": adaptive_report})
             elif review_source is not None:
                 reviewed = review_source(reader)
-            contribution = prepare_contribution(
+            contribution = prior if preserve else prepare_contribution(
                 repository_id, None if modules else next(iter(apps), None), extracted,
-                reviewed=reviewed, module_applications=modules, ledger=ledger, repository_scope=explicit)
+                reviewed=reviewed, module_applications=modules, ledger=ledger, repository_scope=explicit,
+                semantic_review=semantic_review, registry=registry if semantic_review else None)
+            if adaptive_report:
+                contribution = ledger._seal_contribution({**contribution, "adaptiveAssessment": adaptive_report})
         structural, witnesses, diagnostics = structure.contribution_evidence(reader, registry)
         if structural:
             report = contribution.get("coverageReport", {})

@@ -1,0 +1,705 @@
+{
+  "elapsedMs": 9470.88,
+  "governance": {
+    "ambiguousReferences": 1,
+    "approvalRequired": true,
+    "bindingCount": 1,
+    "historicalReadable": true,
+    "recovered": true,
+    "sourceRepositoriesInBinding": [
+      "repo:aster-consumer",
+      "repo:aster-provider"
+    ]
+  },
+  "graphCounts": {
+    "CodeSymbol": 2,
+    "ExternalReference": 2,
+    "InterfaceContract": 1,
+    "InterfaceOperation": 1,
+    "Invocation": 1,
+    "Repository": 2
+  },
+  "nextSourcePin": "2493dade78546aa6153d2465d857425e20956b26",
+  "publishedAssessment": {
+    "completeness": "PARTIAL",
+    "objectiveReadiness": {
+      "assessedRequirements": 6,
+      "objectiveId": "objective:70e19a03c461f1dabf055548ab420b3eeb614de24c33b44070fc867d4d66a977",
+      "reasons": [
+        "REQUIRED_CAPABILITY_UNSUPPORTED",
+        "REQUIRED_SOURCE_RELEVANCE_UNKNOWN"
+      ],
+      "status": "BLOCKED",
+      "supportedWorkIdentified": false
+    },
+    "openRequiredRequirementCount": 2,
+    "openRequiredRequirementIds": [
+      "requirement:166847077e4fb648711ea00525a835dba3064ff37e580e19459ad5b6a7f956a1",
+      "requirement:72e11517ee789b4c5be6fde29dda87e9c3291ab5abe3c1640823ecdb0991ec76"
+    ],
+    "planDigest": "88b021d51ffc7aa837a85981bc73928125a721635cf37efed635e54553f42f50",
+    "progress": {
+      "assessed": 2,
+      "blocked": 0,
+      "completedJobs": 2,
+      "deferredJobs": 0,
+      "denied": 0,
+      "failedJobs": 0,
+      "objectiveReadiness": {
+        "assessedRequirements": 6,
+        "objectiveId": "objective:70e19a03c461f1dabf055548ab420b3eeb614de24c33b44070fc867d4d66a977",
+        "reasons": [
+          "REQUIRED_CAPABILITY_UNSUPPORTED",
+          "REQUIRED_SOURCE_RELEVANCE_UNKNOWN"
+        ],
+        "status": "BLOCKED",
+        "supportedWorkIdentified": false
+      },
+      "pending": 0,
+      "publicationState": "PUBLISHED",
+      "requested": 2,
+      "unavailable": 0
+    },
+    "publication": {
+      "id": "pub:7afb06f495ea945bf63d40b0d18affc71ef19bf17f70231ae942edc728fb7c5e",
+      "revision": "rev:6bd0891e1d3b054a02928a257c7b46692af4ec774f11314a6debbc0349ebeefb"
+    },
+    "requirementStatuses": {
+      "PARTIAL": 4,
+      "SOURCE_NOT_OBSERVED": 2
+    },
+    "requirements": [
+      {
+        "adaptive": {
+          "completeness": "UNKNOWN",
+          "metrics": {
+            "elapsedMs": 13,
+            "iterations": 1,
+            "measuredCalls": 1,
+            "modelCalls": 1,
+            "reportedTokens": 11,
+            "sourceBytes": 0,
+            "sourceReads": 0,
+            "toolCalls": 0
+          },
+          "reason": "PLANNER_STOP",
+          "requirementId": "requirement:b85a7f60d938fc9b950639e154e64fe9e350d4b19908d5618e7056d5216a8c7f",
+          "scope": ".",
+          "scopeId": "repo:aster-consumer",
+          "status": "UNSUPPORTED_INTERPRETATION",
+          "strategy": "MODEL_ASSISTED"
+        },
+        "category": "verification",
+        "completeness": "PARTIAL",
+        "evidenceIds": [
+          "ev:22ca4c2b2b298a5efe0870db6e79a335add78dd341572fa31c7c2e4f6091f8f5",
+          "ev:527d6b25523985448272fc88c8219cb9c8f1b14e3efdb6ef4478bda6bef45fd3"
+        ],
+        "objectiveId": "objective:70e19a03c461f1dabf055548ab420b3eeb614de24c33b44070fc867d4d66a977",
+        "observation": "VERIFIED_POSITIVE",
+        "path": ".",
+        "required": false,
+        "requirementId": "requirement:b85a7f60d938fc9b950639e154e64fe9e350d4b19908d5618e7056d5216a8c7f",
+        "scopeId": "repo:aster-consumer",
+        "snapshotId": "snap:e0a21d9a124dbfc39df11a190c39f62ceafe23ba738b89ecf633c995f3b621df",
+        "status": "PARTIAL"
+      },
+      {
+        "adaptive": {
+          "completeness": "UNKNOWN",
+          "insufficient": 0,
+          "metrics": {
+            "elapsedMs": 904,
+            "iterations": 4,
+            "measuredCalls": 4,
+            "modelCalls": 4,
+            "reportedTokens": 44,
+            "sourceBytes": 938,
+            "sourceReads": 4,
+            "toolCalls": 4
+          },
+          "reason": "PLANNER_SUBMISSION",
+          "rejections": [],
+          "requirementId": "requirement:166847077e4fb648711ea00525a835dba3064ff37e580e19459ad5b6a7f956a1",
+          "scope": ".",
+          "scopeId": "repo:aster-consumer",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "MODEL_ASSISTED",
+          "supported": 3
+        },
+        "category": "resolution",
+        "completeness": "PARTIAL",
+        "evidenceIds": [
+          "ev:22ca4c2b2b298a5efe0870db6e79a335add78dd341572fa31c7c2e4f6091f8f5"
+        ],
+        "objectiveId": "objective:70e19a03c461f1dabf055548ab420b3eeb614de24c33b44070fc867d4d66a977",
+        "observation": "VERIFIED_POSITIVE",
+        "path": ".",
+        "required": true,
+        "requirementId": "requirement:166847077e4fb648711ea00525a835dba3064ff37e580e19459ad5b6a7f956a1",
+        "scopeId": "repo:aster-consumer",
+        "snapshotId": "snap:e0a21d9a124dbfc39df11a190c39f62ceafe23ba738b89ecf633c995f3b621df",
+        "status": "PARTIAL",
+        "unresolvedReferences": {
+          "ambiguous": 1
+        }
+      },
+      {
+        "adaptive": {
+          "completeness": "UNKNOWN",
+          "requirementId": "requirement:3f262da56ce0bf4caa126cfc43e420605f5b5bf80399027bdd1ad2d99fb0f3b1",
+          "scope": ".",
+          "scopeId": "repo:aster-consumer",
+          "status": "SOURCE_NOT_OBSERVED",
+          "strategy": "ADDITIONAL_SOURCE"
+        },
+        "category": "api",
+        "completeness": "UNKNOWN",
+        "objectiveId": "objective:70e19a03c461f1dabf055548ab420b3eeb614de24c33b44070fc867d4d66a977",
+        "observation": "NOT_ESTABLISHED",
+        "path": ".",
+        "required": false,
+        "requirementId": "requirement:3f262da56ce0bf4caa126cfc43e420605f5b5bf80399027bdd1ad2d99fb0f3b1",
+        "scopeId": "repo:aster-consumer",
+        "snapshotId": "snap:e0a21d9a124dbfc39df11a190c39f62ceafe23ba738b89ecf633c995f3b621df",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "adaptive": {
+          "completeness": "UNKNOWN",
+          "insufficient": 1,
+          "metrics": {
+            "elapsedMs": 1421,
+            "iterations": 4,
+            "measuredCalls": 4,
+            "modelCalls": 4,
+            "reportedTokens": 44,
+            "sourceBytes": 1106,
+            "sourceReads": 5,
+            "toolCalls": 5
+          },
+          "reason": "PLANNER_SUBMISSION",
+          "rejections": [],
+          "requirementId": "requirement:72e11517ee789b4c5be6fde29dda87e9c3291ab5abe3c1640823ecdb0991ec76",
+          "scope": ".",
+          "scopeId": "repo:aster-provider",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "MODEL_ASSISTED",
+          "supported": 3
+        },
+        "category": "api",
+        "completeness": "PARTIAL",
+        "coverageReference": {
+          "category": "api",
+          "metrics": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "path": ".",
+          "repositoryId": "repo:aster-provider"
+        },
+        "evidenceIds": [
+          "ev:94befb754a2e2a6d4b9121532f7ec5760576b98533a564c4b00ac5ddcbcaa479"
+        ],
+        "objectiveId": "objective:70e19a03c461f1dabf055548ab420b3eeb614de24c33b44070fc867d4d66a977",
+        "observation": "VERIFIED_POSITIVE",
+        "path": ".",
+        "required": true,
+        "requirementId": "requirement:72e11517ee789b4c5be6fde29dda87e9c3291ab5abe3c1640823ecdb0991ec76",
+        "scopeId": "repo:aster-provider",
+        "snapshotId": "snap:f529312b2e9bdf1aa27937173ac16ed4c6034f86c86353e3e00b37fbdb3ab968",
+        "status": "PARTIAL"
+      },
+      {
+        "adaptive": {
+          "completeness": "UNKNOWN",
+          "metrics": {
+            "elapsedMs": 17,
+            "iterations": 1,
+            "measuredCalls": 1,
+            "modelCalls": 1,
+            "reportedTokens": 11,
+            "sourceBytes": 0,
+            "sourceReads": 0,
+            "toolCalls": 0
+          },
+          "reason": "PLANNER_STOP",
+          "requirementId": "requirement:9030ea1de4e5ef783c71adcf0454088dd9eaef99c349e67545ee329ac10cacf0",
+          "scope": ".",
+          "scopeId": "repo:aster-provider",
+          "status": "UNSUPPORTED_INTERPRETATION",
+          "strategy": "MODEL_ASSISTED"
+        },
+        "category": "verification",
+        "completeness": "PARTIAL",
+        "evidenceIds": [
+          "ev:1e79e5291b935023367142655c52d0346ae1e15c03e069db35b5fb9a6c528d42",
+          "ev:94befb754a2e2a6d4b9121532f7ec5760576b98533a564c4b00ac5ddcbcaa479"
+        ],
+        "objectiveId": "objective:70e19a03c461f1dabf055548ab420b3eeb614de24c33b44070fc867d4d66a977",
+        "observation": "VERIFIED_POSITIVE",
+        "path": ".",
+        "required": false,
+        "requirementId": "requirement:9030ea1de4e5ef783c71adcf0454088dd9eaef99c349e67545ee329ac10cacf0",
+        "scopeId": "repo:aster-provider",
+        "snapshotId": "snap:f529312b2e9bdf1aa27937173ac16ed4c6034f86c86353e3e00b37fbdb3ab968",
+        "status": "PARTIAL"
+      },
+      {
+        "adaptive": {
+          "completeness": "UNKNOWN",
+          "requirementId": "requirement:420cb5358d598f753482461aab753a8d1752a6d186a9ddd1443344705ab3603a",
+          "scope": ".",
+          "scopeId": "repo:aster-provider",
+          "status": "SOURCE_NOT_OBSERVED",
+          "strategy": "ADDITIONAL_SOURCE"
+        },
+        "category": "api",
+        "completeness": "UNKNOWN",
+        "objectiveId": "objective:70e19a03c461f1dabf055548ab420b3eeb614de24c33b44070fc867d4d66a977",
+        "observation": "NOT_ESTABLISHED",
+        "path": ".",
+        "required": false,
+        "requirementId": "requirement:420cb5358d598f753482461aab753a8d1752a6d186a9ddd1443344705ab3603a",
+        "scopeId": "repo:aster-provider",
+        "snapshotId": "snap:f529312b2e9bdf1aa27937173ac16ed4c6034f86c86353e3e00b37fbdb3ab968",
+        "status": "SOURCE_NOT_OBSERVED"
+      }
+    ],
+    "requirementsTotal": 6,
+    "status": "PUBLISHED",
+    "verifiedPositiveScopes": 4
+  },
+  "readiness": {
+    "assessed": 2,
+    "batchCount": 2,
+    "batchProgress": [
+      {
+        "assessed": 1,
+        "requested": 1
+      },
+      {
+        "assessed": 1,
+        "requested": 1
+      }
+    ],
+    "batchSize": 1,
+    "blocked": 0,
+    "denied": 0,
+    "inputDigest": "d8c9d0c7eadf422b395abaac121ed10e96c48c3eb7a9cd57d5d0e7e10a0c384a",
+    "pending": 0,
+    "requested": 2,
+    "unavailable": 0
+  },
+  "relationshipCounts": {
+    "CONTAINS": 3,
+    "DECLARES_OPERATION": 1,
+    "HAS_INVOCATION": 1,
+    "IMPLEMENTS_OPERATION": 1,
+    "INVOKES": 1
+  },
+  "report": {
+    "repo:aster-consumer": {
+      "boundedRequirements": 3,
+      "completeness": "UNKNOWN",
+      "metrics": {
+        "candidates": 3,
+        "elapsedMs": 917,
+        "iterations": 5,
+        "measuredCalls": 5,
+        "modelCalls": 5,
+        "reportedTokens": 55,
+        "sourceBytes": 938,
+        "sourceReads": 4,
+        "toolCalls": 4
+      },
+      "planner": {
+        "identity": "scripted-planner",
+        "version": "1"
+      },
+      "requirements": [
+        {
+          "completeness": "UNKNOWN",
+          "metrics": {
+            "elapsedMs": 13,
+            "iterations": 1,
+            "measuredCalls": 1,
+            "modelCalls": 1,
+            "reportedTokens": 11,
+            "sourceBytes": 0,
+            "sourceReads": 0,
+            "toolCalls": 0
+          },
+          "reason": "PLANNER_STOP",
+          "requirementId": "requirement:b85a7f60d938fc9b950639e154e64fe9e350d4b19908d5618e7056d5216a8c7f",
+          "scope": ".",
+          "scopeId": "repo:aster-consumer",
+          "status": "UNSUPPORTED_INTERPRETATION",
+          "strategy": "MODEL_ASSISTED"
+        },
+        {
+          "completeness": "UNKNOWN",
+          "insufficient": 0,
+          "metrics": {
+            "elapsedMs": 904,
+            "iterations": 4,
+            "measuredCalls": 4,
+            "modelCalls": 4,
+            "reportedTokens": 44,
+            "sourceBytes": 938,
+            "sourceReads": 4,
+            "toolCalls": 4
+          },
+          "reason": "PLANNER_SUBMISSION",
+          "rejections": [],
+          "requirementId": "requirement:166847077e4fb648711ea00525a835dba3064ff37e580e19459ad5b6a7f956a1",
+          "scope": ".",
+          "scopeId": "repo:aster-consumer",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "MODEL_ASSISTED",
+          "supported": 3
+        },
+        {
+          "completeness": "UNKNOWN",
+          "requirementId": "requirement:3f262da56ce0bf4caa126cfc43e420605f5b5bf80399027bdd1ad2d99fb0f3b1",
+          "scope": ".",
+          "scopeId": "repo:aster-consumer",
+          "status": "SOURCE_NOT_OBSERVED",
+          "strategy": "ADDITIONAL_SOURCE"
+        }
+      ],
+      "tokenMeasurement": "COMPLETE",
+      "verificationMetrics": {
+        "sourceBytes": 864,
+        "sourceReads": 2
+      }
+    },
+    "repo:aster-provider": {
+      "boundedRequirements": 3,
+      "completeness": "UNKNOWN",
+      "metrics": {
+        "candidates": 4,
+        "elapsedMs": 1438,
+        "iterations": 5,
+        "measuredCalls": 5,
+        "modelCalls": 5,
+        "reportedTokens": 55,
+        "sourceBytes": 1106,
+        "sourceReads": 5,
+        "toolCalls": 5
+      },
+      "planner": {
+        "identity": "scripted-planner",
+        "version": "1"
+      },
+      "requirements": [
+        {
+          "completeness": "UNKNOWN",
+          "insufficient": 1,
+          "metrics": {
+            "elapsedMs": 1421,
+            "iterations": 4,
+            "measuredCalls": 4,
+            "modelCalls": 4,
+            "reportedTokens": 44,
+            "sourceBytes": 1106,
+            "sourceReads": 5,
+            "toolCalls": 5
+          },
+          "reason": "PLANNER_SUBMISSION",
+          "rejections": [],
+          "requirementId": "requirement:72e11517ee789b4c5be6fde29dda87e9c3291ab5abe3c1640823ecdb0991ec76",
+          "scope": ".",
+          "scopeId": "repo:aster-provider",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "MODEL_ASSISTED",
+          "supported": 3
+        },
+        {
+          "completeness": "UNKNOWN",
+          "metrics": {
+            "elapsedMs": 17,
+            "iterations": 1,
+            "measuredCalls": 1,
+            "modelCalls": 1,
+            "reportedTokens": 11,
+            "sourceBytes": 0,
+            "sourceReads": 0,
+            "toolCalls": 0
+          },
+          "reason": "PLANNER_STOP",
+          "requirementId": "requirement:9030ea1de4e5ef783c71adcf0454088dd9eaef99c349e67545ee329ac10cacf0",
+          "scope": ".",
+          "scopeId": "repo:aster-provider",
+          "status": "UNSUPPORTED_INTERPRETATION",
+          "strategy": "MODEL_ASSISTED"
+        },
+        {
+          "completeness": "UNKNOWN",
+          "requirementId": "requirement:420cb5358d598f753482461aab753a8d1752a6d186a9ddd1443344705ab3603a",
+          "scope": ".",
+          "scopeId": "repo:aster-provider",
+          "status": "SOURCE_NOT_OBSERVED",
+          "strategy": "ADDITIONAL_SOURCE"
+        }
+      ],
+      "tokenMeasurement": "COMPLETE",
+      "verificationMetrics": {
+        "sourceBytes": 891,
+        "sourceReads": 3
+      }
+    }
+  },
+  "revisions": [
+    "rev:6bd0891e1d3b054a02928a257c7b46692af4ec774f11314a6debbc0349ebeefb",
+    "rev:822a7f787a55d954394ef5001ff27b2e929eb82f2744b1197c9a2287b3a72538"
+  ],
+  "scriptedTranscript": [
+    {
+      "actions": [],
+      "category": "verification",
+      "feedbackCount": 0,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-consumer",
+      "status": "UNSUPPORTED"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "endLine": 1,
+            "path": "client.aster",
+            "startLine": 1
+          },
+          "tool": "read"
+        }
+      ],
+      "category": "resolution",
+      "feedbackCount": 0,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-consumer",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "literal": "Quote",
+            "path": "boot.aster",
+            "wholeToken": true
+          },
+          "tool": "search"
+        }
+      ],
+      "category": "resolution",
+      "feedbackCount": 1,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-consumer",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "path": "registers.json"
+          },
+          "tool": "read"
+        },
+        {
+          "args": {
+            "endLine": 2,
+            "path": "client.aster",
+            "startLine": 2
+          },
+          "tool": "read"
+        }
+      ],
+      "category": "resolution",
+      "feedbackCount": 2,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-consumer",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [],
+      "category": "resolution",
+      "feedbackCount": 4,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-consumer",
+      "status": "SUBMIT"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "endLine": 1,
+            "path": "service.aster",
+            "startLine": 1
+          },
+          "tool": "read"
+        }
+      ],
+      "category": "api",
+      "feedbackCount": 0,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "literal": "Quote",
+            "path": "boot.aster",
+            "wholeToken": true
+          },
+          "tool": "search"
+        }
+      ],
+      "category": "api",
+      "feedbackCount": 1,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "path": "registers.json"
+          },
+          "tool": "read"
+        },
+        {
+          "args": {
+            "endLine": 2,
+            "path": "service.aster",
+            "startLine": 2
+          },
+          "tool": "read"
+        },
+        {
+          "args": {
+            "endLine": 3,
+            "path": "service.aster",
+            "startLine": 3
+          },
+          "tool": "read"
+        }
+      ],
+      "category": "api",
+      "feedbackCount": 2,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [],
+      "category": "api",
+      "feedbackCount": 5,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "SUBMIT"
+    },
+    {
+      "actions": [],
+      "category": "verification",
+      "feedbackCount": 0,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "UNSUPPORTED"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "endLine": 1,
+            "path": "service.aster",
+            "startLine": 1
+          },
+          "tool": "read"
+        }
+      ],
+      "category": "api",
+      "feedbackCount": 0,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "literal": "Quote",
+            "path": "boot.aster",
+            "wholeToken": true
+          },
+          "tool": "search"
+        }
+      ],
+      "category": "api",
+      "feedbackCount": 1,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [
+        {
+          "args": {
+            "path": "registers.json"
+          },
+          "tool": "read"
+        },
+        {
+          "args": {
+            "endLine": 2,
+            "path": "service.aster",
+            "startLine": 2
+          },
+          "tool": "read"
+        },
+        {
+          "args": {
+            "endLine": 3,
+            "path": "service.aster",
+            "startLine": 3
+          },
+          "tool": "read"
+        }
+      ],
+      "category": "api",
+      "feedbackCount": 2,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "CONTINUE"
+    },
+    {
+      "actions": [],
+      "category": "api",
+      "feedbackCount": 5,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "SUBMIT"
+    },
+    {
+      "actions": [],
+      "category": "verification",
+      "feedbackCount": 0,
+      "reportedTokens": 11,
+      "scopeId": "repo:aster-provider",
+      "status": "UNSUPPORTED"
+    }
+  ],
+  "sourcePins": {
+    "repo:aster-consumer": "9da0d0523cc9243b39d3030dc770f596eb269739",
+    "repo:aster-provider": "d1ad17c65154c7942fea907b35054308b809932a"
+  }
+}

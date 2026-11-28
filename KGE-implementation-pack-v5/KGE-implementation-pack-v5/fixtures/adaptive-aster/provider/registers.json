@@ -1,0 +1,14 @@
+{
+  "format": "kge-static-registration/1",
+  "declarations": [
+    {"kind": "interface", "attributes": {"namespace": "aster.runtime", "name": "Quote", "version": "1"}},
+    {"kind": "operation", "attributes": {"namespace": "aster.runtime", "name": "Quote", "version": "1", "operation": "amount"}}
+  ],
+  "registrations": [
+    {
+      "kind": "implementation",
+      "attributes": {"namespace": "aster.runtime", "name": "Quote", "version": "1", "operation": "amount", "symbol": "resolve_total"},
+      "site": {"path": "service.aster", "startLine": 2, "endLine": 2, "contentDigest": "2014a648ab8a717f5010994a842df52b382037798cb19503c65068aa5d7f9fc3"}
+    }
+  ]
+}

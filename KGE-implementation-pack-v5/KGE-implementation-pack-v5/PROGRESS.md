@@ -402,3 +402,9 @@ The executor now resolves requirement-scoped strategies, validates full declarat
 ## AR04-V1-C independent semantic verification
 
 Tool observations now feed the typed semantic review. The registered verifier reads pinned declarations and registration evidence independently and checks exact implementation locations. A lookalike with identical text at a different line remains insufficient. Twenty-one focused Windows tests passed. [Verification contract and evidence](tasks/AR04-V1-adaptive-acquisition.md#v1-c-independent-semantic-verification)
+
+## AR04-V1-D guided adaptive acquisition
+
+The adaptive mode uses reviewed intent, whole-batch preflight, the existing durable queue and separate publication approval. A two-repository scripted fixture completed recovery and publication, preserving both sides of its resolved binding. The ambiguous reference remained unresolved and the false implementation match stayed out of the graph. Sixteen focused Windows tests passed. Real-model qualification is open because no approved live provider was available. [Lifecycle and limitations](tasks/AR04-V1-adaptive-acquisition.md#v1-d-guided-execution-and-qualification) · [Measured fixture results](reports/adaptive-onboarding/ar04-v1/aster-benchmark.json)
+
+All 170 final V5 tests passed on Windows x64. The 12 control captures and both 50-repository runs matched the C3 baseline. Both archived ontology revisions loaded and recompiled identically. [Final checkpoint](reports/adaptive-onboarding/ar04-v1/checkpoint.json) · [Compatibility results](reports/adaptive-onboarding/ar04-v1/compatibility.json)
