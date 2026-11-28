@@ -81,6 +81,27 @@ def captured_fragment(reader, citation, origin):
     return identity, batch.records[identity]
 
 
+def attach_review_observations(extraction, records, evidence, ledger, scope):
+    """Bind exact review inputs while retaining existing records within the audit limit."""
+    if len(records) > _MAX_RECORDS:
+        raise RegistryError("OBSERVATION_BUDGET_EXCEEDED")
+    audit = extraction["acquisitionObservations"]
+    remaining = [(key, value) for key, value in audit["records"].items() if key not in records]
+    retained = {**dict(remaining[:_MAX_RECORDS - len(records)]), **records}
+    all_evidence = {**audit["evidence"], **evidence}
+    used = {key for item in retained.values() for key in item["evidenceIds"]}
+    links = {key: item for key, item in audit["candidateLinks"].items()
+             if set(item["observationIds"]) <= retained.keys()}
+    enriched = {key: value for key, value in extraction.items() if key not in {"receiptId", "observationReplay"}}
+    enriched["acquisitionObservations"] = {
+        **audit, "records": retained, "evidence": {key: all_evidence[key] for key in sorted(used & all_evidence.keys())},
+        "candidateLinks": links, "omittedRecords": audit["omittedRecords"] + len(audit["records"].keys() - retained.keys()),
+        "omittedCandidateLinks": audit["omittedCandidateLinks"] + len(audit["candidateLinks"]) - len(links),
+    }
+    enriched["receiptId"] = ledger._attest_extraction(enriched, scope)
+    return enriched
+
+
 class ObservationBatch:
     """Bounded acquisition records within one host-authorized source snapshot."""
 

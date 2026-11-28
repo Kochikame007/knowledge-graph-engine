@@ -78,7 +78,7 @@ class AdapterFactory:
 
 
 def ingestion_settings(mode, profile, budget, max_files, timeout, refresh_from):
-    if mode not in {"deterministic", "combined", "adaptive"}:
+    if mode not in {"deterministic", "combined", "adaptive", "declarative"}:
         raise RegistryError("INVALID_INGESTION_MODE")
     _budget(budget)
     if (type(max_files) is not int or not 1 <= max_files <= 10000
@@ -87,7 +87,7 @@ def ingestion_settings(mode, profile, budget, max_files, timeout, refresh_from):
     if mode in {"combined", "adaptive"} and (not isinstance(profile, str) or not profile.isascii()
                                              or len(profile) > 64 or not profile.replace("-", "").isalnum()):
         raise RegistryError("MODEL_PROFILE_REQUIRED")
-    if mode == "deterministic" and profile is not None:
+    if mode in {"deterministic", "declarative"} and profile is not None:
         raise RegistryError("INVALID_INGESTION_MODE")
     if refresh_from is not None and (not isinstance(refresh_from, dict) or any(
             not isinstance(commit, str) or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", commit)

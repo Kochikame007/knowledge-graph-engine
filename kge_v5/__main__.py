@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from kge_v5 import structure
+from kge_v5.acquisition_library import AcquisitionLibrary, INTERPRETER_VERSION, SEMANTIC_KINDS
 from kge_v5.cli_host import LocalHost, read_json
 from kge_v5.context import ContextRequest, HarnessContext, ObjectiveRequest
 from kge_v5.evidence import reject_sensitive_intake
@@ -74,11 +75,13 @@ def parser():
         item.add_argument("--manifest")
         item.add_argument("--document")
         item.add_argument("--source", action="append", default=[])
-        item.add_argument("--mode", choices=("deterministic", "combined", "adaptive"))
+        item.add_argument("--mode", choices=("deterministic", "combined", "adaptive", "declarative"))
         item.add_argument("--profile")
         item.add_argument("--objective")
         item.add_argument("--non-interactive", action="store_true")
     actions("registry", {"review": "id", "approve": "id digest"})
+    actions("acquisition", {"stage": "manifest", "review": "id", "list": "repository", "approve": "id digest",
+                            "reject": "id digest", "deprecate": "id digest", "revoke": "id digest"})
     actions("discover", {"repositories": ""})["repositories"].add_argument("--app-code", required=True)
     scope = actions("scope", {"propose": "repository commit", "review": "id", "approve": "id digest",
                               "bind": "repository root"})
@@ -152,6 +155,7 @@ class Commands:
         self.auth = {"actor": host.actor, "policy": host.policy}
         self.service = {"service_actor": host.service_actor, "service_policy": host.service_policy}
         self.store = RevisionStore(self.state / "publication", self.enterprise)
+        self.acquisition = AcquisitionLibrary(self.state / "acquisition-library", self.enterprise)
         self.onboarding = SourceOnboarding(self.workspace, self.state / "source", self.enterprise)
         self.queue = IngestionQueue(self.state / "queue", self.workspace, self.enterprise, self.store)
         credential_names = {"KGE_ACCESS_TOKEN", *host.config.get("protectedEnv", [])}
@@ -160,6 +164,7 @@ class Commands:
                                 for role in profile.values())
         values = [os.environ.get(name, "") for name in credential_names if name]
         self.runtime = IngestionRuntime(self.onboarding, self.queue, self.store, adapter_factory=host.adapter_factory(),
+                                        acquisition=self.acquisition,
                                         protected_values=[value for value in values if value],
                                         assessment_batch_size=host.config.get("assessmentBatchSize",
                                                                               DEFAULT_ASSESSMENT_BATCH_SIZE))
@@ -397,6 +402,20 @@ class Commands:
         action = getattr(args, "action", None)
         if group == "guide":
             return self._guide(args)
+        if group == "acquisition":
+            if action == "stage":
+                return self.acquisition.stage(read_json(args.manifest), protected_values=self.runtime.protected_values,
+                                              **self.auth)
+            if action == "review":
+                return self.acquisition.get(args.id, **self.auth)
+            if action == "list":
+                bundles = self.acquisition.available(args.repository, SEMANTIC_KINDS, interpreter_version=INTERPRETER_VERSION,
+                                                     ontology_version="1.1", **self.auth)
+                return [{"id": item["capability"]["id"], "identity": item["capability"]["manifest"]["identity"],
+                         "semanticKinds": item["semanticKinds"], "fingerprint": item["fingerprint"]} for item in bundles]
+            decision = {"approve": self.acquisition.approve, "reject": self.acquisition.reject,
+                        "deprecate": self.acquisition.deprecate, "revoke": self.acquisition.revoke}[action]
+            return decision(args.id, args.digest, **self.auth)
         if group == "setup":
             request = read_json(args.manifest) if args.manifest else {}
             if request.setdefault("enterpriseId", self.enterprise) != self.enterprise:

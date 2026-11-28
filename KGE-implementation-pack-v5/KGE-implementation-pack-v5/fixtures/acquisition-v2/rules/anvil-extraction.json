@@ -1,0 +1,6 @@
+{
+  "namespace": {"shape": "statement", "match": ["realm", {"capture": "namespace"}]},
+  "interface": {"shape": "either", "match": ["facet", {"capture": "name"}]},
+  "schema": {"shape": "block", "match": ["parcel", {"capture": "name"}]},
+  "operation": {"shape": "either", "match": ["slot", {"capture": "name"}, "(", {"capture": "request"}, ")", "->", {"capture": "response"}]}
+}

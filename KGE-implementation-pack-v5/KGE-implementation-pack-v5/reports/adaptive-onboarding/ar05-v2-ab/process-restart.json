@@ -1,0 +1,38 @@
+{
+  "capability": {
+    "fingerprint": "d8ba4a0b0741c8ef8f2c1b3454bb799a484d03ae6ae524b49b3091022b03e837",
+    "id": "acq-capability:7a6c67c4c099b466eb858dcb5d288c311b1a85418ed1ac0ff19b8d61ce80b0d4"
+  },
+  "distinctProcesses": true,
+  "historicalRevisionReadable": true,
+  "repositoryA": {
+    "metrics": {
+      "candidates": 4,
+      "elapsedMs": 875.9,
+      "modelCalls": 0,
+      "proofBytes": 900,
+      "proofReads": 5,
+      "sourceBytes": 180,
+      "sourceReads": 1,
+      "toolCalls": 2
+    },
+    "pin": "16332e206fb8f37ba2bdfc43e1693ec84f67131a",
+    "repositoryId": "repo:freight",
+    "revision": "rev:7832a2c758a0bb852d41f507a6e79ed44a0ea40042ac2bb3e3ee833d93b87b8e"
+  },
+  "repositoryB": {
+    "metrics": {
+      "candidates": 4,
+      "elapsedMs": 884.95,
+      "modelCalls": 0,
+      "proofBytes": 765,
+      "proofReads": 5,
+      "sourceBytes": 153,
+      "sourceReads": 1,
+      "toolCalls": 2
+    },
+    "pin": "91a20be5450db4e53b446c6f64b061581719c9ab",
+    "repositoryId": "repo:greenhouse",
+    "revision": "rev:f62de91150c52aa0cdebe2ab6d520a41721f0623d9a16e87359da6832e15a613"
+  }
+}

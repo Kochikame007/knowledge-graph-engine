@@ -445,6 +445,8 @@ def publication_assessment(job, graph, contribution):
     report = contribution.get("coverageReport", {})
     adaptive = {(row["requirementId"], row["scope"]): row
                 for row in contribution.get("adaptiveAssessment", {}).get("requirements", ())}
+    declarative = {(row["requirementId"], row["scope"]): row
+                   for row in contribution.get("declarativeAssessment", {}).get("requirements", ())}
     evidence = graph["evidence"] if graph else {}
     rows = []
     for item in requirements:
@@ -475,7 +477,8 @@ def publication_assessment(job, graph, contribution):
                 status = "UNRESOLVED"
             else:
                 status = observed_state
-            investigation = adaptive.get((item["requirementId"], scope["path"]))
+            key = (item["requirementId"], scope["path"])
+            investigation = adaptive.get(key) or declarative.get(key)
             unresolved_references = {}
             if investigation:
                 outcome = investigation["status"]
@@ -500,7 +503,7 @@ def publication_assessment(job, graph, contribution):
                          "category": category, "snapshotId": job["snapshotId"], "status": status,
                          "observation": "NOT_EVALUATED" if item["deferred"] else observed_state,
                          "completeness": "PARTIAL" if limited else "UNKNOWN",
-                         **({"adaptive": investigation} if investigation else {}),
+                         **({"declarative" if key in declarative else "adaptive": investigation} if investigation else {}),
                          **({"unresolvedReferences": unresolved_references} if unresolved_references else {}),
                          **({"coverageReference": {"repositoryId": repo, "path": scope["path"],
                                                    "category": category, "metrics": metrics}} if metrics else {}),

@@ -414,3 +414,15 @@ All 170 final V5 tests passed on Windows x64. The 12 control captures and both 5
 Adaptive acquisition can use a separately authorized verification role to investigate ordinary pinned source without access to the acquisition model's candidates. The host employs deterministic declaration, scope, signature and binding checks before issuing semantic receipts. Scripted Protobuf and Forge runs each published ten independently specified static items through normal approval, with zero false positives or misses in the scored scope. Dynamic registration and runtime behavior remain unresolved. [Implementation, limits and traceability](tasks/AR04-V1R-adaptive-semantic-verification.md) · [Qualification measurements](reports/adaptive-onboarding/ar04-v1r/qualification.json)
 
 All 170 baseline and 180 final tests passed on Windows x64. The 12 historical controls, both 50-repository runs and both archived ontology revision checks preserved prior results. Live-model qualification remains open pending an approved profile with source egress. [Reproducible checkpoint](reports/adaptive-onboarding/ar04-v1r/checkpoint.json)
+
+## AR05-V2-A governed acquisition library
+
+The V1R baseline passed all 180 tests. Capability and rule manifests now have immutable versions, scoped visibility and independent lifecycle decisions in host state. Approval and rule digests bind selection, and an inactive rule makes its capability ineligible to execute. Fifteen focused tests passed, including authority, tamper and compatibility checks. [Library contracts and checkpoint](tasks/AR05-V2-AB-acquisition-library.md#v2-a-library-contract)
+
+## AR05-V2-B trusted declarative execution
+
+Guided declarative acquisition selects approved capabilities against actual pinned source. Extraction and independently approved proof run through bounded source forms and the existing semantic ledger. The Protobuf unary and Anvil fixtures each published their independently specified static items through ordinary approval. A separate-process restart reused the same Anvil capability to publish an unrelated repository with isolated source evidence. The fixtures used zero model calls. [Interpreter, limitations and traceability](tasks/AR05-V2-AB-acquisition-library.md#v2-b-trusted-declarative-execution) · [Separate-process qualification](reports/adaptive-onboarding/ar05-v2-ab/process-restart.json)
+
+The 46-test focused suite passed. The 12 historical captures, both 50-repository runs, the Aster V1 and V1R benchmark revisions and the archived ontology checks matched earlier results. Live-model qualification remains open. [Compatibility evidence](reports/adaptive-onboarding/ar05-v2-ab/compatibility.json)
+
+All 191 final V5 tests passed on Windows x64 with Python 3.14.3. [Final checkpoint and reproduction commands](reports/adaptive-onboarding/ar05-v2-ab/checkpoint.json)

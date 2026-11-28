@@ -1,0 +1,348 @@
+{
+  "historicalRevisionUnchanged": true,
+  "protobuf": {
+    "assessment": {
+      "capabilities": [
+        {
+          "fingerprint": "d8ba4a0b0741c8ef8f2c1b3454bb799a484d03ae6ae524b49b3091022b03e837",
+          "id": "acq-capability:7a6c67c4c099b466eb858dcb5d288c311b1a85418ed1ac0ff19b8d61ce80b0d4"
+        },
+        {
+          "fingerprint": "a322bce14b43df90b841825988c5ff91b41ea77c72fec984995ddfb30a031bf0",
+          "id": "acq-capability:88bfc653fb2c40b7a68ff4c3a159c523de76c08791efdd49fd6f23300b11e263"
+        }
+      ],
+      "diagnostics": {
+        "AMBIGUOUS_DECLARATION": 4,
+        "MISSING_OR_AMBIGUOUS_TYPE_DEFINITION": 2,
+        "UNSUPPORTED_CONSTRUCT": 3
+      },
+      "matchedCapabilities": [
+        {
+          "fingerprint": "a322bce14b43df90b841825988c5ff91b41ea77c72fec984995ddfb30a031bf0",
+          "id": "acq-capability:88bfc653fb2c40b7a68ff4c3a159c523de76c08791efdd49fd6f23300b11e263"
+        }
+      ],
+      "metrics": {
+        "candidates": 8,
+        "elapsedMs": 1555.61,
+        "modelCalls": 0,
+        "proofBytes": 3350,
+        "proofReads": 10,
+        "sourceBytes": 546,
+        "sourceReads": 2,
+        "toolCalls": 3
+      },
+      "outcomes": {
+        "insufficient": 4,
+        "supported": 4
+      },
+      "requirements": [
+        {
+          "completeness": "UNKNOWN",
+          "format": null,
+          "insufficient": 4,
+          "rejections": [
+            {
+              "reason": "AMBIGUOUS_DECLARATION"
+            },
+            {
+              "reason": "MISSING_OR_AMBIGUOUS_TYPE_DEFINITION"
+            },
+            {
+              "reason": "UNSUPPORTED_CONSTRUCT"
+            }
+          ],
+          "requirementId": "requirement:03cee9ee546e6b32fbfe65e82dd55b3c88c685441cb37e0f155154214c0f6cc9",
+          "scope": ".",
+          "scopeId": "repo:protobuf",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "APPROVED_DECLARATIVE",
+          "supported": 4
+        }
+      ],
+      "status": "VERIFIED_AWAITING_PUBLICATION"
+    },
+    "expected": [
+      [
+        "interface",
+        "Catalog"
+      ],
+      [
+        "operation",
+        "Catalog.Read"
+      ],
+      [
+        "request",
+        "Catalog.Read:Query"
+      ],
+      [
+        "response",
+        "Catalog.Read:Reply"
+      ],
+      [
+        "schema",
+        "Query"
+      ],
+      [
+        "schema",
+        "Reply"
+      ]
+    ],
+    "observed": [
+      [
+        "interface",
+        "Catalog"
+      ],
+      [
+        "operation",
+        "Catalog.Read"
+      ],
+      [
+        "request",
+        "Catalog.Read:Query"
+      ],
+      [
+        "response",
+        "Catalog.Read:Reply"
+      ],
+      [
+        "schema",
+        "Query"
+      ],
+      [
+        "schema",
+        "Reply"
+      ]
+    ],
+    "publishedRevision": "rev:78eb2b0279601ef94dd2d2bb918ee2a5f5fa5f108c0e5d72aa38bafff9828d57",
+    "semanticOutcomes": {
+      "insufficient": 4,
+      "supported": 4
+    },
+    "sourcePin": "d7e9e0b1d7c4344dea8dd9e532fdbe499bc34eec"
+  },
+  "repositoryA": {
+    "assessment": {
+      "capabilities": [
+        {
+          "fingerprint": "d8ba4a0b0741c8ef8f2c1b3454bb799a484d03ae6ae524b49b3091022b03e837",
+          "id": "acq-capability:7a6c67c4c099b466eb858dcb5d288c311b1a85418ed1ac0ff19b8d61ce80b0d4"
+        },
+        {
+          "fingerprint": "a322bce14b43df90b841825988c5ff91b41ea77c72fec984995ddfb30a031bf0",
+          "id": "acq-capability:88bfc653fb2c40b7a68ff4c3a159c523de76c08791efdd49fd6f23300b11e263"
+        }
+      ],
+      "diagnostics": {
+        "UNSUPPORTED_CONSTRUCT": 2
+      },
+      "matchedCapabilities": [
+        {
+          "fingerprint": "d8ba4a0b0741c8ef8f2c1b3454bb799a484d03ae6ae524b49b3091022b03e837",
+          "id": "acq-capability:7a6c67c4c099b466eb858dcb5d288c311b1a85418ed1ac0ff19b8d61ce80b0d4"
+        }
+      ],
+      "metrics": {
+        "candidates": 4,
+        "elapsedMs": 912.8,
+        "modelCalls": 0,
+        "proofBytes": 900,
+        "proofReads": 5,
+        "sourceBytes": 180,
+        "sourceReads": 1,
+        "toolCalls": 2
+      },
+      "outcomes": {
+        "supported": 4
+      },
+      "requirements": [
+        {
+          "completeness": "UNKNOWN",
+          "format": null,
+          "insufficient": 0,
+          "rejections": [
+            {
+              "reason": "UNSUPPORTED_CONSTRUCT"
+            }
+          ],
+          "requirementId": "requirement:6584a2a7c57deb9eabc8bfcdb2d0626b6617b16c95ad4316512cf15ad27799c8",
+          "scope": ".",
+          "scopeId": "repo:freight",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "APPROVED_DECLARATIVE",
+          "supported": 4
+        }
+      ],
+      "status": "VERIFIED_AWAITING_PUBLICATION"
+    },
+    "expected": [
+      [
+        "interface",
+        "Freight"
+      ],
+      [
+        "operation",
+        "Freight.Book"
+      ],
+      [
+        "request",
+        "Freight.Book:Parcel"
+      ],
+      [
+        "response",
+        "Freight.Book:Receipt"
+      ],
+      [
+        "schema",
+        "Parcel"
+      ],
+      [
+        "schema",
+        "Receipt"
+      ]
+    ],
+    "observed": [
+      [
+        "interface",
+        "Freight"
+      ],
+      [
+        "operation",
+        "Freight.Book"
+      ],
+      [
+        "request",
+        "Freight.Book:Parcel"
+      ],
+      [
+        "response",
+        "Freight.Book:Receipt"
+      ],
+      [
+        "schema",
+        "Parcel"
+      ],
+      [
+        "schema",
+        "Receipt"
+      ]
+    ],
+    "publishedRevision": "rev:02614792f7a919ead41eaa56e86ffc07b7840af22815708ec29e9b209fdd29e4",
+    "semanticOutcomes": {
+      "supported": 4
+    },
+    "sourcePin": "16332e206fb8f37ba2bdfc43e1693ec84f67131a"
+  },
+  "repositoryB": {
+    "assessment": {
+      "capabilities": [
+        {
+          "fingerprint": "d8ba4a0b0741c8ef8f2c1b3454bb799a484d03ae6ae524b49b3091022b03e837",
+          "id": "acq-capability:7a6c67c4c099b466eb858dcb5d288c311b1a85418ed1ac0ff19b8d61ce80b0d4"
+        },
+        {
+          "fingerprint": "a322bce14b43df90b841825988c5ff91b41ea77c72fec984995ddfb30a031bf0",
+          "id": "acq-capability:88bfc653fb2c40b7a68ff4c3a159c523de76c08791efdd49fd6f23300b11e263"
+        }
+      ],
+      "diagnostics": {},
+      "matchedCapabilities": [
+        {
+          "fingerprint": "d8ba4a0b0741c8ef8f2c1b3454bb799a484d03ae6ae524b49b3091022b03e837",
+          "id": "acq-capability:7a6c67c4c099b466eb858dcb5d288c311b1a85418ed1ac0ff19b8d61ce80b0d4"
+        }
+      ],
+      "metrics": {
+        "candidates": 4,
+        "elapsedMs": 940.86,
+        "modelCalls": 0,
+        "proofBytes": 765,
+        "proofReads": 5,
+        "sourceBytes": 153,
+        "sourceReads": 1,
+        "toolCalls": 2
+      },
+      "outcomes": {
+        "supported": 4
+      },
+      "requirements": [
+        {
+          "completeness": "UNKNOWN",
+          "format": null,
+          "insufficient": 0,
+          "rejections": [],
+          "requirementId": "requirement:371d4c0a867fbe63d591b825b3d2e624eb28e3c3bb8426b629729aada5c03d3f",
+          "scope": ".",
+          "scopeId": "repo:greenhouse",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "APPROVED_DECLARATIVE",
+          "supported": 4
+        }
+      ],
+      "status": "VERIFIED_AWAITING_PUBLICATION"
+    },
+    "expected": [
+      [
+        "interface",
+        "Climate"
+      ],
+      [
+        "operation",
+        "Climate.Read"
+      ],
+      [
+        "request",
+        "Climate.Read:Sensor"
+      ],
+      [
+        "response",
+        "Climate.Read:Sample"
+      ],
+      [
+        "schema",
+        "Sample"
+      ],
+      [
+        "schema",
+        "Sensor"
+      ]
+    ],
+    "observed": [
+      [
+        "interface",
+        "Climate"
+      ],
+      [
+        "operation",
+        "Climate.Read"
+      ],
+      [
+        "request",
+        "Climate.Read:Sensor"
+      ],
+      [
+        "response",
+        "Climate.Read:Sample"
+      ],
+      [
+        "schema",
+        "Sample"
+      ],
+      [
+        "schema",
+        "Sensor"
+      ]
+    ],
+    "publishedRevision": "rev:b0ef8159c7a39d89403da6a5c257b37fffd254168a500a91ac0ff65251549794",
+    "semanticOutcomes": {
+      "supported": 4
+    },
+    "sourcePin": "91a20be5450db4e53b446c6f64b061581719c9ab"
+  },
+  "restart": true,
+  "reusedCapability": {
+    "fingerprint": "d8ba4a0b0741c8ef8f2c1b3454bb799a484d03ae6ae524b49b3091022b03e837",
+    "id": "acq-capability:7a6c67c4c099b466eb858dcb5d288c311b1a85418ed1ac0ff19b8d61ce80b0d4"
+  }
+}

@@ -12,6 +12,7 @@ from uuid import uuid4
 from kge_v5 import structure
 from kge_v5.adaptive_execution import adaptive_contract, adaptive_role, adaptive_verifier_role, verification_capabilities
 from kge_v5.agents import RoleBudget, validate_role_declarations
+from kge_v5.declarative import ACQUISITION_CATEGORIES, available_capabilities, capability_refs
 from kge_v5.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
 from kge_v5.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
@@ -175,7 +176,7 @@ class GuidedSessions:
             raise RegistryError("INVALID_SCHEMA", ("operation",))
         intake["operation"] = intent
         if "mode" in intake:
-            if intake["mode"] not in ("deterministic", "combined", "adaptive"):
+            if intake["mode"] not in ("deterministic", "combined", "adaptive", "declarative"):
                 raise RegistryError("INVALID_INGESTION_MODE")
         if "limits" in intake:
             limits = intake["limits"]
@@ -454,7 +455,8 @@ class GuidedSessions:
                                         "checkpoint": save_adaptive}
                         staged, _ = runtime.stage(scope, binding, settings, previous, existing, checkpoint.update,
                                                   actor=actor, policy=policy, fingerprint=next_job["fingerprint"],
-                                                  configuration=next_job["configuration"], adaptive=adaptive)
+                                                  configuration=next_job["configuration"], adaptive=adaptive,
+                                                  **({"declarative": next_job} if ready["mode"] == "declarative" else {}))
                         candidate = staged["contributions"][repo]
                 except (ModelError, RegistryError) as error:
                     self.update(current, actor=actor, policy=policy, state="FAILED",
@@ -645,7 +647,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
     if review_required:
         checks.append({"check": "objectiveReview", "status": "NEEDS_INPUT", "reason": "OBJECTIVE_REVIEW_REQUIRED"})
     adaptive = adaptive_contract() if intake.get("mode") == "adaptive" else None
-    if adaptive and not requirements and not review_required:
+    declarative = intake.get("mode") == "declarative"
+    if (adaptive or declarative) and not requirements and not review_required:
         checks.append({"check": "knowledgeRequirements", "status": "NEEDS_INPUT",
                        "reason": "REVIEWED_ACQUISITION_REQUIRED"})
     by_repo = {}
@@ -705,6 +708,13 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             if not modules and (len(applications) > 1 or not explicit and not applications):
                 raise RegistryError("NEEDS_INPUT")
             roles = _guided_roles(runtime, scope, intake, actor, policy)
+            if declarative:
+                for permission in ("generate_candidates", "verify_candidates"):
+                    _authorize(actor, policy, permission, (scope.enterprise, repo, scope.commit))
+                ontology = "1.2" if independent else "1.1"
+                capabilities = available_capabilities(runtime.acquisition, repo, by_repo.get(repo, ()), ontology,
+                                                       actor=actor, policy=policy)
+                references = capability_refs(capabilities)
             binding_digest = _revalidate_checkout(scope, binding, validated_checkouts)
             snapshot = snapshot_identity(scope)
             before = accepted.get(repo, {})
@@ -716,6 +726,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                       intake.get("mode"), intake.get("profile"), limits)
             if adaptive:
                 inputs = (*inputs, adaptive, interpretation, by_repo.get(repo, []))
+            if declarative:
+                inputs = (*inputs, "declarative", ontology, references, interpretation, by_repo.get(repo, []))
             configuration = _digest((*inputs, structure.VERSION, structural) if structural else inputs)
             fingerprint = _digest((snapshot, configuration))
             refresh_from = None
@@ -729,8 +741,12 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                         break
             reusable_adaptive = not adaptive or all(row["status"] in {"ESTABLISHED", "DETERMINISTIC_INSPECTION"}
                                                    for row in before.get("adaptiveAssessment", {}).get("requirements", ()))
+            reusable_declarative = not declarative or (
+                before.get("declarativeAssessment", {}).get("status") == "VERIFIED_AWAITING_PUBLICATION"
+                and not before["declarativeAssessment"]["diagnostics"])
             if (policy_version and before.get("guidedFingerprint") == fingerprint
-                    and before.get("mechanismFingerprint") == mechanism_contract and reusable_adaptive):
+                    and before.get("mechanismFingerprint") == mechanism_contract and reusable_adaptive
+                    and reusable_declarative):
                 runtime.store.verification_ledger.check_contribution(before)
                 action = ("REUSE" if prior["registry"]["revision"] == registry["revision"]
                           else "RECONCILE_ONLY")
@@ -748,6 +764,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             if adaptive:
                 job.update(adaptiveContract=adaptive, adaptivePlanner=roles[0],
                            adaptiveVerifier=roles[1] if len(roles) > 1 else None)
+            if declarative:
+                job.update(declarativeCapabilities=references, declarativeOntology=ontology)
             job["assessmentFingerprint"] = _digest((assessment_input, job))
             eligible[repo] = (job, scope, binding, roles)
         except RegistryError as error:
@@ -768,6 +786,10 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                     mechanisms=MECHANISMS, roles=roles, objective_id=interpretation["id"])
                 if adaptive:
                     job["acquisition"]["verificationCapabilities"] = verification_capabilities(job["adaptiveVerifier"])
+                if declarative:
+                    for row in job["acquisition"]["requirements"]:
+                        if row["requirement"]["category"] in ACQUISITION_CATEGORIES and not row["deferred"]:
+                            row["declarativeCapabilities"] = job["declarativeCapabilities"]
             inventory = reader.inventory
             jobs[repo] = {**job, "moduleCandidates": inventory["moduleCandidates"],
                           "inventory": {"files": len(inventory["files"]), "truncated": inventory["truncated"],

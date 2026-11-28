@@ -1,0 +1,98 @@
+{
+  "task": "KGE-AR05-V2-A/B Governed Acquisition Library and Declarative Rule Execution",
+  "branch": "feature/kge-v5-ar05-v2-ab",
+  "baseBranch": "main",
+  "baselineHead": "725d9660156ec9136dae7c70db4f2cd19d8009ab",
+  "baselineV1RImplementation": "3b4e15bc7f5f2a77a3a98a74336f543aa144ee81",
+  "handoffSha256": "5af279f695ce05018c81a0ab8200061cbc876308c6b669ff40bd99ce5ccdeb27",
+  "baselineWorkingTree": {
+    "trackedChanges": [],
+    "preservedUntracked": [
+      "KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+      "architecture.svg",
+      "composability.png"
+    ]
+  },
+  "checkpointCommits": {
+    "V2-A": "7104782",
+    "V2-B": "Git commit containing this report"
+  },
+  "specifications": {
+    "acquisitionLibrarySchema": 1,
+    "declarativeInterpreter": 1,
+    "observationSchema": 1,
+    "semanticReviewSchema": 1,
+    "ontologies": ["1.0", "1.1", "1.2"]
+  },
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "git": "2.45.1.windows.1",
+  "digestMethod": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized contents",
+  "baselinePythonDigest": "547fa833b3fe0a8402b09531feedcb2a7009344bb63fb7cceaff2f721db3a889",
+  "stageAPythonDigest": "ea4852ff1611a01b44692ae282521716df208cabfc587b04513a183e6475692d",
+  "finalPythonDigest": "b5a3398525a840fb9d4b1fe4853b91e6b1500a5e6a033edf3b2ca63ac2cc3107",
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 180,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 473.297
+  },
+  "stageAFocusedRegression": {
+    "command": "python -B -m unittest test_acquisition_library test_publication -q",
+    "pythonPath": "tests/v5",
+    "tests": 15,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 0.838
+  },
+  "adaptiveHistoricalQualification": {
+    "command": "python -B -m unittest test_adaptive_guided.AdaptiveGuidedTests.test_unfamiliar_framework_publication_recovery_and_historical_revision test_adaptive_v1r.NativeGuidedTests.test_unfamiliar_fixtures_publish_only_supported_native_witnesses -q",
+    "pythonPath": "tests/v5",
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 22.522
+  },
+  "stageBFocusedRegression": {
+    "command": "python -B -m unittest test_acquisition_library test_declarative_acquisition test_adaptive_tools test_adaptive_guided test_adaptive_v1r test_adaptive_verification test_semantic_foundation test_shared_ownership test_observation_volume test_evidence test_publication -q",
+    "pythonPath": "tests/v5",
+    "qualificationOutputEnvironmentVariable": "KGE_AR05_V2_EVIDENCE",
+    "tests": 46,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 147.667
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 191,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 492.372
+  },
+  "scaleRegression": {
+    "command": "python -B -m unittest test_large_acquisition.LargeAcquisitionTests.test_fifty_repositories_recover_and_publish_identical_cross_batch_knowledge -q",
+    "pythonPath": "tests/v5",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 140.804
+  },
+  "reproduction": {
+    "declarativeQualification": "qualification.json",
+    "separateProcessRestart": "process-restart.json",
+    "restartCommand": "python -B KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports/adaptive-onboarding/ar05-v2-ab/qualify_restart.py KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports/adaptive-onboarding/ar05-v2-ab/process-restart.json",
+    "restartPythonPathOnWindows": ".;tests/v5",
+    "compatibilityControls": "compatibility.json",
+    "fiftyRepositoryQualification": "enterprise-scale.json"
+  },
+  "realModelQualification": "OPEN: approved live model roles and source egress were not supplied",
+  "reviewerAcceptance": "OPEN",
+  "githubSmokeWorkflow": "disabled_manually"
+}

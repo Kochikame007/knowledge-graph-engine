@@ -1,0 +1,10 @@
+anvil format1;
+realm freight.booking;
+
+facet Freight {
+  slot Book(Parcel) -> Receipt;
+  priority dynamic;
+}
+
+parcel Parcel { weight: number; }
+parcel Receipt { reference: text; }

@@ -1,0 +1,61 @@
+{
+  "archivedOntologyRevisions": {
+    "1.0": {
+      "readAndRecompileIdentical": true,
+      "revision": "rev:914a6c52bc86154d7ac101460cf6b76e09c2353b3bd41b1b57c546757cd95061"
+    },
+    "1.1": {
+      "readAndRecompileIdentical": true,
+      "revision": "rev:d4fc0de2e33702234dfca25cdd76d14164b90ce564aa2be439685983d002ee40"
+    }
+  },
+  "asterV1Matched": {
+    "pins": {
+      "repo:aster-consumer": "9da0d0523cc9243b39d3030dc770f596eb269739",
+      "repo:aster-provider": "d1ad17c65154c7942fea907b35054308b809932a"
+    },
+    "revisions": [
+      "rev:6bd0891e1d3b054a02928a257c7b46692af4ec774f11314a6debbc0349ebeefb",
+      "rev:822a7f787a55d954394ef5001ff27b2e929eb82f2744b1197c9a2287b3a72538"
+    ]
+  },
+  "bothFiftyRepositoryRunsMatchedV1R": true,
+  "byteIdenticalToV1R": true,
+  "controlCaptureSha256": "962dcd7158214cc29917c126d99a246d4ee2f0605b6198ec156f9b308aa8ff1b",
+  "controlCases": [
+    "angular-0",
+    "angular-1",
+    "angular-2",
+    "composition",
+    "consumer-static",
+    "fastapi-0",
+    "fastapi-1",
+    "openapi-0",
+    "openapi-1",
+    "openapi-2",
+    "openapi-3",
+    "structural"
+  ],
+  "nativeV1RMatched": {
+    "framework": {
+      "pin": "ed3de69b22659a57d92bd5e916b0e5d2d7328f56",
+      "revision": "rev:5818873817ca7062c169bc40c2047fe68eeaaa8b2fbb8f029e887acf352cc203"
+    },
+    "protobuf": {
+      "pin": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+      "revision": "rev:62828a0825b464e099951171f13543d4ab09c6a6343791b7f1399bfa026af387"
+    }
+  },
+  "scaleFieldsCompared": [
+    "order",
+    "assessmentBatchSizes",
+    "assessmentInventoryReaders",
+    "assessmentEvidenceReads",
+    "graphRevision",
+    "graphBytes",
+    "pins",
+    "reusedCompletedAtRestart",
+    "sessionBytes",
+    "queueBytes"
+  ]
+}

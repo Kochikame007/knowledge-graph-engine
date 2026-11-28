@@ -1,0 +1,5 @@
+syntax = "proto3";
+package station.catalog;
+
+message Query { string filter = 1; }
+message Reply { string entry = 1; }
