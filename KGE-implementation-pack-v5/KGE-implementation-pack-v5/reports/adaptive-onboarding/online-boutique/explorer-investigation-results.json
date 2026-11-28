@@ -1,0 +1,214 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "25e91d6a76e53732d7a483911f66cf3710f1e534043bd529f1adb21741b782ee"
+  },
+  "benchmarkEngineMatches": true,
+  "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "revision": "rev:08a9a53463fdeb8afa9f88f4b809ce16e1e6b8f6b7ff4668209da1cf38389839",
+  "published": {
+    "entityCounts": {
+      "Artifact": 1,
+      "BuildDefinition": 2,
+      "DependencyPackage": 17,
+      "Pipeline": 7,
+      "PipelineJob": 8,
+      "Repository": 1
+    },
+    "relationshipCounts": {
+      "BUILD_DEFINED_BY": 2,
+      "DELIVERED_BY": 15,
+      "DEPENDS_ON_LIBRARY": 17,
+      "NEEDS": 1,
+      "PRODUCES": 1
+    },
+    "entityTotal": 36,
+    "relationshipTotal": 36,
+    "evidenceTotal": 9,
+    "bindings": 0,
+    "unresolvedReferences": 0,
+    "root": {
+      "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "kind": "Repository",
+      "name": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "properties": {}
+    },
+    "recompileByteEquivalent": true
+  },
+  "discovery": {
+    "moduleCandidates": [
+      {
+        "path": "src/adservice",
+        "manifests": [
+          {
+            "path": "src/adservice/build.gradle",
+            "technology": "gradle"
+          }
+        ]
+      },
+      {
+        "path": "src/checkoutservice",
+        "manifests": [
+          {
+            "path": "src/checkoutservice/go.mod",
+            "technology": "go"
+          }
+        ]
+      },
+      {
+        "path": "src/currencyservice",
+        "manifests": [
+          {
+            "path": "src/currencyservice/package.json",
+            "technology": "npm"
+          }
+        ]
+      },
+      {
+        "path": "src/frontend",
+        "manifests": [
+          {
+            "path": "src/frontend/go.mod",
+            "technology": "go"
+          }
+        ]
+      },
+      {
+        "path": "src/paymentservice",
+        "manifests": [
+          {
+            "path": "src/paymentservice/package.json",
+            "technology": "npm"
+          }
+        ]
+      },
+      {
+        "path": "src/productcatalogservice",
+        "manifests": [
+          {
+            "path": "src/productcatalogservice/go.mod",
+            "technology": "go"
+          }
+        ]
+      },
+      {
+        "path": "src/shippingservice",
+        "manifests": [
+          {
+            "path": "src/shippingservice/go.mod",
+            "technology": "go"
+          }
+        ]
+      }
+    ],
+    "proposedRegistryChanges": {
+      "repositories": [
+        {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "name": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "ownershipMode": "repository"
+        }
+      ]
+    },
+    "technicalOwnership": [
+      [],
+      []
+    ],
+    "independent": {
+      "componentDirectories": 12,
+      "protoServices": 9,
+      "rpcMethods": 15,
+      "releaseDeployments": 12,
+      "sampledCheckoutCalls": 4
+    }
+  },
+  "queries": {
+    "children": 0,
+    "childCursor": null,
+    "exactDependencies": 0,
+    "dependencySummaries": 0,
+    "engineeringRecords": 67,
+    "engineeringPageSizes": [
+      20,
+      20,
+      20,
+      7
+    ],
+    "connections": 34,
+    "connectionPageSizes": [
+      20,
+      14
+    ],
+    "traversal": {
+      "outgoing": {
+        "concepts": 1,
+        "assertions": 0,
+        "truncated": false
+      },
+      "incoming": {
+        "concepts": 1,
+        "assertions": 0,
+        "truncated": false
+      }
+    }
+  },
+  "export": {
+    "embeddedPayloadUtf8Bytes": 97697,
+    "htmlBytes": 110564,
+    "views": 22,
+    "proofRecords": 22,
+    "globalViewLimitReached": false,
+    "rootLocalTruncation": true,
+    "rootChildren": 0,
+    "rootEngineeringRecords": 67,
+    "rootIncomingCrosslinks": 0,
+    "rootOutgoingCrosslinks": 20,
+    "hasRootCursorFields": false,
+    "sameAllAllowedViewsAndProof": true,
+    "forcedViewCap": {
+      "views": 1,
+      "globalTruncation": true
+    },
+    "forcedByteCapResult": "BUDGET_EXCEEDED"
+  },
+  "onlineBoutiqueBrowser": {
+    "root": {
+      "title": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "headers": [
+        "Contents",
+        "Engineering records",
+        "Outgoing connections",
+        "Evidence and coverage"
+      ],
+      "contents": "Contents\n\nNo visible child records.\n\nThis view reached the export limit.",
+      "engineeringRows": 67,
+      "outgoingRows": 20,
+      "hasGlobalLimitNotice": false,
+      "hasNodeLinkSurface": false,
+      "hasLoadMoreButton": false
+    },
+    "checkoutHits": 0,
+    "buildChoices": 2,
+    "selectedBuild": {
+      "title": "package.json",
+      "headers": [
+        "Contents",
+        "Incoming connections",
+        "Evidence and coverage"
+      ],
+      "hasSourceLocator": true
+    },
+    "restoredRoot": true
+  },
+  "syntheticBrowserControl": {
+    "summary": true,
+    "precise": true,
+    "focus": "Show summaries",
+    "title": "POST /eligibility",
+    "evidence": true,
+    "coverage": true,
+    "inbound": true,
+    "controllerGroup": true,
+    "trace": true
+  }
+}

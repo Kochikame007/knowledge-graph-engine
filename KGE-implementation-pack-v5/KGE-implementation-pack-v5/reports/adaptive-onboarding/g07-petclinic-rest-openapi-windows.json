@@ -1,0 +1,231 @@
+{
+  "source": "https://github.com/spring-petclinic/spring-petclinic-rest.git",
+  "sourceCommit": "3c1dadd3bcc6a1f2280382244d3681e6a23802a1",
+  "license": "Apache-2.0",
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "25e91d6a76e53732d7a483911f66cf3710f1e534043bd529f1adb21741b782ee"
+  },
+  "publishedGraphRevision": "rev:23bd44e6a93f658ce62b9efbbb4a69a236f1d666d6877a09b3a307faadbeed7a",
+  "python": "3.14.3",
+  "preflightInventory": {
+    "files": 154,
+    "truncated": false
+  },
+  "coverageState": "partial",
+  "coverageTotals": {
+    "eligibleUnits": null,
+    "inspectedUnits": 117,
+    "knownUnits": 154,
+    "knownUnresolvedConstructs": 4,
+    "omittedUnits": 0,
+    "reasons": [
+      "NO_ADAPTER",
+      "PARSER_REJECTED_INPUT",
+      "UNSUPPORTED_PROPERTY_DECLARATION",
+      "UNSUPPORTED_ROUTE_DECLARATION",
+      "UNSUPPORTED_WORKFLOW_YAML"
+    ],
+    "recognizedConstructs": 175,
+    "state": "partial",
+    "unresolvedUnits": 41
+  },
+  "coverageReasons": [
+    "NO_ADAPTER",
+    "PARSER_REJECTED_INPUT",
+    "UNSUPPORTED_PROPERTY_DECLARATION",
+    "UNSUPPORTED_ROUTE_DECLARATION",
+    "UNSUPPORTED_WORKFLOW_YAML"
+  ],
+  "adapterVersions": {
+    "angular-config": "1",
+    "compose": "1",
+    "github-actions": "2",
+    "java-spring": "5",
+    "maven": "3",
+    "node": "2",
+    "openapi": "1",
+    "python-project": "1",
+    "python-source": "4",
+    "spring-properties": "2",
+    "spring-yaml": "2",
+    "typescript-express": "4"
+  },
+  "conceptCounts": {
+    "APIOperation": 37,
+    "Artifact": 1,
+    "BuildDefinition": 1,
+    "EntryPointGroup": 1,
+    "DependencyPackage": 25,
+    "PipelineJob": 4,
+    "Pipeline": 4,
+    "Repository": 1,
+    "CodeSymbol": 9,
+    "Test": 11
+  },
+  "assertions": 90,
+  "evidenceCount": 81,
+  "score": [
+    {
+      "fact": "route_list_owners",
+      "source": {
+        "path": "src/main/resources/openapi.yml",
+        "line": 65
+      },
+      "found": true,
+      "matchingEvidence": true,
+      "conceptIds": [
+        "api:9459c3314df9631fc87f019494d12f3abc153c99bd390732c701757b499d25e0"
+      ]
+    },
+    {
+      "fact": "route_add_owner",
+      "source": {
+        "path": "src/main/resources/openapi.yml",
+        "line": 65
+      },
+      "found": true,
+      "matchingEvidence": true,
+      "conceptIds": [
+        "api:38e51555011d85e648c19dd18d5bc06da1ccc6dcaca6eddc0dad3515d83d73db"
+      ]
+    },
+    {
+      "fact": "route_get_owner",
+      "source": {
+        "path": "src/main/resources/openapi.yml",
+        "line": 206
+      },
+      "found": true,
+      "matchingEvidence": true,
+      "conceptIds": [
+        "api:0c0c11b3b2571f683b89087bc7713a912c690df1c566c2c13bdf4721ce24f350"
+      ]
+    },
+    {
+      "fact": "owners_controller",
+      "source": {
+        "path": "src/main/java/org/springframework/samples/petclinic/rest/controller/v1/OwnerRestControllerV1.java",
+        "line": 54
+      },
+      "found": true,
+      "matchingEvidence": true,
+      "conceptIds": [
+        "entry-group:a94d37c8c413ef75428bc36964fdc2a4f8b9a245607e5c5d898b2aee99c222eb"
+      ]
+    },
+    {
+      "fact": "owners_handler",
+      "source": {
+        "path": "src/main/java/org/springframework/samples/petclinic/rest/controller/v1/OwnerRestControllerV1.java",
+        "line": 76
+      },
+      "found": true,
+      "matchingEvidence": true,
+      "conceptIds": [
+        "symbol:ae1d42f8992356971c29ba21d4896d1156b340deaa92e886cd56cd9885e82ce7"
+      ]
+    },
+    {
+      "fact": "owners_controller_tests",
+      "source": {
+        "path": "src/test/java/org/springframework/samples/petclinic/rest/controller/OwnerRestControllerV1Tests.java",
+        "line": 73
+      },
+      "found": true,
+      "matchingEvidence": true,
+      "conceptIds": [
+        "test:51f61d66d2dcdf268a3fb17782414858d917b678ddb6d0e1d92d1d453d9bfbd6"
+      ]
+    },
+    {
+      "fact": "declared_maven_dependency",
+      "source": {
+        "path": "pom.xml",
+        "line": 70
+      },
+      "found": true,
+      "matchingEvidence": true,
+      "conceptIds": [
+        "package:b31bcf27061d73839a5e5caf7bd09748b1f56b7ac62e75c0002be1cad2427d2a"
+      ]
+    },
+    {
+      "fact": "server_port",
+      "source": {
+        "path": "src/main/resources/application.properties",
+        "line": 24
+      },
+      "found": true,
+      "matchingEvidence": true,
+      "conceptIds": []
+    }
+  ],
+  "relationshipScore": {
+    "HANDLED_BY": true,
+    "COVERED_BY_TEST": true
+  },
+  "modelCalls": 0,
+  "objectiveOutcome": "expand",
+  "objectiveReasons": [
+    "traversal_budget",
+    "coverage_incomplete",
+    "context_budget"
+  ],
+  "objectiveEvidenceCount": 13,
+  "objectiveRelationTypes": [
+    "COVERED_BY_TEST"
+  ],
+  "objectiveChoices": [],
+  "reuse": "REUSE",
+  "negativeChecks": {
+    "publicationWithoutApproval": "APPROVAL_REQUIRED",
+    "inventedObjective": [
+      "objective_unsupported"
+    ],
+    "noAppCode": true,
+    "fabricatedRouteIds": []
+  },
+  "elapsedMilliseconds": {
+    "guide start": [
+      370.52,
+      259.45
+    ],
+    "guide registry": [
+      316.12
+    ],
+    "registry approve": [
+      314.79
+    ],
+    "scope bind": [
+      294.51
+    ],
+    "scope propose": [
+      364.14
+    ],
+    "scope approve": [
+      304.9
+    ],
+    "guide preflight": [
+      747.44,
+      650.91
+    ],
+    "guide run": [
+      52598.96
+    ],
+    "knowledge review": [
+      366.59
+    ],
+    "knowledge publish": [
+      568.89,
+      655.45
+    ],
+    "knowledge approve": [
+      568.18
+    ],
+    "context objective": [
+      322.65,
+      264.71
+    ]
+  }
+}

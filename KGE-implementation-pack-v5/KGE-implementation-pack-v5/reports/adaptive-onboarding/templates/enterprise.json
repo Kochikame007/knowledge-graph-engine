@@ -1,0 +1,77 @@
+{
+  "enterpriseId": "enterprise:example",
+  "appCodes": [
+    {
+      "id": "appcode:services",
+      "code": "SV001"
+    },
+    {
+      "id": "appcode:tools",
+      "code": "TO001"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app:catalog",
+      "name": "Catalog",
+      "appCodeId": "appcode:services"
+    },
+    {
+      "id": "app:tools",
+      "name": "Tooling",
+      "appCodeId": "appcode:tools"
+    }
+  ],
+  "repositories": [
+    {
+      "id": "repo:catalog",
+      "name": "Catalog source",
+      "appCodeId": "appcode:services"
+    },
+    {
+      "id": "repo:tools",
+      "name": "Tooling source",
+      "appCodeId": "appcode:tools"
+    }
+  ],
+  "repositoryDiscovery": {
+    "provider": "github",
+    "host": "github.com",
+    "organization": "example-validation",
+    "delimiter": "-",
+    "caseSensitive": false
+  },
+  "discoveries": [
+    {
+      "id": "discovery:catalog",
+      "name": "Catalog capabilities",
+      "appCodeRefs": [
+        "appcode:services"
+      ]
+    },
+    {
+      "id": "discovery:tools",
+      "name": "Tool-assisted catalog",
+      "appCodeRefs": [
+        "appcode:services",
+        "appcode:tools"
+      ]
+    }
+  ],
+  "journeys": [
+    {
+      "id": "journey:delivery",
+      "name": "Delivery",
+      "discoveryRefs": [
+        "discovery:catalog"
+      ]
+    },
+    {
+      "id": "journey:support",
+      "name": "Support",
+      "discoveryRefs": [
+        "discovery:tools"
+      ]
+    }
+  ]
+}

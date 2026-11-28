@@ -8,7 +8,7 @@ import re
 from typing import Callable
 from uuid import uuid4
 
-from kge_v5.evidence import EvidenceRegistry, Locator, redact
+from kge_v5.evidence import EvidenceRegistry, Locator, redact, reject_sensitive_intake
 from kge_v5.registry import COLLECTIONS, RegistryError, _authorize, _digest, setup
 from kge_v5.verification import candidate_digest, evidence_digest
 
@@ -130,11 +130,10 @@ def _observations(response, documents, budget, protected_values):
 
 
 def _source_facts(path, text):
-    from kge_v5.extraction import BUILTINS, PartialInspection
+    from kge_v5.mechanism_catalog import MECHANISMS
+    from kge_v5.mechanisms import PartialInspection
 
-    for adapter in BUILTINS:
-        if not adapter.matches(path):
-            continue
+    for adapter in MECHANISMS.declarations_for(path, executable=True):
         try:
             yield from adapter.parse(path, text)
         except PartialInspection as error:
@@ -290,8 +289,9 @@ def run_roles(reader, locators, generator, verifier, *, actor, policy, capabilit
 
 
 def propose_context(workspace, request, adapter=None, *, actor, policy, approved_context_egress=None,
-                    budget=RoleBudget()):
+                    budget=RoleBudget(), protected_values=()):
     """Run the optional context adapter or use the deterministic onboarding form."""
+    reject_sensitive_intake(request, protected_values)
     if adapter is None:
         return setup(workspace, request, actor=actor, policy=policy)
     _budget(budget)
@@ -307,6 +307,7 @@ def propose_context(workspace, request, adapter=None, *, actor, policy, approved
     _check_size(form, budget.max_input_bytes)
     response = adapter.run({"role": "enterprise-context", "form": form})
     _check_size(response, budget.max_output_bytes)
+    reject_sensitive_intake(response, protected_values)
     if (not isinstance(response, dict) or response.keys() - allowed
             or response.get("enterpriseId") != request["enterpriseId"]):
         raise RegistryError("INVALID_AGENT_OUTPUT")

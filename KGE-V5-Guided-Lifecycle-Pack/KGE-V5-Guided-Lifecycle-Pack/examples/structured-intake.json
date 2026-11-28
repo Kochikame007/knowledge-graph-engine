@@ -1,0 +1,1 @@
+{"schemaVersion":"proposed-1","operation":"CREATE_OR_EXTEND","sourceMode":"EXPLICIT","sources":[{"kind":"GIT_URL","location":"https://github.com/spring-petclinic/spring-petclinic-rest"}],"requestedViews":["REPOSITORY"],"mode":"deterministic","contextDocuments":[]}

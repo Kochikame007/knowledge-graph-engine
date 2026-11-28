@@ -5,11 +5,19 @@ from copy import deepcopy
 from dataclasses import dataclass
 import hashlib
 import hmac
+import re
 import secrets
 
-from kge_v5.compiler import project, visible_graph
+from kge_v5.compiler import _project_view, visible_graph
 from kge_v5.ontology import ModelError
 from kge_v5.registry import _digest
+
+
+def _objective_terms(text):
+    text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
+    words = re.findall(r"[^\W_]+", text.casefold())
+    return {word[:-1] if len(word) > 3 and word.endswith("s")
+            and not word.endswith(("ss", "us", "is")) else word for word in words}
 
 
 @dataclass(frozen=True)
@@ -53,7 +61,7 @@ class GraphQuery:
     def get(self, item_id):
         return deepcopy(self._view["concepts"][self._id(item_id)])
 
-    def details(self, item_id):
+    def details(self, item_id, *, include_connections=True, evidence_limit=None):
         """Provide an entry point or concept hub with visible evidence and coverage."""
         concept = self.get(item_id)
         repository = concept.get("contributionId")
@@ -70,7 +78,8 @@ class GraphQuery:
             freshness = self._freshness(repository)
             if freshness not in ("current", "stale", "unknown"):
                 freshness = "unknown"
-        evidence = [deepcopy(self._view["evidence"][key]) for key in concept.get("evidenceIds", [])]
+        citations = concept.get("evidenceIds", [])
+        evidence = [deepcopy(self._view["evidence"][key]) for key in citations[:evidence_limit]]
         report = self.coverage_report(concept["id"])
         reference = None
         if concept["kind"] == "ExternalReference" and self._allowed("reference_state", concept["id"]) is True:
@@ -83,7 +92,8 @@ class GraphQuery:
         return {"concept": concept, "coverage": coverage, "freshness": freshness, "evidence": evidence,
                 **({"coverageReport": report} if report is not None else {}),
                 **({"reference": reference} if reference is not None else {}),
-                "connections": self.connections(concept["id"])}
+                **({"evidenceLimited": len(citations) > evidence_limit} if evidence_limit is not None else {}),
+                **({"connections": self.connections(concept["id"])} if include_connections else {})}
 
     def coverage_report(self, item_id):
         concept = self._view["concepts"][self._id(item_id)]
@@ -137,13 +147,65 @@ class GraphQuery:
         ]
         return self._pagination(matches, "discover", (needle, kind), limit, cursor)
 
-    def expand(self, item_id, *, expanded=(), limit=20, cursor=None, hierarchy="all"):
+    def objective_scope(self, root, budget):
+        """Follow visible membership and technical ownership from a selected root."""
+        _budgets(budget)
+        root = self._id(root)
+        children = {"CONTAINS", "PARTICIPATES", "USES", "EXPOSES", "HANDLED_BY"}
+        seen, pending = {root}, deque([root])
+        work = 0
+        while pending:
+            for edge_id, adjacent, orientation in self._steps(pending.popleft(), "both"):
+                work += 1
+                if work > budget.work:
+                    return seen, True
+                relation = self._view["assertions"][edge_id]["type"]
+                if adjacent in seen:
+                    continue
+                if ((orientation == "outgoing" and relation in children)
+                        or (orientation == "incoming" and relation == "RELEVANT_TO")):
+                    seen.add(adjacent)
+                    pending.append(adjacent)
+        return seen, False
+
+    def objective_choices(self, objective, scope, *, limit, cursor, budget):
+        terms = _objective_terms(objective)
+        entries = []
+        for index, (key, item) in enumerate(self._view["concepts"].items()):
+            if index >= budget.work:
+                break
+            properties = item.get("properties", {})
+            label = item.get("name") or properties.get("symbol") or properties.get("path") or ""
+            text = " ".join(map(str, (label, properties.get("method", ""),
+                                      properties.get("path", ""), properties.get("symbol", ""))))
+            matches = terms & _objective_terms(text)
+            if matches:
+                score = (len(matches), item["kind"] in {"APIOperation", "EntryPoint"})
+                entries.append((score, key, {"id": key, "kind": item["kind"], "name": label}))
+        ordered = sorted(entries, key=lambda row: (-row[0][0], -row[0][1], row[1]))
+        best = ordered[0][0] if ordered else None
+        records = [row[2] for row in ordered if row[0] == best]
+        page = self._pagination(records, "objective", (objective, scope), limit, cursor)
+        return {**page, "ambiguous": len(records) > 1, "truncated": len(self._view["concepts"]) > budget.work}
+
+    def repository_freshness(self, item_id):
+        concept = self._view["concepts"][self._id(item_id)]
+        module = self._compiled.get("coverageModules", {}).get(item_id)
+        repository = (module["repositoryId"] if module else item_id if concept["kind"] == "Repository"
+                      else concept.get("contributionId"))
+        if self._freshness and repository in self._view["concepts"] and self._allowed("freshness", repository) is True:
+            return self._freshness(repository)
+        return "unknown"
+
+    def expand(self, item_id, *, expanded=(), limit=20, cursor=None, hierarchy="all", dependency_work=None):
         root = self._id(item_id)
         if not isinstance(expanded, (tuple, list, set)) or len(expanded) > 100:
             raise ModelError("INVALID_BUDGET")
         expanded = sorted({self._id(item) for item in expanded})
-        view = project(self._compiled, root, allowed=self._allowed, expanded=expanded,
-                       include_engineering=False, hierarchy=hierarchy)
+        if dependency_work is not None and (type(dependency_work) is not int or not 1 <= dependency_work <= 50000):
+            raise ModelError("INVALID_BUDGET")
+        view = _project_view(self._compiled, self._view, root, allowed=self._allowed, expanded=expanded,
+                             include_engineering=False, hierarchy=hierarchy, dependency_work=dependency_work)
         children = self._pagination(view.pop("children"), "expand", (root, expanded, hierarchy), limit, cursor)
         engineering = self.engineering(root, limit=limit)
         return {**view, "children": children["items"], "nextCursor": children["nextCursor"],
@@ -186,13 +248,15 @@ class GraphQuery:
             edge["resolvedTargetId"] = resolved
         return edge
 
-    def connections(self, item_id, *, direction="both", limit=20, cursor=None):
+    def connections(self, item_id, *, direction="both", limit=20, cursor=None, exclude=()):
         root = self._id(item_id)
         if direction not in ("outgoing", "incoming", "both"):
             raise ModelError("INVALID_QUERY")
         records = [{"assertion": self._edge(key), "neighborId": adjacent, "direction": orientation}
-                   for key, adjacent, orientation in self._steps(root, direction)]
-        return self._pagination(records, "connections", (root, direction), limit, cursor)
+                   for key, adjacent, orientation in self._steps(root, direction)
+                   if self._view["assertions"][key]["type"] not in exclude]
+        scope = (root, direction, sorted(exclude)) if exclude else (root, direction)
+        return self._pagination(records, "connections", scope, limit, cursor)
 
     def traverse(self, seeds, *, direction="outgoing", edge_types=(), target=None, budget=TraversalBudget()):
         """Find shortest actual graph paths and stop at explicit work and output limits."""

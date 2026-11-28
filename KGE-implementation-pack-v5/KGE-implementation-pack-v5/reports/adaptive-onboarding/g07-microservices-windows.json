@@ -1,0 +1,101 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "25e91d6a76e53732d7a483911f66cf3710f1e534043bd529f1adb21741b782ee"
+  },
+  "url": "https://github.com/spring-petclinic/spring-petclinic-microservices.git",
+  "commit": "81152fa10d1c2ba4ec5fdf2ede021a284b200726",
+  "license": "Apache-2.0",
+  "publishedGraphRevision": "rev:8faa6d3febe9d7962a25f5fcb4e1344c96f85ba6105374fdc77640a4fd22bbb6",
+  "preflightInventory": {
+    "files": 200,
+    "truncated": false
+  },
+  "registeredModules": [
+    ".",
+    "spring-petclinic-admin-server",
+    "spring-petclinic-customers-service",
+    "spring-petclinic-vets-service",
+    "spring-petclinic-visits-service",
+    "spring-petclinic-genai-service",
+    "spring-petclinic-config-server",
+    "spring-petclinic-discovery-server",
+    "spring-petclinic-api-gateway"
+  ],
+  "coverageState": "partial",
+  "coverageTotals": {
+    "eligibleUnits": null,
+    "inspectedUnits": 89,
+    "knownUnits": 200,
+    "knownUnresolvedConstructs": 9,
+    "omittedUnits": 0,
+    "reasons": [
+      "NO_ADAPTER",
+      "UNSUPPORTED_ROUTE_DECLARATION",
+      "UNSUPPORTED_SPRING_YAML",
+      "UNSUPPORTED_WORKFLOW_YAML"
+    ],
+    "recognizedConstructs": 280,
+    "state": "partial",
+    "unresolvedUnits": 120
+  },
+  "score": [
+    {
+      "fact": "gateway_library",
+      "source": {
+        "path": "spring-petclinic-api-gateway/pom.xml",
+        "line": 80
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:d35a2caf9ef1672af296f4e406fbbc15dfb6988f0735d9370c815f958cfa5f22",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "customers_local_route",
+      "source": {
+        "path": "spring-petclinic-customers-service/src/main/java/org/springframework/samples/petclinic/customers/web/PetResource.java",
+        "line": 50
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:dd1490e33178fbcc883a9e9bc5d5f679e9acc09c6f37c3ae0d0d09246a388ce3",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "gateway_owner_route",
+      "source": {
+        "path": "spring-petclinic-api-gateway/src/main/java/org/springframework/samples/petclinic/api/boundary/web/ApiGatewayController.java",
+        "line": 54
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:2d2a9356b7d62235b5b8488872614b1057eba6fb8d2fdc4435cf3e2d91c6c603",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "gateway_declared_customer_target",
+      "source": {
+        "path": "spring-petclinic-api-gateway/src/main/resources/application.yml",
+        "line": 34
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:8d137fd01989badac0782ecbfd0856f0a2fa05e6037b4915d1e0ac7f5599980f",
+          "rawDigestMatch": true
+        }
+      ]
+    }
+  ],
+  "modelCalls": 0
+}

@@ -1,0 +1,86 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "8d95cf06cdea4d52934e2dbcf3da10a6ee5912db5c4582d72334635beeab6166"
+  },
+  "url": "https://github.com/spring-petclinic/spring-petclinic-microservices.git",
+  "commit": "81152fa10d1c2ba4ec5fdf2ede021a284b200726",
+  "license": "Apache-2.0",
+  "publishedGraphRevision": "rev:8a67909a2d7c5ecbe18ec2884535f05af2a9be4b9ad65683def0f3cd845b1cd9",
+  "preflightInventory": {
+    "files": 200,
+    "truncated": false
+  },
+  "registeredModules": [
+    ".",
+    "spring-petclinic-admin-server",
+    "spring-petclinic-customers-service",
+    "spring-petclinic-vets-service",
+    "spring-petclinic-visits-service",
+    "spring-petclinic-genai-service",
+    "spring-petclinic-config-server",
+    "spring-petclinic-discovery-server",
+    "spring-petclinic-api-gateway"
+  ],
+  "coverageState": "partial",
+  "coverageTotals": {
+    "eligibleUnits": null,
+    "inspectedUnits": 88,
+    "knownUnits": 200,
+    "knownUnresolvedConstructs": 11,
+    "omittedUnits": 0,
+    "reasons": [
+      "NO_ADAPTER",
+      "UNSUPPORTED_ROUTE_DECLARATION",
+      "UNSUPPORTED_SPRING_YAML",
+      "UNSUPPORTED_WORKFLOW_YAML"
+    ],
+    "recognizedConstructs": 259,
+    "state": "partial",
+    "unresolvedUnits": 122
+  },
+  "score": [
+    {
+      "fact": "gateway_library",
+      "source": {
+        "path": "spring-petclinic-api-gateway/pom.xml",
+        "line": 80
+      },
+      "found": false,
+      "sourceEvidence": []
+    },
+    {
+      "fact": "customers_local_route",
+      "source": {
+        "path": "spring-petclinic-customers-service/src/main/java/org/springframework/samples/petclinic/customers/web/PetResource.java",
+        "line": 50
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:dd1490e33178fbcc883a9e9bc5d5f679e9acc09c6f37c3ae0d0d09246a388ce3",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "gateway_owner_route",
+      "source": {
+        "path": "spring-petclinic-api-gateway/src/main/java/org/springframework/samples/petclinic/api/boundary/web/ApiGatewayController.java",
+        "line": 54
+      },
+      "found": false,
+      "sourceEvidence": []
+    },
+    {
+      "fact": "gateway_declared_customer_target",
+      "source": {
+        "path": "spring-petclinic-api-gateway/src/main/resources/application.yml",
+        "line": 34
+      },
+      "found": false,
+      "sourceEvidence": []
+    }
+  ],
+  "modelCalls": 0
+}

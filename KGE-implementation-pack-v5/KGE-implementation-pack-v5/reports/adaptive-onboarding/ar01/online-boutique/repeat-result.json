@@ -1,0 +1,8 @@
+{
+    "state":  "AWAITING_APPROVAL",
+    "planDigest":  "cba225b8c556fee0b1da3192de99bfc2e861aa945dd07a569f96426f12ac310e",
+    "operation":  "REUSE",
+    "repeatedGraphRevision":  "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "initialGraphRevision":  "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "priorCanonicalIdentitiesPreserved":  true
+}

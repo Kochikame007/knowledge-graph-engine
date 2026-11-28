@@ -1,0 +1,37 @@
+{
+  "objective": "Explain the declared interfaces, call sites and build boundaries",
+  "mode": "deterministic",
+  "sources": [
+    {
+      "location": "https://github.com/GoogleCloudPlatform/microservices-demo"
+    }
+  ],
+  "knowledgeRequirements": [
+    {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "category": "structure",
+      "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+    },
+    {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "category": "build"
+    },
+    {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "category": "api",
+      "format": ".proto"
+    },
+    {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "category": "call",
+      "scopeId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+      "format": ".go"
+    },
+    {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "category": "resolution",
+      "scopeId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+      "format": ".go"
+    }
+  ]
+}

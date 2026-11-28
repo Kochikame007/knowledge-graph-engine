@@ -1,22 +1,24 @@
 """Connect approved local source onboarding to durable ingestion and review."""
 
+from pathlib import PurePosixPath
+
+from kge_v5 import structure
 from kge_v5.agents import RoleBudget
 from kge_v5.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
 from kge_v5.extraction import extract_snapshot
 from kge_v5.freshness import refresh_inputs, refresh_proposal
+from kge_v5.mechanism_catalog import MECHANISMS, mechanism_versions
 from kge_v5.reconcile import prepare_contribution, stage_contribution
-from kge_v5.registry import RegistryError, _digest, _load
+from kge_v5.registry import RegistryError, _digest, _load, repository_ownership
 
 
 def _ownership(registry, repository_id):
     repository = next((item for item in registry["repositories"] if item["id"] == repository_id), None)
     if repository is None:
         return None
-    code = repository["appCodeId"]
-    return (code, sorted(item["id"] for item in registry["applications"] if item["appCodeId"] == code),
-            sorted((item["id"], item["applicationId"], item.get("sourcePath", ""))
-                   for item in registry["modules"] if item["repositoryId"] == repository_id))
+    _, apps, modules = repository_ownership(registry, repository_id)
+    return (sorted(apps) if not modules else [], sorted(modules.items()))
 
 
 class IngestionRuntime:
@@ -53,77 +55,9 @@ class IngestionRuntime:
             scope, binding = resolved[repository_id]
             if (scope.registry_revision, scope.commit) != (registry_revision, job["commit"]):
                 raise RegistryError("INVALID_SCOPE")
-            registry = _load(self.onboarding.workspace, scope.enterprise)
-            repository = next(item for item in registry["repositories"] if item["id"] == repository_id)
-            modules = {item["sourcePath"]: item["applicationId"] for item in registry["modules"]
-                       if item["repositoryId"] == repository_id and "sourcePath" in item}
-            apps = [item["id"] for item in registry["applications"] if item["appCodeId"] == repository["appCodeId"]]
-            if not modules and len(apps) != 1:
-                raise RegistryError("NEEDS_INPUT", ("moduleApplications",))
-            if settings is not None and review_source is not None:
-                raise RegistryError("INVALID_INGESTION_MODE")
-            reader = SnapshotReader(self.onboarding.workspace, scope, binding, actor=actor, policy=policy,
-                                    protected_values=self.protected_values)
-            ledger = self.store.verification_ledger
-            if settings is not None:
-                checkpoint({"snapshotId": reader.snapshot_id})
-            active = next(iter(self.store.history(actor=actor, policy=policy)), None)
-            existing = {}
-            if active is not None:
-                previous = self.store.review(active["proposalId"], actor=actor, policy=policy)
-                if "contributions" not in previous:
-                    raise RegistryError("RUNTIME_STATE_UNAVAILABLE")
-                existing = previous["contributions"]
-            paths = retired = None
-            incomplete_changes = False
-            source_base = settings["refreshFrom"].get(repository_id) if settings is not None else None
-            prior = existing.get(repository_id)
-            reusable = (settings is not None and settings["mode"] == "deterministic" and source_base is None
-                        and prior is not None and prior["snapshotId"] == reader.snapshot_id
-                        and "coverageReport" in prior and previous.get("registry")
-                        and previous["registry"]["revision"] != registry["revision"]
-                        and _ownership(previous["registry"], repository_id) == _ownership(registry, repository_id))
-            if source_base is not None:
-                baseline = existing.get(repository_id, {}).get("snapshotId")
-                expected = "snap:" + _digest({"enterprise": scope.enterprise, "repository": repository_id,
-                                               "commit": source_base})
-                if baseline != expected:
-                    raise RegistryError("REFRESH_BASE_MISMATCH")
-                change = refresh_proposal(self.onboarding.workspace, previous["graph"], scope, binding, source_base,
-                                          actor=actor, policy=policy)
-                paths, modified, retired = refresh_inputs(reader, change)
-                if paths is not None and settings["mode"] == "combined":
-                    graph = previous["graph"]
-                    linked = {citation for item in change["impacted"]
-                              for citation in graph[item["kind"]][item["id"]].get("evidenceIds", [])}
-                    paths = set(paths) | {graph["evidence"][key]["path"] for key in linked
-                                          if graph["evidence"][key]["repositoryId"] == repository_id}
-                    paths -= retired - modified
-                retired.update(modified)
-                incomplete_changes = change["truncated"]
-            if reusable:
-                contribution = prior
-                report = contribution["coverageReport"]
-                checkpoint({"coverage": {key: report[key] for key in ("state", "inventory", "totals", "reasons")},
-                            "extractorVersions": report["adapterVersions"], "operation": "reuse"})
-            else:
-                extracted = extract_snapshot(reader, module_paths=modules, paths=paths, ledger=ledger,
-                                             max_files=settings["limits"]["maxFiles"] if settings else 500)
-                reviewed = None
-                if settings is not None:
-                    report = extracted["coverageReport"]
-                    checkpoint({"coverage": {key: report[key] for key in ("state", "inventory", "totals", "reasons")},
-                                "extractorVersions": extracted["adapterVersions"], "operation": "refresh"
-                                if source_base is not None else "ingest"})
-                    if settings["mode"] == "combined":
-                        reviewed = review_extraction(reader, extracted, settings, self.adapter_factory, ledger,
-                                                     checkpoint, actor=actor, policy=policy)
-                elif review_source is not None:
-                    reviewed = review_source(reader)
-                contribution = prepare_contribution(repository_id, None if modules else apps[0], extracted,
-                                                    reviewed=reviewed, module_applications=modules, ledger=ledger)
-            staged = stage_contribution(registry, existing, contribution, ledger=ledger, retired_paths=retired,
-                                        incomplete_changes=incomplete_changes)
+            active, previous = self.accepted(actor=actor, policy=policy)
+            staged, registry = self.stage(scope, binding, settings, previous, previous.get("contributions", {}),
+                                          checkpoint, actor=actor, policy=policy, review_source=review_source)
             proposal = self.store.propose(staged["model"], scope,
                                           base_revision=active["revision"] if active else None,
                                           actor=actor, policy=policy, diff=staged["diff"],
@@ -131,3 +65,104 @@ class IngestionRuntime:
             return proposal["id"]
 
         return self.queue.run_next(plan_id, work, actor=actor, policy=policy, checkpoint_work=True)
+
+    def accepted(self, *, actor, policy):
+        active = next(iter(self.store.history(actor=actor, policy=policy)), None)
+        previous = self.store.review(active["proposalId"], actor=actor, policy=policy) if active else {}
+        if active and "contributions" not in previous:
+            raise RegistryError("RUNTIME_STATE_UNAVAILABLE")
+        return active, previous
+
+    def stage(self, scope, binding, settings, previous, existing, checkpoint, *,
+              actor, policy, review_source=None, fingerprint=None, configuration=None):
+        repository_id = scope.repository_id
+        registry = _load(self.onboarding.workspace, scope.enterprise)
+        explicit, apps, modules = repository_ownership(registry, repository_id)
+        if not modules and (len(apps) > 1 or not explicit and not apps):
+            raise RegistryError("NEEDS_INPUT", ("moduleApplications",))
+        if settings is not None and review_source is not None:
+            raise RegistryError("INVALID_INGESTION_MODE")
+        reader = SnapshotReader(self.onboarding.workspace, scope, binding, actor=actor, policy=policy,
+                                protected_values=self.protected_values)
+        ledger = self.store.verification_ledger
+        if settings is not None:
+            checkpoint({"snapshotId": reader.snapshot_id})
+        paths = retired = None
+        incomplete_changes = False
+        source_base = settings["refreshFrom"].get(repository_id) if settings is not None else None
+        prior = existing.get(repository_id)
+        previous_coverage = prior.get("coverageReport", {}) if prior else {}
+        prior_versions = previous_coverage.get("mechanismVersions", previous_coverage.get("adapterVersions"))
+        same_mechanisms = prior_versions == mechanism_versions()
+        reusable = (settings is not None and settings["mode"] == "deterministic" and source_base is None
+                    and prior is not None and prior["snapshotId"] == reader.snapshot_id
+                    and fingerprint is None and "coverageReport" in prior and previous.get("registry")
+                    and same_mechanisms
+                    and previous["registry"]["revision"] != registry["revision"]
+                    and _ownership(previous["registry"], repository_id) == _ownership(registry, repository_id))
+        if source_base is not None:
+            baseline = existing.get(repository_id, {}).get("snapshotId")
+            expected = "snap:" + _digest({"enterprise": scope.enterprise, "repository": repository_id,
+                                           "commit": source_base})
+            if baseline != expected:
+                raise RegistryError("REFRESH_BASE_MISMATCH")
+            change = refresh_proposal(self.onboarding.workspace, previous["graph"], scope, binding, source_base,
+                                      actor=actor, policy=policy)
+            paths, modified, retired = refresh_inputs(reader, change)
+            cross_file_facts = [fact for fact in prior["engineeringCandidates"] if MECHANISMS.has_correlated_output(fact)]
+            manifests = [PurePosixPath(item["path"]) for item in reader.inventory["files"]]
+            cross_file_change = any(MECHANISMS.has_correlation_input(path) for path in manifests)
+            if not same_mechanisms:
+                paths = None
+                retired.update(record["path"] for record in prior["evidence"].values())
+            if change["changes"] and (cross_file_facts or cross_file_change):
+                # A source addition or rename can change an existing cross-file join.
+                paths = None
+                retired.update(prior["evidence"][key]["path"]
+                               for fact in cross_file_facts for key in fact["evidenceIds"])
+            if paths is not None and settings["mode"] == "combined":
+                graph = previous["graph"]
+                linked = {citation for item in change["impacted"]
+                          for citation in graph[item["kind"]][item["id"]].get("evidenceIds", [])}
+                paths = set(paths) | {graph["evidence"][key]["path"] for key in linked
+                                      if graph["evidence"][key]["repositoryId"] == repository_id}
+                paths -= retired - modified
+            retired.update(modified)
+            incomplete_changes = change["truncated"]
+        if reusable:
+            contribution = prior
+            report = contribution["coverageReport"]
+            checkpoint({"coverage": {key: report[key] for key in ("state", "inventory", "totals", "reasons")},
+                        "extractorVersions": report["adapterVersions"], "operation": "reuse"})
+        else:
+            extracted = extract_snapshot(reader, module_paths=modules, paths=paths, ledger=ledger,
+                                         max_files=settings["limits"]["maxFiles"] if settings else 500)
+            reviewed = None
+            if settings is not None:
+                report = extracted["coverageReport"]
+                checkpoint({"coverage": {key: report[key] for key in ("state", "inventory", "totals", "reasons")},
+                            "extractorVersions": extracted["adapterVersions"], "operation": "refresh"
+                            if source_base is not None else "ingest"})
+                if settings["mode"] == "combined":
+                    reviewed = review_extraction(reader, extracted, settings, self.adapter_factory, ledger,
+                                                 checkpoint, actor=actor, policy=policy)
+            elif review_source is not None:
+                reviewed = review_source(reader)
+            contribution = prepare_contribution(
+                repository_id, None if modules else next(iter(apps), None), extracted,
+                reviewed=reviewed, module_applications=modules, ledger=ledger, repository_scope=explicit)
+        structural, witnesses, diagnostics = structure.contribution_evidence(reader, registry)
+        if structural:
+            report = contribution.get("coverageReport", {})
+            contribution = ledger._seal_contribution({
+                **contribution, "structuralEvidence": structural,
+                "evidence": {**contribution["evidence"], **witnesses},
+                **({"coverageReport": {**report, "diagnostics": sorted(set(report.get("diagnostics", [])) | set(diagnostics))}}
+                   if report and diagnostics else {}),
+            })
+        if fingerprint is not None:
+            contribution = ledger._seal_contribution({**contribution, "guidedFingerprint": fingerprint,
+                                                     "guidedConfiguration": configuration})
+        staged = stage_contribution(registry, existing, contribution, ledger=ledger, retired_paths=retired,
+                                    incomplete_changes=incomplete_changes)
+        return staged, registry

@@ -1,0 +1,49 @@
+{
+  "enterpriseId": "enterprise:example",
+  "appCodes": [
+    {
+      "id": "appcode:services",
+      "code": "SV001"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app:catalog",
+      "name": "Catalog",
+      "appCodeId": "appcode:services"
+    },
+    {
+      "id": "app:fulfillment",
+      "name": "Fulfillment",
+      "appCodeId": "appcode:services"
+    }
+  ],
+  "repositories": [
+    {
+      "id": "repo:catalog",
+      "name": "Catalog source",
+      "appCodeId": "appcode:services"
+    },
+    {
+      "id": "repo:fulfillment",
+      "name": "Fulfillment source",
+      "appCodeId": "appcode:services"
+    }
+  ],
+  "modules": [
+    {
+      "id": "module:catalog",
+      "name": "Catalog module",
+      "repositoryId": "repo:catalog",
+      "applicationId": "app:catalog",
+      "sourcePath": "."
+    },
+    {
+      "id": "module:fulfillment",
+      "name": "Fulfillment module",
+      "repositoryId": "repo:fulfillment",
+      "applicationId": "app:fulfillment",
+      "sourcePath": "."
+    }
+  ]
+}

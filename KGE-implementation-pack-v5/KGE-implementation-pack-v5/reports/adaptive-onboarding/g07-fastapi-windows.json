@@ -1,0 +1,110 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "25e91d6a76e53732d7a483911f66cf3710f1e534043bd529f1adb21741b782ee"
+  },
+  "url": "https://github.com/fastapi/full-stack-fastapi-template.git",
+  "commit": "f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+  "license": "MIT",
+  "publishedGraphRevision": "rev:72c4353c0ef8623e86f9df080b779049acb1189443ab7eabd9a034c92ed28ee2",
+  "preflightInventory": {
+    "files": 247,
+    "truncated": false,
+    "excludedDependencyLinks": 4
+  },
+  "registeredModules": [
+    "backend",
+    "frontend"
+  ],
+  "coverageState": "partial",
+  "coverageTotals": {
+    "eligibleUnits": null,
+    "inspectedUnits": 95,
+    "knownUnits": 247,
+    "knownUnresolvedConstructs": 29,
+    "omittedUnits": 0,
+    "reasons": [
+      "NO_ADAPTER",
+      "PARSER_REJECTED_INPUT",
+      "UNRESOLVED_FASTAPI_DECLARATION_OR_MOUNT",
+      "UNSUPPORTED_WORKFLOW_DECLARATION",
+      "UNSUPPORTED_WORKFLOW_YAML"
+    ],
+    "recognizedConstructs": 209,
+    "state": "partial",
+    "unresolvedUnits": 162
+  },
+  "score": [
+    {
+      "fact": "backend_declared_dependency",
+      "source": {
+        "path": "backend/pyproject.toml",
+        "line": 7
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:91ffda4ba9918584234b175de3ebf7e1e7d18d581e20840f49f9a3a93be7c730",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "local_item_route",
+      "source": {
+        "path": "backend/app/api/routes/items.py",
+        "line": 48
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:53bef7036f86188603a90343e5a3d91c0fe0c30ee33878c9a4db749b312de0ce",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "react_declared_dependency",
+      "source": {
+        "path": "frontend/package.json",
+        "line": 40
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:dd34047ddbf631df99e2b62fbeea07ff364daeb6ba0212f73bb9502490236c71",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "cross_file_mount",
+      "source": {
+        "path": "backend/app/main.py",
+        "line": 35
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:d84a2a608faca1cc9a2a1a47d0ea4d6f443fdf7f92c8b7854cfb4ab479b8f27b",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "declared_compose_backend",
+      "source": {
+        "path": "compose.yml",
+        "line": 49
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:8598c0e772f443c5c08c8ad42516192f393793d8bc786a33a6fbfbc717ad1a92",
+          "rawDigestMatch": true
+        }
+      ]
+    }
+  ],
+  "modelCalls": 0
+}

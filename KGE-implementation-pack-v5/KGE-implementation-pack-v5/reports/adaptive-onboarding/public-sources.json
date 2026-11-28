@@ -1,0 +1,40 @@
+{
+  "observedDate": "2026-11-27",
+  "evidenceKind": "public metadata only",
+  "ingestionExecuted": false,
+  "approval": "pending",
+  "repositories": [
+    {
+      "url": "https://github.com/spring-petclinic/spring-petclinic-rest.git",
+      "defaultBranch": "master",
+      "candidateCommit": "3c1dadd3bcc6a1f2280382244d3681e6a23802a1",
+      "reportedLicense": "Apache-2.0"
+    },
+    {
+      "url": "https://github.com/spring-petclinic/spring-petclinic-angular.git",
+      "defaultBranch": "master",
+      "candidateCommit": "9b5c39c0ec4f04b2ceee40611ccf4a39af46e4fe",
+      "reportedLicense": null,
+      "packageLicense": "MIT",
+      "exactCompatibilityVerified": false
+    },
+    {
+      "url": "https://github.com/spring-petclinic/spring-petclinic-microservices.git",
+      "defaultBranch": "main",
+      "candidateCommit": null,
+      "reportedLicense": "Apache-2.0"
+    },
+    {
+      "url": "https://github.com/fastapi/full-stack-fastapi-template.git",
+      "defaultBranch": "master",
+      "candidateCommit": null,
+      "reportedLicense": "MIT"
+    },
+    {
+      "url": "https://github.com/GoogleCloudPlatform/microservices-demo.git",
+      "defaultBranch": "main",
+      "candidateCommit": null,
+      "reportedLicense": "Apache-2.0"
+    }
+  ]
+}

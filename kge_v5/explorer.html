@@ -36,6 +36,18 @@
   details { margin-top: .35rem; }
   summary { color: #0e6459; cursor: pointer; }
   pre { white-space: pre-wrap; }
+  input, select { font: inherit; max-width: 100%; }
+  #find-view { width: 100%; margin: .4rem 0 1rem; padding: .4rem; }
+  #kind-filter { width: 100%; margin: .4rem 0; }
+  .graph-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .8rem; }
+  .graph-stage { position: relative; width: 100%; aspect-ratio: 2 / 1; min-height: 15rem; background: #f4f9f7; border: 1px solid #d6e1dd; border-radius: .5rem; overflow: hidden; }
+  .graph-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .graph-node { position: absolute; transform: translate(-50%, -50%); width: clamp(4rem, 16%, 10rem); border: 1px solid #75938a; background: #fff; color: #152d31; border-radius: .5rem; padding: .35rem; text-align: center; cursor: pointer; font-size: clamp(.68rem, 1.6vw, .85rem); overflow-wrap: anywhere; }
+  .graph-node[aria-current="true"] { background: #152d31; color: #fff; border-color: #152d31; }
+  .graph-node:disabled { cursor: default; }
+  .graph-kind { display: block; font-size: .7em; margin-top: .2rem; opacity: .8; }
+  .graph-relation { padding: .35rem 0; }
+  .inline-children { padding-inline-start: 1rem; border-inline-start: 2px solid #b3d0c7; }
   @media (max-width: 46rem) {
     .layout { grid-template-columns: 1fr; }
     aside { padding: 1.2rem; }
@@ -48,8 +60,10 @@
   <aside>
     <h1>Knowledge explorer</h1>
     <nav aria-label="Starting points" id="roots"></nav>
-    <label for="find-view">Find a view</label>
+    <label for="find-view">Search exported views</label>
     <input id="find-view" type="search" autocomplete="off">
+    <label for="kind-filter">Entity type</label>
+    <select id="kind-filter"><option value="">All types</option></select>
     <div id="view-results" aria-live="polite"></div>
     <p>Read-only snapshot</p>
   </aside>
@@ -60,6 +74,7 @@
       <h2 id="title" tabindex="-1">Knowledge explorer</h2>
       <div id="identifier" class="muted id"></div>
     </header>
+    <div id="topology"></div>
     <div id="panels"></div>
   </main>
 </div>
@@ -71,11 +86,15 @@
   const trail = document.getElementById("trail");
   const title = document.getElementById("title");
   const panels = document.getElementById("panels");
+  const topology = document.getElementById("topology");
   let current = null;
   let breadcrumbs = [];
   let expanded = false;
   const search = document.getElementById("find-view");
   const searchResults = document.getElementById("view-results");
+  const kindFilter = document.getElementById("kind-filter");
+  const pageSize = 8;
+  let graphMode = "structure";
 
   function element(parent, tag, text, className) {
     const item = document.createElement(tag);
@@ -86,11 +105,12 @@
   }
 
   function display(id) {
-    const concept = model.views[id]?.concept;
+    const concept = model.views[id]?.concept || model.nodes?.[id];
     if (!concept) return id;
     const properties = concept.properties || {};
     if (properties.method && properties.path) return properties.method + " " + properties.path;
-    return concept.name || properties.symbol || properties.condition || id;
+    if (concept.name && concept.name !== id) return concept.name;
+    return properties.symbol || properties.condition || (concept.kind === "Repository" ? "Repository" : concept.name || id);
   }
 
   function label(kind) {
@@ -105,28 +125,57 @@
     return button;
   }
 
-  search.addEventListener("input", () => {
+  function findViews() {
     searchResults.replaceChildren();
     const term = search.value.trim().toLowerCase();
-    if (!term) return;
+    if (!term && !kindFilter.value) return;
     const hits = Object.keys(model.views).filter(id =>
-      display(id).toLowerCase().includes(term) || id.toLowerCase().includes(term)).slice(0, 12);
-    for (const id of hits) navigate(searchResults, id, () => openView(id, [], true));
+      (!kindFilter.value || model.views[id].concept.kind === kindFilter.value) &&
+      (display(id).toLowerCase().includes(term) || id.toLowerCase().includes(term)));
+    page(searchResults, hits, (holder, id) => navigate(holder, id, () => openView(id, [], true)));
     if (!hits.length) element(searchResults, "p", "No matching exported views.", "muted");
-  });
+  }
+  for (const kind of [...new Set(Object.values(model.views).map(view => view.concept.kind))].sort()) {
+    element(kindFilter, "option", label(kind)).value = kind;
+  }
+  search.addEventListener("input", findViews);
+  kindFilter.addEventListener("change", findViews);
 
-  function section(name) {
-    const container = element(panels, "section", undefined, "card");
+  function section(name, parent = panels) {
+    const container = element(parent, "section", undefined, "card");
     element(container, "h3", name);
     return container;
   }
 
-  function assertionList(parent, ids) {
+  function page(parent, records, render, size = pageSize) {
     const list = element(parent, "ul");
-    for (const id of ids) {
+    let count = 0;
+    function append() {
+      for (const record of records.slice(count, count + size)) render(element(list, "li"), record);
+      count += size;
+    }
+    append();
+    if (count >= records.length) return;
+    const more = element(parent, "button", "Show more from snapshot", "toggle");
+    more.type = "button";
+    more.addEventListener("click", () => {
+      const firstNew = list.children.length;
+      append();
+      const first = list.children[firstNew];
+      first.tabIndex = -1;
+      first.focus();
+      more.hidden = count >= records.length;
+    });
+  }
+
+  function limitNote(parent, limited, name) {
+    if (limited) element(parent, "p", name + " continues beyond this snapshot. Use an authorized engine query or new export.", "muted");
+  }
+
+  function assertionList(parent, ids) {
+    page(parent, ids, (item, id) => {
       const edge = model.proof[id];
-      if (!edge) continue;
-      const item = element(list, "li");
+      if (!edge) return;
       const target = edge.resolvedTargetId || edge.to;
       navigate(item, edge.from);
       element(item, "span", " · " + edge.type + " → ", "muted");
@@ -136,7 +185,152 @@
         const location = record.path || record.id;
         element(item, "div", record.startLine ? location + ":" + record.startLine : location, "id muted");
       }
+      limitNote(item, edge.evidenceLimited, "Evidence");
+    });
+  }
+
+  function childList(parent, children, path, allowInline) {
+    page(parent, children, (item, row) => {
+      const concept = row.concept;
+      const heading = element(item, "div", undefined, "row");
+      const button = navigate(heading, concept.id, () => openView(concept.id, path, true));
+      button.setAttribute("aria-label", button.textContent + ", " + label(concept.kind));
+      element(heading, "span", label(concept.kind), "muted");
+      const view = model.views[concept.id];
+      if (!view) element(item, "p", "Open this entity with a new authorized export.", "muted");
+      if (!allowInline || !view || !(view.children.length || view.limits.children)) return;
+      const branch = element(item, "details");
+      element(branch, "summary", "Expand " + display(concept.id));
+      const contents = element(branch, "div", undefined, "inline-children");
+      childList(contents, view.children, [...path, concept.id], false);
+      limitNote(contents, view.limits.children, "Contents");
+      branch.addEventListener("toggle", () => {
+        branch.firstElementChild.textContent = (branch.open ? "Collapse " : "Expand ") + display(concept.id);
+      });
+    });
+  }
+
+  const hierarchyTypes = {
+    structure: ["CONTAINS", "PARTICIPATES", "USES", "EXPOSES", "HANDLED_BY"],
+    ownership: ["CONTAINS", "EXPOSES"],
+    participation: ["PARTICIPATES", "USES"],
+    implementation: ["HANDLED_BY"]
+  };
+  const dependencyTypes = new Set(["CALLS", "INVOKES", "DEPENDS_ON_LIBRARY", "DEPENDS_ON"]);
+
+  function graphRelationships(view, links) {
+    if (graphMode in hierarchyTypes) {
+      return view.children.flatMap(child => child.relationshipIds)
+        .map(id => model.proof[id]).filter(edge => hierarchyTypes[graphMode].includes(edge.type));
     }
+    const incoming = graphMode === "upstream";
+    const ordinary = view.crosslinks[incoming ? "incoming" : "outgoing"].map(id => model.proof[id])
+      .filter(edge => dependencyTypes.has(edge.type));
+    if (incoming) return ordinary;
+    return [...links.exact.map(link => model.proof[link.assertionId]),
+      ...links.summaries.map(link => ({from: current, to: link.targetId, type: "Summary",
+        supportingIds: link.assertionIds})), ...ordinary];
+  }
+
+  function svgElement(parent, tag, attributes) {
+    const item = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes)) item.setAttribute(key, value);
+    parent.append(item);
+    return item;
+  }
+
+  function drawGraph(parent, edges) {
+    const stage = element(parent, "div", undefined, "graph-stage");
+    stage.setAttribute("aria-label", "Node-link view");
+    const svg = svgElement(stage, "svg", {viewBox: "0 0 1000 500", preserveAspectRatio: "none", "aria-hidden": "true"});
+    const defs = svgElement(svg, "defs", {});
+    const marker = svgElement(defs, "marker", {id: "arrow", markerWidth: 9, markerHeight: 8,
+      refX: 8, refY: 4, orient: "auto"});
+    svgElement(marker, "path", {d: "M 0 0 L 8 4 L 0 8 z", fill: "#426e63"});
+    const neighbors = [...new Set(edges.flatMap(edge => [edge.from, edge.resolvedTargetId || edge.to]))]
+      .filter(id => id !== current);
+    const positions = new Map([[current, [500, 250]]]);
+    neighbors.forEach((id, index) => {
+      const angle = (index / neighbors.length) * 2 * Math.PI - Math.PI / 2;
+      positions.set(id, [500 + 375 * Math.cos(angle), 250 + 190 * Math.sin(angle)]);
+    });
+    for (const edge of edges) {
+      const [x, y] = positions.get(edge.from);
+      const [toX, toY] = positions.get(edge.resolvedTargetId || edge.to);
+      const d = (x === toX && y === toY) ? `M ${x} ${y-25} c -100 -100 100 -100 28 0` :
+        `M ${x} ${y} L ${toX + (x-toX)*.18} ${toY + (y-toY)*.18}`;
+      svgElement(svg, "path", {d, fill: "none", stroke: "#426e63", "stroke-width": 2,
+        "marker-end": "url(#arrow)", ...(edge.supportingIds ? {"stroke-dasharray": "6 4"} : {})});
+    }
+    for (const [id, [x, y]] of positions) {
+      const button = navigate(stage, id);
+      button.className = "graph-node";
+      button.style.left = x / 10 + "%";
+      button.style.top = y / 5 + "%";
+      const concept = model.views[id]?.concept || model.nodes[id];
+      button.title = display(id) + ", " + label(concept.kind);
+      button.setAttribute("aria-label", button.title);
+      button.replaceChildren();
+      element(button, "span", display(id));
+      element(button, "span", label(concept.kind), "graph-kind");
+      button.setAttribute("aria-current", String(id === current));
+      button.disabled ||= id === current;
+    }
+  }
+
+  function renderGraph(view, links) {
+    topology.replaceChildren();
+    const container = section("Relationship graph", topology);
+    const toolbar = element(container, "div", undefined, "graph-toolbar");
+    element(toolbar, "label", "View").htmlFor = "graph-mode";
+    const select = element(toolbar, "select");
+    select.id = "graph-mode";
+    for (const [key, name] of Object.entries({structure: "Structure", ownership: "Ownership",
+      participation: "Participation", implementation: "Implementation", upstream: "Upstream dependencies",
+      downstream: "Downstream dependencies"})) {
+      element(select, "option", name).value = key;
+    }
+    select.value = graphMode;
+    select.addEventListener("change", () => {
+      graphMode = select.value;
+      renderGraph(view, links);
+      document.getElementById("graph-mode").focus();
+    });
+    const edges = graphRelationships(view, links);
+    const graphPage = element(container, "div");
+    function show(offset) {
+      graphPage.replaceChildren();
+      const displayed = edges.slice(offset, offset + 4);
+      if (displayed.length) {
+        drawGraph(graphPage, displayed);
+        const accessible = element(graphPage, "details");
+        element(accessible, "summary", "Relationships and source evidence");
+        for (const edge of displayed) {
+          if (edge.supportingIds) {
+            element(accessible, "p", "Summary for " + display(edge.to), "graph-relation");
+          }
+          assertionList(accessible, edge.supportingIds || [edge.id]);
+        }
+        if (edges.length > 4) {
+          const pages = element(graphPage, "div", undefined, "graph-toolbar");
+          for (const [name, next] of [["Previous graph page", offset - 4], ["Next graph page", offset + 4]]) {
+            const button = element(pages, "button", name, "toggle");
+            button.disabled = next < 0 || next >= edges.length;
+            button.addEventListener("click", () => {
+              show(next);
+              (graphPage.querySelector(".graph-toolbar button:not(:disabled)") || select).focus();
+            });
+          }
+        }
+      } else {
+        drawGraph(graphPage, []);
+        element(graphPage, "p", "No matching relationships in this snapshot.", "muted");
+      }
+    }
+    show(0);
+    const limited = graphMode in hierarchyTypes ? view.limits.children :
+      graphMode === "upstream" ? view.limits.incoming : links.limited || view.limits.outgoing;
+    limitNote(container, limited, "Relationships");
   }
 
   function openView(id, path, focus) {
@@ -159,60 +353,65 @@
     document.getElementById("kind").textContent = label(view.concept.kind);
     title.textContent = display(current);
     document.getElementById("identifier").textContent = current;
+    const links = expanded ? view.expanded : view.collapsed;
+    renderGraph(view, links);
     for (const button of roots.querySelectorAll("button")) {
       button.setAttribute("aria-current", String(button.dataset.id === (breadcrumbs[0] || current)));
     }
 
     const children = section(view.concept.kind === "Discovery" ? "Participating app codes" : "Contents");
     if (view.children.length) {
-      const list = element(children, "ul");
-      for (const { concept } of view.children) {
-        const item = element(list, "li", undefined, "row");
-        const button = navigate(item, concept.id);
-        button.setAttribute("aria-label", button.textContent + ", " + label(concept.kind));
-        element(item, "span", label(concept.kind), "muted");
-      }
+      childList(children, view.children, [...breadcrumbs, current], true);
     } else {
       element(children, "p", "No visible child records.", "muted");
     }
-    if (view.truncated) element(children, "p", "This view reached the export limit.", "muted");
-    if (view.relevantApplications.length) {
-      const relevance = element(section("Confirmed relevant applications"), "ul");
-      for (const id of view.relevantApplications) navigate(element(relevance, "li"), id);
+    limitNote(children, view.limits.children, "Contents");
+    if (view.relevantApplications.length || view.limits.relevance) {
+      const relevance = section("Confirmed relevant applications");
+      page(relevance, view.relevantApplications, (item, id) => navigate(item, id));
+      limitNote(relevance, view.limits.relevance, "Relevant applications");
     }
 
-    const links = expanded ? view.expanded : view.collapsed;
-    if (view.collapsed.exact.length || view.collapsed.summaries.length) {
+    if (view.collapsed.exact.length || view.collapsed.summaries.length || links.limited) {
       const linkSection = section("Dependencies");
-      const toggle = element(linkSection, "button", expanded ? "Show summaries" : "Show exact links", "toggle");
+      const toggle = element(linkSection, "button", expanded ? "Show summaries" : "Show exact links", "toggle dependency-toggle");
       toggle.type = "button";
       toggle.setAttribute("aria-pressed", String(expanded));
       toggle.addEventListener("click", () => {
         expanded = !expanded;
         renderView();
-        panels.querySelector(".toggle").focus();
+        panels.querySelector(".dependency-toggle").focus();
       });
       assertionList(linkSection, links.exact.map(item => item.assertionId));
-      for (const item of links.summaries) {
-        const holder = element(linkSection, "div");
+      page(linkSection, links.summaries, (holder, item) => {
         navigate(holder, item.targetId);
         const proof = element(holder, "details");
         element(proof, "summary", item.count + (item.count === 1 ? " supporting assertion" : " supporting assertions"));
         assertionList(proof, item.assertionIds);
-      }
+      });
+      limitNote(linkSection, links.limited, "Dependencies");
     }
 
-    if (view.engineering.length) {
+    if (view.engineering.length || view.limits.engineering || ["Application", "Module"].includes(view.concept.kind)) {
       const engineering = section("Engineering records");
-      const list = element(engineering, "ul");
-      for (const record of view.engineering) {
-        const detail = element(element(list, "li"), "details");
-        element(detail, "summary", record.name || record.artifactId || record.kind);
-        element(detail, "pre", JSON.stringify(record, null, 2));
+      if (view.engineering.length) {
+        page(engineering, view.engineering, (row, record) => {
+          const detail = element(row, "details");
+          element(detail, "summary", record.name || record.artifactId || record.kind);
+          element(detail, "pre", JSON.stringify(record, null, 2));
+        });
+      } else {
+        element(engineering, "p", "No scoped engineering records in this snapshot.", "muted");
       }
+      limitNote(engineering, view.limits.engineering, "Engineering records");
     }
-    if (view.crosslinks.incoming.length) assertionList(section("Incoming connections"), view.crosslinks.incoming);
-    if (view.crosslinks.outgoing.length) assertionList(section("Outgoing connections"), view.crosslinks.outgoing);
+    for (const direction of ["incoming", "outgoing"]) {
+      if (!view.crosslinks[direction].length && !view.limits[direction]) continue;
+      const name = direction === "incoming" ? "Incoming connections" : "Outgoing connections";
+      const connections = section(name);
+      assertionList(connections, view.crosslinks[direction]);
+      limitNote(connections, view.limits[direction], name);
+    }
     const evidence = section("Evidence and coverage");
     element(evidence, "p", "Coverage: " + (view.coverageReport?.state || view.coverage), "muted");
     if (view.freshness !== "unknown") element(evidence, "p", "Freshness: " + view.freshness, "muted");
@@ -232,15 +431,21 @@
       }
     }
     if (view.evidence.length) {
-      const list = element(evidence, "ul");
-      for (const record of view.evidence) {
-        const row = element(list, "li");
+      page(evidence, view.evidence, (row, record) => {
         element(row, "div", record.path || record.id, "id");
         if (record.startLine) element(row, "div", "Lines " + record.startLine + "–" + record.endLine, "muted");
         if (record.snapshotId) element(row, "div", record.snapshotId, "id muted");
-      }
+      });
     } else {
       element(evidence, "p", "No visible source evidence for this record.", "muted");
+    }
+    limitNote(evidence, view.limits.evidence, "Evidence");
+    if (model.truncated || Object.values(view.limits).some(Boolean) || links.limited) {
+      const continuation = element(evidence, "details");
+      element(continuation, "summary", "Continue in the engine");
+      element(continuation, "p", "Replace ENTITY_ID with the canonical ID above. Use authorized workspace credentials.");
+      element(continuation, "pre", "python -m kge_v5 explore ENTITY_ID --section-limit 60 --output next.html");
+      element(continuation, "pre", "python -m kge_v5 connections ENTITY_ID --direction outgoing --limit 20");
     }
     if (model.trace) {
       const trace = section(model.trace.kind === "synthetic" ? "Synthetic traversal trace" : "Recorded traversal trace");
@@ -259,6 +464,7 @@
   } else {
     element(panels, "p", "There are no visible starting points.");
   }
-  if (model.truncated) element(roots, "p", "Some views reached the export limit.");
+  if (model.revision) element(roots, "p", "Revision " + model.revision, "id");
+  if (model.truncated) element(roots, "p", "Some related views require another authorized export.");
 </script>
 </html>

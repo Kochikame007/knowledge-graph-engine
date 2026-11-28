@@ -1,22 +1,26 @@
 """Command-line facade over the V5 library workflows."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import sys
 
+from kge_v5 import structure
 from kge_v5.cli_host import LocalHost, read_json
-from kge_v5.context import ContextRequest, HarnessContext
+from kge_v5.context import ContextRequest, HarnessContext, ObjectiveRequest
+from kge_v5.evidence import reject_sensitive_intake
 from kge_v5.explorer import export_explorer
-from kge_v5.freshness import refresh_proposal
+from kge_v5.freshness import FreshnessOverlay, refresh_proposal
 from kge_v5.inventory import discover_repositories
+from kge_v5.lifecycle import GuidedSessions, _inventory_candidate, _location, inventory_scope, preflight
 from kge_v5.onboarding import SourceOnboarding
 from kge_v5.ontology import ModelError
 from kge_v5.publication import RevisionStore, _file, _immutable, _locked, _read
 from kge_v5.query import GraphQuery, TraversalBudget
 from kge_v5.queue import IngestionQueue
-from kge_v5.registry import RegistryError, _authorize, _load, approve_registry, setup
+from kge_v5.registry import RegistryError, _authorize, _digest, _load, approve_registry, setup
 from kge_v5.runtime import IngestionRuntime
 from kge_v5.source import LocalBinding, propose_source_scope
 
@@ -55,6 +59,22 @@ def parser():
     entry = add("setup")
     entry.add_argument("--manifest")
     entry.add_argument("--non-interactive", action="store_true")
+    guide = actions("guide", {"start": "", "resume": "id", "status": "id", "assess": "id", "registry": "id",
+                              "preflight": "id", "run": "id", "cancel": "id", "discover": "id app_code",
+                              "structure": "id approval", "structure-propose": "id approval"})
+    for decision in ("accept", "reject", "defer"):
+        guide["structure-propose"].add_argument("--" + decision, action="append", default=[])
+    guide["preflight"].add_argument("approvals", nargs="*")
+    guide["run"].add_argument("digest")
+    guide["resume"].add_argument("--objective-review")
+    for item in (guide["start"], guide["resume"]):
+        item.add_argument("--manifest")
+        item.add_argument("--document")
+        item.add_argument("--source", action="append", default=[])
+        item.add_argument("--mode", choices=("deterministic", "combined"))
+        item.add_argument("--profile")
+        item.add_argument("--objective")
+        item.add_argument("--non-interactive", action="store_true")
     actions("registry", {"review": "id", "approve": "id digest"})
     actions("discover", {"repositories": ""})["repositories"].add_argument("--app-code", required=True)
     scope = actions("scope", {"propose": "repository commit", "review": "id", "approve": "id digest",
@@ -94,7 +114,10 @@ def parser():
     impact.add_argument("id")
     for item in (traverse, impact):
         item.add_argument("--depth", type=int, default=3)
-    context = actions("context", {"resolve": "discovery", "request": "discovery category"})
+    context = actions("context", {"resolve": "discovery", "request": "discovery category",
+                                  "objective": "scope objective", "request-scope": "scope category"})
+    context["objective"].add_argument("--seed")
+    context["objective"].add_argument("--cursor")
     context["resolve"].add_argument("seeds", nargs="+")
     context["resolve"].add_argument("--target")
     context["resolve"].add_argument("--require-type", action="append", default=[])
@@ -104,10 +127,18 @@ def parser():
     engineering.add_argument("--category")
     engineering.add_argument("--limit", type=int, default=20)
     engineering.add_argument("--cursor")
+    connections = commands.add_parser("connections")
+    connections.add_argument("id")
+    connections.add_argument("--direction", choices=("outgoing", "incoming", "both"), default="both")
+    connections.add_argument("--limit", type=int, default=20)
+    connections.add_argument("--cursor")
     commands.add_parser("history")
     explore = commands.add_parser("explore")
     explore.add_argument("roots", nargs="+")
     explore.add_argument("--output", required=True)
+    explore.add_argument("--max-views", type=int, default=40)
+    explore.add_argument("--max-bytes", type=int, default=2 * 1024 * 1024)
+    explore.add_argument("--section-limit", type=int, default=40)
     return root
 
 
@@ -127,10 +158,23 @@ class Commands:
         values = [os.environ.get(name, "") for name in credential_names if name]
         self.runtime = IngestionRuntime(self.onboarding, self.queue, self.store, adapter_factory=host.adapter_factory(),
                                         protected_values=[value for value in values if value])
-        self.context = HarnessContext(self.store, self.state / "intake", **self.service)
+        self.guided = GuidedSessions(self.state / "sessions", self.workspace, self.enterprise, self.queue,
+                                     protected_values=self.runtime.protected_values)
+        cursor_key = hashlib.sha256(os.environ["KGE_ACCESS_TOKEN"].encode("utf-8")).digest()
+        self.context = HarnessContext(self.store, self.state / "intake", cursor_key=cursor_key,
+                                      freshness=self._context_freshness, **self.service)
 
     def _allow(self, operation, scope):
         _authorize(self.host.actor, self.host.policy, operation, scope)
+
+    def _context_freshness(self, repo, revision, actor, policy):
+        if not policy(actor, "read_freshness", (self.enterprise, repo)):
+            return "unknown"
+        active = self.store._pointer()
+        if active is None or active["revision"] != revision:
+            return "unknown"
+        return FreshnessOverlay(self.state / "freshness", self.enterprise).status(
+            repo, active=active, actor=actor, policy=policy)["state"]
 
     def _save(self, prefix, proposal):
         directory = self.state / "requests"
@@ -172,6 +216,8 @@ class Commands:
                                 hierarchy=args.hierarchy)
         if args.group == "engineering":
             return query.engineering(args.id, category=args.category, limit=args.limit, cursor=args.cursor)
+        if args.group == "connections":
+            return query.connections(args.id, direction=args.direction, limit=args.limit, cursor=args.cursor)
         budget = TraversalBudget(depth=args.depth)
         if args.group == "impact":
             return query.impact(args.id, budget=budget)
@@ -179,16 +225,19 @@ class Commands:
                               edge_types=args.edge_types, budget=budget)
 
     def _review(self, proposal):
-        fields = ("id", "digest", "baseRevision", "source", "proposedBy", "diff", "kind", "restoresPublicationId")
+        fields = ("id", "digest", "baseRevision", "source", "sources", "proposedBy", "diff", "kind",
+                  "restoresPublicationId")
         source = proposal["source"]["repositoryId"]
+        repos = {item["repositoryId"] for item in proposal.get("sources", [proposal["source"]])}
         graph = proposal["graph"]
-        coverage = graph.get("coverageReports", {}).get(source)
+        reports = graph.get("coverageReports", {})
+        coverage = {repo: {key: reports[repo][key] for key in ("state", "snapshotId", "reasons", "diagnostics")}
+                    for repo in sorted(repos) if repo in reports}
         return {**{key: proposal[key] for key in fields if key in proposal},
-                "evidence": [record for record in graph["evidence"].values() if record.get("repositoryId") == source],
-                "coverage": None if coverage is None else {key: coverage[key]
-                                                            for key in ("state", "snapshotId", "reasons", "diagnostics")},
+                "evidence": [record for record in graph["evidence"].values() if record.get("repositoryId") in repos],
+                "coverage": coverage if "sources" in proposal else coverage.get(source),
                 "unresolvedReferences": [item for item in graph["unresolvedReferences"]
-                                         if graph["concepts"][item["referenceId"]].get("contributionId") == source]}
+                                         if graph["concepts"][item["referenceId"]].get("contributionId") in repos]}
 
     def _prompt(self, field):
         sys.stderr.write(field + " (JSON or text): ")
@@ -201,9 +250,142 @@ class Commands:
         except ValueError:
             return answer or None
 
+    def _guide(self, args):
+        if args.action in ("start", "resume"):
+            intake = read_json(args.manifest) if args.manifest else {}
+            for key in ("mode", "profile", "objective"):
+                if (value := getattr(args, key)) is not None:
+                    intake[key] = value
+            if args.source:
+                intake["sources"] = [{"kind": kind, "location": location}
+                                     for kind, location in map(_location, args.source)]
+            session = self.guided.save(intake, session=getattr(args, "id", None),
+                                       document=args.document, objective_review=getattr(args, "objective_review", None),
+                                       **self.auth)
+            if not (args.json or args.non_interactive) and sys.stdin.isatty():
+                for field in session["questions"]:
+                    if field not in {"sources", "mode", "profile", "objective"}:
+                        continue
+                    value = self._prompt("Source path or HTTPS Git URL" if field == "sources" else field)
+                    if value is None:
+                        continue
+                    if field == "sources":
+                        kind, location = _location(value)
+                        value = [{"kind": kind, "location": location}]
+                    session = self.guided.save({field: value}, session=session["id"], **self.auth)
+            return session
+        session = self.guided.read(args.id, **self.auth)
+        if args.action in {"structure", "structure-propose"}:
+            return self._guided_structure(session, args)
+        if args.action == "status":
+            if "proposalId" in session:
+                history = self.store.history(**self.auth)
+                if any(entry["proposalId"] == session["proposalId"] for entry in history):
+                    session = {**session, "state": "PUBLISHED"}
+            return self.guided.status(session)
+        if args.action == "cancel":
+            return self.guided.status(self.guided.cancel(session, **self.auth))
+        if args.action == "discover":
+            self._allow("discover_repositories", (self.enterprise, args.app_code))
+            if session["intake"].get("sourceMode") != "PREFIX_DISCOVERY" or session["state"] in {
+                    "RUNNING", "FAILED", "CANCELLED", "AWAITING_APPROVAL"}:
+                raise RegistryError("INVALID_TRANSITION")
+            rule, pairs = inventory_scope(_load(self.workspace, self.enterprise), args.app_code)
+            checked = discover_repositories(self.host.inventory(), self.enterprise, rule, pairs, **self.auth)
+            scan = {"appCode": args.app_code, "host": rule["host"], "scopeDigest": _digest((rule, pairs)),
+                    "result": checked}
+            questions = [field for field in session["questions"] if field != "registry.repositoryDiscovery"]
+            self.guided.update(session, inventoryScan=scan, questions=questions, **self.auth)
+            return checked
+        version = self._guided_policy_version(self.host.actor)
+        if args.action == "assess":
+            return self.guided.assess(session, self.runtime, policy_version=version, **self.auth)
+        if args.action == "run":
+            return self.guided.run(session, args.digest, self.runtime, policy_version=version, **self.auth)
+        if args.action == "preflight":
+            if session["state"] in {"RUNNING", "FAILED", "CANCELLED", "AWAITING_APPROVAL"}:
+                raise RegistryError("INVALID_TRANSITION")
+            checked = preflight(session, args.approvals, self.runtime, policy_version=version, **self.auth)
+            self.guided.save_readiness(session, checked, **self.auth)
+            return checked
+        intake = session["intake"]
+        request = intake.get("registry", {})
+        if not isinstance(request, dict) or "enterpriseId" in request:
+            raise RegistryError("INVALID_SCHEMA", ("registry",))
+        repositories = request.get("repositories", [])
+        if not isinstance(repositories, list) or any(not isinstance(item, dict) or "id" not in item
+                                                     for item in repositories):
+            raise RegistryError("INVALID_SCHEMA", ("registry.repositories",))
+        registry = _load(self.workspace, self.enterprise)
+        known = {item["id"] for item in registry["repositories"]}
+        supplied = {item["id"] for item in repositories}
+        additional = []
+        for item in intake["sources"]:
+            if item["repositoryId"] in known | supplied:
+                continue
+            repository = {"id": item["repositoryId"], "name": structure.repository_name(item)}
+            if (scan := session.get("inventoryScan")) and (match := _inventory_candidate(scan, item["location"])):
+                repository.update(name=match["name"], providerHost=scan["host"], providerId=match["providerId"])
+            additional.append(repository)
+        if not request and not additional:
+            return {"changes": {}, "required": False}
+        return self._save("registry-request", setup(
+            self.workspace, {**request, "enterpriseId": self.enterprise,
+                             "repositories": [*repositories, *additional]}, **self.auth))
+
+    def _guided_structure(self, session, args):
+        self._allow("guide_ingestion", self.enterprise)
+        scope, binding, reader = structure.preview(self.runtime, args.approval, **self.auth)
+        source = next((item for item in session["intake"]["sources"]
+                       if item["repositoryId"] == scope.repository_id), None)
+        if source is None or source.get("commit", scope.commit) != scope.commit:
+            raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
+        if ((source["kind"] == "GIT_URL" and binding.expected_origin != source["location"])
+                or (source["kind"] == "LOCAL_PATH" and Path(source["location"]).resolve() != binding.root.resolve())):
+            raise RegistryError("SOURCE_IDENTITY_MISMATCH")
+        report = structure.discover(reader, _load(self.workspace, self.enterprise))
+        if args.action == "structure":
+            return report
+        decisions = {}
+        for choice in ("accept", "reject", "defer"):
+            for key in getattr(args, choice):
+                if key in decisions:
+                    raise RegistryError("INVALID_STRUCTURE_DECISION")
+                decisions[key] = choice.upper()
+        if not decisions:
+            raise RegistryError("NEEDS_INPUT", ("structureDecisions",))
+        changes, _ = structure.selection(report, decisions)
+        review = {"sourceApprovalId": args.approval, "snapshotId": reader.snapshot_id,
+                  "bindingDigest": _digest((str(binding.root.resolve()), binding.expected_origin)),
+                  "reportDigest": _digest(report), "decisions": decisions}
+        return self._save("registry-request", setup(
+            self.workspace, {"enterpriseId": self.enterprise, **changes}, structural_review=review, **self.auth))
+
+    def _verify_structure_review(self, proposal):
+        review = proposal["structuralReview"]
+        _, binding, reader = structure.preview(self.runtime, review["sourceApprovalId"], **self.auth)
+        self.onboarding.resume(review["sourceApprovalId"], actor=proposal["proposedBy"], policy=self.host.policy)
+        if (_digest((str(binding.root.resolve()), binding.expected_origin)) != review["bindingDigest"]
+                or reader.snapshot_id != review["snapshotId"]):
+            raise RegistryError("STRUCTURE_STALE")
+        report = structure.discover(reader, _load(self.workspace, self.enterprise))
+        if _digest(report) != review["reportDigest"]:
+            raise RegistryError("STRUCTURE_STALE")
+        changes, accepted = structure.selection(report, review["decisions"])
+        if {key: sorted(items, key=lambda item: item["id"]) for key, items in changes.items() if items} != proposal["changes"]:
+            raise RegistryError("APPROVAL_MISMATCH")
+        return report, accepted
+
+    def _discover(self, app_code):
+        self._allow("discover_repositories", (self.enterprise, app_code))
+        rule, pairs = inventory_scope(_load(self.workspace, self.enterprise), app_code)
+        return discover_repositories(self.host.inventory(), self.enterprise, rule, pairs, **self.auth)
+
     def run(self, args):
         group = args.group
         action = getattr(args, "action", None)
+        if group == "guide":
+            return self._guide(args)
         if group == "setup":
             request = read_json(args.manifest) if args.manifest else {}
             if request.setdefault("enterpriseId", self.enterprise) != self.enterprise:
@@ -216,20 +398,15 @@ class Commands:
             self._allow(operation, self.enterprise)
             proposal = self._request("registry-request", args.id)
             if action == "review":
+                if "structuralReview" in proposal:
+                    report, _ = self._verify_structure_review(proposal)
+                    return {**proposal, "structureReport": report}
                 return proposal
             self.workspace.mkdir(parents=True, exist_ok=True)
-            return approve_registry(self.workspace, proposal, args.digest, **self.auth)
+            return approve_registry(self.workspace, proposal, args.digest, **self.auth,
+                                    verify_structure=lambda item: self._verify_structure_review(item)[1])
         if group == "discover":
-            self._allow("discover_repositories", (self.enterprise, args.app_code))
-            registry = _load(self.workspace, self.enterprise)
-            pairs = {row["id"]: row["code"] for row in registry["appCodes"]
-                     if args.app_code in (row["code"], row["id"])}
-            if not pairs:
-                raise RegistryError("NOT_FOUND")
-            if "repositoryDiscovery" not in registry:
-                raise RegistryError("NEEDS_INPUT", ("repositoryDiscovery",))
-            return discover_repositories(self.host.inventory(), self.enterprise, registry["repositoryDiscovery"],
-                                         pairs, **self.auth)
+            return self._discover(args.app_code)
         if group == "scope":
             if action == "bind":
                 binding = LocalBinding(args.repository, Path(args.root).absolute(), args.expected_origin)
@@ -267,10 +444,14 @@ class Commands:
             if action == "review":
                 return self._review(self.store.review(args.id, **self.auth))
             if action == "approve":
+                self._allow("approve_change", (self.enterprise, args.id))
+                self._check_guided_proposal(args.id)
                 return self.store.approve(args.id, args.digest, **self.auth)
             if action == "reject":
                 self.store.reject(args.id, **self.auth)
                 return {"id": args.id, "state": "REJECTED"}
+            self._allow("publish_change", (self.enterprise, args.id))
+            self._check_guided_proposal(args.id)
             return self.store.publish(args.id, **self.auth)
         if group == "history":
             return list(self.store.history(**self.auth))
@@ -279,15 +460,48 @@ class Commands:
         if group == "context":
             if action == "request":
                 return self.context.request_update(args.discovery, args.category, **self.auth)
+            if action == "request-scope":
+                return self.context.request_scoped_update(args.scope, args.category, **self.auth)
+            if action == "objective":
+                reject_sensitive_intake(args.objective, self.runtime.protected_values)
+                return self.context.resolve_objective(
+                    ObjectiveRequest(args.scope, args.objective, args.seed, args.cursor), **self.auth)
             return self.context.resolve(ContextRequest(args.discovery, tuple(args.seeds), args.target,
                                                        tuple(args.require_type),
                                                        engineering_category=args.engineering_category), **self.auth)
         if group == "explore":
-            html = export_explorer(self.store, args.roots, **self.auth, **self.service)
+            html = export_explorer(self.store, args.roots, max_views=args.max_views, max_bytes=args.max_bytes,
+                                   section_limit=args.section_limit, **self.auth, **self.service)
             with Path(args.output).open("x", encoding="utf-8") as output:
                 output.write(html)
             return {"output": args.output}
         return self._query(args)
+
+    def _guided_policy_version(self, actor):
+        return _digest({"grants": self.host.principals.get(actor, {}).get("grants", {}),
+                        "models": self.host.config.get("models", {}),
+                        "redactionPolicy": self.host.config.get("protectedEnv", [])})
+
+    def _check_guided_proposal(self, proposal_id):
+        proposal = self.store._proposal(proposal_id)
+        report = proposal.get("report")
+        if not isinstance(report, dict) or "guidedSessionId" not in report:
+            return
+        active = self.store._pointer()
+        if active and active["proposalId"] == proposal_id:
+            return
+        actor, policy = proposal["proposedBy"], self.host.policy
+        try:
+            session = self.guided.read(report["guidedSessionId"], actor=actor, policy=policy)
+            if session.get("proposalId") != proposal_id or session["state"] != "AWAITING_APPROVAL":
+                raise RegistryError("PLAN_STALE")
+            expected = session["readiness"]
+            checked = preflight(session, [job["approvalId"] for job in expected["jobs"]], self.runtime,
+                                actor=actor, policy=policy, policy_version=self._guided_policy_version(actor))
+            if report["planDigest"] != expected["planDigest"] or expected != checked:
+                raise RegistryError("PLAN_STALE")
+        except RegistryError:
+            raise RegistryError("PLAN_STALE") from None
 
 
 def main(argv=None):

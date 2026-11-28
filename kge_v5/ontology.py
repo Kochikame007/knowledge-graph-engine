@@ -25,10 +25,11 @@ RELATIONSHIPS = {
     "CONTAINS": (
         ({"Enterprise"}, {"Journey"}),
         ({"AppCode"}, {"AppCode", "Application", "Repository"}),
+        ({"Repository"}, {"Application"}),
         ({"Repository", "Application"}, {"Module"}),
-        ({"Application", "Module"}, {"EntryPointGroup", "CodeSymbol"}),
+        ({"Repository", "Application", "Module"}, {"EntryPointGroup", "CodeSymbol"}),
     ),
-    "EXPOSES": (({"Application", "Module", "EntryPointGroup"}, ENTRY_POINTS),),
+    "EXPOSES": (({"Repository", "Application", "Module", "EntryPointGroup"}, ENTRY_POINTS),),
     "HANDLED_BY": ((ENTRY_POINTS, {"CodeSymbol"}),),
     "CALLS": (({"CodeSymbol"}, {"CodeSymbol"}),),
     "HAS_INVOCATION": (({"CodeSymbol"}, {"Invocation"}),),
@@ -37,9 +38,9 @@ RELATIONSHIPS = {
     "IMPLEMENTS": (({"CodeSymbol"}, {"BusinessRule", "Policy"}),),
     "COVERED_BY_TEST": ((ENTRY_POINTS | {"CodeSymbol", "BusinessRule"}, {"Test"}),),
     "CONFIGURED_BY": ((None, {"ConfigurationKey"}),),
-    "DEPENDS_ON_LIBRARY": (({"Application", "Module"}, {"DependencyPackage"}),),
-    "BUILD_DEFINED_BY": (({"Application", "Module"}, {"BuildDefinition"}),),
-    "DELIVERED_BY": (({"Application", "Module", "Artifact"}, {"Pipeline", "PipelineJob"}),),
+    "DEPENDS_ON_LIBRARY": (({"Repository", "Application", "Module"}, {"DependencyPackage"}),),
+    "BUILD_DEFINED_BY": (({"Repository", "Application", "Module"}, {"BuildDefinition"}),),
+    "DELIVERED_BY": (({"Repository", "Application", "Module", "Artifact"}, {"Pipeline", "PipelineJob"}),),
     "PRODUCES": (({"BuildDefinition", "PipelineJob"}, {"Artifact"}),),
     "NEEDS": (({"PipelineJob"}, {"PipelineJob"}),),
     "READS_FROM": ((IMPLEMENTATION, {"ExternalReference", "ConfigurationKey", "Artifact"}),),
@@ -118,7 +119,7 @@ def _check_concepts(concepts):
         if kind == "APIOperation":
             provider_id = item.get("properties", {}).get("providerId", owner_id)
             provider_kind = concepts.get(provider_id, {}).get("kind") if _identifier(provider_id) else None
-            if provider_kind not in ("Application", "Module"):
+            if provider_kind not in ("Repository", "Application", "Module"):
                 raise ModelError("UNKNOWN_PROVIDER", item_id)
             signature = (kind, provider_id, *_operation_key(item))
         elif kind == "Repository":

@@ -1,0 +1,259 @@
+{
+  "engineCommit": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+  "system": "Windows",
+  "machine": "AMD64",
+  "python": "3.14.3",
+  "targetedProbes": {
+    "standalone": {
+      "code": "NEEDS_INPUT",
+      "fields": [
+        "repositories[0].appCodeId"
+      ],
+      "registryWritten": false
+    },
+    "markdownContext": {
+      "code": "NEEDS_INPUT",
+      "fields": [
+        "enterpriseId"
+      ]
+    },
+    "contextEgress": {
+      "fakeAdapterCalls": 1,
+      "syntheticMarkerReachedInProcessAdapter": true
+    },
+    "registryUpdate": {
+      "sameDisplayNameRepoCount": 2,
+      "emptyMembershipListProducesNoDelta": true,
+      "appCodeReassignment": "OWNERSHIP_CONFLICT"
+    },
+    "contextRequestFields": [
+      "discovery_id",
+      "seeds",
+      "target",
+      "required_types",
+      "direction",
+      "require_evidence",
+      "engineering_category"
+    ]
+  },
+  "governedSynthetic": {
+    "facts": {
+      "behavior": {
+        "expected": 2,
+        "observed": 2,
+        "matched": 2,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      },
+      "engineering": {
+        "expected": 4,
+        "observed": 4,
+        "matched": 4,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      },
+      "enterprise": {
+        "expected": 1,
+        "observed": 1,
+        "matched": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      },
+      "interface": {
+        "expected": 4,
+        "observed": 4,
+        "matched": 4,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      }
+    },
+    "evidence": {
+      "checked": 9,
+      "matched": 9,
+      "accuracy": 1.0
+    },
+    "contextBytes": 7151,
+    "durationMs": 5604.48,
+    "revision": "rev:69d4b183e6fd9f37849de4b67286503c08274562775d7f9a6a8cc67968ba5924",
+    "commits": {
+      "repo:consumer": "652673e82e4957b376c07f33a54dc3945154c928",
+      "repo:provider": "c0bb782d8b075e07cd624063bbf63a06c8cfb419"
+    },
+    "taskOutcome": "proceed",
+    "consumerFirstUnresolved": true,
+    "graphOrderEquivalent": true,
+    "sourceOnly": {
+      "facts": {
+        "behavior": {
+          "expected": 2,
+          "observed": 2,
+          "matched": 2,
+          "precision": 1.0,
+          "recall": 1.0,
+          "missing": [],
+          "unexpected": []
+        },
+        "engineering": {
+          "expected": 4,
+          "observed": 4,
+          "matched": 4,
+          "precision": 1.0,
+          "recall": 1.0,
+          "missing": [],
+          "unexpected": []
+        },
+        "enterprise": {
+          "expected": 1,
+          "observed": 1,
+          "matched": 1,
+          "precision": 1.0,
+          "recall": 1.0,
+          "missing": [],
+          "unexpected": []
+        },
+        "interface": {
+          "expected": 4,
+          "observed": 3,
+          "matched": 3,
+          "precision": 1.0,
+          "recall": 0.75,
+          "missing": [
+            "F06"
+          ],
+          "unexpected": []
+        }
+      },
+      "evidence": {
+        "checked": 0,
+        "matched": 0,
+        "accuracy": null
+      },
+      "contextBytes": 0,
+      "durationMs": 1006.5
+    },
+    "concepts": 36,
+    "assertions": 37,
+    "explorerViews": 28
+  },
+  "warehouse": {
+    "facts": {
+      "api": {
+        "expected": 3,
+        "observed": 3,
+        "matched": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      },
+      "binding": {
+        "expected": 1,
+        "observed": 1,
+        "matched": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      },
+      "build": {
+        "expected": 1,
+        "observed": 1,
+        "matched": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      },
+      "configuration": {
+        "expected": 1,
+        "observed": 1,
+        "matched": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      },
+      "delivery": {
+        "expected": 1,
+        "observed": 1,
+        "matched": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      },
+      "identity": {
+        "expected": 3,
+        "observed": 3,
+        "matched": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "missing": [],
+        "unexpected": []
+      }
+    },
+    "evidence": {
+      "checked": 7,
+      "matched": 7,
+      "accuracy": 1.0
+    },
+    "contextBytes": 0,
+    "durationMs": 5240.91,
+    "commits": {
+      "repo:picking": "d1547a53fb755aee8a2f05b9cae06006419965ce",
+      "repo:inventory": "dae3f7242bd3c6cd354315f31453d86347c7bc96"
+    },
+    "revision": "rev:c4f5eab7655816349d0d24f6efd90e46fee691bdb1bdb750a4c0eb40846a752f",
+    "mode": "deterministic",
+    "maxFilesPerRepository": 500,
+    "adapterVersions": {
+      "github-actions": "2",
+      "java-spring": "3",
+      "maven": "2",
+      "node": "2",
+      "python-project": "1",
+      "python-source": "3",
+      "spring-properties": "2",
+      "spring-yaml": "1",
+      "typescript-express": "3"
+    },
+    "orderEquivalent": true,
+    "consumerUnresolved": true,
+    "negativeFailures": [],
+    "retrievalTrials": {
+      "sourceOnly": {
+        "result": {
+          "path": "stock/inventory.py",
+          "symbol": "stock"
+        },
+        "reads": 2,
+        "bytesRead": 186,
+        "readBudget": 2,
+        "elapsedMs": 173.23
+      },
+      "withGraph": {
+        "result": {
+          "path": "stock/inventory.py",
+          "symbol": "stock"
+        },
+        "reads": 1,
+        "bytesRead": 102,
+        "readBudget": 2,
+        "elapsedMs": 93.44
+      }
+    },
+    "retrievalExpected": {
+      "path": "stock/inventory.py",
+      "symbol": "stock"
+    },
+    "retrievalContextBytes": 22
+  }
+}

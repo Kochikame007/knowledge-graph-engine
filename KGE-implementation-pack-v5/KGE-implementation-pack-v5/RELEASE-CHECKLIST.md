@@ -29,3 +29,15 @@ Review the [task handoffs](PROGRESS.md) and [acceptance matrix](ACCEPTANCE-MATRI
 - [ ] Authorized enterprise smoke. The host, organization, approved source scopes and associations are pending.
 - [x] Matched live-model fixture edit and independent role smoke ran on the release candidate with cloud disabled. The proof covers a bounded synthetic task. [Live edit report](fixtures/remediation/warehouse-live-windows.json) · [Role smoke](fixtures/remediation/model-smoke-windows.json)
 - [ ] Product-owner decision on formal scenarios and release. Candidate code is available on the feature branch.
+
+## Guided lifecycle release gate
+
+- [x] A full clean pinned public PetClinic REST checkout completed guided deterministic intake, preflight, independent approval and publication in an isolated workspace.
+- [x] The pinned standalone PetClinic REST remediation rerun matched eight of eight independently checked facts, all evidence digests and both declared relationships. Repository-wide coverage remains partial.
+- [x] The four required public samples completed scoped Windows validation. Angular matched five approved links in both publication orders. Microservices and FastAPI matched four and five sampled facts respectively. Unsupported patterns remain documented.
+- [x] Local Windows x64 verification passed 120 tests on each of Python 3.12.10 and 3.14.3, with matching fixed-input fixture outputs and a passing Chrome explorer regression. [Evidence](reports/adaptive-onboarding/g08-local-windows-evidence.json)
+- [ ] Final native portability on the guided candidate. The archived four-platform result applies to the earlier remediation commit.
+- [ ] Real enterprise smoke. Approved host, organization, source scopes, credential profile, prefix rule and Journey/Discovery mappings remain required.
+- [ ] Formal product-owner acceptance and release authorization.
+
+[Guided runbook](reports/adaptive-onboarding/GUIDED-RUNBOOK.md) · [Public validation results](reports/adaptive-onboarding/g07-petclinic-rest-windows.json) · [Progress](PROGRESS.md)

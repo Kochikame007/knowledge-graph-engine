@@ -1,0 +1,46 @@
+{
+  "task": "KGE-AR03-B Modular Knowledge Mechanism Foundation",
+  "handoffSha256": "fc0833ba3eddb9793152218c7cfbba7553ca1db680af1bad93da2d3187b63ff6",
+  "branch": "feature/kge-v5-t14",
+  "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+  "baselineWorkingTree": "Modified and untracked files from prior work were present",
+  "finalWorkingTree": "Prior work preserved with local, unstaged B0 and B1 changes",
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "ontology": "1.0",
+  "digestMethod": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized contents",
+  "baselinePythonDigest": "285144a98bb634628107d9223959fed2781c3a9610308ee761d796f09f85460e",
+  "b0PythonDigest": "6112125d8b462f46c1a761ee1af297f00d0291c49d3a3d5f0c0263fa64ab5455",
+  "finalPythonDigest": "183d39cf6a187e8dc998e012ffe2bf20c63240a4b1e05b7ad6b2cc6523b3d858",
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 134,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 218.126,
+    "isolatedPythonDigestMatched": true
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 138,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 237.098,
+    "focusedTestsPassed": 64,
+    "focusedSeconds": 32.401,
+    "headlessChromeScenariosPassed": 2
+  },
+  "equivalence": {
+    "cases": 12,
+    "baselineAndFinalSha256": "185a74093ff811d89334b16acb2f3d7feefba3b064897f4bd8d9c9e170e6af3e",
+    "comparison": "byte-identical",
+    "compositionSourcePins": {
+      "consumer": "652673e82e4957b376c07f33a54dc3945154c928",
+      "provider": "c0bb782d8b075e07cd624063bbf63a06c8cfb419"
+    },
+    "compositionPublishedRevision": "rev:70c302448e1960db87a8f8aea446a6452b09de7ed8b260a5905588135eac9039",
+    "consumerFirstUnresolved": true,
+    "graphOrderEquivalent": true,
+    "authorizedContextOutcome": "proceed"
+  }
+}

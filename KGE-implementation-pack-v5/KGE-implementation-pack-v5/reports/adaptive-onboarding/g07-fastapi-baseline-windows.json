@@ -1,0 +1,94 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "feb5341f191ad46f3afb0d2da78d597e04cf73e08316bbe1449488b3330bb28d"
+  },
+  "url": "https://github.com/fastapi/full-stack-fastapi-template.git",
+  "commit": "f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+  "license": "MIT",
+  "publishedGraphRevision": "rev:0a64a5bde3b1a406912f18ef22745670b4768edcd65404834979c7a57249d725",
+  "preflightInventory": {
+    "files": 247,
+    "truncated": false
+  },
+  "registeredModules": [
+    "backend",
+    "frontend"
+  ],
+  "coverageState": "partial",
+  "coverageTotals": {
+    "eligibleUnits": null,
+    "inspectedUnits": 92,
+    "knownUnits": 247,
+    "knownUnresolvedConstructs": 29,
+    "omittedUnits": 0,
+    "reasons": [
+      "NO_ADAPTER",
+      "PARSER_REJECTED_INPUT",
+      "UNRESOLVED_FASTAPI_DECLARATION_OR_MOUNT",
+      "UNSUPPORTED_WORKFLOW_DECLARATION",
+      "UNSUPPORTED_WORKFLOW_YAML"
+    ],
+    "recognizedConstructs": 165,
+    "state": "partial",
+    "unresolvedUnits": 165
+  },
+  "score": [
+    {
+      "fact": "backend_declared_dependency",
+      "source": {
+        "path": "backend/pyproject.toml",
+        "line": 7
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:91ffda4ba9918584234b175de3ebf7e1e7d18d581e20840f49f9a3a93be7c730",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "local_item_route",
+      "source": {
+        "path": "backend/app/api/routes/items.py",
+        "line": 48
+      },
+      "found": false,
+      "sourceEvidence": []
+    },
+    {
+      "fact": "react_declared_dependency",
+      "source": {
+        "path": "frontend/package.json",
+        "line": 40
+      },
+      "found": true,
+      "sourceEvidence": [
+        {
+          "id": "ev:dd34047ddbf631df99e2b62fbeea07ff364daeb6ba0212f73bb9502490236c71",
+          "rawDigestMatch": true
+        }
+      ]
+    },
+    {
+      "fact": "cross_file_mount",
+      "source": {
+        "path": "backend/app/main.py",
+        "line": 35
+      },
+      "found": false,
+      "sourceEvidence": []
+    },
+    {
+      "fact": "declared_compose_backend",
+      "source": {
+        "path": "compose.yml",
+        "line": 49
+      },
+      "found": false,
+      "sourceEvidence": []
+    }
+  ],
+  "modelCalls": 0
+}

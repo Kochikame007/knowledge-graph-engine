@@ -8,13 +8,440 @@ import secrets
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
+from kge_v5.__main__ import Commands
+from kge_v5.agents import RoleAdapter
+from kge_v5.cli_host import LocalHost
+from kge_v5.execution import AdapterFactory
+from kge_v5.registry import RegistryError
 from test_end_to_end import PROVIDER, _fixture_git
 from test_source import git
 
 
 class CliTests(unittest.TestCase):
+    def test_acquisition_objective_review_and_governed_publication_assessment(self):
+        root = self.root / "acquisition-source"
+        commit = _fixture_git(root, "provider")
+        repo = "repo:acquisition"
+        manifest = self.root / "objective.json"
+        sources = [{"repositoryId": repo, "location": str(root)}]
+        self.write(manifest, {"sources": sources, "objective": "Describe repository architecture",
+                              "mode": "deterministic"})
+        draft = self.cli("operator", "guide", "start", "--manifest", manifest)
+        session = draft["id"]
+        objective = draft["objectiveInterpretation"]
+        self.assertEqual(objective["status"], "PROPOSED")
+        self.assertEqual(len(objective["categories"]), 6)
+        self.cli("operator", "guide", "resume", session, "--objective-review", "wrong",
+                 error="OBJECTIVE_REVIEW_MISMATCH")
+        reviewed = self.cli("operator", "guide", "resume", session, "--objective-review", objective["reviewDigest"])
+        self.assertEqual(reviewed["objectiveInterpretation"]["status"], "REVIEWED")
+        registration = self.cli("operator", "guide", "registry", session)
+        self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        self.cli("operator", "scope", "bind", repo, root)
+        missing = self.cli("operator", "guide", "preflight", session)
+        self.assertIn("SOURCE_AUTHORIZATION_REQUIRED", missing["objectiveReadiness"]["reasons"])
+        approval = self.approve_source(repo, commit)
+        profile = self.cli("operator", "guide", "preflight", session, approval)
+        self.assertTrue(profile["readyForGeneration"])
+        self.assertEqual(profile["objectiveReadiness"]["assessedRequirements"], 6)
+        self.write(manifest, {"knowledgeRequirements": [
+            {"repositoryId": repo, "category": "api"},
+            {"repositoryId": repo, "category": "runtime", "required": False},
+            {"repositoryId": repo, "category": "delivery", "deferred": True},
+            {"repositoryId": repo, "category": "configuration"},
+        ]})
+        self.cli("operator", "guide", "resume", session, "--manifest", manifest)
+        plan = self.cli("operator", "guide", "preflight", session, approval)
+        self.assertTrue(plan["readyForGeneration"])
+        self.assertIn("REQUIRED_REQUIREMENT_DEFERRED", plan["objectiveReadiness"]["reasons"])
+        planned = self.cli("operator", "guide", "assess", session)
+        self.assertEqual(planned["status"], "PLANNED")
+        staged = self.cli("operator", "guide", "run", session, plan["planDigest"])
+        inspected = self.cli("operator", "guide", "assess", session)
+        self.assertEqual(inspected["status"], "INSPECTED")
+        self.assertTrue(all("evidenceIds" not in item for item in inspected["requirements"]))
+        publication = self.publish(staged["proposalId"])
+        assessment = self.cli("operator", "guide", "assess", session)
+        self.assertEqual(assessment["publication"]["revision"], publication["revision"])
+        rows = {row["category"]: row for row in assessment["requirements"]}
+        self.assertEqual(rows["api"]["observation"], "VERIFIED_POSITIVE")
+        self.assertTrue(rows["api"]["evidenceIds"])
+        self.assertEqual(rows["runtime"]["status"], "UNSUPPORTED")
+        self.assertFalse(rows["runtime"]["required"])
+        self.assertEqual(rows["delivery"]["status"], "DEFERRED")
+        self.assertEqual(assessment["completeness"], "PARTIAL")
+        self.assertIn(rows["delivery"]["requirementId"], assessment["openRequiredRequirementIds"])
+        self.assertNotIn(rows["runtime"]["requirementId"], assessment["openRequiredRequirementIds"])
+        self.cli("reader", "guide", "assess", session, error="ACCESS_DENIED")
+        if target := os.environ.get("KGE_AR02_R_SYNTHETIC_EVIDENCE"):
+            self.write(Path(target), {"sourcePin": commit, "objectiveProposal": objective, "profilePlan": profile,
+                                      "preflight": plan, "planned": planned, "inspected": inspected,
+                                      "publication": publication, "assessment": assessment})
+        config = json.loads(self.host.read_text())
+        config["principals"]["operator"]["grants"]["read_local_source"] = False
+        self.write(self.host, config)
+        self.cli("operator", "guide", "assess", session, error="ASSESSMENT_STALE")
+
+    def test_guided_acquisition_uses_existing_authorized_plan_and_reports_unsupported_scope(self):
+        root = self.root / "planning"
+        _fixture_git(root, "provider")
+        (root / "wire").mkdir()
+        (root / "wire" / "go.mod").write_text("module sample/wire\n", encoding="utf-8")
+        (root / "wire" / "contract.proto").write_text('syntax = "proto3";\n', encoding="utf-8")
+        git(root, "add", ".")
+        git(root, "commit", "-m", "Add unsupported protocol declaration")
+        commit = git(root, "rev-parse", "HEAD")
+        repo = "repo:objective"
+        manifest = self.root / "acquisition.json"
+        self.write(manifest, {"objective": "Identify declared interfaces", "mode": "deterministic",
+                              "sources": [{"repositoryId": repo, "location": str(root)}],
+                              "knowledgeRequirements": [{"repositoryId": repo, "category": "api"}]})
+        session = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+        registration = self.cli("operator", "guide", "registry", session)
+        self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        self.cli("operator", "scope", "bind", repo, root)
+        missing = self.cli("operator", "guide", "preflight", session)
+        self.assertFalse(missing["readyForGeneration"])
+        self.assertEqual(missing["jobs"], [])
+        approval = self.approve_source(repo, commit)
+        plan = self.cli("operator", "guide", "preflight", session, approval)
+        self.assertTrue(plan["readyForGeneration"], plan)
+        rows = {row["path"]: row for row in plan["jobs"][0]["acquisition"]["requirements"][0]["scopes"]}
+        self.assertEqual(rows["."]["status"], "READY_FOR_INSPECTION")
+        self.assertEqual(rows["wire"]["status"], "UNSUPPORTED_CAPABILITY")
+        self.assertEqual(rows["wire"]["followUp"], "REQUEST_COVERAGE")
+        self.assertEqual(self.cli("operator", "history"), [])
+        config = json.loads(self.host.read_text())
+        config["principals"]["operator"]["grants"]["read_local_source"] = False
+        self.write(self.host, config)
+        self.cli("operator", "guide", "run", session, plan["planDigest"], error="PLAN_STALE")
+        blocked = self.cli("operator", "guide", "preflight", session, approval)
+        self.assertFalse(blocked["readyForGeneration"])
+        self.assertEqual(blocked["jobs"], [])
+
+    def test_structural_registry_review_requires_exact_source_and_publishes_evidence(self):
+        root = self.root / "src-fixture"
+        _fixture_git(root, "provider")
+        module = root / "worker"
+        module.mkdir()
+        (module / "go.mod").write_text("module example/worker\n", encoding="utf-8")
+        (module / "package.json").write_text('{"name":"worker"}\n', encoding="utf-8")
+        (module / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
+        (root / "skaffold.yaml").write_text(
+            "apiVersion: skaffold/v3\nkind: Config\nbuild:\n  artifacts:\n"
+            "  - image: worker\n    context: worker\n", encoding="utf-8")
+        (root / "deploy.yaml").write_text(
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: worker\nspec:\n"
+            "  template:\n    spec:\n      containers:\n      - name: worker\n        image: worker\n",
+            encoding="utf-8")
+        git(root, "add", ".")
+        git(root, "commit", "--quiet", "-m", "Add declared build and deployment")
+        commit = git(root, "rev-parse", "HEAD")
+        session = self.cli("operator", "guide", "start", "--source", root, "--mode", "deterministic")
+        session_id = session["id"]
+        repo = session["intake"]["sources"][0]["repositoryId"]
+        registration = self.cli("operator", "guide", "registry", session_id)
+        self.assertEqual(registration["changes"]["repositories"][0]["name"], "src-fixture")
+        self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        self.cli("operator", "scope", "bind", repo, root)
+        approval = self.approve_source(repo, commit)
+        report = self.cli("operator", "guide", "structure", session_id, approval)
+        candidate, = [item for item in report["candidates"] if item["path"] == "worker"]
+        self.assertEqual(candidate["resolution"], "NEW_PROPOSED")
+        self.assertEqual(len(candidate["evidenceIds"]), 5)
+        proposal = self.cli("operator", "guide", "structure-propose", session_id, approval, "--accept", candidate["id"])
+        self.cli("reviewer", "registry", "review", proposal["id"], error="ACCESS_DENIED")
+        config = json.loads(self.host.read_text())
+        config["principals"]["reviewer"]["grants"].update(read_local_source=True, resume_source_onboarding=True)
+        self.write(self.host, config)
+        self.cli("reviewer", "registry", "review", proposal["id"])
+        config["principals"]["operator"]["grants"]["read_local_source"] = False
+        self.write(self.host, config)
+        self.cli("reviewer", "registry", "approve", proposal["id"], proposal["digest"], error="ACCESS_DENIED")
+        config["principals"]["operator"]["grants"]["read_local_source"] = True
+        self.write(self.host, config)
+        (root / "deploy.yaml").write_text("# changed checkout\n", encoding="utf-8")
+        self.cli("reviewer", "registry", "approve", proposal["id"], proposal["digest"], error="DIRTY_CHECKOUT")
+        git(root, "add", "deploy.yaml")
+        git(root, "commit", "--quiet", "-m", "Change deployment")
+        self.cli("reviewer", "registry", "approve", proposal["id"], proposal["digest"], error="REVISION_UNAVAILABLE")
+        git(root, "checkout", "--detach", commit)
+        self.cli("reviewer", "registry", "approve", proposal["id"], proposal["digest"])
+        self.cli("reviewer", "registry", "approve", proposal["id"], proposal["digest"], error="REGISTRY_STALE_BASE")
+        self.assertEqual(self.cli("operator", "history"), [])
+        blocked = self.cli("operator", "guide", "preflight", session_id, approval)
+        self.assertFalse(blocked["readyForGeneration"])
+        approval = self.approve_source(repo, commit)
+        now = self.cli("operator", "guide", "structure", session_id, approval)
+        matched, = [item for item in now["candidates"] if item["id"] == candidate["id"]]
+        self.assertEqual(matched["ownership"], candidate["ownership"])
+        self.assertEqual(matched["resolution"], "EXISTING_MATCH")
+        ready = self.cli("operator", "guide", "preflight", session_id, approval)
+        self.assertFalse(ready["jobs"][0]["structuralReadiness"]["completeTopology"])
+        job = self.cli("operator", "guide", "run", session_id, ready["planDigest"])
+        self.publish(job["proposalId"])
+        projection = self.cli("reader", "expand", repo)
+        components = {item["concept"]["id"]: item["concept"] for item in projection["children"]}
+        expected = {"Application": candidate["ownership"]["applicationId"],
+                    "Module": candidate["ownership"]["moduleId"]}
+        canonical = sorted((item["kind"], item["id"]) for item in components.values() if item["kind"] in expected)
+        self.assertEqual(canonical, sorted(expected.items()))
+        self.assertTrue(all(components[item]["evidenceIds"] for item in expected.values()))
+        manifest = self.root / "repeat.json"
+        self.write(manifest, session["intake"])
+        again = self.cli("operator", "guide", "start", "--manifest", manifest,
+                         "--objective", "Refresh the same source")["id"]
+        repeat = self.cli("operator", "guide", "preflight", again, approval)
+        self.assertTrue(repeat["readyForGeneration"], repeat)
+        self.assertEqual(repeat["jobs"][0]["action"], "REUSE")
+
+    def test_guided_document_and_manifest_normalize_the_same_intent(self):
+        document = self.root / "onboarding.md"
+        form = {"mode": "combined", "profile": "fixture", "credentialProfileRef": "public-inventory",
+                "sources": [{"location": "https://example.invalid/projects/one.git"},
+                            {"location": "https://example.invalid/projects/two.git"}],
+                "registry": {"appCodes": [{"id": "appcode:sample", "code": "SAMPLE"}]}}
+        document.write_text("\n".join([
+            "# Onboarding", "Mode: combined", "Profile: fixture", "Credential Profile: public-inventory",
+            "Registry: " + json.dumps(form["registry"]), *("Source: " + row["location"] for row in form["sources"]),
+        ]), encoding="utf-8")
+        manifest = self.root / "onboarding.json"
+        self.write(manifest, form)
+        structured = self.cli("operator", "guide", "start", "--manifest", manifest)
+        interpreted = self.cli("operator", "guide", "start", "--document", document)
+        self.assertEqual(structured["intake"], interpreted["intake"])
+        self.assertEqual(len(interpreted["provenance"]), 6)
+        self.assertEqual(interpreted["questions"], [])
+
+    def test_guided_prefix_selection_requires_inventory_and_exact_source_approval(self):
+        manifest = self.root / "prefix.json"
+        self.write(manifest, {"appCodes": [{"id": "appcode:fixture", "code": "001"}],
+                              "repositoryDiscovery": {"provider": "github", "host": "github.com",
+                                                      "organization": "sample", "delimiter": "-", "caseSensitive": True}})
+        registration = self.cli("operator", "setup", "--manifest", manifest)
+        self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        self.write(manifest, {"sourceMode": "PREFIX_DISCOVERY", "mode": "deterministic"})
+        session = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+        absent = self.cli("operator", "guide", "preflight", session)
+        self.assertFalse(absent["readyForGeneration"])
+        self.assertFalse((self.root / "state" / "queue" / "guided").exists())
+        scanned = self.cli("operator", "guide", "discover", session, "001")
+        self.assertEqual([item["name"] for item in scanned["repositories"] if item["disposition"] == "candidate"],
+                         ["001-consumer", "001-provider"])
+        origin = "https://github.com/sample/001-provider.git"
+        source = self.root / "provider"
+        commit = _fixture_git(source, "provider")
+        git(source, "remote", "add", "origin", origin)
+        picked = self.cli("operator", "guide", "resume", session, "--source", origin)
+        repo = picked["intake"]["sources"][0]["repositoryId"]
+        request = self.cli("operator", "guide", "registry", session)
+        self.assertEqual(request["changes"]["repositories"][0]["providerId"], "github:github.com:2")
+        self.cli("reviewer", "registry", "approve", request["id"], request["digest"])
+        self.cli("operator", "scope", "bind", repo, source, "--expected-origin", origin)
+        approval = self.approve_source(repo, commit)
+        ready = self.cli("operator", "guide", "preflight", session, approval)
+        self.assertTrue(ready["readyForGeneration"], ready)
+        self.assertEqual([job["repositoryId"] for job in ready["jobs"]], [repo])
+
+    def test_guided_batch_keeps_valid_checkpoints_and_discards_cancelled_work(self):
+        source = self.root / "shared-source"
+        commit = _fixture_git(source, "provider")
+        manifest = self.root / "batch.json"
+        repos = [f"repo:batch-{index}" for index in range(10)]
+        self.write(manifest, {"mode": "deterministic", "sources": [
+            {"repositoryId": repo, "location": str(source)} for repo in repos
+        ]})
+        session = self.cli("operator", "guide", "start", "--manifest", manifest)
+        registration = self.cli("operator", "guide", "registry", session["id"])
+        self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        approvals = []
+        for repo in repos:
+            self.cli("operator", "scope", "bind", repo, source)
+            approvals.append(self.approve_source(repo, commit))
+        architecture = self.cli("operator", "guide", "resume", session["id"],
+                                "--objective", "Describe repository architecture")
+        self.cli("operator", "guide", "resume", session["id"], "--objective-review",
+                 architecture["objectiveInterpretation"]["reviewDigest"])
+        authorized = self.cli("operator", "guide", "preflight", session["id"], *approvals)
+        self.assertTrue(authorized["readyForGeneration"])
+        self.assertEqual(authorized["objectiveReadiness"]["assessedRequirements"], 60)
+        self.assertTrue(all(len(job["acquisition"]["requirements"]) == 6 for job in authorized["jobs"]))
+        self.write(manifest, {"objective": "Batch recovery regression"})
+        self.cli("operator", "guide", "resume", session["id"], "--manifest", manifest)
+        ready = self.cli("operator", "guide", "preflight", session["id"], *approvals)
+        digest = ready["planDigest"]
+        for index in range(3):
+            status = self.cli("operator", "guide", "run", session["id"], digest)
+            self.assertEqual(len(status["completed"]), index + 1)
+        state = self.root / "state"
+        session_file = state / "sessions" / (session["id"].split(":")[1] + ".json")
+        saved_session = json.loads(session_file.read_text())
+        self.assertEqual(set(saved_session), {"id", "enterpriseId", "actor", "queuePlanId"})
+        queue_file = state / "queue" / "guided" / (saved_session["queuePlanId"].split(":")[1] + ".json")
+        checkpoints = json.loads(queue_file.read_text())["completed"]
+        self.assertEqual(set(checkpoints), set(repos[:3]))
+        with patch.dict(os.environ, {"KGE_ACCESS_TOKEN": self.tokens["operator"]}):
+            commands = Commands(LocalHost(json.loads(self.host.read_text()), self.workspace))
+
+        def run_in_process():
+            return commands._guide(SimpleNamespace(id=session["id"], digest=digest, action="run"))
+
+        with patch.object(commands.runtime, "stage", side_effect=RegistryError("MODEL_ADAPTER_FAILED")):
+            with self.assertRaisesRegex(RegistryError, "MODEL_ADAPTER_FAILED"):
+                run_in_process()
+        failed = self.cli("operator", "guide", "status", session["id"])
+        self.assertEqual(failed["failure"]["repositoryId"], repos[3])
+        self.assertEqual(set(failed["completed"]), set(repos[:3]))
+        self.assertEqual(self.cli("operator", "history"), [])
+        retry = self.cli("operator", "guide", "run", session["id"], digest)
+        self.assertEqual(set(retry["completed"]), set(repos[:4]))
+        self.assertEqual(retry["attempts"], dict.fromkeys(repos[:3], 1) | {repos[3]: 2})
+        original = commands.runtime.stage
+
+        def late(*args, **kwargs):
+            self.cli("operator", "guide", "cancel", session["id"])
+            return original(*args, **kwargs)
+
+        with patch.object(commands.runtime, "stage", side_effect=late):
+            with self.assertRaisesRegex(RegistryError, "SESSION_STALE"):
+                run_in_process()
+        cancelled = self.cli("operator", "guide", "status", session["id"])
+        self.assertEqual(cancelled["state"], "CANCELLED")
+        self.assertEqual(set(cancelled["completed"]), set(repos[:4]))
+        self.cli("operator", "guide", "run", session["id"], digest, error="INVALID_TRANSITION")
+        self.assertEqual(self.cli("operator", "history"), [])
+
+    def test_guided_intake_and_batch_publication(self):
+        source = self.root / "source"
+        commit = _fixture_git(source, "provider")
+        context = self.root / "context.md"
+        context.write_text(f"# Investigation\nObjective: Find eligibility\nSource: {source}\n", encoding="utf-8")
+        intake = self.cli("operator", "guide", "start", "--document", context)
+        self.assertEqual(intake["questions"], ["mode"])
+        self.assertEqual([item["line"] for item in intake["provenance"]], [2, 3])
+        self.cli("reader", "guide", "start", "--document", context, error="ACCESS_DENIED")
+        self.cli("reader", "guide", "status", intake["id"], error="ACCESS_DENIED")
+        context.write_text("Objective: password=synthetic-private-value", encoding="utf-8")
+        self.cli("operator", "guide", "start", "--document", context, error="SENSITIVE_INTAKE")
+        manifest = self.root / "guided.json"
+        second = self.root / "other"
+        second_commit = _fixture_git(second, "provider")
+        self.write(manifest, {"sources": [intake["intake"]["sources"][0], {"location": str(second)}]})
+        intake = self.cli("operator", "guide", "resume", intake["id"], "--manifest", manifest,
+                          "--mode", "deterministic")
+        registration = self.cli("operator", "guide", "registry", intake["id"])
+        self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        approvals = []
+        for item, revision in zip(intake["intake"]["sources"], (commit, second_commit)):
+            repo = item["repositoryId"]
+            self.cli("operator", "scope", "bind", repo, item["location"])
+            approvals.append(self.approve_source(repo, revision))
+        blocked = self.cli("operator", "guide", "preflight", intake["id"], approvals[0])
+        self.assertFalse(blocked["readyForGeneration"])
+        self.assertEqual(self.cli("operator", "history"), [])
+        ready = self.cli("operator", "guide", "preflight", intake["id"], *approvals)
+        self.assertTrue(ready["readyForGeneration"], ready)
+        self.write(manifest, intake["intake"])
+        combined = self.cli("operator", "guide", "start", "--manifest", manifest,
+                            "--mode", "combined", "--profile", "fixture")
+        with patch.dict(os.environ, {"KGE_ACCESS_TOKEN": self.tokens["operator"]}):
+            config = json.loads(self.host.read_text())
+            grants = config["principals"]["operator"]["grants"]
+            grants.update(generate_candidates=True, verify_candidates=True,
+                          model_egress=[[job["repositoryId"], job["commit"], destination]
+                                        for index, job in enumerate(ready["jobs"])
+                                        for destination in ("generator", "verifier")[:2 - index]])
+            commands = Commands(LocalHost(config, self.workspace))
+        calls = []
+        commands.runtime.adapter_factory = AdapterFactory({"fixture": {
+            "generation": lambda: RoleAdapter("generator", "generator", lambda request: calls.append(request), "1"),
+            "verification": lambda: RoleAdapter("verifier", "verifier", lambda request: calls.append(request), "1"),
+        }})
+        blocked = commands._guide(SimpleNamespace(id=combined["id"], approvals=approvals, action="preflight"))
+        self.assertFalse(blocked["readyForGeneration"])
+        self.assertIn("MODEL_EGRESS_DENIED", {check.get("reason") for check in blocked["checks"]})
+        self.cli("operator", "guide", "run", combined["id"], ready["planDigest"], error="INVALID_TRANSITION")
+        self.assertEqual(calls, [])
+        self.cli("operator", "guide", "run", intake["id"], "wrong", error="PLAN_MISMATCH")
+        stage = self.cli("operator", "guide", "run", intake["id"], ready["planDigest"])
+        self.assertEqual(stage["state"], "RUNNING")
+        self.assertEqual(len(stage["completed"]), 1)
+        self.assertEqual(self.cli("operator", "history"), [])
+        stage = self.cli("operator", "guide", "run", intake["id"], ready["planDigest"])
+        self.assertEqual(stage["state"], "AWAITING_APPROVAL")
+        publication = self.publish(stage["proposalId"])
+        self.assertEqual(len(publication["sources"]), 2)
+        self.assertEqual(self.cli("operator", "guide", "status", intake["id"])["state"], "PUBLISHED")
+        self.assertEqual(len(self.cli("reader", "search", "/eligibility", "--kind", "APIOperation")["items"]), 2)
+        scope = intake["intake"]["sources"][0]["repositoryId"]
+        result = self.cli("reader", "context", "objective", scope, "Find eligibility")
+        self.assertTrue(result["evidence"], result)
+        self.assertIn("/eligibility", {item.get("properties", {}).get("path") for item in result["concepts"]})
+        self.assertEqual(self.cli("reader", "context", "objective", scope, "unknownfeature")["reasons"],
+                         ["objective_unsupported"])
+        self.cli("operator", "context", "objective", scope, "Find eligibility", error="ACCESS_DENIED")
+        self.assertEqual(self.cli("reader", "context", "objective", scope, "Find eligibility",
+                                  "--seed", "api:unknown")["outcome"], "blocked")
+        self.write(manifest, intake["intake"])
+        another = self.cli("operator", "guide", "start", "--manifest", manifest)
+        ready = self.cli("operator", "guide", "preflight", another["id"], *approvals)
+        self.assertEqual([job["action"] for job in ready["jobs"]], ["REUSE", "REUSE"])
+        config = json.loads(self.host.read_text())
+        config["principals"]["operator"]["grants"]["stage_change"] = [[ready["jobs"][0]["repositoryId"]]]
+        self.write(self.host, config)
+        self.cli("operator", "guide", "run", another["id"], ready["planDigest"], error="PLAN_STALE")
+        self.assertEqual(self.cli("operator", "history"), [publication])
+
+    def test_repository_only_identity_survives_approved_association_and_detach(self):
+        manifest = self.root / "standalone.json"
+        names = ("one", "two")
+        self.write(manifest, {"repositories": [{"id": f"repo:{name}", "name": name} for name in names]})
+        registration = self.cli("operator", "setup", "--manifest", manifest)
+        registry = self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        self.assertEqual(registry["schemaVersion"], "1.1")
+        approvals, commits = [], {}
+        for name in names:
+            source = self.root / name
+            commits[name] = _fixture_git(source, "provider")
+            self.cli("operator", "scope", "bind", f"repo:{name}", source)
+            approvals.append(self.approve_source(f"repo:{name}", commits[name]))
+        plan = self.cli("operator", "ingest", "plan", *approvals, "--mode", "deterministic")
+        for index in range(2):
+            job = self.cli("operator", "ingest", "next", plan["id"], *approvals)["jobs"][index]
+            self.publish(job["proposalId"])
+        technical = {item["id"] for item in self.cli("reader", "search", "/eligibility", "--kind", "APIOperation")["items"]}
+        self.assertEqual(len(technical), 2)
+        self.assertEqual(self.cli("reader", "search", "--kind", "Enterprise")["items"], [])
+        standalone = self.cli("reader", "expand", "repo:one")
+        self.assertEqual(standalone["root"]["kind"], "Repository")
+        self.assertTrue(any(child["concept"]["kind"] == "EntryPointGroup" for child in standalone["children"]))
+        for value in ("appcode:local", None):
+            self.write(manifest, {"appCodes": [{"id": "appcode:local", "code": "123"}],
+                                  "journeys": [{"id": f"journey:{name}", "name": name,
+                                                "discoveryRefs": [f"discovery:{name}"]} for name in names],
+                                  "discoveries": [{"id": f"discovery:{name}", "name": name,
+                                                   "appCodeRefs": ["appcode:local"]} for name in names],
+                                  "associations": [{"id": "repo:one", "field": "appCodeId", "value": value}]})
+            registration = self.cli("operator", "setup", "--manifest", manifest)
+            self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+            approval = self.approve_source("repo:one", commits["one"])
+            changed = self.cli("operator", "ingest", "plan", approval, "--mode", "deterministic")
+            job = self.cli("operator", "ingest", "next", changed["id"], approval)["jobs"][0]
+            self.assertEqual(job["execution"]["operation"], "reuse")
+            self.publish(job["proposalId"])
+            self.assertEqual({item["id"] for item in self.cli("reader", "search", "/eligibility",
+                                                             "--kind", "APIOperation")["items"]}, technical)
+            for name in names:
+                context = self.cli("reader", "expand", f"discovery:{name}")
+                self.assertIn("appcode:local", {child["concept"]["id"] for child in context["children"]})
+            app_code = self.cli("reader", "expand", "appcode:local")
+            self.assertEqual([child["concept"]["id"] for child in app_code["children"]],
+                             ["repo:one"] if value else [])
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -26,12 +453,14 @@ class CliTests(unittest.TestCase):
                          "resume_source_onboarding", "read_local_source", "plan_ingestion",
                          "queue_approved_source", "run_ingestion", "read_ingestion", "review_change",
                          "stage_change", "include_registry_revision", "read_publication_history", "stage_rollback",
-                         "discover_repositories", "list_repository_metadata", "control_ingestion", "refresh_source"),
+                         "discover_repositories", "list_repository_metadata", "control_ingestion", "refresh_source",
+                         "guide_ingestion", "use_guided_session", "read_context_document"),
             "reviewer": ("review_registry", "approve_registry", "review_source_scope", "review_source_approval",
                          "approve_source_scope", "approve_change", "reject_change"),
             "publisher": ("publish_change", "publish_source_revision", "publish_rollback"),
             "reader": ("query_knowledge", "query_concept", "query_assertion", "query_binding", "query_evidence",
                        "query_coverage", "query_engineering", "request_context", "request_knowledge_update",
+                       "request_scoped_context",
                        "harness_concept", "harness_assertion", "harness_binding", "harness_evidence",
                        "harness_coverage", "harness_engineering", "export_explorer", "explorer_concept", "explorer_assertion",
                        "explorer_evidence", "explorer_binding", "explorer_coverage"),
@@ -167,8 +596,27 @@ class CliTests(unittest.TestCase):
         plan = self.cli("operator", "ingest", "plan", approval, "--mode", "deterministic")
         job = self.cli("operator", "ingest", "next", plan["id"], approval)["jobs"][0]
         self.assertEqual(job["execution"]["operation"], "reuse")
-        self.publish(job["proposalId"])
+        prior = self.publish(job["proposalId"])
         self.assertTrue(self.cli("reader", "expand", "journey:third"))
+        backup = self.root / "approved-registry-backup.json"
+        scope_file = self.workspace / "config" / "scope.json"
+        backup.write_bytes(scope_file.read_bytes())
+        self.assertEqual(json.loads(backup.read_bytes())["schemaVersion"], "1.0")
+        before = self.cli("reader", "search", "/accounts", "--kind", "APIOperation")["items"]
+        self.write(shared, {"associations": [{"id": "repo:consumer", "field": "appCodeId", "value": None}]})
+        request = self.cli("operator", "setup", "--manifest", shared)
+        migrated = self.cli("reviewer", "registry", "approve", request["id"], request["digest"])
+        self.assertEqual(migrated["schemaVersion"], "1.1")
+        with self.subTest("old source approval"):
+            self.cli("operator", "ingest", "plan", approval, "--mode", "deterministic", error="REGISTRY_STALE_BASE")
+        approval = self.approve_source("repo:consumer", commits["consumer"])
+        plan = self.cli("operator", "ingest", "plan", approval, "--mode", "deterministic")
+        staged = self.cli("operator", "ingest", "next", plan["id"], approval)["jobs"][0]
+        self.assertEqual(staged["execution"]["operation"], "reuse")
+        self.publish(staged["proposalId"])
+        self.assertEqual(self.cli("reader", "search", "/accounts", "--kind", "APIOperation")["items"], before)
+        rollback = self.cli("operator", "rollback", "propose", prior["revision"])
+        self.assertEqual(self.publish(rollback["id"])["revision"], prior["revision"])
 
     def test_cli_handles_unrelated_repository_and_invalid_binding(self):
         manifest = self.root / "different-domain.json"
