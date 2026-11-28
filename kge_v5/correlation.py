@@ -74,7 +74,11 @@ def correlate(registration, candidates, evidence, coverage, observations, refere
         visible = [entry for entry in visible if _distinct(entry[1], references, seen)]
         inputs = [fact for _, fact in visible]
         eligible = {index for index, fact in enumerate(inputs) if mechanism.consumes_kind(fact["kind"])}
-        state, result = _run(mechanism, inputs, eligible, available_evidence, coverage_by_source, succeeded, remaining)
+        deferred = observations.deferred_for(mechanism)
+        if deferred:
+            state, result = "DEFERRED_BUDGET", None
+        else:
+            state, result = _run(mechanism, inputs, eligible, available_evidence, coverage_by_source, succeeded, remaining)
         gap = {"reason": state, "mechanismId": mechanism.id}
         if state == "MISSING_PREREQUISITE":
             gap.update(missingKinds=sorted(set(mechanism.inputs) - {item["kind"] for item in inputs})[:16],
@@ -119,7 +123,9 @@ def correlate(registration, candidates, evidence, coverage, observations, refere
                 row["unresolved"] += gap.unresolved
         resolved = len(result.processed) if result else 0
         outcomes.append({"id": mechanism.id, "status": state, "eligible": len(eligible),
-                         "processed": resolved, "unresolved": len(eligible) - resolved})
+                         "processed": resolved, "unresolved": len(eligible) - resolved,
+                         **({"deferredBeforeCorrelation": deferred}
+                            if any(source_observation(inputs[index]) for index in eligible) or deferred else {})})
     all_observations = declarations + [entry for entries in outputs.values() for entry in entries]
     processed_ids = {references.get(id(fact)) for key, fact in all_observations if key in processed}
     positive, unresolved = [], Counter()

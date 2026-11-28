@@ -374,3 +374,7 @@ The 50-repository fixture published byte-identical canonical graphs with batch s
 Extraction and model verification now retain bounded, snapshot-scoped observations under the existing receipts. Trusted source strategies can share occurrence IDs and evidence. Conflicting and unresolved observations remain addressable in the operational record, and semantic candidates still follow the existing verification and publication rules.
 
 The Windows x64 baseline passed 143 tests and the final engine passed 148 on Python 3.14.3. All 12 archived controls preserved canonical results. Both 50-repository runs matched the AR03-S graph revision, approved bindings and recovery results. AR03-C1 is ready for independent review. [Contract and test traceability](tasks/AR03-C1-unified-observations.md) · [Vocabulary inventory](tasks/AR03-C1-observation-inventory.md) · [Reproducible checkpoint](reports/adaptive-onboarding/ar03-c1/checkpoint.json)
+
+## AR03-C2-0 bounded observation processing
+
+The AR03-C1 baseline passed 148 tests. The 260-observation reproduction showed the audit limit withholding four from correlation. C2-0 separates capture and working-set limits. The qualification exercised 127, 256, 260 and 1,000 declarations, over-budget deferral and a dependent callback using evidence from both source files. All 37 focused tests passed on Windows x64 with Python 3.14.3. [Stage contract](tasks/AR03-C2-0-observation-processing.md) · [Stage checkpoint](reports/adaptive-onboarding/ar03-c2/c2-0-checkpoint.json)

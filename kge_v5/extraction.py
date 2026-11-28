@@ -118,7 +118,8 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
     adapters = registration.declarations
     adapter_ids = [adapter.id for adapter in adapters]
     registry = EvidenceRegistry()
-    observations = ObservationBatch(reader._scope, reader.snapshot_id, reader._protected_values)
+    observations = ObservationBatch(reader._scope, reader.snapshot_id, reader._protected_values,
+                                    working_limit=registration.correlation_budget.units)
     evidence = {}
     candidates = []
     references = {}
@@ -176,6 +177,8 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
             for fact in facts:
                 if source_observation(fact):
                     request = declaration_locator(locator.path, fact, reader._protected_values)
+                    if not observations.offer_declaration(fact, request):
+                        continue
                     if request not in source_records:
                         source_records[request] = registry.record(reader, request)
                     proof = source_records[request]

@@ -75,7 +75,7 @@ def producer(identity, version, strategy):
 class ObservationBatch:
     """Bounded acquisition records within one host-authorized source snapshot."""
 
-    def __init__(self, scope, snapshot_id, protected_values=()):
+    def __init__(self, scope, snapshot_id, protected_values=(), *, working_limit=None):
         self.scope = {"enterpriseId": scope.enterprise, "repositoryId": scope.repository_id,
                       "snapshotId": snapshot_id, "registryRevision": scope.registry_revision}
         self.protected_values = protected_values
@@ -83,6 +83,40 @@ class ObservationBatch:
         self.links = {}
         self.omitted_records = 0
         self.omitted_links = 0
+        self.working_limit = working_limit
+        self.working = {}
+        self.declaration_emissions = 0
+        self.admitted_declarations = set()
+        self.deferred_by_kind = {}
+        self.replay = {}
+        self.replay_truncated = False
+
+    def _identity(self, kind, subject, position, occurrence):
+        return "observation:" + _digest((OBSERVATION_SCHEMA, self.scope["snapshotId"], kind,
+                                         subject, position, occurrence))
+
+    def offer_declaration(self, fact, locator):
+        """Limit live work before asking the reader to issue line evidence."""
+        self.declaration_emissions += 1
+        identity = self._identity(fact["kind"], fact["subject"],
+                                  (locator.path, locator.start_line, locator.end_line), fact.get("occurrence", 0))
+        admitted = identity in self.working or len(self.working) < self.working_limit
+        if locator.path in self.replay or len(self.replay) < 64:
+            entry = self.replay.setdefault(locator.path, {"path": locator.path})
+            if not admitted:
+                entry.setdefault("firstDeferredLine", locator.start_line)
+        else:
+            self.replay_truncated = True
+        if admitted:
+            self.admitted_declarations.add(identity)
+        else:
+            self.deferred_by_kind[fact["kind"]] = self.deferred_by_kind.get(fact["kind"], 0) + 1
+        return admitted
+
+    def deferred_for(self, mechanism):
+        return sum(count for kind, count in self.deferred_by_kind.items()
+                   if mechanism.consumes_kind(kind) or kind in mechanism.inputs
+                   or not (mechanism.consumes or mechanism.consumes_prefixes or mechanism.inputs))
 
     def _evidence(self, key, evidence):
         record = evidence.get(key) if isinstance(key, str) else None
@@ -122,20 +156,26 @@ class ObservationBatch:
         position = (proof["path"], proof["startLine"], proof["endLine"])
         if not legacy and kind != "source.fragment" and position[1] is None:
             raise RegistryError("INVALID_LOCATOR")
-        identity = "observation:" + _digest((OBSERVATION_SCHEMA, self.scope["snapshotId"], kind,
-                                             subject, position, occurrence))
-        record = self.records.get(identity)
+        identity = self._identity(kind, subject, position, occurrence)
+        collection = self.working if self.working_limit is not None and not legacy else self.records
+        limit = self.working_limit if collection is self.working else _MAX_RECORDS
+        record = collection.get(identity)
         if record is None:
-            if len(self.records) >= _MAX_RECORDS:
+            if len(collection) >= limit:
                 self.omitted_records += 1
                 return None
-            record = self.records[identity] = {
+            record = collection[identity] = {
                 "kind": kind, "subject": subject, "occurrence": occurrence,
                 "attributes": deepcopy(attributes), "anchorEvidenceId": anchor,
                 "evidenceIds": [], "producers": [], "state": "OBSERVED", "gaps": [],
             }
             if legacy:
                 record["compatibility"] = "LEGACY_FACT"
+            if collection is self.working:
+                if len(self.records) < _MAX_RECORDS:
+                    self.records[identity] = record
+                else:
+                    self.omitted_records += 1
             if kind == "source.unresolved":
                 self.unresolved(identity, "UNSUPPORTED_SOURCE_CONSTRUCT")
         elif record["state"] == "CONFLICTING" or record["attributes"] != attributes:
@@ -157,9 +197,9 @@ class ObservationBatch:
         return identity
 
     def unresolved(self, identity, reason, **details):
-        if identity not in self.records:
+        item = self.records.get(identity) or self.working.get(identity)
+        if item is None:
             return
-        item = self.records[identity]
         if item["state"] != "CONFLICTING":
             item["state"] = "UNRESOLVED"
         gap = {"reason": reason, **details}
@@ -170,7 +210,7 @@ class ObservationBatch:
                 item["gapsTruncated"] = True
 
     def for_correlation(self, identity):
-        item = self.records[identity]
+        item = self.working.get(identity) or self.records[identity]
         if item["state"] == "CONFLICTING":
             return None
         return {key: deepcopy(item[key]) for key in
@@ -193,9 +233,19 @@ class ObservationBatch:
     def export(self, operational_evidence=None):
         evidence = operational_evidence or {}
         used = {citation for item in self.records.values() for citation in item["evidenceIds"]}
+        deferred = sum(self.deferred_by_kind.values())
+        processing = {"declarationEmissions": self.declaration_emissions,
+                      "admittedDeclarations": len(self.admitted_declarations), "deferredDeclarations": deferred,
+                      "duplicateEmissions": self.declaration_emissions - len(self.admitted_declarations) - deferred,
+                      "conflictingDeclarations": sum(self.working[key]["state"] == "CONFLICTING"
+                                                     for key in self.admitted_declarations),
+                      "workingLimit": self.working_limit,
+                      "continuation": [self.replay[key] for key in sorted(self.replay)],
+                      "continuationTruncated": self.replay_truncated}
         return {"schemaVersion": OBSERVATION_SCHEMA, "scope": self.scope, "records": self.records,
                 "candidateLinks": self.links, "evidence": {key: evidence[key] for key in sorted(used & evidence.keys())},
-                "omittedRecords": self.omitted_records, "omittedCandidateLinks": self.omitted_links}
+                "omittedRecords": self.omitted_records, "omittedCandidateLinks": self.omitted_links,
+                **({"processing": processing} if self.declaration_emissions else {})}
 
 
 def _observation_identity(fact):

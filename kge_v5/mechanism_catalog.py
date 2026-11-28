@@ -103,7 +103,7 @@ def mechanism_versions(registry=MECHANISMS):
 def mechanism_fingerprint(registry=MECHANISMS):
     """Bind operational lifecycle contracts separately from canonical F03 metadata."""
     budget = registry.correlation_budget
-    return _digest({"correlationLifecycle": 1, "observationSchema": OBSERVATION_SCHEMA,
+    return _digest({"correlationLifecycle": 2, "observationSchema": OBSERVATION_SCHEMA,
                     "versions": mechanism_versions(registry),
                     "budget": (budget.runs, budget.units),
                     "declarations": [(item.id, item.categories, item.intermediates, item.outbound_references, item.strategy)
