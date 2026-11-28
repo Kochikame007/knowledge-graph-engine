@@ -72,8 +72,10 @@ class AdapterFactory:
             raise RegistryError("INVALID_FIXTURE_PROFILE")
         return adapter
 
-    def invocation(self, timeout, max_calls):
-        deadline = monotonic() + timeout
+    def invocation(self, timeout, max_calls, *, deadline=None):
+        absolute = deadline is not None
+        if not absolute:
+            deadline = monotonic() + timeout
         calls = 0
 
         def invoke(adapter, request):
@@ -90,9 +92,9 @@ class AdapterFactory:
 
             def execute():
                 try:
+                    run_until = adapter.run_until
                     if adapter.fixture_only and monotonic() >= deadline:
                         raise ModelProviderError("MODEL_TIMEOUT")
-                    run_until = adapter.run_until
                     outcome = (True, run_until(request, deadline) if run_until else adapter.run(request))
                 except ModelProviderError as error:
                     outcome = (False, error)
@@ -109,6 +111,8 @@ class AdapterFactory:
                 self._slot.release()
                 raise RegistryError("MODEL_ADAPTER_UNAVAILABLE") from None
             try:
+                if absolute:
+                    remaining = max(0, deadline - monotonic())
                 succeeded, response = result.get(timeout=remaining)
             except Empty:
                 raise RegistryError("MODEL_TIMEOUT") from None

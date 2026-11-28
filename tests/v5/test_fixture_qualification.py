@@ -2,10 +2,12 @@
 
 from copy import deepcopy
 from dataclasses import replace
+from threading import Thread
 import unittest
 from unittest.mock import patch
 
 from kge_v5.adaptive import AdaptiveBudget, AdaptiveReply
+from kge_v5.adaptive_execution import _fixture_invoke
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory, ModelProviderError
 from kge_v5.fixture_qualification import FixtureAttempts, FixtureLimits, FixtureQualification, ReportedUsage, fixture_usage_report
@@ -144,6 +146,88 @@ class FixtureAttemptTests(unittest.TestCase):
             with self.assertRaisesRegex(RegistryError, "FIXTURE_SESSION_TIMEOUT"):
                 self.attempts.invoke("generation", REQUEST, self.fail, self.fail)
         self.assertEqual(self.attempts.record["attempts"], [])
+
+
+class FixtureDispatchDeadlineTests(unittest.TestCase):
+    def dispatch_with_pause(self, role, earlier_limit, boundary, pause):
+        clock = 100
+        limits = replace(LIMITS, launch_seconds=3) if earlier_limit == "launch_seconds" else LIMITS
+        timeout = 3 if earlier_limit == "session_seconds" else 120
+        qualification = profile(limits=limits)
+        callbacks = []
+
+        def callback(request, deadline):
+            callbacks.append((request, deadline))
+            return AdaptiveReply({}, 7, 5, 2, 1, 1)
+
+        def advance():
+            nonlocal clock
+            clock += pause
+
+        def constructor(declaration):
+            identity, version, destination = declaration
+            return RoleAdapter(identity, destination, self.fail, version, adaptive_only=True,
+                               run_until=callback, fixture_only=True)
+
+        roles = {name: (lambda declaration=declaration: constructor(declaration))
+                 for name, declaration in zip(("generation", "verification"), ROLES)}
+        factory = AdapterFactory({"fixture": roles},
+                                 fixture_profiles={"fixture": qualification})
+        invocation = factory.invocation
+
+        def construct_invoker(*args, **kwargs):
+            if boundary == "factory":
+                advance()
+            return invocation(*args, **kwargs)
+
+        def construct_worker(*args, **kwargs):
+            if boundary == "worker":
+                advance()
+            return Thread(*args, **kwargs)
+
+        def save(state):
+            if boundary == "checkpoint" and state["fixtureUsage"]["attempts"][-1]["outcome"] == "RESERVED":
+                advance()
+
+        with (patch("kge_v5.fixture_qualification.monotonic", new=lambda: clock),
+              patch("kge_v5.fixture_qualification.time", new=lambda: 1000 + clock),
+              patch("kge_v5.execution.monotonic", new=lambda: clock),
+              patch("kge_v5.execution.Thread", new=construct_worker),
+              patch.object(factory, "invocation", new=construct_invoker)):
+            fixture = FixtureAttempts(qualification, {}, save, timeout)
+            selected = factory.role("fixture", role)
+            if pause < 3:
+                _fixture_invoke(fixture, factory, role, selected, REQUEST)
+                fixture.finish_plan(None)
+                self.assertEqual(callbacks, [(REQUEST, 103)])
+                self.assertEqual(fixture.record["attempts"][0]["reportedTokens"], 7)
+            else:
+                reason = ("FIXTURE_SESSION_TIMEOUT" if boundary == "checkpoint"
+                          and earlier_limit == "session_seconds" else "MODEL_TIMEOUT")
+                with self.assertRaisesRegex(RegistryError, f"^{reason}$"):
+                    _fixture_invoke(fixture, factory, role, selected, REQUEST)
+                other_role = "verification" if role == "generation" else "generation"
+                with self.assertRaisesRegex(RegistryError, f"^{reason}$"):
+                    fixture.invoke(other_role, REQUEST, self.fail, self.fail)
+                self.assertEqual(callbacks, [])
+                report = fixture_usage_report(fixture.record)
+                self.assertEqual(report["session"]["attempts"], 1)
+                self.assertEqual(report["session"]["unreconciledTokens"], LIMITS.launch_tokens)
+                self.assertEqual(report["attempts"][0]["measurement"], "UNKNOWN")
+
+    def test_pause_before_deadline_preserves_original_bound_for_both_roles(self):
+        self.check_pauses((2,))
+
+    def test_expiry_blocks_both_roles_at_every_dispatch_boundary(self):
+        self.check_pauses((3, 4))
+
+    def check_pauses(self, pauses):
+        for role in ("generation", "verification"):
+            for earlier_limit in ("session_seconds", "launch_seconds"):
+                for boundary in ("checkpoint", "factory", "worker"):
+                    for pause in pauses:
+                        with self.subTest(role=role, earlier_limit=earlier_limit, boundary=boundary, pause=pause):
+                            self.dispatch_with_pause(role, earlier_limit, boundary, pause)
 
 
 class FixtureGuidedTests(unittest.TestCase):

@@ -167,16 +167,16 @@ class FixtureAttempts:
         if reason:
             self.hold(reason)
 
-    def remaining(self):
-        return min(self.record["deadline"] - time(), self.deadline - monotonic())
-
     def invoke(self, role, request, launch, decode):
         self.require_open()
         if role not in ROLES:
             raise RegistryError("INVALID_FIXTURE_PROFILE")
         limits = self.profile.limits
-        remaining = self.remaining()
-        if remaining <= 0:
+        admitted_at = monotonic()
+        session_deadline = min(self.deadline, admitted_at + (self.record["deadline"] - time()))
+        # Keep this bound through the durable reservation and worker dispatch.
+        deadline = min(session_deadline, admitted_at + limits.launch_seconds)
+        if monotonic() >= session_deadline:
             self.hold("FIXTURE_SESSION_TIMEOUT")
             self.require_open()
         attempts = self.record["attempts"]
@@ -198,10 +198,13 @@ class FixtureAttempts:
         attempts.append(attempt)
         self.checkpoint(self.state)
         try:
-            remaining = self.remaining()
-            if remaining <= 0:
+            wall_expired = time() >= self.record["deadline"]
+            now = monotonic()
+            if wall_expired or now >= session_deadline:
                 raise RegistryError("FIXTURE_SESSION_TIMEOUT")
-            response = launch(min(remaining, limits.launch_seconds), request)
+            if now >= deadline:
+                raise RegistryError("MODEL_TIMEOUT")
+            response = launch(deadline, request)
             usage = decode(response)
             reason = None
         except RegistryError as error:

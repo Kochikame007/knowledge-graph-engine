@@ -51,8 +51,8 @@ def _fixture_usage(response):
 
 
 def _fixture_invoke(fixture, factory, name, adapter, request):
-    def launch(timeout, data):
-        return factory.invocation(timeout, 1)(adapter, data)
+    def launch(deadline, data):
+        return factory.invocation(None, 1, deadline=deadline)(adapter, data)
     return fixture.invoke(name, request, launch, _fixture_usage)
 
 
