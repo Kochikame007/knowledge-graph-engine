@@ -201,6 +201,22 @@ def _relevance(units, eligible_ids, category, source_format):
     return counts
 
 
+def _correlation_options(registration, category, units):
+    available, gaps = [], []
+    for item in registration.correlators if registration else ():
+        if (category not in item.categories or item.recognizes is None
+                or not any(item.recognizes(path) for path, _ in units)):
+            continue
+        if not item.available:
+            gaps.append({"id": item.id, "reason": "CORRELATOR_UNAVAILABLE"})
+        elif not registration.prerequisites_available(item):
+            gaps.append({"id": item.id, "reason": "CORRELATOR_PREREQUISITE_UNAVAILABLE"})
+        else:
+            available.append({"id": item.id, "version": item.version, "limitations": list(item.limitations),
+                              "status": "PREREQUISITES_UNVERIFIED" if item.inputs or item.requires else "PROSPECTIVE"})
+    return available, gaps
+
+
 def assess_acquisition(reader, registry, requirements, *, ownership, coverage, adapters=None, mechanisms=None,
                        roles, objective_id=None):
     """Assess only already-authorized units. Report possible inspection, never completeness."""
@@ -227,10 +243,10 @@ def assess_acquisition(reader, registry, requirements, *, ownership, coverage, a
             matching = sorted({adapter.id: adapter for _, matches in units for adapter in matches}.values(),
                               key=lambda adapter: adapter.id)
             declarations, stages, reasons = _mechanisms(category, matching, roles, observed)
-            correlations = [{"id": item.id, "version": item.version, "limitations": list(item.limitations)}
-                            for item in (mechanisms.correlators if mechanisms else ())
-                            if item.available and category in item.categories and item.recognizes
-                            and any(item.recognizes(path) for path, _ in units)]
+            correlations, correlation_gaps = _correlation_options(mechanisms, category, units)
+            reasons.extend(sorted({gap["reason"] for gap in correlation_gaps}))
+            if any(item["status"] == "PREREQUISITES_UNVERIFIED" for item in correlations):
+                reasons.append("CORRELATOR_PREREQUISITES_UNVERIFIED")
             eligible_ids = {mechanism["id"] for mechanism in declarations}
             relevance = _relevance(units, eligible_ids, category, source_format)
             eligible = relevance["supported"]
@@ -277,6 +293,7 @@ def assess_acquisition(reader, registry, requirements, *, ownership, coverage, a
                          "sourceRelevance": relevance,
                          "samplePaths": [path.as_posix() for path, _ in units[:4]], "mechanisms": declarations,
                          **({"repositoryCorrelators": correlations} if correlations else {}),
+                         **({"correlationGaps": correlation_gaps} if correlation_gaps else {}),
                          **({"reviewRoles": [{"id": role[0], "version": role[1]} for role in roles]}
                             if category == "verification" and stages else {}),
                          "stages": stages, **({"recordedCoverage": recorded} if recorded else {})})
@@ -329,6 +346,8 @@ def objective_readiness(interpretation, jobs, checks, requirements):
                 reasons.add("REQUIRED_CAPABILITY_UNSUPPORTED")
             if item["required"] and "SOURCE_RELEVANCE_UNKNOWN" in scope["reasons"]:
                 reasons.add("REQUIRED_SOURCE_RELEVANCE_UNKNOWN")
+            if item["required"] and any(reason.startswith("CORRELATOR_") for reason in scope["reasons"]):
+                reasons.add("CORRELATION_CAPABILITY_UNCONFIRMED")
         if item["required"] and item["scopeLimitReached"]:
             reasons.add("REQUIRED_SCOPE_INCOMPLETE")
     status = "PARTIAL" if reasons and supported else "BLOCKED" if reasons else (

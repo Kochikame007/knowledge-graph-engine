@@ -12,7 +12,7 @@ from kge_v5 import structure
 from kge_v5.agents import RoleBudget, validate_roles
 from kge_v5.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
-from kge_v5.mechanism_catalog import MECHANISMS, mechanism_versions
+from kge_v5.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.ingestion_plan import (
     acquisition_requirements, assess_acquisition, interpret_objective, objective_readiness, publication_assessment,
     summarize_assessment,
@@ -396,6 +396,7 @@ class GuidedSessions:
                         candidate = existing[repo]
                         runtime.store.verification_ledger.check_contribution(candidate)
                         checkpoint["operation"] = next_job["action"]
+                        checkpoint["correlationCoverage"] = candidate["correlationCoverage"]
                     else:
                         refresh = {repo: next_job["refreshFrom"]} if next_job.get("refreshFrom") else None
                         settings = ingestion_settings(ready["mode"], ready["profile"], RoleBudget(),
@@ -447,6 +448,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
     active, prior = runtime.accepted(actor=actor, policy=policy)
     accepted = prior.get("contributions", {})
     versions = mechanism_versions()
+    mechanism_contract = mechanism_fingerprint()
     limits = {"maxFiles": 500, "timeout": 30, **intake.get("limits", {})}
     if intake.get("mode") and "profile" not in session["questions"]:
         try:
@@ -529,7 +531,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                           if item["repositoryId"] == repo}
             ownership = [sorted(applications) if not modules else [],
                          [[path, owner] for path, owner in sorted(modules.items())]]
-            inputs = (ownership, versions, roles, policy_version, intake.get("mode"), intake.get("profile"), limits)
+            inputs = (ownership, versions, mechanism_contract, roles, policy_version,
+                      intake.get("mode"), intake.get("profile"), limits)
             configuration = _digest((*inputs, structure.VERSION, structural) if structural else inputs)
             fingerprint = _digest((reader.snapshot_id, configuration))
             refresh_from = None
@@ -541,7 +544,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                         _authorize(actor, policy, "refresh_source",
                                    (scope.enterprise, repo, refresh_from, scope.commit))
                         break
-            if policy_version and before.get("guidedFingerprint") == fingerprint:
+            if (policy_version and before.get("guidedFingerprint") == fingerprint
+                    and before.get("mechanismFingerprint") == mechanism_contract):
                 runtime.store.verification_ledger.check_contribution(before)
                 action = ("REUSE" if prior["registry"]["revision"] == registry["revision"]
                           else "RECONCILE_ONLY")
@@ -558,6 +562,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                          "bindingDigest": _digest((str(binding.root.resolve()), binding.expected_origin)),
                          "configuration": configuration, "refreshFrom": refresh_from,
                          "action": action, "adapterVersions": versions, "technicalOwnership": ownership,
+                         "mechanismFingerprint": mechanism_contract,
                          **({"acquisition": acquisition} if acquisition is not None else {}),
                          "moduleCandidates": reader.inventory["moduleCandidates"],
                          "structuralReadiness": {"status": "APPROVED_PARTIAL" if structural else "NOT_ASSESSED",

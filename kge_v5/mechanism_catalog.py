@@ -9,6 +9,7 @@ from kge_v5.javascript_declarations import _angular_config, _node_metadata, _typ
 from kge_v5.mechanisms import Adapter, CorrelationResult, Correlator, CoverageGap, MechanismRegistry, local_ranges
 from kge_v5.openapi_declarations import _openapi
 from kge_v5.python_declarations import _python_project, _python_source, tomllib
+from kge_v5.registry import _digest
 
 
 _STATIC = ("STATIC_DECLARATIONS_ONLY",)
@@ -41,15 +42,27 @@ BUILTINS = (
 def _angular_join(candidates, evidence):
     clients, unresolved = angular.join_references(candidates, evidence)
     return CorrelationResult(tuple(clients), tuple(
-        CoverageGap("typescript-express", path, "ANGULAR_HTTP_ENVIRONMENT_UNRESOLVED") for path in sorted(unresolved)))
+        CoverageGap("typescript-express", path, "ANGULAR_HTTP_ENVIRONMENT_UNRESOLVED") for path in sorted(unresolved)),
+        _proof_inputs(candidates, clients, ("api.angular-reference", "api.angular-base")))
 
 
 def _openapi_join(candidates, evidence):
-    return CorrelationResult(tuple(openapi.join_contracts(candidates, evidence)))
+    output = openapi.join_contracts(candidates, evidence)
+    return CorrelationResult(tuple(output), processed=_proof_inputs(
+        candidates, output, ("api.contract-operation", "api.interface-implementation")))
 
 
 def _fastapi_join(candidates, evidence):
-    return CorrelationResult(tuple(fastapi_static.join_routes(candidates, evidence)))
+    output = fastapi_static.join_routes(candidates, evidence)
+    return CorrelationResult(tuple(output), processed=_proof_inputs(candidates, output, prefixes=("api.fastapi-",)))
+
+
+def _proof_inputs(candidates, output, kinds=(), *, prefixes=()):
+    """Account for inputs contributing citations to a legacy built-in result."""
+    proof = {citation for fact in output for citation in fact["evidenceIds"]}
+    return tuple(index for index, fact in enumerate(candidates)
+                 if (fact["kind"] in kinds or fact["kind"].startswith(prefixes))
+                 and set(fact["evidenceIds"]) <= proof)
 
 
 MECHANISMS = MechanismRegistry(BUILTINS, (
@@ -84,3 +97,15 @@ def mechanism_versions(registry=MECHANISMS):
     if signature != _LEGACY_CORRELATION:
         versions["correlation:signature"] = [list(item) for item in signature]
     return versions
+
+
+def mechanism_fingerprint(registry=MECHANISMS):
+    """Bind operational lifecycle contracts separately from canonical F03 metadata."""
+    budget = registry.correlation_budget
+    return _digest({"correlationLifecycle": 1, "versions": mechanism_versions(registry),
+                    "budget": (budget.runs, budget.units),
+                    "declarations": [(item.id, item.categories, item.intermediates, item.outbound_references)
+                                     for item in registry.declarations],
+                    "correlators": [(item.id, item.categories, item.consumes, item.consumes_prefixes,
+                                     item.requires, item.inputs, item.produces, item.intermediates)
+                                    for item in registry.correlators]})
