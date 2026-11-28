@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 import re
 
 from kge_v5.registry import RegistryError, _authorize, _digest, _load
-from kge_v5.source import _checkout_root, _checked_commit, _git, discover_local_source
+from kge_v5.source import _checkout_root, _checked_commit, _git, discover_local_source, snapshot_identity
 
 
 _CREDENTIALS = (
@@ -101,9 +101,7 @@ class SnapshotReader:
         self._binding = binding
         self._actor = actor
         self._policy = policy
-        self.snapshot_id = "snap:" + _digest({
-            "enterprise": scope.enterprise, "repository": scope.repository_id, "commit": scope.commit,
-        })
+        self.snapshot_id = snapshot_identity(scope)
 
     def _read(self, locator):
         if not isinstance(locator, Locator):

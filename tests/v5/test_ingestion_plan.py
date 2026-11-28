@@ -15,7 +15,7 @@ from test_structure import REPO, Reader, fixture, registry
 
 class AcquisitionPlanningTests(unittest.TestCase):
     def test_reviewed_profile_scales_and_explicit_requirements_keep_stable_identity(self):
-        for count in (1, 2, 3, 10, 17):
+        for count in (1, 2, 3, 10, 17, 50):
             repos = [f"repo:r{index:02d}" for index in range(count)]
             intake = {"objective": "Repository architecture", "operation": "CREATE",
                       "sources": [{"repositoryId": repo} for repo in reversed(repos)]}
@@ -23,9 +23,12 @@ class AcquisitionPlanningTests(unittest.TestCase):
             self.assertEqual(proposal, interpret_objective({**intake, "sources": intake["sources"][::-1]})[0])
             reviewed, rows = interpret_objective(intake, proposal["reviewDigest"])
             self.assertEqual(reviewed["status"], "REVIEWED")
-            self.assertEqual(len(rows), min(count, 16) * 6)
-            self.assertEqual({row["repositoryId"] for row in rows}, set(repos[:16]))
-            self.assertEqual(reviewed.get("unassessedRepositoryIds", []), repos[16:])
+            self.assertEqual(len(rows), count * 6)
+            self.assertEqual({row["repositoryId"] for row in rows}, set(repos))
+            self.assertNotIn("unassessedRepositoryIds", reviewed)
+            changed = {**intake, "sources": [*intake["sources"], {"repositoryId": "repo:added"}]}
+            with self.assertRaisesRegex(RegistryError, "OBJECTIVE_REVIEW_MISMATCH"):
+                interpret_objective(changed, proposal["reviewDigest"])
             if count <= 2:
                 original = {key: proposal[key] for key in ("id", "profile", "version", "repositoryIds", "categories")}
                 self.assertEqual(proposal["reviewDigest"], _digest(original))
@@ -33,6 +36,13 @@ class AcquisitionPlanningTests(unittest.TestCase):
         self.assertEqual(requirement_id("objective:test", explicit),
                          requirement_id("objective:test", {**explicit, "required": False, "deferred": True}))
         self.assertEqual(acquisition_requirements([explicit], repos), [explicit])
+        definitions = acquisition_requirements([{"repositoryId": repo, "category": "api"} for repo in repos], repos)
+        structured = {**intake, "knowledgeRequirements": definitions}
+        authored, individual = interpret_objective(structured)
+        self.assertEqual(authored["repositoryIds"], repos)
+        self.assertEqual(len(individual), 50)
+        self.assertNotEqual(authored["intentDigest"], interpret_objective(
+            {**structured, "sources": changed["sources"]})[0]["intentDigest"])
 
     def test_mixed_relevance_dispositions_and_objective_readiness(self):
         requirement = {"category": "api", "repositoryId": REPO}

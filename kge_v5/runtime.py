@@ -8,6 +8,7 @@ from kge_v5.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
 from kge_v5.extraction import extract_snapshot
 from kge_v5.freshness import refresh_inputs, refresh_proposal
+from kge_v5.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.reconcile import prepare_contribution, stage_contribution
 from kge_v5.registry import RegistryError, _digest, _load, repository_ownership
@@ -22,12 +23,16 @@ def _ownership(registry, repository_id):
 
 
 class IngestionRuntime:
-    def __init__(self, onboarding, queue, store, *, adapter_factory=None, protected_values=()):
+    def __init__(self, onboarding, queue, store, *, adapter_factory=None, protected_values=(),
+                 assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE):
+        if type(assessment_batch_size) is not int or not 1 <= assessment_batch_size <= GUIDED_REPOSITORY_LIMIT:
+            raise RegistryError("INVALID_BUDGET", ("assessmentBatchSize",))
         self.onboarding = onboarding
         self.queue = queue
         self.store = store
         self.adapter_factory = adapter_factory
         self.protected_values = tuple(protected_values)
+        self.assessment_batch_size = assessment_batch_size
 
     def create(self, approvals, *, actor, policy, mode=None, profile=None, budget=RoleBudget(),
                max_files=500, timeout=30, refresh_from=None):

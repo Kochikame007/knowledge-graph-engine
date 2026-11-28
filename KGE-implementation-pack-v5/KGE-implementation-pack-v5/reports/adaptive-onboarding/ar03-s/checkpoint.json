@@ -1,0 +1,61 @@
+{
+  "task": "KGE-AR03-S Bounded Acquisition Batching and Global Contribution Reconciliation",
+  "handoffSha256": "fd351b68901fe04a2861109f614cfef7d7758c6a7896078ef5a9dedae7b5dd92",
+  "branch": "feature/kge-v5-ar03-s",
+  "baselineHead": "99d43d2098daa64c17a6ea6397642f668c262af1",
+  "baselineImplementationCommit": "f4ec81051dc8c82d45a247948c534161a900ff5f",
+  "baselineWorkingTree": {
+    "trackedChanges": [],
+    "preservedUntracked": [
+      "KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+      "architecture.svg",
+      "composability.png"
+    ]
+  },
+  "ontology": "1.0",
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "digestMethod": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized contents",
+  "baselinePythonDigest": "eb9524c656e64510752fe448d987bd9d4672be69d3771d4d9e633be56623f644",
+  "finalPythonDigest": "092d08332c6a0da5393c11e382ae80d70c1bb96f04b556ac131f8cc1b5a2e8f5",
+  "baselineReproduction": {
+    "reviewedRepositories": 50,
+    "repositoriesWithRequirements": 16,
+    "unassessedRepositories": 34,
+    "derivedRequirements": 96
+  },
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 141,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 265.897
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 143,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 548.443
+  },
+  "focusedStaleStateRegression": {
+    "command": "python -B -m unittest test_large_acquisition.LargeAcquisitionTests.test_multibatch_checkpoints_cannot_bypass_current_approvals_or_plan_changes -v",
+    "tests": 1,
+    "failures": 0,
+    "seconds": 15.675
+  },
+  "compatibility": {
+    "archivedAR03BRControls": 12,
+    "regeneratedCaptureSha256": "5cf1ee2f3bb69e5fab9e5afd9df74f124fc77ca8788f6f0e76d6968e326a4de3",
+    "byteIdentical": true
+  },
+  "enterpriseValidation": {
+    "command": "python -B -m unittest test_large_acquisition -v",
+    "pythonPath": "tests/v5",
+    "measurements": "enterprise-scale.json",
+    "workingSetBytes": 55480320,
+    "workingSetScope": "Peak sampled Windows working set of the dedicated fixture test process. Child Git and CLI processes are excluded.",
+    "sampleSeconds": 129.454,
+    "physicalFixtureCheckouts": 3
+  }
+}
