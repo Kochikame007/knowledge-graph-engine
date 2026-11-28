@@ -12,6 +12,7 @@ from kge_v5.mechanisms import CorrelationBudget, CorrelationResult, Correlator, 
 from kge_v5.reconcile import prepare_contribution, reconcile
 from kge_v5.query import GraphQuery
 from kge_v5.registry import RegistryError, _load, approve_registry, setup
+from kge_v5.source import SourceScope
 from kge_v5.verification import VerificationLedger
 from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture
 
@@ -36,6 +37,11 @@ class PolyglotExtractionTests(SourceFixture, unittest.TestCase):
         self.assertEqual(coverage["unresolvedObservations"], {"api.operation": 1, "fixture.unknown": 1})
         self.assertEqual(coverage["outcomes"], [
             {"id": disabled.id, "status": "UNAVAILABLE", "eligible": 1, "processed": 0, "unresolved": 1}])
+        unresolved = result["acquisitionObservations"]["records"]
+        self.assertEqual({item["kind"]: item["gaps"][0]["reason"] for item in unresolved.values()},
+                         {"api.operation": "UNAVAILABLE", "fixture.unknown": "NO_APPLICABLE_CORRELATOR"})
+        self.assertTrue(all(item["state"] == "UNRESOLVED" and item["anchorEvidenceId"] in result["evidence"]
+                            for item in unresolved.values()))
         registry = _load(self.known, ENTERPRISE)
         sealed = prepare_contribution(REPO, None, result, ledger=ledger, repository_scope=True)
         ledger.check_contribution(sealed)
@@ -281,17 +287,9 @@ class ConsumerExtractionTests(SourceFixture, unittest.TestCase):
 
 class JavaRouteTests(unittest.TestCase):
     def test_dynamic_route_marks_partial_without_discarding_static_route(self):
-        class SyntheticReader:
-            snapshot_id = "snap:fixture"
-            inventory = {"files": [{"path": "Example.java"}], "truncated": False}
-
-            def read(self, locator):
-                return ('@RestController\npublic class Example {\n'
-                        '@GetMapping("/static") public String known() { return ""; }\n'
-                        '@GetMapping(BASE_PATH) public String dynamic() { return ""; }\n}')
-
-        with patch("kge_v5.extraction.EvidenceRegistry.record", return_value={"id": "ev:fixture"}):
-            result = extract_snapshot(SyntheticReader())
+        result = CoverageTests().extract({"Example.java": '@RestController\npublic class Example {\n'
+                                          '@GetMapping("/static") public String known() { return ""; }\n'
+                                          '@GetMapping(BASE_PATH) public String dynamic() { return ""; }\n}'})
         self.assertEqual(result["coverage"][0]["state"], "PARTIAL")
         self.assertEqual(result["coverage"][0]["reason"], "UNSUPPORTED_ROUTE_DECLARATION")
         self.assertEqual([item["path"] for item in result["candidates"]], ["/static"])
@@ -317,15 +315,15 @@ class CoverageTests(unittest.TestCase):
         class Reader:
             snapshot_id = "snap:fixture"
             inventory = {"files": [{"path": path} for path in sorted(files)], "truncated": truncated}
+            _scope = SourceScope(ENTERPRISE, "registry:fixture", REPO, "0" * 40, "reviewer")
+            _protected_values = ()
 
             def read(self, locator):
-                return files[locator.path]
+                text = files[locator.path]
+                return ("\n".join(text.splitlines()[locator.start_line - 1:locator.end_line])
+                        if locator.start_line else text)
 
-        with patch("kge_v5.extraction.EvidenceRegistry.record",
-                   side_effect=lambda _, locator: {"id": "ev:" + locator.path + (
-                       f":{locator.start_line}" if locator.start_line else ""), "path": locator.path,
-                                                   "repositoryId": REPO, "snapshotId": "snap:fixture"}):
-            return extract_snapshot(Reader(), **options)
+        return extract_snapshot(Reader(), **options)
 
     def test_openapi_handler_requires_compatible_generator_and_unique_override(self):
         files = {
@@ -364,7 +362,8 @@ public class ItemsController implements ItemsApi {
         route, = (fact for fact in valid["candidates"] if fact["kind"] == "api.operation")
         self.assertEqual((route["path"], route["handler"]), ("/items/{itemId}", "fetchItem"))
         self.assertEqual({valid["evidence"][key]["path"] for key in route["evidenceIds"]}, files.keys())
-        self.assertIn("ev:openapi.yml:3", route["evidenceIds"])
+        self.assertTrue(any(valid["evidence"][key]["path"] == "openapi.yml"
+                            and valid["evidence"][key]["startLine"] == 3 for key in route["evidenceIds"]))
         self.assertIn("UNSUPPORTED_OPENAPI_PATH_ITEM", valid["coverageReport"]["reasons"])
         for edits in (
             {"pom.xml": files["pom.xml"].replace("<useTags>true", "<useTags>false")},

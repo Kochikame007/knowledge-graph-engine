@@ -5,6 +5,7 @@ import re
 from typing import Callable
 
 from kge_v5.evidence import Locator
+from kge_v5.observations import DECLARATION_STRATEGIES
 from kge_v5.registry import RegistryError
 
 
@@ -20,6 +21,7 @@ class Adapter:
     evidence_requests: Callable | None = None
     limitations: tuple[str, ...] = ()
     intermediates: tuple[str, ...] = ()
+    strategy: str = "DETERMINISTIC"
 
 
 class PartialInspection(ValueError):
@@ -84,7 +86,7 @@ def local_ranges(path, fact):
 
 
 def _labels(values):
-    return isinstance(values, tuple) and all(isinstance(value, str) and value for value in values)
+    return isinstance(values, tuple) and all(isinstance(value, str) and 0 < len(value) <= 128 for value in values)
 
 
 @dataclass(frozen=True)
@@ -107,7 +109,7 @@ class MechanismRegistry:
         ids = set()
         for item in (*self.declarations, *self.correlators):
             if (not isinstance(item.id, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,63}", item.id)
-                    or not isinstance(item.version, str) or not item.version.strip()
+                    or not isinstance(item.version, str) or not item.version.strip() or len(item.version) > 128
                     or type(item.available) is not bool or not item.categories or not _labels(item.categories)
                     or not _labels(item.limitations)):
                 raise RegistryError("INVALID_MECHANISM")
@@ -117,6 +119,7 @@ class MechanismRegistry:
         for item in self.declarations:
             if (not callable(item.matches) or not callable(item.parse) or type(item.outbound_references) is not bool
                     or not _labels(item.intermediates)
+                    or not isinstance(item.strategy, str) or item.strategy not in DECLARATION_STRATEGIES
                     or item.evidence_requests is not None and not callable(item.evidence_requests)):
                 raise RegistryError("INVALID_MECHANISM")
         for item in self.correlators:

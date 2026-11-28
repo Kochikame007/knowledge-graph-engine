@@ -8,7 +8,7 @@ from kge_v5.evidence import EvidenceRegistry, Locator
 from kge_v5.java_spring import _java  # Compatibility for existing callers.
 from kge_v5.mechanism_catalog import BUILTINS, MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.mechanisms import Adapter, MechanismRegistry, PartialInspection
-from kge_v5.observations import conflicts
+from kge_v5.observations import ObservationBatch, conflicts, declaration_locator, producer, source_observation
 from kge_v5.registry import RegistryError, _digest
 
 
@@ -118,8 +118,12 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
     adapters = registration.declarations
     adapter_ids = [adapter.id for adapter in adapters]
     registry = EvidenceRegistry()
+    observations = ObservationBatch(reader._scope, reader.snapshot_id, reader._protected_values)
     evidence = {}
     candidates = []
+    references = {}
+    neutral = {}
+    operational_evidence = {}
     coverage = []
     files = reader.inventory["files"]
     selected = None if paths is None else {Locator(path).path for path in paths}
@@ -154,6 +158,7 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
                                            reason="UNSUPPORTED_SOURCE_FORMAT") for adapter in matching)
             continue
         file_facts = {}
+        source_records = {}
         rows = []
         for adapter in matching:
             try:
@@ -169,6 +174,21 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
                 row = _coverage_item(locator.path, "INSPECTED", adapter=adapter)
             rows.append(row)
             for fact in facts:
+                if source_observation(fact):
+                    request = declaration_locator(locator.path, fact, reader._protected_values)
+                    if request not in source_records:
+                        source_records[request] = registry.record(reader, request)
+                    proof = source_records[request]
+                    typed = {key: value for key, value in fact.items() if key != "sourceSpans"}
+                    typed["evidenceIds"] = [proof["id"]]
+                    identity = observations.add(typed, {proof["id"]: proof},
+                                                [producer(adapter.id, adapter.version, adapter.strategy)])
+                    if identity:
+                        neutral[identity] = None
+                        operational_evidence[proof["id"]] = proof
+                    continue
+                if adapter.strategy != "DETERMINISTIC":
+                    raise RegistryError("INVALID_OBSERVATION")
                 candidate = file_facts.setdefault(_digest(fact), {**fact, "adapters": []})
                 if adapter.id not in candidate["adapters"]:
                     candidate["adapters"].append(adapter.id)
@@ -206,9 +226,20 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
                         records[request] = record["id"]
                         evidence[record["id"]] = record
                     citations.append(records[request])
-                candidates.append({**{key: value for key, value in candidate.items() if key != "sourceSpans"},
-                                   "adapter": contributors[0], "adapters": contributors, "evidenceIds": citations})
-    candidates, correlation_coverage = _correlate(registration, candidates, evidence, coverage)
+                fact = {**{key: value for key, value in candidate.items() if key != "sourceSpans"},
+                        "adapter": contributors[0], "adapters": contributors, "evidenceIds": citations}
+                origins = [producer(key, matching_by_id[key].version, matching_by_id[key].strategy)
+                           for key in contributors]
+                identity = observations.add(fact, evidence, origins, legacy=True)
+                if identity:
+                    references[id(fact)] = identity
+                candidates.append(fact)
+    for identity in neutral:
+        if fact := observations.for_correlation(identity):
+            candidates.append(fact)
+            references[id(fact)] = identity
+    candidates, correlation_coverage = _correlate(registration, candidates, evidence, coverage, observations,
+                                                   references, operational_evidence)
     report = _coverage_report(reader.inventory, coverage, selected, missing, adapters, max_files, module_paths)
     version_map = mechanism_versions(registration)
     if version_map != report["adapterVersions"]:
@@ -223,6 +254,8 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
         "truncated": selected is not None or reader.inventory["truncated"] or len(files) > max_files,
         "coverageReport": report,
         "correlationCoverage": correlation_coverage,
+        "acquisitionObservations": observations.export({key: value for key, value in operational_evidence.items()
+                                                         if key not in evidence}),
         "mechanismFingerprint": mechanism_fingerprint(registration),
         "adapterVersions": report["adapterVersions"],
         "unsupportedCapabilities": ["helios"] if "helios" not in adapter_ids else [],

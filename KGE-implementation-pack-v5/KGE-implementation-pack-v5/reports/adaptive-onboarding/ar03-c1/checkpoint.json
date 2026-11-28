@@ -1,0 +1,55 @@
+{
+  "task": "KGE-AR03-C1 Unified Language-Neutral Observation Contracts",
+  "handoffSha256": "1be7cb23ae36f09da0ab968f068d379c2be4dd0d38dbebfa2f50adcb0ad83fb4",
+  "branch": "feature/kge-v5-ar03-c1",
+  "baselineHead": "04ee26ebb4456242385b7039397a88d1be3885e5",
+  "baselineImplementationCommit": "0294ca604fbcc54e09815ee413c1cf400279dc10",
+  "baselineWorkingTree": {
+    "trackedChanges": [],
+    "preservedUntracked": [
+      "KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+      "architecture.svg",
+      "composability.png"
+    ]
+  },
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "ontology": "1.0",
+  "observationSchema": 1,
+  "digestMethod": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized contents",
+  "baselinePythonDigest": "092d08332c6a0da5393c11e382ae80d70c1bb96f04b556ac131f8cc1b5a2e8f5",
+  "finalPythonDigest": "0de7485701b1b938286e841aa53a38c8890328c0b358016b5a72b0759165a122",
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 143,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 527.291
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 148,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 515.150
+  },
+  "focusedRegression": {
+    "command": "python -B -m unittest test_observations test_extraction test_agents -q",
+    "pythonPath": "tests/v5",
+    "tests": 34,
+    "failures": 0,
+    "seconds": 77.176
+  },
+  "crossStrategyWitness": {
+    "command": "python -B -m unittest test_agents.AgentRoleTests.test_verified_source_test_declaration_does_not_assert_execution -v",
+    "tests": 1,
+    "failures": 0,
+    "seconds": 2.643
+  },
+  "compatibility": {
+    "controls": 12,
+    "controlResults": "compatibility.json",
+    "scaleMeasurements": "enterprise-scale.json",
+    "ontologyChanged": false
+  }
+}

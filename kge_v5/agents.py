@@ -9,6 +9,7 @@ from typing import Callable
 from uuid import uuid4
 
 from kge_v5.evidence import EvidenceRegistry, Locator, redact, reject_sensitive_intake
+from kge_v5.observations import ObservationBatch, producer
 from kge_v5.registry import COLLECTIONS, RegistryError, _authorize, _digest, setup
 from kge_v5.verification import candidate_digest, evidence_digest
 
@@ -246,6 +247,16 @@ def run_roles(reader, locators, generator, verifier, *, actor, policy, capabilit
     candidates = _validated_candidates(
         invoke(generator, generate_request), scope.repository_id, evidence, budget, reader._protected_values,
     )
+    acquisition = ObservationBatch(scope, reader.snapshot_id, reader._protected_values)
+    capture = producer("evidence-registry", "1", "SOURCE_CAPTURE")
+    fragments = {}
+    for candidate in candidates:
+        for key in candidate["evidenceIds"]:
+            if key not in fragments:
+                fragments[key] = acquisition.add({"kind": "source.fragment", "subject": "cited-fragment",
+                                                  "attributes": {}, "evidenceIds": [key]}, evidence, [capture])
+        acquisition.link(candidate["id"], (fragments[key] for key in candidate["evidenceIds"]),
+                         candidate["evidenceIds"], origin="MODEL_ASSISTED")
 
     verifiable = any(candidate["kind"] != "test.executed" for candidate in candidates)
     documents = _source_documents(reader, evidence, verifier, budget) if verifiable else []
@@ -278,6 +289,7 @@ def run_roles(reader, locators, generator, verifier, *, actor, policy, capabilit
     reviewed = {
         "repositoryId": scope.repository_id, "snapshotId": reader.snapshot_id,
         "candidates": candidates, "evidence": evidence, "verification": verification,
+        "acquisitionObservations": acquisition.export(),
     }
     if ledger is not None:
         reviewed["receiptId"] = ledger._record("review", {

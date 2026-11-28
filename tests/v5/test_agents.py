@@ -5,6 +5,8 @@ from kge_v5.agents import RoleAdapter, RoleBudget, propose_context, run_roles
 from kge_v5.evidence import Locator, SnapshotReader
 from kge_v5.extraction import extract_snapshot
 from kge_v5.freshness import stage_refresh
+from kge_v5.mechanism_catalog import MECHANISMS
+from kge_v5.mechanisms import Adapter, MechanismRegistry
 from kge_v5.reconcile import prepare_contribution
 from kge_v5.registry import RegistryError
 from kge_v5.verification import VerificationLedger
@@ -74,6 +76,14 @@ class AgentRoleTests(SourceFixture, unittest.TestCase):
         self.assertEqual(by_claim["DDA_AND_SDS"]["outcome"], "insufficient")
         self.assertEqual(by_claim["PASSED"]["reason"], "EXECUTION_EVIDENCE_REQUIRED")
         self.assertEqual(by_claim["/accounts"]["outcome"], "supported")
+        acquisition = result["acquisitionObservations"]
+        source_id, = acquisition["records"]
+        source = acquisition["records"][source_id]
+        self.assertEqual(source["kind"], "source.fragment")
+        self.assertEqual(source["evidenceIds"], list(result["evidence"]))
+        self.assertEqual(set(acquisition["candidateLinks"]), {item["id"] for item in result["candidates"]})
+        self.assertTrue(all(link == {"observationIds": [source_id], "origin": "MODEL_ASSISTED"}
+                            for link in acquisition["candidateLinks"].values()))
         self.assertEqual(len(requests), 1)
         reopened = VerificationLedger(ledger.directory, ENTERPRISE)
         receipt = reopened.check_review(result, REPO, self.reader().snapshot_id)
@@ -85,7 +95,7 @@ class AgentRoleTests(SourceFixture, unittest.TestCase):
         self.assertEqual(contribution["verificationAudit"], [result])
         self.assertTrue(any(item["properties"].get("path") == "/accounts" for item in contribution["concepts"]))
         self.assertFalse(any(item["properties"].get("path") == "/invented" for item in contribution["concepts"]))
-        for key in ("fact", "evidence", "repositoryId", "snapshotId", "receiptId"):
+        for key in ("fact", "evidence", "repositoryId", "snapshotId", "receiptId", "acquisitionObservations"):
             with self.subTest(key=key):
                 altered = deepcopy(result)
                 if key == "fact":
@@ -98,6 +108,14 @@ class AgentRoleTests(SourceFixture, unittest.TestCase):
                     prepare_contribution(REPO, "app:local", extraction, reviewed=altered, ledger=reopened)
         self.check_refresh(contribution, result, reopened)
         self.assertFalse((self.known / "knowledge").exists())
+
+    def test_model_cannot_submit_an_observation_as_a_semantic_candidate(self):
+        def generate(request):
+            return [{"kind": "source.callable", "fact": {"subject": "accounts"}, "repositoryId": REPO,
+                     "evidenceIds": [request["source"][0]["evidenceId"]]}]
+
+        with self.assertRaisesRegex(RegistryError, "INVALID_AGENT_OUTPUT"):
+            self.run_job(generate, lambda _: self.fail("unsupported candidate reached the verifier"))
 
     def check_refresh(self, contribution, reviewed, ledger):
         target = self.root / self.locator.path
@@ -136,7 +154,7 @@ class AgentRoleTests(SourceFixture, unittest.TestCase):
         git(self.root, "commit", "--quiet", "-m", "Add fixture test declaration")
         self.commit = git(self.root, "rev-parse", "HEAD")
         self.scope = self.approve(self.commit)
-        self.locator = Locator(relative)
+        self.locator = Locator(relative, 1, 1)
         ledger = VerificationLedger(self.workspace / "verification", ENTERPRISE)
 
         def generate(request):
@@ -148,7 +166,23 @@ class AgentRoleTests(SourceFixture, unittest.TestCase):
                                                  {"symbol": "test_declared"}, "def test_declared")]}
 
         reviewed = self.run_job(generate, verify, ledger=ledger)
-        extraction = extract_snapshot(self.reader(), ledger=ledger)
+        def capture(_, text):
+            self.assertEqual(text.splitlines()[0], "def test_declared():")
+            return [{"kind": "source.fragment", "subject": "cited-fragment", "attributes": {},
+                     "sourceSpans": [[1, 1]]}]
+
+        producers = tuple(Adapter(identity, "1", lambda path: path.name == relative, capture, strategy=strategy)
+                          for identity, strategy in (("fixture-native", "DETERMINISTIC"),
+                                                     ("fixture-generic", "GENERIC_SOURCE"),
+                                                     ("fixture-pattern", "DECLARATIVE_PATTERN")))
+        mechanisms = MechanismRegistry((*MECHANISMS.declarations, *producers), MECHANISMS.correlators)
+        extraction = extract_snapshot(self.reader(), paths=[relative], mechanisms=mechanisms, ledger=ledger)
+        premise, = reviewed["acquisitionObservations"]["records"]
+        shared = extraction["acquisitionObservations"]["records"][premise]
+        self.assertEqual(len(shared["producers"]), 3)
+        claim, = reviewed["candidates"]
+        self.assertEqual(reviewed["acquisitionObservations"]["candidateLinks"][claim["id"]]["observationIds"], [premise])
+        self.assertEqual(shared["evidenceIds"], claim["evidenceIds"])
         contribution = prepare_contribution(REPO, "app:local", extraction, reviewed=reviewed, ledger=ledger)
         declaration, = [item for item in contribution["concepts"] if item["kind"] == "Test"]
         self.assertEqual(declaration["properties"], {"symbol": "test_declared", "status": "declared"})

@@ -97,3 +97,9 @@ The repository correlation budget limits runs and observation units. Preflight s
 The objective review binds all requested repositories. The guided session partitions their stable IDs into bounded assessment units and saves one unit per preflight call in the existing guided queue record. Each call rechecks approval, policy, checkout identity and model-egress authority across the requested scope. A compatible checkpoint supplies prior assessment results for the same pinned inputs. Readiness produces a generation digest only after the entire scope passes preflight.
 
 The queue retains one completion for each repository. Deferred or failed jobs leave the objective open. The final review candidate reconciles the sealed repository contributions with the active publication base, using the approved provider mappings across the whole graph. The batch size and job order affect operational records only. The existing independent approval and publication path applies to the unified candidate. See the [AR03-S task record](tasks/AR03-S-bounded-acquisition.md).
+
+## 15. Language-neutral source observations
+
+Extraction and model review can attach a bounded observation record to their existing receipts. A neutral observation identifies a source occurrence at an approved snapshot using its kind, subject and locator. The mechanism registry supplies producer provenance. Compatible observations can be shared across producers, conflicting content is withheld, and unresolved records retain addressable evidence and correlation gaps.
+
+Legacy adapter payloads continue through their established projection. Neutral observations stay with the authorized operational contribution and verification audit. Interpreted candidates can refer to them, while evidence validation, the existing witness checks and independent approval retain their authority. See the [AR03-C1 contract](tasks/AR03-C1-unified-observations.md).
