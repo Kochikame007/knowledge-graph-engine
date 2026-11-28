@@ -1,5 +1,5 @@
 # T08 — Change proposals, approval and publication
-Status: NOT STARTED | Depends on: T07 | Requirements: R09 R07 R23 R24
+Status: READY FOR REVIEW | Depends on: T07 | Requirements: R09 R07 R23 R24
 Previous backlog: KG-10 extension
 
 ## Implementation

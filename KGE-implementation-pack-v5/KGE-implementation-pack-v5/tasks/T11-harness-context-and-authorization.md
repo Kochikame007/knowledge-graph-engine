@@ -1,5 +1,5 @@
 # T11 — Harness context and authorization
-Status: NOT STARTED | Depends on: T10 | Requirements: R12 R10 R17 R21 R24
+Status: READY FOR REVIEW | Depends on: T10 | Requirements: R12 R10 R17 R21 R24
 Previous backlog: KG-09
 
 ## Implementation

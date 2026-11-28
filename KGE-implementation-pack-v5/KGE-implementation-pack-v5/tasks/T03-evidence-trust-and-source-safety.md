@@ -1,5 +1,5 @@
 # T03 — Evidence, trust and source safety
-Status: NOT STARTED | Depends on: T02 | Requirements: R03 R12 R17 R18 R22 R24
+Status: READY FOR REVIEW | Depends on: T02 | Requirements: R03 R12 R17 R18 R22 R24
 Previous backlog: KG-04
 
 ## Implementation

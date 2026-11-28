@@ -1,5 +1,5 @@
 # T02 — Canonical identities and ontology
-Status: NOT STARTED | Depends on: T01 | Requirements: R02 R07 R18 R19 R21 R24
+Status: READY FOR REVIEW | Depends on: T01 | Requirements: R02 R07 R18 R19 R21 R24
 Previous backlog: KG-02 KG-03
 
 ## Implementation

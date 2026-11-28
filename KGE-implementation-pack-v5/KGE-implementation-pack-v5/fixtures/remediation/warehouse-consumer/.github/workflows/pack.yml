@@ -1,0 +1,8 @@
+name: Pack
+on: push
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+  verify:
+    runs-on: ubuntu-latest
+    needs: bundle

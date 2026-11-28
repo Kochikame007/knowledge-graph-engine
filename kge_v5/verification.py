@@ -1,0 +1,113 @@
+"""Integrity records in trusted host storage, outside agent-controlled data."""
+
+from pathlib import Path
+
+from kge_v5.registry import RegistryError, _digest
+
+
+VERSION = 1
+
+
+def candidate_digest(candidate):
+    return _digest({"schemaVersion": VERSION, "candidate": {
+        key: candidate[key] for key in ("kind", "repositoryId", "fact", "evidenceIds")
+    }})
+
+
+def evidence_digest(candidate, evidence, repository, snapshot):
+    ids = candidate["evidenceIds"]
+    if (not isinstance(ids, list) or not ids or any(not isinstance(key, str) for key in ids)
+            or ids != sorted(set(ids))):
+        raise RegistryError("VERIFICATION_MISMATCH")
+    records = [evidence.get(key) for key in ids]
+    if any(not isinstance(item, dict) or item.get("id") != key
+           or item.get("repositoryId") != repository or item.get("snapshotId") != snapshot
+           or item.get("kind") != "SOURCE_CODE" or item.get("verification") != "EVIDENCE_CHECKED"
+           for key, item in zip(ids, records)):
+        raise RegistryError("VERIFICATION_MISMATCH")
+    return _digest({"schemaVersion": VERSION, "evidence": records})
+
+
+class VerificationLedger:
+    """The engine writes here. Agents get source data and return observations only."""
+
+    def __init__(self, directory, enterprise):
+        self.directory = Path(directory)
+        self.enterprise = enterprise
+
+    def _record(self, namespace, payload):
+        from kge_v5.publication import _file, _immutable, _locked
+
+        record = {"schemaVersion": VERSION, "enterpriseId": self.enterprise, **payload}
+        key = namespace + ":" + _digest(record)
+        with _locked(self.directory, "verification.lock"):
+            _immutable(_file(self.directory / namespace, key, namespace), record)
+        return key
+
+    def _get(self, namespace, key):
+        from kge_v5.publication import _file, _read
+
+        try:
+            record = _read(_file(self.directory / namespace, key, namespace), missing="VERIFICATION_REQUIRED")
+        except RegistryError as error:
+            if error.code != "INVALID_ID":
+                raise
+            raise RegistryError("VERIFICATION_REQUIRED") from None
+        if (not isinstance(record, dict) or record.get("enterpriseId") != self.enterprise
+                or record.get("schemaVersion") != VERSION or key != namespace + ":" + _digest(record)):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        return record
+
+    def check_review(self, reviewed, repository, snapshot):
+        """Validate a complete engine-issued run before using any model facts."""
+        if (not isinstance(reviewed, dict) or reviewed.get("repositoryId") != repository
+                or reviewed.get("snapshotId") != snapshot):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        key = reviewed.get("receiptId")
+        receipt = self._get("review", key)
+        if receipt.get("reviewDigest") != _digest({name: value for name, value in reviewed.items()
+                                                   if name != "receiptId"}):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        if (receipt.get("repositoryId") != repository or receipt.get("snapshotId") != snapshot
+                or receipt.get("generatorIdentity") == receipt.get("verifierIdentity")):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        for candidate, record in zip(reviewed["candidates"], reviewed["verification"], strict=True):
+            digest = candidate_digest(candidate)
+            if (candidate["repositoryId"] != repository or candidate["id"] != "candidate:" + digest
+                    or record["candidateDigest"] != digest or record["candidateId"] != candidate["id"]
+                    or record["evidenceSetDigest"] != evidence_digest(candidate, reviewed["evidence"], repository, snapshot)
+                    or record["outcome"] == "supported" and not record.get("witnesses")):
+                raise RegistryError("VERIFICATION_MISMATCH")
+        return receipt
+
+    def _seal_contribution(self, contribution):
+        payload = {key: value for key, value in contribution.items() if key != "attestation"}
+        payload["attestation"] = self._record("contribution", {"payloadDigest": _digest(payload)})
+        return payload
+
+    def check_contribution(self, contribution):
+        record = self._get("contribution", contribution.get("attestation"))
+        if record.get("payloadDigest") != _digest({
+            key: value for key, value in contribution.items() if key != "attestation"
+        }):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        for review in contribution.get("verificationAudit", []):
+            self.check_review(review, contribution["repositoryId"], review["snapshotId"])
+        for key in contribution["extractionReceipts"]:
+            if self._get("extraction", key).get("repositoryId") != contribution["repositoryId"]:
+                raise RegistryError("VERIFICATION_MISMATCH")
+
+    def _attest_extraction(self, extraction, scope):
+        return self._record("extraction", {
+            "repositoryId": scope.repository_id, "commit": scope.commit,
+            "registryRevision": scope.registry_revision, "snapshotId": extraction["snapshotId"],
+            "payloadDigest": _digest(extraction),
+        })
+
+    def check_extraction(self, extraction, repository):
+        record = self._get("extraction", extraction.get("receiptId"))
+        if record.get("repositoryId") != repository or record.get("payloadDigest") != _digest({
+            key: value for key, value in extraction.items() if key != "receiptId"
+        }):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        return record

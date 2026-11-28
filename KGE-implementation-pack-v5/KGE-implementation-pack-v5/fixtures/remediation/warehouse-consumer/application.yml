@@ -1,0 +1,2 @@
+warehouse:
+  retry-limit: 3

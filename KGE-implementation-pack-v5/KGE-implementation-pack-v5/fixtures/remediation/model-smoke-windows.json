@@ -1,0 +1,44 @@
+{
+  "provider": "Ollama",
+  "version": "0.40.16",
+  "model": "qwen3.5:9b",
+  "modelDigest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "fixtureCommit": "652673e82e4957b376c07f33a54dc3945154c928",
+  "candidates": [
+    {
+      "fact": {
+        "method": "GET",
+        "path": "/accounts",
+        "handler": "accounts"
+      },
+      "verification": "supported"
+    },
+    {
+      "fact": {
+        "method": "GET",
+        "path": "/invented",
+        "handler": "inventedHandler"
+      },
+      "verification": "insufficient"
+    }
+  ],
+  "evidenceVerified": true,
+  "calls": [
+    {
+      "inputTokens": 302,
+      "outputTokens": 28
+    },
+    {
+      "inputTokens": 329,
+      "outputTokens": 28
+    }
+  ],
+  "independentWitnesses": [
+    {
+      "method": "GET",
+      "path": "/accounts",
+      "handler": "accounts"
+    }
+  ],
+  "passed": true
+}

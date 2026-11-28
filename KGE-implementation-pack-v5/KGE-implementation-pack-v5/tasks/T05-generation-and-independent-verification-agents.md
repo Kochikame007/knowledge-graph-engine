@@ -1,5 +1,5 @@
 # T05 — Generation and independent verification agents
-Status: NOT STARTED | Depends on: T04 | Requirements: R05 R03 R06 R18 R21 R23
+Status: READY FOR REVIEW | Depends on: T04 | Requirements: R05 R03 R06 R18 R21 R23
 Previous backlog: KG-05 KG-08 extension
 
 ## Implementation

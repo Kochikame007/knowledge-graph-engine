@@ -1,5 +1,5 @@
 # T14 — Required basic hierarchical explorer
-Status: NOT STARTED | Depends on: T13 | Requirements: R15 R08 R21 R25
+Status: READY FOR REVIEW | Depends on: T13 | Requirements: R15 R08 R21 R25
 Previous backlog: Explorer; advanced live observability deferred
 
 ## Implementation

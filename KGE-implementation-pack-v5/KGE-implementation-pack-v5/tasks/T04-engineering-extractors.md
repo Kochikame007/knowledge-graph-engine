@@ -1,5 +1,5 @@
 # T04 — Engineering extractors
-Status: NOT STARTED | Depends on: T03 | Requirements: R04 R06 R18 R19 R22 R23
+Status: READY FOR REVIEW | Depends on: T03 | Requirements: R04 R06 R18 R19 R22 R23
 Previous backlog: KG-05 KG-08 extension
 
 ## Implementation

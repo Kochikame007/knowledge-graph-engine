@@ -1,0 +1,148 @@
+"""Trusted adapter profiles and bounded semantic source planning."""
+
+from queue import Empty, Queue
+import re
+from threading import BoundedSemaphore, Thread
+from time import monotonic
+
+from kge_v5.agents import RoleAdapter, RoleBudget, _budget, run_roles, validate_roles
+from kge_v5.evidence import Locator
+from kge_v5.registry import RegistryError, _authorize
+
+
+class AdapterFactory:
+    """Host registers adapter constructors by profile and role once."""
+
+    def __init__(self, profiles):
+        self._profiles = {name: dict(roles) for name, roles in profiles.items()}
+        self._slot = BoundedSemaphore(1)
+
+    def roles(self, profile):
+        roles = self._profiles.get(profile, {})
+        result = []
+        for name in ("generation", "verification"):
+            if name not in roles:
+                raise RegistryError("MODEL_ADAPTER_REQUIRED", (name,))
+            try:
+                adapter = roles[name]()
+            except Exception:
+                raise RegistryError("MODEL_ADAPTER_UNAVAILABLE", (name,)) from None
+            if not isinstance(adapter, RoleAdapter):
+                raise RegistryError("MODEL_ADAPTER_REQUIRED", (name,))
+            result.append(adapter)
+        return tuple(result)
+
+    def invocation(self, timeout, max_calls):
+        deadline = monotonic() + timeout
+        calls = 0
+
+        def invoke(adapter, request):
+            nonlocal calls
+            calls += 1
+            if calls > max_calls:
+                raise RegistryError("BUDGET_EXCEEDED")
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise RegistryError("MODEL_TIMEOUT")
+            if not self._slot.acquire(blocking=False):
+                raise RegistryError("MODEL_ADAPTER_BUSY")
+            result = Queue(maxsize=1)
+
+            def execute():
+                try:
+                    outcome = (True, adapter.run(request))
+                except Exception:
+                    outcome = (False, None)
+                finally:
+                    self._slot.release()
+                result.put(outcome)
+
+            worker = Thread(target=execute, daemon=True)
+            try:
+                worker.start()
+            except RuntimeError:
+                self._slot.release()
+                raise RegistryError("MODEL_ADAPTER_UNAVAILABLE") from None
+            try:
+                succeeded, response = result.get(timeout=remaining)
+            except Empty:
+                raise RegistryError("MODEL_TIMEOUT") from None
+            if not succeeded:
+                raise RegistryError("MODEL_ADAPTER_FAILED")
+            return response
+
+        return invoke
+
+
+def ingestion_settings(mode, profile, budget, max_files, timeout, refresh_from):
+    if mode not in {"deterministic", "combined"}:
+        raise RegistryError("INVALID_INGESTION_MODE")
+    _budget(budget)
+    if (type(max_files) is not int or not 1 <= max_files <= 10000
+            or type(timeout) is not int or not 1 <= timeout <= 600):
+        raise RegistryError("INVALID_BUDGET")
+    if mode == "combined" and (not isinstance(profile, str) or not profile.isascii()
+                               or len(profile) > 64 or not profile.replace("-", "").isalnum()):
+        raise RegistryError("MODEL_PROFILE_REQUIRED")
+    if mode == "deterministic" and profile is not None:
+        raise RegistryError("INVALID_INGESTION_MODE")
+    if refresh_from is not None and (not isinstance(refresh_from, dict) or any(
+            not isinstance(commit, str) or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", commit)
+            for commit in refresh_from.values())):
+        raise RegistryError("INVALID_SCOPE")
+    return {"mode": mode, "profile": profile, "limits": {
+        "maxFiles": max_files, "timeoutSeconds": timeout, "maxCalls": 2 if mode == "combined" else 0,
+        "max_documents": budget.max_documents, "max_input_bytes": budget.max_input_bytes,
+        "max_output_bytes": budget.max_output_bytes, "max_candidates": budget.max_candidates,
+    }, "refreshFrom": dict(refresh_from or {})}
+
+
+def review_extraction(reader, extracted, settings, factory, ledger, checkpoint, *, actor, policy):
+    if factory is None:
+        raise RegistryError("MODEL_ADAPTER_REQUIRED")
+    generator, verifier = factory.roles(settings["profile"])
+    validate_roles(reader, generator, verifier, "1")
+    versions = {name: {"identity": adapter.identity, "version": adapter.version}
+                for name, adapter in (("generation", generator), ("verification", verifier))}
+    limits = settings["limits"]
+    budget = RoleBudget(**{key: limits[key] for key in RoleBudget.__dataclass_fields__})
+    scope = reader._scope
+    for adapter in (generator, verifier):
+        try:
+            _authorize(actor, policy, "model_egress",
+                       (scope.enterprise, scope.repository_id, scope.commit, adapter.destination))
+        except RegistryError:
+            raise RegistryError("MODEL_EGRESS_DENIED") from None
+    route_paths = {extracted["evidence"][key]["path"] for fact in extracted["candidates"]
+                   if fact["kind"].startswith("api.") for key in fact["evidenceIds"]}
+    priority = {}
+    for row in extracted["coverage"]:
+        if row["state"] not in {"INSPECTED", "PARTIAL"} or "api" not in row["categories"]:
+            continue
+        path = row["path"]
+        rank = 0 if path in route_paths else 1 if row["state"] == "PARTIAL" else 2
+        priority[path] = min(rank, priority.get(path, rank))
+    if not priority:
+        raise RegistryError("NO_SEMANTIC_SOURCE")
+    selected = sorted(priority, key=lambda path: (priority[path], path))[:budget.max_documents]
+    checkpoint({"roleAdapters": versions, "semanticSelection": {
+        "eligibleDocuments": len(priority), "selectedDocuments": len(selected),
+        "omittedDocuments": len(priority) - len(selected),
+    }})
+    invoke = factory.invocation(limits["timeoutSeconds"], limits["maxCalls"])
+    attempted = []
+
+    def invoke_role(adapter, request):
+        attempted.append(request["role"])
+        checkpoint({"attemptedRoles": list(attempted)})
+        return invoke(adapter, request)
+
+    reviewed = run_roles(reader, [Locator(path) for path in selected], generator, verifier,
+                         ledger=ledger, actor=actor, policy=policy, budget=budget,
+                         capability_gaps=extracted["unsupportedCapabilities"],
+                         invoke=invoke_role)
+    receipt = ledger.check_review(reviewed, scope.repository_id, reader.snapshot_id)
+    checkpoint({"verificationExecutionId": receipt["executionId"], "verificationReceiptId": reviewed["receiptId"],
+                "verificationOutcomes": {outcome: sum(item["outcome"] == outcome for item in reviewed["verification"])
+                                         for outcome in ("supported", "insufficient")}})
+    return reviewed

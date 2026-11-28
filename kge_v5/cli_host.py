@@ -1,0 +1,143 @@
+"""Local host configuration and authorization for the command-line entry point."""
+
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from kge_v5.agents import RoleAdapter
+from kge_v5.execution import AdapterFactory
+from kge_v5.inventory import FixtureInventory, GitHubInventory
+from kge_v5.registry import RegistryError, _valid_id
+
+
+def read_json(path):
+    with Path(path).open("rb") as stream:
+        raw = stream.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise RegistryError("BUDGET_EXCEEDED")
+    try:
+        value = json.loads(raw)
+    except (ValueError, UnicodeError):
+        raise RegistryError("INVALID_SCHEMA") from None
+    if not isinstance(value, dict):
+        raise RegistryError("INVALID_SCHEMA")
+    return value
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *_args, **_kwargs):
+        return None
+
+
+def _transport(request, timeout):
+    try:
+        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
+            raw = response.read(1024 * 1024 + 1)
+            if len(raw) > 1024 * 1024:
+                raise RegistryError("BUDGET_EXCEEDED")
+            return response.status, json.loads(raw), response.headers.get("Link")
+    except HTTPError as error:
+        return error.code, None, None
+    except (URLError, OSError, ValueError):
+        raise RegistryError("HOST_TRANSPORT_FAILED") from None
+
+
+class LocalHost:
+    """Authenticate against deployment-owned config with explicit operation grants."""
+
+    def __init__(self, config, workspace):
+        self.config = config
+        self.workspace = Path(workspace).resolve()
+        self.enterprise = config.get("enterpriseId")
+        try:
+            configured = Path(config["workspace"])
+            self.state = Path(config["stateDirectory"])
+            self.principals = config["principals"]
+        except (TypeError, KeyError):
+            raise RegistryError("INVALID_HOST_CONFIG") from None
+        if (not _valid_id(self.enterprise, "enterprise") or not configured.is_absolute()
+                or configured.resolve() != self.workspace or not self.state.is_absolute()
+                or self.workspace.is_relative_to(self.state.resolve())
+                or self.state.resolve().is_relative_to(self.workspace)
+                or not isinstance(self.principals, dict)):
+            raise RegistryError("INVALID_HOST_CONFIG")
+        token = os.environ.get("KGE_ACCESS_TOKEN", "")
+        if not 32 <= len(token) <= 1024:
+            raise RegistryError("AUTHENTICATION_REQUIRED")
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        matches = [actor for actor, record in self.principals.items() if isinstance(record, dict)
+                   and isinstance(record.get("tokenSha256"), str)
+                   and hmac.compare_digest(digest, record["tokenSha256"])]
+        if len(matches) != 1 or matches[0] == self.service_actor:
+            raise RegistryError("AUTHENTICATION_REQUIRED")
+        self.actor = matches[0]
+
+    def policy(self, actor, operation, scope):
+        parts = scope if isinstance(scope, tuple) else (scope,)
+        if not parts or parts[0] != self.enterprise:
+            return False
+        record = self.principals.get(actor, {})
+        grants = record.get("grants", {})
+        rules = grants.get(operation)
+        return rules is True or isinstance(rules, list) and any(
+            isinstance(prefix, list) and prefix and all(isinstance(part, str) for part in prefix)
+            and list(map(str, parts[1:1 + len(prefix)])) == prefix for prefix in rules)
+
+    service_actor = "internal-published-reader"
+
+    def service_policy(self, actor, operation, scope):
+        return actor == self.service_actor and operation == "read_revision" and scope == self.enterprise
+
+    def inventory(self):
+        settings = self.config.get("inventory")
+        if not isinstance(settings, dict):
+            raise RegistryError("INVENTORY_PROVIDER_REQUIRED")
+        if settings.get("type") == "fixture":
+            return FixtureInventory(settings["host"], settings["organization"], settings["pages"])
+        if settings.get("type") != "github":
+            raise RegistryError("INVALID_HOST_CONFIG")
+
+        def get_json(url):
+            headers = {"Accept": "application/vnd.github+json", "User-Agent": "kge-v5"}
+            if token_env := settings.get("tokenEnv"):
+                if not (token := os.environ.get(token_env)):
+                    raise RegistryError("INVENTORY_CREDENTIAL_REQUIRED")
+                headers["Authorization"] = "Bearer " + token
+            return _transport(Request(url, headers=headers), 15)
+
+        return GitHubInventory(settings["host"], settings["organization"], get_json,
+                               enterprise_server=settings.get("enterpriseServer") is True)
+
+    def adapter_factory(self):
+        profiles = {}
+
+        def constructor(settings):
+            url = settings["url"]
+            address = urlsplit(url)
+            if (address.scheme != "https" or not address.hostname or address.username is not None
+                    or address.password is not None or address.fragment or address.query):
+                raise RegistryError("INVALID_HOST_CONFIG")
+
+            def invoke(payload):
+                headers = {"Content-Type": "application/json"}
+                if token_env := settings.get("tokenEnv"):
+                    if not (token := os.environ.get(token_env)):
+                        raise RegistryError("MODEL_ADAPTER_UNAVAILABLE")
+                    headers["Authorization"] = "Bearer " + token
+                data = json.dumps(payload, ensure_ascii=True).encode("ascii")
+                status, response, _ = _transport(Request(url, data=data, headers=headers), 30)
+                if status != 200:
+                    raise RegistryError("MODEL_ADAPTER_FAILED")
+                return response
+
+            return RoleAdapter(settings["identity"], settings["destination"], invoke, settings["version"])
+
+        for profile, roles in self.config.get("models", {}).items():
+            profiles[profile] = {name: lambda settings=settings: constructor(settings)
+                                 for name, settings in roles.items()}
+        return AdapterFactory(profiles)

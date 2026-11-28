@@ -1,5 +1,5 @@
 # T07 — Compiler and hierarchical projections
-Status: NOT STARTED | Depends on: T06 | Requirements: R08 R13 R18 R19 R21
+Status: READY FOR REVIEW | Depends on: T06 | Requirements: R08 R13 R18 R19 R21
 Previous backlog: KG-06
 
 ## Implementation

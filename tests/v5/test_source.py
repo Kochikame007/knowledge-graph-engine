@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -5,6 +6,7 @@ import tempfile
 import unittest
 
 from kge_v5.registry import RegistryError, approve_registry, setup
+from kge_v5.onboarding import SourceOnboarding
 from kge_v5.source import (
     LocalBinding, approve_source_scope, discover_local_source, propose_source_scope,
 )
@@ -25,18 +27,21 @@ def git(root, *args):
     return result.stdout.decode().strip()
 
 
-class SourceTests(unittest.TestCase):
+class SourceFixture:
+    fixture_path = FIXTURE
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.workspace = Path(directory.name).resolve()
         self.root = self.workspace / "source"
-        shutil.copytree(FIXTURE, self.root)
+        shutil.copytree(self.fixture_path, self.root)
         (self.root / ".env.private").write_text("fixture only", encoding="utf-8")
         git(self.root, "init", "--quiet")
         git(self.root, "config", "user.name", "Fixture")
         git(self.root, "config", "user.email", "fixture@example.invalid")
         git(self.root, "config", "core.hooksPath", str(self.workspace / "disabled-hooks"))
+        git(self.root, "config", "core.autocrlf", "false")
         git(self.root, "remote", "add", "origin", ORIGIN)
         git(self.root, "add", "--force", ".")
         git(self.root, "commit", "--quiet", "-m", "Fixture")
@@ -75,6 +80,32 @@ class SourceTests(unittest.TestCase):
             self.known, self.scope if scope is None else scope,
             self.binding if binding is None else binding, actor="operator", policy=self.policy, **kwargs,
         )
+
+
+class SourceTests(SourceFixture, unittest.TestCase):
+    def test_persisted_approval_and_binding_resume_in_a_new_host_instance(self):
+        state = self.workspace / "machine-state"
+
+        def policy(actor, operation, scope):
+            if operation == "bind_local_source":
+                return actor == "operator" and scope == (ENTERPRISE, REPO, self.root)
+            if operation == "resume_source_onboarding":
+                return actor == "operator" and scope[0] == ENTERPRISE
+            return self.policy(actor, operation, scope)
+
+        onboarding = SourceOnboarding(self.known, state, ENTERPRISE)
+        onboarding.bind(self.binding, actor="operator", policy=policy)
+        proposal = propose_source_scope(self.known, ENTERPRISE, REPO, self.commit,
+                                        actor="operator", policy=policy)
+        approval = onboarding.approve(proposal, proposal["digest"], actor="reviewer", policy=policy)
+        reopened = SourceOnboarding(self.known, state, ENTERPRISE)
+        with self.assertRaisesRegex(RegistryError, "^ACCESS_DENIED$"):
+            reopened.resume(approval, actor="stranger", policy=policy)
+        scope, binding = reopened.resume(approval, actor="operator", policy=policy)
+        result = self.discover(scope, binding)
+        self.assertEqual(result["commit"], self.commit)
+        self.assertNotIn(str(self.root), (self.known / "config/scope.json").read_text(encoding="utf-8"))
+
 
     def test_repo_only_polyglot_candidates_from_pinned_checkout(self):
         result = self.discover()
@@ -133,6 +164,17 @@ class SourceTests(unittest.TestCase):
         self.commit = git(self.root, "rev-parse", "HEAD")
         with self.assertRaisesRegex(RegistryError, "^UNSAFE_PATH$"):
             self.discover(scope=self.approve(self.commit))
+
+    def test_approved_binding_still_rejects_directory_redirection(self):
+        link = self.workspace / "redirected"
+        if os.name == "nt":
+            subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(self.root)],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+        else:
+            link.symlink_to(self.root, target_is_directory=True)
+        self.authorized_root = link
+        with self.assertRaisesRegex(RegistryError, "^UNSAFE_PATH$"):
+            self.discover(binding=LocalBinding(REPO, link, ORIGIN))
 
     def test_unknown_revision_input_and_tampered_approval(self):
         with self.assertRaisesRegex(RegistryError, "^REVISION_UNAVAILABLE$"):

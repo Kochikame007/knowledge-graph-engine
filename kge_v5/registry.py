@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import tempfile
 
@@ -25,7 +25,7 @@ FIELDS = {
     "appCodes": {"code", "name", "parentId"},
     "applications": {"name", "appCodeId"},
     "repositories": {"name", "appCodeId"},
-    "modules": {"name", "applicationId", "repositoryId"},
+    "modules": {"name", "applicationId", "repositoryId", "sourcePath"},
 }
 LINKS = {
     ("journeys", "discoveryRefs"): "discoveries",
@@ -39,6 +39,8 @@ OWNERS = {
     ("modules", "applicationId"): "applications",
     ("modules", "repositoryId"): "repositories",
 }
+DISCOVERY_FLAGS = {"includeArchived", "includeForks", "includeTemplates", "includeDisabled"}
+DISCOVERY_FIELDS = {"provider", "host", "organization", "delimiter", "caseSensitive", *DISCOVERY_FLAGS}
 
 
 class RegistryError(ValueError):
@@ -120,10 +122,20 @@ def _validate_records(records):
 
     applications = records["applications"]
     repositories = records["repositories"]
+    module_paths = set()
     for module in records["modules"].values():
         if (applications[module["applicationId"]]["appCodeId"]
                 != repositories[module["repositoryId"]]["appCodeId"]):
             raise RegistryError("INVALID_SCOPE", ("modules.repositoryId",))
+        if "sourcePath" in module:
+            raw = module["sourcePath"]
+            path = PurePosixPath(raw)
+            if path.is_absolute() or str(path) != raw or ".." in path.parts or "\\" in raw or ":" in raw:
+                raise RegistryError("INVALID_SCOPE", ("modules.sourcePath",))
+            key = (module["repositoryId"], raw.casefold())
+            if key in module_paths:
+                raise RegistryError("CASE_COLLISION", ("modules.sourcePath",))
+            module_paths.add(key)
 
     checked = set()
     app_codes = records["appCodes"]
@@ -137,13 +149,64 @@ def _validate_records(records):
         checked.update(path)
 
 
-def _input_fields(request):
+def _discovery_rule(rule):
+    field = "repositoryDiscovery"
+    if not isinstance(rule, dict) or rule.keys() - DISCOVERY_FIELDS:
+        raise RegistryError("INVALID_SCHEMA", (field,))
+    for key, pattern in (
+        ("provider", r"github"), ("host", r"[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*"),
+        ("organization", r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"), ("delimiter", r"[-._]+"),
+    ):
+        value = rule.get(key)
+        if not isinstance(value, str) or not re.fullmatch(pattern, value):
+            raise RegistryError("INVALID_SCOPE", (f"{field}.{key}",))
+    for key in ("caseSensitive", *sorted(DISCOVERY_FLAGS & rule.keys())):
+        if type(rule.get(key)) is not bool:
+            raise RegistryError("INVALID_SCHEMA", (f"{field}.{key}",))
+    return rule
+
+
+def _collect_input(current, request, prompt):
     missing = []
-    if not request.get("enterpriseId"):
-        missing.append("enterpriseId")
-    if not any(request.get(key) for key in COLLECTIONS):
-        missing.append("appCodes")
-    return missing
+
+    def collect(container, key, path):
+        if container.get(key) in (None, "", []) and prompt is not None:
+            value = prompt(path)
+            if value is not None:
+                container[key] = value
+        if container.get(key) in (None, "", []):
+            missing.append(path)
+
+    if not any(request.get(key) for key in COLLECTIONS) and not any(current[key] for key in COLLECTIONS):
+        collect(request, "appCodes", "appCodes")
+    for collection in COLLECTIONS:
+        entries = request.get(collection, [])
+        if not isinstance(entries, list):
+            raise RegistryError("INVALID_SCHEMA", (collection,))
+        known = {item["id"]: item for item in current[collection]}
+        required = ["code"] if collection == "appCodes" else [
+            "name", *(field for group, field in OWNERS if group == collection)
+        ]
+        for index, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                raise RegistryError("INVALID_SCHEMA", (collection,))
+            prefix = f"{collection}[{index}]"
+            collect(entry, "id", f"{prefix}.id")
+            item_id = entry.get("id")
+            previous = known.get(item_id, {}) if isinstance(item_id, str) else {}
+            for field in required:
+                if field not in previous or field in entry:
+                    collect(entry, field, f"{prefix}.{field}")
+    if "repositoryDiscovery" in request:
+        field = "repositoryDiscovery"
+        proposed = request[field]
+        if not isinstance(proposed, dict):
+            raise RegistryError("INVALID_SCHEMA", (field,))
+        request[field] = {**current.get(field, {}), **proposed}
+        for key in ("provider", "host", "organization", "delimiter", "caseSensitive"):
+            collect(request[field], key, f"{field}.{key}")
+    if missing:
+        raise RegistryError("NEEDS_INPUT", missing)
 
 
 def _merge(current, request):
@@ -191,6 +254,28 @@ def _merge(current, request):
         if changed:
             changes[collection] = sorted(changed, key=lambda item: item["id"])
     _validate_records(records)
+    if "repositoryDiscovery" in request:
+        discovery = _discovery_rule(request["repositoryDiscovery"])
+        if discovery != current.get("repositoryDiscovery"):
+            changes["repositoryDiscovery"] = deepcopy(discovery)
+    if "providerMappings" in request:
+        incoming = request["providerMappings"]
+        if not isinstance(incoming, list):
+            raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
+        known = {(item["serviceKey"], item["applicationId"]) for item in current.get("providerMappings", [])}
+        reviewed = set()
+        for item in incoming:
+            if not isinstance(item, dict) or item.keys() != {"serviceKey", "applicationId"}:
+                raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
+            key, app = item["serviceKey"], item["applicationId"]
+            if (not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", key)
+                    or not isinstance(app, str) or app not in records["applications"]):
+                raise RegistryError("INVALID_SCOPE", ("providerMappings",))
+            reviewed.add((key, app))
+        if additions := reviewed - known:
+            changes["providerMappings"] = [
+                {"serviceKey": key, "applicationId": app} for key, app in sorted(additions)
+            ]
     return records, changes, sorted(reused)
 
 
@@ -199,17 +284,16 @@ def setup(workspace, request, *, actor, policy, prompt=None):
     if not isinstance(request, dict) or request.get("schemaVersion", SCHEMA_VERSION) != SCHEMA_VERSION:
         raise RegistryError("INVALID_SCHEMA")
     request = deepcopy(request)
-    for field in _input_fields(request):
-        if prompt is not None:
-            request[field] = prompt(field)
-    missing = _input_fields(request)
-    if missing:
-        raise RegistryError("NEEDS_INPUT", missing)
-    enterprise = request["enterpriseId"]
+    enterprise = request.get("enterpriseId")
+    if not enterprise and prompt is not None:
+        enterprise = prompt("enterpriseId")
+    if not enterprise:
+        raise RegistryError("NEEDS_INPUT", ("enterpriseId",))
     if not _valid_id(enterprise, "enterprise"):
         raise RegistryError("INVALID_SCOPE", ("enterpriseId",))
     _authorize(actor, policy, "propose_registry", enterprise)
     current = _load(workspace, enterprise)
+    _collect_input(current, request, prompt)
     _, changes, reused = _merge(current, request)
     payload = {
         "enterpriseId": enterprise,
@@ -229,7 +313,7 @@ def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
     _authorize(actor, policy, "approve_registry", enterprise)
     payload = {key: proposal[key] for key in ("enterpriseId", "baseRevision", "proposedBy", "changes")}
     if (not isinstance(payload["changes"], dict)
-            or payload["changes"].keys() - COLLECTIONS.keys()):
+            or payload["changes"].keys() - (COLLECTIONS.keys() | {"repositoryDiscovery", "providerMappings"})):
         raise RegistryError("INVALID_SCHEMA")
     if reviewed_digest != proposal.get("digest") or reviewed_digest != _digest(payload):
         raise RegistryError("APPROVAL_MISMATCH")
@@ -268,6 +352,15 @@ def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
             "approvals": {**current.get("approvals", {}), reviewed_digest: approval},
             **{key: [items[item_id] for item_id in sorted(items)] for key, items in records.items()},
         }
+        discovery = changes.get("repositoryDiscovery", current.get("repositoryDiscovery"))
+        if discovery is not None:
+            accepted["repositoryDiscovery"] = discovery
+        mappings = [*current.get("providerMappings", []), *(
+            {**item, "approvalId": "approval:" + reviewed_digest}
+            for item in changes.get("providerMappings", [])
+        )]
+        if mappings:
+            accepted["providerMappings"] = mappings
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as output:
             pending = Path(output.name)
             json.dump(accepted, output, indent=2, ensure_ascii=True)
