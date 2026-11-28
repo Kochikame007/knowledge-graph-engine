@@ -1,0 +1,36 @@
+{
+    "onlineBoutique":  {
+                           "graphNodes":  [
+                                              "microservices-demo",
+                                              "adservice",
+                                              "adservice"
+                                          ],
+                           "edges":  2,
+                           "hasOwnershipProof":  true,
+                           "expandedModule":  true,
+                           "collapsed":  true,
+                           "additionalRows":  true,
+                           "limitIsScoped":  true,
+                           "noUpstream":  true,
+                           "application":  true,
+                           "serviceEvidence":  true,
+                           "moduleEvidence":  true,
+                           "moduleKnowledgeGap":  true
+                       },
+    "synthetic":  {
+                      "summary":  true,
+                      "precise":  true,
+                      "focus":  "Show summaries",
+                      "graphSummary":  true,
+                      "graphExact":  true,
+                      "graphUpstream":  true,
+                      "title":  "POST /eligibility",
+                      "evidence":  true,
+                      "coverage":  true,
+                      "inbound":  true,
+                      "controllerGroup":  true,
+                      "kindFilter":  true,
+                      "trace":  true,
+                      "upstreamNavigation":  true
+                  }
+}

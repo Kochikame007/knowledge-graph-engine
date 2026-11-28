@@ -1,20 +1,101 @@
 import unittest
+from dataclasses import replace
 from pathlib import PurePosixPath
 from unittest.mock import patch
 
 from kge_v5.compiler import canonical_json, compile_graph
-from kge_v5.evidence import SnapshotReader
+from kge_v5.evidence import EvidenceRegistry, Locator, SnapshotReader
 from kge_v5.extraction import Adapter, _java, extract_snapshot
-from kge_v5.ingestion_plan import plan_ingestion
+from kge_v5.ingestion_plan import assess_acquisition, plan_ingestion
+from kge_v5.mechanism_catalog import mechanism_versions
+from kge_v5.mechanisms import CorrelationResult, Correlator, CoverageGap, MechanismRegistry
 from kge_v5.reconcile import prepare_contribution, reconcile
 from kge_v5.query import GraphQuery
-from kge_v5.registry import approve_registry, setup
+from kge_v5.registry import RegistryError, _load, approve_registry, setup
+from kge_v5.verification import VerificationLedger
 from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture
 
 
 class PolyglotExtractionTests(SourceFixture, unittest.TestCase):
     def reader(self):
         return SnapshotReader(self.known, self.scope, self.binding, actor="operator", policy=self.policy)
+
+    def test_registered_mechanisms_integrate_acquisition_order_coverage_and_verification(self):
+        reader = self.reader()
+        path = "python/main.py"
+        ledger = VerificationLedger(self.workspace / "verification", ENTERPRISE)
+        registry = _load(self.known, ENTERPRISE)
+        calls = []
+        matches = lambda path: path.name == "main.py"
+        declaration = Adapter("fixture-declaration", "2", matches, lambda *_: [{"kind": "fixture.route"}],
+                              ("api",), evidence_requests=lambda path, fact: (Locator(path, 1, 1),))
+
+        def correlate(candidates, evidence):
+            calls.append("join")
+            fact, = candidates
+            self.assertIn(fact["evidenceIds"][0], evidence)
+            return CorrelationResult((
+                {"kind": "api.operation", "method": "GET", "path": "/fixture", "handler": "fixture",
+                 "adapter": fact["adapter"], "evidenceIds": fact["evidenceIds"]},
+            ), (CoverageGap(declaration.id, path, "FIXTURE_NEEDS_REVIEW"),))
+
+        def inspect(candidates, evidence):
+            calls.append("observe")
+            return CorrelationResult()
+
+        join = Correlator("fixture-join", "1", 10, correlate, ("api",), consumes=("fixture.route",),
+                          recognizes=matches)
+        observer = Correlator("fixture-observer", "1", 20, inspect, ("api",), recognizes=matches)
+        registration = MechanismRegistry((declaration,), (observer, join))
+        self.assertEqual(mechanism_versions(registration),
+                         mechanism_versions(MechanismRegistry((declaration,), (join, observer))))
+        self.assertNotEqual(mechanism_versions(registration),
+                            mechanism_versions(MechanismRegistry((declaration,), (replace(join, version="2"), observer))))
+        plan = assess_acquisition(reader, registry, [{"repositoryId": REPO, "category": "api", "format": ".py"}],
+                                  ownership=[[], []], coverage={}, mechanisms=registration, roles=[])
+        scoped = next(row for row in plan["requirements"][0]["scopes"] if row["supportingUnits"])
+        self.assertEqual(scoped["mechanisms"][0]["id"], "fixture-declaration")
+        self.assertEqual([item["id"] for item in scoped["repositoryCorrelators"]],
+                         ["fixture-join", "fixture-observer"])
+        extraction = extract_snapshot(reader, mechanisms=registration, ledger=ledger)
+        self.assertEqual(calls, ["join", "observe"])
+        positive, = extraction["candidates"]
+        evidence = extraction["evidence"][positive["evidenceIds"][0]]
+        self.assertEqual((evidence["path"], evidence["startLine"]), (path, 1))
+        self.assertTrue(EvidenceRegistry().verify(reader, evidence))
+        self.assertIn("FIXTURE_NEEDS_REVIEW", extraction["coverageReport"]["reasons"])
+        self.assertEqual(extraction["coverageReport"]["categories"]["api"]["recognizedConstructs"], 1)
+        prepared = prepare_contribution(REPO, None, extraction, ledger=ledger, repository_scope=True)
+        ledger.check_contribution(prepared)
+        graph = compile_graph(reconcile(registry, {REPO: prepared}, ledger=ledger))
+        self.assertTrue(any(item["kind"] == "APIOperation" for item in graph["concepts"].values()))
+        with self.assertRaisesRegex(RegistryError, "VERIFICATION_MISMATCH"):
+            ledger.check_extraction({**extraction, "candidates": []}, REPO)
+        with self.assertRaisesRegex(RegistryError, "DUPLICATE_MECHANISM"):
+            MechanismRegistry((declaration,), (join, join))
+        with self.assertRaisesRegex(RegistryError, "DUPLICATE_ADAPTER"):
+            MechanismRegistry((declaration, declaration), ())
+
+    def test_registration_prevents_unavailable_execution_and_invalid_proof(self):
+        reader = self.reader()
+        adapter = Adapter("fixture", "1", lambda path: path.name == "main.py",
+                          lambda *_: [{"kind": "fixture.route"}], ("api",))
+        unavailable = replace(adapter, available=False, parse=lambda *_: self.fail("unavailable parser executed"))
+        result = extract_snapshot(reader, mechanisms=MechanismRegistry((unavailable,)))
+        self.assertEqual(result["candidates"], [])
+        self.assertIn("ADAPTER_UNAVAILABLE", result["coverageReport"]["reasons"])
+        self.assertNotEqual(mechanism_versions(MechanismRegistry((unavailable,))),
+                            mechanism_versions(MechanismRegistry((adapter,))))
+        foreign = replace(adapter, evidence_requests=lambda *_: (Locator("foreign.py"),))
+        with self.assertRaisesRegex(RegistryError, "INVALID_LOCATOR"):
+            extract_snapshot(reader, mechanisms=MechanismRegistry((foreign,)))
+        fake = Correlator("fixture-fake", "1", 1, lambda *_: CorrelationResult((
+            {"kind": "fixture.correlated", "evidenceIds": ["ev:foreign"]},
+        )), ("api",))
+        with self.assertRaisesRegex(RegistryError, "INVALID_CORRELATION_EVIDENCE"):
+            extract_snapshot(reader, mechanisms=MechanismRegistry((adapter,), (fake,)))
+        with self.assertRaisesRegex(RegistryError, "INVALID_MECHANISM"):
+            MechanismRegistry((replace(adapter, parse="import source plugin"),))
 
     def test_polyglot_routes_are_static_evidenced_candidates(self):
         result = extract_snapshot(self.reader())
@@ -138,9 +219,119 @@ class CoverageTests(unittest.TestCase):
                 return files[locator.path]
 
         with patch("kge_v5.extraction.EvidenceRegistry.record",
-                   side_effect=lambda _, locator: {"id": "ev:" + locator.path, "path": locator.path,
+                   side_effect=lambda _, locator: {"id": "ev:" + locator.path + (
+                       f":{locator.start_line}" if locator.start_line else ""), "path": locator.path,
                                                    "repositoryId": REPO, "snapshotId": "snap:fixture"}):
             return extract_snapshot(Reader(), **options)
+
+    def test_openapi_handler_requires_compatible_generator_and_unique_override(self):
+        files = {
+            "openapi.yml": """openapi: 3.0.3
+paths:
+  /items/{itemId}:
+    get:
+      operationId: fetchItem
+      tags: [items]
+      responses:
+        200:
+          description: Found
+  /external:
+    $ref: other.yml#/paths/~1items
+components:
+  irrelevant:
+    [REDACTED] text
+""",
+            "pom.xml": """<project><artifactId>example</artifactId><build><plugins><plugin>
+<groupId>org.openapitools</groupId><artifactId>openapi-generator-maven-plugin</artifactId>
+<executions><execution><goals><goal>generate</goal></goals><configuration>
+<inputSpec>${project.basedir}/openapi.yml</inputSpec><generatorName>spring</generatorName>
+<library>spring-boot</library><apiPackage>sample.api</apiPackage><generateApis>true</generateApis>
+<configOptions><interfaceOnly>true</interfaceOnly><useTags>true</useTags></configOptions>
+</configuration></execution></executions></plugin></plugins></build></project>""",
+            "ItemsController.java": """package sample;
+import sample.api.ItemsApi;
+import org.springframework.web.bind.annotation.RestController;
+@RestController
+public class ItemsController implements ItemsApi {
+    @Override
+    public String fetchItem(String itemId) { return itemId; }
+}""",
+        }
+        valid = self.extract(files)
+        route, = (fact for fact in valid["candidates"] if fact["kind"] == "api.operation")
+        self.assertEqual((route["path"], route["handler"]), ("/items/{itemId}", "fetchItem"))
+        self.assertEqual({valid["evidence"][key]["path"] for key in route["evidenceIds"]}, files.keys())
+        self.assertIn("ev:openapi.yml:3", route["evidenceIds"])
+        self.assertIn("UNSUPPORTED_OPENAPI_PATH_ITEM", valid["coverageReport"]["reasons"])
+        for edits in (
+            {"pom.xml": files["pom.xml"].replace("<useTags>true", "<useTags>false")},
+            {"SecondController.java": files["ItemsController.java"].replace("ItemsController", "SecondController")},
+            {"ItemsController.java": files["ItemsController.java"].replace("fetchItem", "other")},
+        ):
+            with self.subTest(files=edits.keys()):
+                facts = self.extract({**files, **edits})["candidates"]
+                declared, = (fact for fact in facts if fact["kind"] == "api.operation")
+                self.assertTrue(declared["declaredContract"])
+                self.assertNotIn("handler", declared)
+
+    def test_angular_client_requires_agreeing_approved_snapshot_environment_files(self):
+        app = """import { HttpClient } from '@angular/common/http';
+import { environment } from './environment';
+class Example {
+    private http = inject(HttpClient);
+    base = environment.BASE + 'items';
+    request(itemId: number) {
+        return this.http.get<string>(this.base + '/' + itemId);
+    }
+    unsupported() { return this.http.get(makeUrl()); }
+}
+"""
+        workspace = """{"projects":{"demo":{"targets":{"build":{"configurations":{"prod":{
+        "fileReplacements":[{"replace":"environment.ts","with":"environment.prod.ts"}]}}}}}}}"""
+        environment = """export const environment = {
+    BASE: 'https://backend.example/api/'
+};"""
+        files = {"angular.json": workspace, "app.ts": app, "environment.ts": environment,
+                 "environment.prod.ts": environment}
+        result = self.extract(files)
+        reference, = (fact for fact in result["candidates"] if fact["kind"] == "api.reference")
+        self.assertEqual((reference["method"], reference["path"]), ("GET", "/items/{itemId}"))
+        self.assertEqual({result["evidence"][key]["path"] for key in reference["evidenceIds"]}, files.keys())
+        self.assertIn("UNSUPPORTED_ANGULAR_HTTP_EXPRESSION", result["coverageReport"]["reasons"])
+        for edits in ({"environment.prod.ts": environment.replace("backend", "different")},
+                      {"angular.json": "{}"}):
+            with self.subTest(files=edits.keys()):
+                result = self.extract({**files, **edits})
+                self.assertFalse(any(fact["kind"] == "api.reference" for fact in result["candidates"]))
+                self.assertIn("ANGULAR_HTTP_ENVIRONMENT_UNRESOLVED", result["coverageReport"]["reasons"])
+
+    def test_fastapi_default_mount_joins_tracked_sources_and_withholds_conditional_mount(self):
+        app = """from fastapi import FastAPI
+from demo.routes import router
+from demo.config import settings
+app = FastAPI()
+app.include_router(router, prefix=settings.API_ROOT)
+"""
+        files = {"backend/demo/main.py": app,
+                 "backend/demo/routes.py": """from fastapi import APIRouter
+router = APIRouter(prefix="/items")
+@router.get("/{itemId}")
+def read_item(itemId): pass
+""",
+                 "backend/demo/config.py": """from pydantic_settings import BaseSettings
+class Settings(BaseSettings):
+    API_ROOT: str = "/api/v1"
+settings = Settings()
+"""}
+        result = self.extract(files)
+        by_path = {fact["path"]: fact for fact in result["candidates"] if fact["kind"] == "api.operation"}
+        self.assertEqual(set(by_path), {"/items/{itemId}", "/api/v1/items/{itemId}"})
+        mount = by_path["/api/v1/items/{itemId}"]
+        self.assertTrue(mount["declaredContract"])
+        self.assertEqual({result["evidence"][key]["path"] for key in mount["evidenceIds"]}, files.keys())
+        conditioned = app.replace("app.include_router", "if enabled:\n    app.include_router")
+        result = self.extract({**files, "backend/demo/main.py": conditioned})
+        self.assertFalse(any(fact["kind"] == "api.operation" for fact in result["candidates"]))
 
     def test_express_keeps_literal_and_local_constant_routes_and_counts_dynamic_routes(self):
         result = self.extract({"routes.ts": """

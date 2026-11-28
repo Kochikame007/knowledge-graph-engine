@@ -155,13 +155,18 @@ def _outgoing(view, root, relations):
             if view["assertions"][edge_id]["type"] in relations]
 
 
-def _expanded_nodes(view, root, expanded):
+def _expanded_nodes(view, root, expanded, spend=None):
     seen = {root}
     queue = [root]
     for current in queue:
         if current not in expanded and current != root:
             continue
-        for edge in _outgoing(view, current, _HIERARCHY):
+        for edge_id in view["forward"][current]:
+            if spend and not spend():
+                return seen
+            edge = view["assertions"][edge_id]
+            if edge["type"] not in _HIERARCHY:
+                continue
             if edge["to"] not in seen:
                 seen.add(edge["to"])
                 queue.append(edge["to"])
@@ -170,16 +175,29 @@ def _expanded_nodes(view, root, expanded):
 
 def project(graph, root, *, allowed, expanded=(), include_engineering=True, hierarchy="all"):
     """Build a shallow view with exact links or aggregate dependencies, after filtering."""
-    view = visible_graph(graph, allowed)
+    return _project_view(graph, visible_graph(graph, allowed), root, allowed=allowed, expanded=expanded,
+                         include_engineering=include_engineering, hierarchy=hierarchy)
+
+
+def _project_view(graph, view, root, *, allowed, expanded=(), include_engineering=True,
+                  hierarchy="all", dependency_work=None):
     if root not in view["concepts"]:
         raise ModelError("NOT_FOUND")
     if hierarchy not in _HIERARCHY_VIEWS:
         raise ModelError("INVALID_QUERY")
-    expanded = set(expanded)
-    for group in tuple(expanded):
-        if view["concepts"].get(group, {}).get("kind") == "EntryPointGroup":
-            expanded.update(_expanded_nodes(view, group, view["concepts"]))
-    exact_scope = _expanded_nodes(view, root, expanded)
+    remaining = dependency_work
+    limited = False
+
+    def spend():
+        nonlocal remaining, limited
+        if remaining is None:
+            return True
+        if remaining == 0:
+            limited = True
+            return False
+        remaining -= 1
+        return True
+
     direct_edges = _outgoing(view, root, _HIERARCHY_VIEWS[hierarchy])
     discovery_targets = {edge["to"] for edge in direct_edges if edge["type"] == "PARTICIPATES"}
     explicit_app_codes = {
@@ -200,16 +218,34 @@ def project(graph, root, *, allowed, expanded=(), include_engineering=True, hier
         view["assertions"][edge_id]["from"] for edge_id in view["reverse"][root]
         if view["assertions"][edge_id]["type"] == "RELEVANT_TO"
     ]
-    reachable = _expanded_nodes(view, root, view["concepts"])
+    # Collect exact root links first so a large descendant neighborhood cannot displace them.
     exact, summaries = [], {}
-    for node in sorted(reachable):
-        for edge in _outgoing(view, node, {"CALLS", "INVOKES"}):
-            target = view["resolvedReferences"].get(edge["to"], edge["to"])
-            if node in exact_scope:
-                exact.append({"assertionId": edge["id"], "from": node, "to": target,
-                              "originalTargetId": edge["to"]})
-            else:
-                summaries.setdefault(target, []).append(edge["id"])
+    exact_scope = {root}
+
+    def collect(nodes):
+        for node in sorted(nodes):
+            for edge_id in view["forward"][node]:
+                if not spend():
+                    return
+                edge = view["assertions"][edge_id]
+                if edge["type"] not in {"CALLS", "INVOKES"}:
+                    continue
+                target = view["resolvedReferences"].get(edge["to"], edge["to"])
+                if node in exact_scope:
+                    exact.append({"assertionId": edge["id"], "from": node, "to": target,
+                                  "originalTargetId": edge["to"]})
+                else:
+                    summaries.setdefault(target, []).append(edge["id"])
+
+    if dependency_work is not None:
+        collect({root})
+    expanded = set(expanded)
+    for group in sorted(expanded):
+        if view["concepts"].get(group, {}).get("kind") == "EntryPointGroup":
+            expanded.update(_expanded_nodes(view, group, view["concepts"], spend))
+    exact_scope = _expanded_nodes(view, root, expanded, spend)
+    reachable = _expanded_nodes(view, root, view["concepts"], spend)
+    collect(reachable if dependency_work is None else reachable - {root})
     engineering = []
     if include_engineering and allowed("engineering", root) is True:
         engineering = [deepcopy(item) for item in graph["engineering"].get(root, [])
@@ -217,6 +253,7 @@ def project(graph, root, *, allowed, expanded=(), include_engineering=True, hier
     return {"root": view["concepts"][root], "children": list(children.values()),
             "confirmedRelevantApplications": sorted(set(confirmed)), "exactDependencies": exact,
             "engineering": engineering,
+            **({"dependencyLimited": limited} if dependency_work is not None else {}),
             "dependencySummaries": [
                 {"targetId": target, "count": len(proof), "assertionIds": proof}
                 for target, proof in sorted(summaries.items())

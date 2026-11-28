@@ -187,6 +187,32 @@ def _excluded(parts):
             or basename.endswith((".pem", ".key", ".p12", ".pfx")))
 
 
+def _excluded_dependency_link(root, parts, object_id, size):
+    """Recognize an ignored dependency link from Git metadata without opening its target."""
+    if not 0 < size <= 4096:
+        return False
+    raw = _git(root, "cat-file", "blob", object_id.decode("ascii"), error="UNSAFE_PATH")
+    try:
+        target = raw.decode("utf-8")
+    except UnicodeError:
+        return False
+    if len(raw) != size or target.startswith("/") or "\\" in target or ":" in target:
+        return False
+    resolved = list(parts[:-1])
+    for part in target.split("/"):
+        if part == "..":
+            if not resolved:
+                return False
+            resolved.pop()
+        elif part and part != ".":
+            resolved.append(part)
+    if not resolved:
+        return False
+    _portable_parts("/".join(resolved).encode(), {})
+    folded = {part.casefold() for part in resolved}
+    return ".git" not in folded and bool(folded & _EXCLUDED)
+
+
 def _tree(root, commit, maximum):
     # Bound the tree bytes before parsing them, including entries later excluded.
     try:
@@ -231,12 +257,17 @@ def discover_local_source(workspace, scope, binding, *, actor, policy,
     modules = {}
     seen = {}
     excluded = 0
+    dependency_links = 0
     for item in entries[:max_entries]:
         metadata, raw_path = item.split(b"\t", 1)
-        mode, kind, _, size = metadata.split()
+        mode, kind, object_id, size = metadata.split()
         parts = _portable_parts(raw_path, seen)
         if mode == b"120000":
-            raise RegistryError("UNSAFE_PATH")
+            if not _excluded_dependency_link(root, parts, object_id, int(size)):
+                raise RegistryError("UNSAFE_PATH")
+            excluded += 1
+            dependency_links += 1
+            continue
         if kind != b"blob" or _excluded(parts) or int(size) > max_file_bytes:
             excluded += 1
             continue
@@ -259,5 +290,6 @@ def discover_local_source(workspace, scope, binding, *, actor, policy,
         "files": sorted(files, key=lambda entry: entry["path"]),
         "moduleCandidates": [{"path": path, "manifests": manifests} for path, manifests in sorted(modules.items())],
         "excludedCount": excluded,
+        **({"excludedDependencyLinks": dependency_links} if dependency_links else {}),
         "truncated": truncated or len(entries) > max_entries,
     }

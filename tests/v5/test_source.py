@@ -165,6 +165,21 @@ class SourceTests(SourceFixture, unittest.TestCase):
         with self.assertRaisesRegex(RegistryError, "^UNSAFE_PATH$"):
             self.discover(scope=self.approve(self.commit))
 
+    def test_ignored_dependency_link_is_counted_without_requiring_a_target(self):
+        target = self.root / "target-text"
+        target.write_text("../.venv/site-packages/dependency", encoding="utf-8")
+        blob = git(self.root, "hash-object", "-w", str(target))
+        target.unlink()
+        git(self.root, "update-index", "--add", "--cacheinfo", f"120000,{blob},tools/dependency")
+        git(self.root, "config", "core.symlinks", "false")
+        git(self.root, "checkout-index", "--force", "--", "tools/dependency")
+        git(self.root, "commit", "--quiet", "-m", "Ignored dependency link")
+        self.commit = git(self.root, "rev-parse", "HEAD")
+        discovered = self.discover(scope=self.approve(self.commit))
+        self.assertEqual(discovered["excludedDependencyLinks"], 1)
+        self.assertNotIn("tools/dependency", {item["path"] for item in discovered["files"]})
+        self.assertFalse((self.root / ".venv").exists())
+
     def test_approved_binding_still_rejects_directory_redirection(self):
         link = self.workspace / "redirected"
         if os.name == "nt":

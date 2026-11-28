@@ -5,7 +5,7 @@ from pathlib import Path
 from kge_v5.ingestion_plan import plan_ingestion
 from kge_v5.ontology import ModelError
 from kge_v5.publication import _atomic, _file, _locked, _read
-from kge_v5.registry import RegistryError, _authorize, _load
+from kge_v5.registry import RegistryError, _authorize, _digest, _load
 
 
 class IngestionQueue:
@@ -14,6 +14,22 @@ class IngestionQueue:
         self.workspace = workspace
         self.enterprise = enterprise
         self.store = store
+
+    def _save_guided(self, record):
+        """Persist a batch plan and its checkpoint under the session transaction lock."""
+        digest = record["readiness"].get("planDigest")
+        plan_id = ("guided-plan:" + _digest((self.enterprise, record["id"], digest))
+                   if digest else record["queuePlanId"])
+        checkpoint = {**record, "queuePlanId": plan_id}
+        _atomic(_file(self.directory / "guided", plan_id, "guided-plan"), checkpoint)
+        return checkpoint
+
+    def _guided_status(self, plan_id, session_id, actor):
+        record = _read(_file(self.directory / "guided", plan_id, "guided-plan"))
+        if (record.get("id"), record.get("enterpriseId"), record.get("actor"), record.get("queuePlanId")) != (
+                session_id, self.enterprise, actor, plan_id):
+            raise RegistryError("INVALID_SCOPE")
+        return record
 
     def create(self, scopes, *, actor, policy, settings=None):
         plan = plan_ingestion(self.workspace, self.enterprise, scopes, actor=actor, policy=policy, settings=settings)
@@ -42,11 +58,13 @@ class IngestionQueue:
         record = next((item for item in registry["repositories"] if item["id"] == repository), None)
         if record is None:
             return False
-        app_code = record["appCodeId"]
+        app_code = record.get("appCodeId")
+        if app_code is None or record.get("ownershipMode") == "repository":
+            return False
         graph = self.store._graph(latest["revision"])
         owned = {edge["to"] for edge in graph["assertions"].values()
                  if edge["from"] == app_code and edge["type"] == "CONTAINS"}
-        current_apps = {item["id"] for item in registry["applications"] if item["appCodeId"] == app_code}
+        current_apps = {item["id"] for item in registry["applications"] if item.get("appCodeId") == app_code}
         previous_apps = {item_id for item_id in owned
                          if graph["concepts"][item_id]["kind"] == "Application"}
         return repository in owned and current_apps == previous_apps
@@ -62,7 +80,8 @@ class IngestionQueue:
             for entry in publications:
                 if entry.get("kind") == "rollback":
                     break
-                latest_by_repository.setdefault(entry["source"]["repositoryId"], entry)
+                for source in entry.get("sources", [entry["source"]]):
+                    latest_by_repository.setdefault(source["repositoryId"], {**entry, "source": source})
             for job in plan["jobs"]:
                 if job["state"] == "AWAITING_APPROVAL" and job.get("proposalId") in by_proposal:
                     job["state"] = "PUBLISHED"

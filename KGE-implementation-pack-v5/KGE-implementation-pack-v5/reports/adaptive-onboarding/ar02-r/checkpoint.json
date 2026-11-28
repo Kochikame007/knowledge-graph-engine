@@ -1,0 +1,54 @@
+{
+  "task": "KGE-AR02-R Acquisition Lifecycle Completion",
+  "handoffSha256": "7f9c840141313f1e3a2935dd225eae213e80ffc4148c9b2d6fcf3cb7752f046f",
+  "branch": "feature/kge-v5-t14",
+  "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+  "workingTree": "Modified and untracked prior work preserved. Corrective changes and evidence are local and unstaged.",
+  "pythonDigestAlgorithm": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized file contents",
+  "baselinePythonDigest": "5969fa6138a053139c5350d68dbf796c82b689c35be4e05c4926837df4060062",
+  "finalPythonDigest": "285144a98bb634628107d9223959fed2781c3a9610308ee761d796f09f85460e",
+  "specifications": {
+    "priorCheckpoint": "../ar02/checkpoint.json",
+    "ontology": "1.0",
+    "coverage": 1,
+    "structureMechanism": "static-structure/1",
+    "objectiveProfile": "repository-architecture/1"
+  },
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "platform": "Windows x64, Python 3.14.3",
+    "tests": 131,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 234.576,
+    "isolatedSourceDigestMatched": true
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "platform": "Windows x64, Python 3.14.3",
+    "tests": 134,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 253.448,
+    "focusedTestsPassed": 5,
+    "chromeScenariosPassed": 2
+  },
+  "benchmark": {
+    "onlineBoutique": {
+      "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "publishedRevisionUnchanged": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+      "objectiveReadiness": "PARTIAL",
+      "repeatMeasurements": [
+        {"seconds": 35.521, "sourceReads": 166, "distinctPathsRead": 128},
+        {"seconds": 34.529, "sourceReads": 166, "distinctPathsRead": 128}
+      ],
+      "artifact": "online-boutique-final.json",
+      "structuralCacheAdded": false
+    },
+    "freshSynthetic": {
+      "sourcePin": "c0bb782d8b075e07cd624063bbf63a06c8cfb419",
+      "publishedRevision": "rev:8f0fbcf27e354fea97070bd0e32ec73839987a5a355289dffb1cb75ea843969e",
+      "objectiveAssessment": "PARTIAL"
+    }
+  }
+}

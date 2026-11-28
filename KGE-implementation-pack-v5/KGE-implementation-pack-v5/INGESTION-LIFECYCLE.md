@@ -31,3 +31,41 @@ States represent checkpoints; any active stage may fail safely or cancel before 
 
 ## Maintenance
 Steward accepts change requests from harness/developer or manual Git/discovery refresh. Compare source revisions, mark affected facts stale, re-extract owner contribution only, reconcile dependent reference bindings and summaries, preserve normative intent. Rejected/failed candidate leaves prior accepted graph intact. Reviewer sees explicit additions, modifications, retirements, aliases, external bindings, coverage deltas, source hashes and risk. No automatic semantic publication in v5; deterministic index regeneration allowed. No uncontrolled background jobs.
+
+## Guided technical structure
+
+Start with the repository location and objective. Register and approve the repository, bind a clean checkout, and obtain source scope approval for the exact commit. The operator can then inspect structural readiness and propose decisions using the same approved source scope.
+
+```text
+guide structure SESSION SOURCE_APPROVAL
+guide structure-propose SESSION SOURCE_APPROVAL --accept CANDIDATE --reject OTHER --defer THIRD
+registry review PROPOSAL
+registry approve PROPOSAL REVIEWED_DIGEST
+```
+
+Pass these commands to `python -m kge_v5` with the usual workspace, host configuration and principal. Review regenerates the report against the bound snapshot and checks both principals' source grants. Approval also checks the registry base under its writer lock. The reviewed decisions use the existing registry audit and accepted ownership records. Rejection and deferral leave candidates outside canonical knowledge.
+
+After registry approval, obtain new scope approval for the intended pins and run `guide preflight` again. Its execution readiness is independent of structural coverage. `guide structure` provides candidate-by-candidate readiness and proof, while the preflight job summarizes approved partial structure or points to that assessment. Run the new plan digest, then use the existing knowledge review, approval and publication commands. A changed or missing proof is visible on the renewed structural assessment and in repository contribution diagnostics.
+
+For a new session over a previously registered local source, use an intake manifest with its existing `repositoryId` and approved local binding. A bare local path in a fresh intake allocates a repository ID under the existing onboarding contract. The public URL flow resolved the same registered repository in a fresh session and reused the unchanged contribution.
+
+## Guided acquisition requirements
+
+To assess a knowledge objective before generation, include an `objective` and an optional `knowledgeRequirements` array in the guided manifest. Labeled Markdown can supply the same array as JSON in `Knowledge requirements`. Each requirement selects a repository already in the intake, an optional technical scope, a category, and optionally a lowercase file suffix.
+
+```json
+{
+  "objective": "Identify what evidence is needed to explain the application's interfaces",
+  "mode": "deterministic",
+  "sources": [{"repositoryId": "repo:example", "location": "https://example.invalid/sample.git"}],
+  "knowledgeRequirements": [{"repositoryId": "repo:example", "category": "api", "format": ".proto"}]
+}
+```
+
+Categories are `api`, `call`, `resolution`, `verification`, `runtime`, `structure`, `build`, `configuration`, and `delivery`. Use an existing Application, Module, repository, or AR01 candidate ID as `scopeId`. The repository default assesses separately reported source boundaries. Files belong to their most specific known boundary and shared files remain at the repository. The plan marks omissions at its scope limit.
+
+After source approval, `guide preflight` includes the objective and acquisition findings in its existing digest. Supported matches invite inspection. Unsupported or unmatched requirements point to `context request-scope REQUEST_SCOPE_ID coverage` under the existing request permission. Scope review uses the existing guided registry commands. AR02 is advisory and uses the existing job, verification and publication gates. A request to retrieve context keeps its existing G06 meaning.
+
+For an objective-only intake, use `--objective "Describe repository architecture"`. The returned `objectiveInterpretation` proposes a versioned profile for the selected repositories. Review it with `guide resume SESSION --objective-review REVIEW_DIGEST` and run preflight after normal source approval. Unrecognized objectives report `UNRESOLVED` and can be clarified with explicit requirements. An explicit row is required by default. Set `required: false` for optional work, or `deferred: true` to leave the requirement open.
+
+`guide assess SESSION` separates planned work from inspected coverage and evidence-backed positives in the session’s active publication. The assessed publication, plan digest and source snapshots are explicit. Assessment for an older AR02 plan, a superseded publication, or changed source authorization requires renewed planning. The same explicit requirement inputs can be used again, and eligible accepted contributions can be reused. A confirmed positive establishes that scoped knowledge exists. Completeness remains partial or unknown unless the available evidence can establish it.

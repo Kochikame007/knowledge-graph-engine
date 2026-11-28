@@ -1,0 +1,33 @@
+{
+  "commit": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+  "system": "Windows",
+  "machine": "AMD64",
+  "python": "3.14.3",
+  "initialJobStates": [
+    "QUEUED",
+    "QUEUED"
+  ],
+  "firstRunStates": [
+    "AWAITING_APPROVAL",
+    "QUEUED"
+  ],
+  "modelCallsAfterFirstRun": [
+    {
+      "role": "generation",
+      "repositoryId": "repo:consumer"
+    },
+    {
+      "role": "verification",
+      "repositoryId": "repo:consumer"
+    }
+  ],
+  "activeBeforePublication": null,
+  "secondRunStates": [
+    "PUBLISHED",
+    "FAILED"
+  ],
+  "secondJobDiagnostic": "MODEL_EGRESS_DENIED",
+  "modelCallsDuringDeniedJob": 0,
+  "activeUnchangedAfterDeniedJob": true,
+  "transport": "in-process synthetic role adapters"
+}

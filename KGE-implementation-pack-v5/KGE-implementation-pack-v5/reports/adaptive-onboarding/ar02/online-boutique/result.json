@@ -1,0 +1,60 @@
+{
+  "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "publishedRevision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+  "publishedConceptCounts": {
+    "Application": 1,
+    "Artifact": 1,
+    "BuildDefinition": 2,
+    "Module": 1,
+    "DependencyPackage": 17,
+    "PipelineJob": 8,
+    "Pipeline": 7,
+    "Repository": 1
+  },
+  "publishedRelationshipCounts": {
+    "DELIVERED_BY": 15,
+    "DEPENDS_ON_LIBRARY": 17,
+    "BUILD_DEFINED_BY": 2,
+    "CONTAINS": 3,
+    "PRODUCES": 1,
+    "NEEDS": 1
+  },
+  "structuralScopeStates": {
+    "REPOSITORY": 1,
+    "APPROVED": 1,
+    "REJECTED": 1,
+    "UNSUPPORTED_CLASSIFICATION": 1,
+    "DEFERRED": 1,
+    "NEW_PROPOSED": 9
+  },
+  "sourceObservations": {
+    "protos/demo.proto": {
+      "service AdService": [
+        243
+      ],
+      "rpc GetAds": [
+        244
+      ],
+      "service CheckoutService": [
+        224
+      ]
+    },
+    "src/checkoutservice/main.go": {
+      "NewProductCatalogServiceClient": [
+        341
+      ],
+      "cl.GetProduct": [
+        344
+      ],
+      "NewPaymentServiceClient": [
+        370
+      ]
+    }
+  },
+  "planDigest": "a177b7b991884ad9af553b87cc64139625201a6d0311acc33b26ee87ea90b59d",
+  "publicationHistoryUnchanged": true,
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "5969fa6138a053139c5350d68dbf796c82b689c35be4e05c4926837df4060062"
+  }
+}

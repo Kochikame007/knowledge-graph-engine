@@ -4,7 +4,7 @@ import json
 import re
 
 
-_ENTRY = re.compile(r"""(['"]?[A-Za-z0-9_.@/-]+['"]?):(?:[ \t]+(.*)|$)""")
+_ENTRY = re.compile(r"""("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[A-Za-z0-9_.$@/{}-]+):(?:[ \t]+(.*)|$)""")
 _COMMENT = re.compile(r"""'(?:[^']|'')*'|"(?:\\.|[^"\\])*"|(?<!\S)#.*""")
 
 
@@ -23,6 +23,14 @@ def _scalar(value):
     if value == "{}":
         return {}
     if value.startswith("[") and value.endswith("]"):
+        if '"' in value:
+            try:
+                sequence = json.loads(value)
+            except (ValueError, RecursionError):
+                raise ValueError("unsupported flow sequence") from None
+            if not all(isinstance(item, str) for item in sequence):
+                raise ValueError("unsupported flow sequence")
+            return sequence
         values = value[1:-1].split(",")
         if any(not part.strip() or part.strip().startswith(("'", '"')) for part in values):
             raise ValueError("unsupported flow sequence")
@@ -53,15 +61,17 @@ def documents(text):
         while index < len(rows) and rows[index][0] == indent:
             raw = rows[index][1]
             value = _COMMENT.sub(lambda match: "" if match[0].startswith("#") else match[0], raw).rstrip()
-            index += 1
             if sequence:
                 if value != "-" and not value.startswith("- "):
-                    raise ValueError("mixed sequence")
+                    # An indentless mapping value ends at its containing mapping's next key.
+                    break
+                index += 1
                 tail = value[1:].strip()
                 if _ENTRY.fullmatch(tail):
                     rows.insert(index, (indent + 2, tail))
                     tail = ""
             else:
+                index += 1
                 match = _ENTRY.fullmatch(value)
                 if match is None:
                     raise ValueError("unsupported mapping")

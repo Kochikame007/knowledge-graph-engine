@@ -1,0 +1,1154 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "285144a98bb634628107d9223959fed2781c3a9610308ee761d796f09f85460e"
+  },
+  "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "publicationRevision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+  "publicationHistoryUnchanged": true,
+  "authorizationDeniedWithoutApproval": {
+    "sessionId": "session:6b3ec001a772a5c40b56887b7f21729eb55ba26020caa1315e5a2492b07209f6",
+    "intakeDigest": "0603121e2f775158d172e73c74ad894e940f9006b861242fd3c0ae09840fd6a4",
+    "acquisitionObjective": "Explain the declared interfaces, call sites and build boundaries",
+    "objectiveInterpretation": {
+      "id": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+      "status": "EXPLICIT"
+    },
+    "objectiveReadiness": {
+      "objectiveId": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+      "status": "BLOCKED",
+      "reasons": [
+        "OPERATIONAL_CHECKS_PENDING",
+        "REQUIREMENTS_UNASSESSED",
+        "SOURCE_AUTHORIZATION_REQUIRED"
+      ],
+      "supportedWorkIdentified": false,
+      "assessedRequirements": 0
+    },
+    "registryRevision": "ea46258a179a63bcb2f767060a53b3f239d63073d039f38ec6690e00ee05a7a5",
+    "baseRevision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "mode": "deterministic",
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [],
+    "checks": [
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "BLOCKED",
+        "reason": "SOURCE_SCOPE_REQUIRED"
+      }
+    ],
+    "readyForGeneration": false,
+    "planDigest": null
+  },
+  "repeatMeasurements": [
+    {
+      "seconds": 35.521,
+      "sourceReads": 166,
+      "distinctPathsRead": 128
+    },
+    {
+      "seconds": 34.529,
+      "sourceReads": 166,
+      "distinctPathsRead": 128
+    }
+  ],
+  "plan": {
+    "sessionId": "session:6b3ec001a772a5c40b56887b7f21729eb55ba26020caa1315e5a2492b07209f6",
+    "intakeDigest": "0603121e2f775158d172e73c74ad894e940f9006b861242fd3c0ae09840fd6a4",
+    "acquisitionObjective": "Explain the declared interfaces, call sites and build boundaries",
+    "objectiveInterpretation": {
+      "id": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+      "status": "EXPLICIT"
+    },
+    "objectiveReadiness": {
+      "objectiveId": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+      "status": "PARTIAL",
+      "reasons": [
+        "REQUIRED_CAPABILITY_UNSUPPORTED",
+        "REQUIRED_SOURCE_UNOBSERVED"
+      ],
+      "supportedWorkIdentified": true,
+      "assessedRequirements": 5
+    },
+    "registryRevision": "ea46258a179a63bcb2f767060a53b3f239d63073d039f38ec6690e00ee05a7a5",
+    "baseRevision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "mode": "deterministic",
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [
+      {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "approvalId": "source:aabb492cafdbbc6fa9cce3508a589b4cf80a8933af5329bbd142fecd893dfa1a",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "fingerprint": "a1e076547864f0c7547900ee983a5a09413a4f6b20a3f16fbce7aa9d1f7f52a4",
+        "bindingDigest": "1f9fdf9cf49bc7b3916940a82faadb52a8a63e59e7ee906b03b6b102ea41a09f",
+        "configuration": "143fb489b99f085fc051671095920a3806efa3b7b3bc260655fda88f1e4bcdd0",
+        "refreshFrom": null,
+        "action": "REUSE",
+        "adapterVersions": {
+          "maven": "3",
+          "node": "2",
+          "spring-properties": "2",
+          "spring-yaml": "2",
+          "github-actions": "2",
+          "compose": "1",
+          "java-spring": "5",
+          "openapi": "1",
+          "typescript-express": "4",
+          "angular-config": "1",
+          "python-source": "4",
+          "python-project": "1"
+        },
+        "technicalOwnership": [
+          [],
+          [
+            [
+              "src/adservice",
+              "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+            ]
+          ]
+        ],
+        "acquisition": {
+          "requirements": [
+            {
+              "requirement": {
+                "category": "structure",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+              },
+              "requirementId": "requirement:b580ff480ce583714200829cd61e15c11efebca3e82908b3dcd13ff4b298e12f",
+              "objectiveId": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+              "required": true,
+              "deferred": false,
+              "scopes": [
+                {
+                  "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                  "candidateId": "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                  "path": "src/adservice",
+                  "structureStatus": "APPROVED",
+                  "evidenceStatus": "CURRENT",
+                  "currentStructuralProof": true,
+                  "status": "APPROVED",
+                  "followUp": "USE_GOVERNED_INGESTION",
+                  "reasons": [
+                    "REGISTRY_REVIEW_REQUIRED"
+                  ],
+                  "resolutionState": "APPROVED",
+                  "observedUnits": 13,
+                  "matchedUnits": 2,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/adservice/Dockerfile",
+                    "src/adservice/README.md",
+                    "src/adservice/build.gradle",
+                    "src/adservice/genproto.sh"
+                  ],
+                  "mechanisms": [
+                    {
+                      "id": "static-structure",
+                      "version": "1"
+                    }
+                  ],
+                  "stages": []
+                }
+              ],
+              "scopeLimitReached": false
+            },
+            {
+              "requirement": {
+                "category": "call",
+                "format": ".go",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "scopeId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+              },
+              "requirementId": "requirement:15cc1b43db7e7990766e987ff04af9f4cbb400cd11173717fcbb4f4fd9f13e2c",
+              "objectiveId": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+              "required": true,
+              "deferred": false,
+              "scopes": [
+                {
+                  "scopeId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                  "candidateId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                  "path": "src/checkoutservice",
+                  "structureStatus": "DEFERRED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "STATIC_HTTP_SUBSET_ONLY",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 5,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/checkoutservice/genproto/demo.pb.go",
+                    "src/checkoutservice/genproto/demo_grpc.pb.go",
+                    "src/checkoutservice/main.go",
+                    "src/checkoutservice/money/money.go"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                }
+              ],
+              "scopeLimitReached": false
+            },
+            {
+              "requirement": {
+                "category": "api",
+                "format": ".proto",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              "requirementId": "requirement:bf2225a57657c873dbbb82bcf4c742edd60a40da465037ced57e60d995148e9a",
+              "objectiveId": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+              "required": true,
+              "deferred": false,
+              "scopes": [
+                {
+                  "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "path": ".",
+                  "structureStatus": "REPOSITORY",
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 2,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "protos/demo.proto",
+                    "protos/grpc/health/v1/health.proto"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                  "candidateId": "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                  "path": "src/adservice",
+                  "structureStatus": "APPROVED",
+                  "evidenceStatus": "CURRENT",
+                  "currentStructuralProof": true,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                  "observedUnits": 1,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/adservice/src/main/proto/demo.proto"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+                  "candidateId": "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+                  "path": "src/cartservice/src",
+                  "structureStatus": "REJECTED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 1,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/cartservice/src/protos/Cart.proto"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+                  "candidateId": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+                  "path": "src/cartservice/tests",
+                  "structureStatus": "UNSUPPORTED_CLASSIFICATION",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                  "candidateId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                  "path": "src/checkoutservice",
+                  "structureStatus": "DEFERRED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+                  "candidateId": "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+                  "path": "src/currencyservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 2,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/currencyservice/proto/demo.proto",
+                    "src/currencyservice/proto/grpc/health/v1/health.proto"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+                  "candidateId": "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+                  "path": "src/emailservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+                  "candidateId": "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+                  "path": "src/frontend",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+                  "candidateId": "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+                  "path": "src/loadgenerator",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+                  "candidateId": "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+                  "path": "src/paymentservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 2,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/paymentservice/proto/demo.proto",
+                    "src/paymentservice/proto/grpc/health/v1/health.proto"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+                  "candidateId": "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+                  "path": "src/productcatalogservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+                  "candidateId": "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+                  "path": "src/recommendationservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+                  "candidateId": "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+                  "path": "src/shippingservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+                  "candidateId": "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+                  "path": "src/shoppingassistantservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "NO_MATCHING_SOURCE",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"
+                  ],
+                  "resolutionState": "NO_MATCHING_SOURCE",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 0,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [],
+                  "mechanisms": [],
+                  "stages": []
+                }
+              ],
+              "scopeLimitReached": false
+            },
+            {
+              "requirement": {
+                "category": "build",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              "requirementId": "requirement:b2555596242847c609fc306b93343f9ca4b4a6876cc58b6ee953a3ed5868f60b",
+              "objectiveId": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+              "required": true,
+              "deferred": false,
+              "scopes": [
+                {
+                  "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "path": ".",
+                  "structureStatus": "REPOSITORY",
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 175,
+                  "matchedUnits": 10,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    ".deploystack/deploystack.yaml",
+                    ".deploystack/messages/description.txt",
+                    ".deploystack/messages/success.txt",
+                    ".deploystack/scripts/preinit.sh"
+                  ],
+                  "mechanisms": [],
+                  "stages": [],
+                  "recordedCoverage": {
+                    "eligibleUnits": null,
+                    "inspectedUnits": 0,
+                    "knownUnits": 0,
+                    "knownUnresolvedConstructs": 0,
+                    "omittedUnits": 0,
+                    "reasons": [],
+                    "recognizedConstructs": 0,
+                    "state": "unknown",
+                    "unresolvedUnits": 0
+                  }
+                },
+                {
+                  "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                  "candidateId": "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                  "path": "src/adservice",
+                  "structureStatus": "APPROVED",
+                  "evidenceStatus": "CURRENT",
+                  "currentStructuralProof": true,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                  "observedUnits": 13,
+                  "matchedUnits": 2,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/adservice/Dockerfile",
+                    "src/adservice/README.md",
+                    "src/adservice/build.gradle",
+                    "src/adservice/genproto.sh"
+                  ],
+                  "mechanisms": [],
+                  "stages": [],
+                  "recordedCoverage": {
+                    "eligibleUnits": null,
+                    "inspectedUnits": 0,
+                    "knownUnits": 0,
+                    "knownUnresolvedConstructs": 0,
+                    "omittedUnits": 0,
+                    "reasons": [],
+                    "recognizedConstructs": 0,
+                    "state": "unknown",
+                    "unresolvedUnits": 0
+                  }
+                },
+                {
+                  "scopeId": "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+                  "candidateId": "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+                  "path": "src/cartservice/src",
+                  "structureStatus": "REJECTED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 14,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/cartservice/src/.dockerignore",
+                    "src/cartservice/src/Dockerfile",
+                    "src/cartservice/src/Dockerfile.debug",
+                    "src/cartservice/src/Program.cs"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+                  "candidateId": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+                  "path": "src/cartservice/tests",
+                  "structureStatus": "UNSUPPORTED_CLASSIFICATION",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 2,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/cartservice/tests/CartServiceTests.cs",
+                    "src/cartservice/tests/cartservice.tests.csproj"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                  "candidateId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                  "path": "src/checkoutservice",
+                  "structureStatus": "DEFERRED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 11,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/checkoutservice/.dockerignore",
+                    "src/checkoutservice/Dockerfile",
+                    "src/checkoutservice/README.md",
+                    "src/checkoutservice/genproto.sh"
+                  ],
+                  "mechanisms": [],
+                  "stages": [],
+                  "recordedCoverage": {
+                    "eligibleUnits": null,
+                    "inspectedUnits": 0,
+                    "knownUnits": 0,
+                    "knownUnresolvedConstructs": 0,
+                    "omittedUnits": 0,
+                    "reasons": [],
+                    "recognizedConstructs": 0,
+                    "state": "unknown",
+                    "unresolvedUnits": 0
+                  }
+                },
+                {
+                  "scopeId": "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+                  "candidateId": "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+                  "path": "src/currencyservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "INSPECTION_RECORDED",
+                  "followUp": "REVIEW_INSPECTION",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "INSPECTION_RECORDED",
+                  "observedUnits": 11,
+                  "matchedUnits": 1,
+                  "supportingUnits": 1,
+                  "samplePaths": [
+                    "src/currencyservice/.dockerignore",
+                    "src/currencyservice/.gitignore",
+                    "src/currencyservice/Dockerfile",
+                    "src/currencyservice/client.js"
+                  ],
+                  "mechanisms": [
+                    {
+                      "id": "node",
+                      "version": "2"
+                    }
+                  ],
+                  "stages": [
+                    "STATIC_EXTRACTION"
+                  ],
+                  "recordedCoverage": {
+                    "eligibleUnits": null,
+                    "inspectedUnits": 1,
+                    "knownUnits": 1,
+                    "knownUnresolvedConstructs": 0,
+                    "omittedUnits": 0,
+                    "reasons": [],
+                    "recognizedConstructs": 17,
+                    "state": "inspected",
+                    "unresolvedUnits": 0
+                  }
+                },
+                {
+                  "scopeId": "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+                  "candidateId": "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+                  "path": "src/emailservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 10,
+                  "matchedUnits": 5,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/emailservice/Dockerfile",
+                    "src/emailservice/demo_pb2.py",
+                    "src/emailservice/demo_pb2_grpc.py",
+                    "src/emailservice/email_client.py"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+                  "candidateId": "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+                  "path": "src/frontend",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 73,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/frontend/.dockerignore",
+                    "src/frontend/.gitkeep",
+                    "src/frontend/Dockerfile",
+                    "src/frontend/README.md"
+                  ],
+                  "mechanisms": [],
+                  "stages": [],
+                  "recordedCoverage": {
+                    "eligibleUnits": null,
+                    "inspectedUnits": 0,
+                    "knownUnits": 0,
+                    "knownUnresolvedConstructs": 0,
+                    "omittedUnits": 0,
+                    "reasons": [],
+                    "recognizedConstructs": 0,
+                    "state": "unknown",
+                    "unresolvedUnits": 0
+                  }
+                },
+                {
+                  "scopeId": "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+                  "candidateId": "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+                  "path": "src/loadgenerator",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 4,
+                  "matchedUnits": 1,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/loadgenerator/Dockerfile",
+                    "src/loadgenerator/locustfile.py",
+                    "src/loadgenerator/requirements.in",
+                    "src/loadgenerator/requirements.txt"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+                  "candidateId": "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+                  "path": "src/paymentservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "INSPECTION_RECORDED",
+                  "followUp": "REVIEW_INSPECTION",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "INSPECTION_RECORDED",
+                  "observedUnits": 11,
+                  "matchedUnits": 1,
+                  "supportingUnits": 1,
+                  "samplePaths": [
+                    "src/paymentservice/.dockerignore",
+                    "src/paymentservice/Dockerfile",
+                    "src/paymentservice/charge.js",
+                    "src/paymentservice/genproto.sh"
+                  ],
+                  "mechanisms": [
+                    {
+                      "id": "node",
+                      "version": "2"
+                    }
+                  ],
+                  "stages": [
+                    "STATIC_EXTRACTION"
+                  ],
+                  "recordedCoverage": {
+                    "eligibleUnits": null,
+                    "inspectedUnits": 1,
+                    "knownUnits": 1,
+                    "knownUnresolvedConstructs": 0,
+                    "omittedUnits": 0,
+                    "reasons": [],
+                    "recognizedConstructs": 15,
+                    "state": "inspected",
+                    "unresolvedUnits": 0
+                  }
+                },
+                {
+                  "scopeId": "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+                  "candidateId": "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+                  "path": "src/productcatalogservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 13,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/productcatalogservice/.dockerignore",
+                    "src/productcatalogservice/Dockerfile",
+                    "src/productcatalogservice/README.md",
+                    "src/productcatalogservice/catalog_loader.go"
+                  ],
+                  "mechanisms": [],
+                  "stages": [],
+                  "recordedCoverage": {
+                    "eligibleUnits": null,
+                    "inspectedUnits": 0,
+                    "knownUnits": 0,
+                    "knownUnresolvedConstructs": 0,
+                    "omittedUnits": 0,
+                    "reasons": [],
+                    "recognizedConstructs": 0,
+                    "state": "unknown",
+                    "unresolvedUnits": 0
+                  }
+                },
+                {
+                  "scopeId": "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+                  "candidateId": "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+                  "path": "src/recommendationservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 9,
+                  "matchedUnits": 5,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/recommendationservice/Dockerfile",
+                    "src/recommendationservice/client.py",
+                    "src/recommendationservice/demo_pb2.py",
+                    "src/recommendationservice/demo_pb2_grpc.py"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                },
+                {
+                  "scopeId": "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+                  "candidateId": "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+                  "path": "src/shippingservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 12,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/shippingservice/.dockerignore",
+                    "src/shippingservice/Dockerfile",
+                    "src/shippingservice/README.md",
+                    "src/shippingservice/genproto.sh"
+                  ],
+                  "mechanisms": [],
+                  "stages": [],
+                  "recordedCoverage": {
+                    "eligibleUnits": null,
+                    "inspectedUnits": 0,
+                    "knownUnits": 0,
+                    "knownUnresolvedConstructs": 0,
+                    "omittedUnits": 0,
+                    "reasons": [],
+                    "recognizedConstructs": 0,
+                    "state": "unknown",
+                    "unresolvedUnits": 0
+                  }
+                },
+                {
+                  "scopeId": "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+                  "candidateId": "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+                  "path": "src/shoppingassistantservice",
+                  "structureStatus": "NEW_PROPOSED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 4,
+                  "matchedUnits": 1,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/shoppingassistantservice/Dockerfile",
+                    "src/shoppingassistantservice/requirements.in",
+                    "src/shoppingassistantservice/requirements.txt",
+                    "src/shoppingassistantservice/shoppingassistantservice.py"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                }
+              ],
+              "scopeLimitReached": false
+            },
+            {
+              "requirement": {
+                "category": "resolution",
+                "format": ".go",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "scopeId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+              },
+              "requirementId": "requirement:40c8632f068b5a382f9b3d85ed0293d293fbc00eb6c0e15bb5595e63d7409e95",
+              "objectiveId": "objective:db55265ae2db85875c6e1a7e5059e7610b5c477f49a3b7f6301801304439878d",
+              "required": true,
+              "deferred": false,
+              "scopes": [
+                {
+                  "scopeId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                  "candidateId": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                  "path": "src/checkoutservice",
+                  "structureStatus": "DEFERRED",
+                  "evidenceStatus": "UNREVIEWED",
+                  "currentStructuralProof": false,
+                  "status": "UNSUPPORTED_CAPABILITY",
+                  "followUp": "REQUEST_COVERAGE",
+                  "reasons": [
+                    "STATIC_HTTP_SUBSET_ONLY",
+                    "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM"
+                  ],
+                  "resolutionState": "UNSUPPORTED_CAPABILITY",
+                  "requestScopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                  "observedUnits": 5,
+                  "matchedUnits": 0,
+                  "supportingUnits": 0,
+                  "samplePaths": [
+                    "src/checkoutservice/genproto/demo.pb.go",
+                    "src/checkoutservice/genproto/demo_grpc.pb.go",
+                    "src/checkoutservice/main.go",
+                    "src/checkoutservice/money/money.go"
+                  ],
+                  "mechanisms": [],
+                  "stages": []
+                }
+              ],
+              "scopeLimitReached": false
+            }
+          ],
+          "structuralCoverageGaps": [
+            "PARTIAL_ECOSYSTEM_INTERPRETATION",
+            "UNSUPPORTED_DEPLOYMENT_DECLARATION"
+          ]
+        },
+        "moduleCandidates": [
+          {
+            "path": "src/adservice",
+            "manifests": [
+              {
+                "path": "src/adservice/build.gradle",
+                "technology": "gradle"
+              }
+            ]
+          },
+          {
+            "path": "src/checkoutservice",
+            "manifests": [
+              {
+                "path": "src/checkoutservice/go.mod",
+                "technology": "go"
+              }
+            ]
+          },
+          {
+            "path": "src/currencyservice",
+            "manifests": [
+              {
+                "path": "src/currencyservice/package.json",
+                "technology": "npm"
+              }
+            ]
+          },
+          {
+            "path": "src/frontend",
+            "manifests": [
+              {
+                "path": "src/frontend/go.mod",
+                "technology": "go"
+              }
+            ]
+          },
+          {
+            "path": "src/paymentservice",
+            "manifests": [
+              {
+                "path": "src/paymentservice/package.json",
+                "technology": "npm"
+              }
+            ]
+          },
+          {
+            "path": "src/productcatalogservice",
+            "manifests": [
+              {
+                "path": "src/productcatalogservice/go.mod",
+                "technology": "go"
+              }
+            ]
+          },
+          {
+            "path": "src/shippingservice",
+            "manifests": [
+              {
+                "path": "src/shippingservice/go.mod",
+                "technology": "go"
+              }
+            ]
+          }
+        ],
+        "structuralReadiness": {
+          "status": "APPROVED_PARTIAL",
+          "approvedComponents": 1,
+          "assessmentCommand": "guide structure",
+          "completeTopology": false
+        },
+        "inventory": {
+          "files": 362,
+          "truncated": false
+        }
+      }
+    ],
+    "checks": [
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "PASS"
+      }
+    ],
+    "readyForGeneration": true,
+    "planDigest": "fcf783f42a0f61ba458a8c2ad854020acdbe55ef44344cd67d27bd1e76c664e6"
+  }
+}

@@ -34,6 +34,23 @@ def redact(text, protected_values=()):
     return text
 
 
+def reject_sensitive_intake(value, protected_values=()):
+    """Reject recognized credentials before any context persistence or adapter egress."""
+    if isinstance(value, str):
+        if redact(value, protected_values) != value:
+            raise RegistryError("SENSITIVE_INTAKE")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise RegistryError("INVALID_SCHEMA")
+            if re.fullmatch(r"(?i)password|passwd|secret|token|authorization|api[-_ ]?key", key) and item:
+                raise RegistryError("SENSITIVE_INTAKE")
+            reject_sensitive_intake(item, protected_values)
+    elif isinstance(value, list):
+        for item in value:
+            reject_sensitive_intake(item, protected_values)
+
+
 @dataclass(frozen=True)
 class Locator:
     path: str

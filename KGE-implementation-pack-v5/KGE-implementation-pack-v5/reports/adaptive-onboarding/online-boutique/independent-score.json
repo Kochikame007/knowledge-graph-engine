@@ -1,0 +1,378 @@
+{
+  "pin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "source": {
+    "trackedFiles": 364,
+    "sourceComponentDirectories": [
+      "adservice",
+      "cartservice",
+      "checkoutservice",
+      "currencyservice",
+      "emailservice",
+      "frontend",
+      "loadgenerator",
+      "paymentservice",
+      "productcatalogservice",
+      "recommendationservice",
+      "shippingservice",
+      "shoppingassistantservice"
+    ],
+    "technologyFileCounts": {
+      ".go": 29,
+      ".cs": 9,
+      ".java": 2,
+      ".js": 6,
+      ".py": 13,
+      ".proto": 8,
+      ".tf": 8,
+      ".yaml": 100,
+      ".yml": 3
+    },
+    "kubernetesReleaseDeployments": [
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 24,
+        "value": "adservice"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 99,
+        "value": "shippingservice"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 172,
+        "value": "checkoutservice"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 254,
+        "value": "currencyservice"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 328,
+        "value": "emailservice"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 403,
+        "value": "productcatalogservice"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 476,
+        "value": "frontend"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 604,
+        "value": "recommendationservice"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 681,
+        "value": "loadgenerator"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 768,
+        "value": "cartservice"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 842,
+        "value": "redis-cart"
+      },
+      {
+        "path": "release/kubernetes-manifests.yaml",
+        "line": 911,
+        "value": "paymentservice"
+      }
+    ],
+    "protoServices": [
+      {
+        "path": "protos/demo.proto",
+        "line": 23,
+        "value": "CartService"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 56,
+        "value": "RecommendationService"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 71,
+        "value": "ProductCatalogService"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 107,
+        "value": "ShippingService"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 140,
+        "value": "CurrencyService"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 177,
+        "value": "PaymentService"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 199,
+        "value": "EmailService"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 224,
+        "value": "CheckoutService"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 243,
+        "value": "AdService"
+      }
+    ],
+    "protoMethods": [
+      {
+        "path": "protos/demo.proto",
+        "line": 24,
+        "value": "AddItem"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 25,
+        "value": "GetCart"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 26,
+        "value": "EmptyCart"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 57,
+        "value": "ListRecommendations"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 72,
+        "value": "ListProducts"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 73,
+        "value": "GetProduct"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 74,
+        "value": "SearchProducts"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 108,
+        "value": "GetQuote"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 109,
+        "value": "ShipOrder"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 141,
+        "value": "GetSupportedCurrencies"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 142,
+        "value": "Convert"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 178,
+        "value": "Charge"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 200,
+        "value": "SendOrderConfirmation"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 225,
+        "value": "PlaceOrder"
+      },
+      {
+        "path": "protos/demo.proto",
+        "line": 244,
+        "value": "GetAds"
+      }
+    ],
+    "checkoutCallSites": [
+      {
+        "path": "src/checkoutservice/main.go",
+        "line": 325,
+        "value": "GetCart"
+      },
+      {
+        "path": "src/checkoutservice/main.go",
+        "line": 370,
+        "value": "Charge"
+      },
+      {
+        "path": "src/checkoutservice/main.go",
+        "line": 380,
+        "value": "SendOrderConfirmation"
+      },
+      {
+        "path": "src/checkoutservice/main.go",
+        "line": 387,
+        "value": "ShipOrder"
+      }
+    ],
+    "frontendCheckoutRoute": {
+      "path": "src/frontend/main.go",
+      "line": 157,
+      "value": "/cart/checkout"
+    }
+  },
+  "comparison": {
+    "observedModuleCandidates": [
+      "adservice",
+      "checkoutservice",
+      "currencyservice",
+      "frontend",
+      "paymentservice",
+      "productcatalogservice",
+      "shippingservice"
+    ],
+    "missingComponentCandidates": [
+      "cartservice",
+      "emailservice",
+      "loadgenerator",
+      "recommendationservice",
+      "shoppingassistantservice"
+    ],
+    "publishedModules": 0,
+    "publishedAPIOperationsOrEntryPoints": 0,
+    "publishedCallEdges": 0,
+    "publishedDeploymentNodes": 0,
+    "supportedSample": [
+      {
+        "fact": "paymentservice npm build declaration",
+        "found": true,
+        "path": "src/paymentservice/package.json"
+      },
+      {
+        "fact": "paymentservice declares @grpc/grpc-js",
+        "found": true,
+        "path": "src/paymentservice/package.json",
+        "line": 14,
+        "value": "@grpc/grpc-js"
+      },
+      {
+        "fact": "currencyservice npm build declaration",
+        "found": true,
+        "path": "src/currencyservice/package.json"
+      },
+      {
+        "fact": "currencyservice declares @grpc/grpc-js",
+        "found": true,
+        "path": "src/currencyservice/package.json",
+        "line": 13,
+        "value": "@grpc/grpc-js"
+      },
+      {
+        "fact": "ci-main.yaml declared workflow name",
+        "found": true,
+        "path": ".github/workflows/ci-main.yaml",
+        "line": 15,
+        "value": "\"Continuous Integration - Main/Release\""
+      },
+      {
+        "fact": "ci-pr.yaml declared workflow name",
+        "found": true,
+        "path": ".github/workflows/ci-pr.yaml",
+        "line": 15,
+        "value": "\"Continuous Integration - Pull Request\""
+      },
+      {
+        "fact": "kustomize-build-ci.yaml declared workflow name",
+        "found": true,
+        "path": ".github/workflows/kustomize-build-ci.yaml",
+        "line": 15,
+        "value": "kustomize-build-ci"
+      }
+    ]
+  },
+  "independentEvidence": [
+    {
+      "evidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+      "path": ".github/workflows/ci-main.yaml",
+      "rawDigestMatch": false,
+      "matchAfterKnownPermissionRedaction": true
+    },
+    {
+      "evidenceId": "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f",
+      "path": ".github/workflows/kubevious-manifests-ci.yaml",
+      "rawDigestMatch": true,
+      "matchAfterKnownPermissionRedaction": false
+    },
+    {
+      "evidenceId": "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29",
+      "path": ".github/workflows/cleanup.yaml",
+      "rawDigestMatch": false,
+      "matchAfterKnownPermissionRedaction": true
+    },
+    {
+      "evidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+      "path": ".github/workflows/helm-chart-ci.yaml",
+      "rawDigestMatch": true,
+      "matchAfterKnownPermissionRedaction": false
+    },
+    {
+      "evidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+      "path": "src/paymentservice/package.json",
+      "rawDigestMatch": true,
+      "matchAfterKnownPermissionRedaction": false
+    },
+    {
+      "evidenceId": "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720",
+      "path": ".github/workflows/kustomize-build-ci.yaml",
+      "rawDigestMatch": true,
+      "matchAfterKnownPermissionRedaction": false
+    },
+    {
+      "evidenceId": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+      "path": ".github/workflows/ci-pr.yaml",
+      "rawDigestMatch": true,
+      "matchAfterKnownPermissionRedaction": false
+    },
+    {
+      "evidenceId": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+      "path": ".github/workflows/terraform-validate-ci.yaml",
+      "rawDigestMatch": true,
+      "matchAfterKnownPermissionRedaction": false
+    },
+    {
+      "evidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+      "path": "src/currencyservice/package.json",
+      "rawDigestMatch": true,
+      "matchAfterKnownPermissionRedaction": false
+    }
+  ],
+  "publishedEdgeCitationIntegrity": {
+    "total": 36,
+    "allCiteExistingEvidence": true
+  },
+  "measured": {
+    "sumCliSeconds": "17.758",
+    "cliInvocations": 28,
+    "hostFetchAndCheckoutSecondsMeasuredSeparately": 1.1792834
+  }
+}

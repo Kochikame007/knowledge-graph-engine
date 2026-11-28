@@ -1,0 +1,254 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "648aba9f388c507bc4e3a545f446e44e45a881d2b8705e3ac667385330ebc0f7"
+  },
+  "source": {
+    "repo:public-petclinic-rest": {
+      "url": "https://github.com/spring-petclinic/spring-petclinic-rest.git",
+      "commit": "3c1dadd3bcc6a1f2280382244d3681e6a23802a1"
+    },
+    "repo:public-petclinic-angular": {
+      "url": "https://github.com/spring-petclinic/spring-petclinic-angular.git",
+      "commit": "9b5c39c0ec4f04b2ceee40611ccf4a39af46e4fe"
+    }
+  },
+  "declaredAngularLicenses": {
+    "package": "MIT",
+    "sampleSourceHeader": "Apache-2.0",
+    "repositoryWide": "unverified"
+  },
+  "modelCalls": 0,
+  "providerMapping": "not supplied",
+  "equalFinalRevisions": true,
+  "runs": [
+    {
+      "order": [
+        {
+          "repositoryId": "repo:public-petclinic-rest",
+          "revision": "rev:ff116fdc455f2071718c200f2e94e4b6bfd1b1447ecfd7111cee5dd4ad935240",
+          "inventory": {
+            "files": 154,
+            "truncated": false
+          }
+        },
+        {
+          "repositoryId": "repo:public-petclinic-angular",
+          "revision": "rev:fd4425ac5ab3e4c24b4f296a98960f886c9d302be6f23a323e03f376bb8908fd",
+          "inventory": {
+            "files": 339,
+            "truncated": false
+          }
+        }
+      ],
+      "finalRevision": "rev:fd4425ac5ab3e4c24b4f296a98960f886c9d302be6f23a323e03f376bb8908fd",
+      "angularReferences": 0,
+      "coverage": {
+        "repo:public-petclinic-rest": {
+          "state": "partial",
+          "reasons": [
+            "NO_ADAPTER",
+            "PARSER_REJECTED_INPUT",
+            "UNSUPPORTED_PROPERTY_DECLARATION",
+            "UNSUPPORTED_ROUTE_DECLARATION",
+            "UNSUPPORTED_WORKFLOW_YAML"
+          ],
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 116,
+            "knownUnits": 154,
+            "knownUnresolvedConstructs": 4,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER",
+              "PARSER_REJECTED_INPUT",
+              "UNSUPPORTED_PROPERTY_DECLARATION",
+              "UNSUPPORTED_ROUTE_DECLARATION",
+              "UNSUPPORTED_WORKFLOW_YAML"
+            ],
+            "recognizedConstructs": 173,
+            "state": "partial",
+            "unresolvedUnits": 42
+          }
+        },
+        "repo:public-petclinic-angular": {
+          "state": "partial",
+          "reasons": [
+            "NO_ADAPTER",
+            "UNSUPPORTED_WORKFLOW_YAML"
+          ],
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 101,
+            "knownUnits": 339,
+            "knownUnresolvedConstructs": 1,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER",
+              "UNSUPPORTED_WORKFLOW_YAML"
+            ],
+            "recognizedConstructs": 43,
+            "state": "partial",
+            "unresolvedUnits": 239
+          }
+        }
+      },
+      "sample": [
+        {
+          "method": "GET",
+          "path": "/owners",
+          "frontendLine": 48,
+          "backendLine": 65,
+          "references": [],
+          "bindings": []
+        },
+        {
+          "method": "GET",
+          "path": "/owners/{ownerId}",
+          "frontendLine": 54,
+          "backendLine": 206,
+          "references": [],
+          "bindings": []
+        },
+        {
+          "method": "POST",
+          "path": "/owners",
+          "frontendLine": 60,
+          "backendLine": 65,
+          "references": [],
+          "bindings": []
+        },
+        {
+          "method": "PUT",
+          "path": "/owners/{ownerId}",
+          "frontendLine": 67,
+          "backendLine": 206,
+          "references": [],
+          "bindings": []
+        },
+        {
+          "method": "DELETE",
+          "path": "/owners/{ownerId}",
+          "frontendLine": 73,
+          "backendLine": 206,
+          "references": [],
+          "bindings": []
+        }
+      ]
+    },
+    {
+      "order": [
+        {
+          "repositoryId": "repo:public-petclinic-angular",
+          "revision": "rev:502166c39fe1f54e31060ef283ce579a00f76b9f0f3d9e0a624359dd21dcfbd0",
+          "inventory": {
+            "files": 339,
+            "truncated": false
+          }
+        },
+        {
+          "repositoryId": "repo:public-petclinic-rest",
+          "revision": "rev:fd4425ac5ab3e4c24b4f296a98960f886c9d302be6f23a323e03f376bb8908fd",
+          "inventory": {
+            "files": 154,
+            "truncated": false
+          }
+        }
+      ],
+      "finalRevision": "rev:fd4425ac5ab3e4c24b4f296a98960f886c9d302be6f23a323e03f376bb8908fd",
+      "angularReferences": 0,
+      "coverage": {
+        "repo:public-petclinic-rest": {
+          "state": "partial",
+          "reasons": [
+            "NO_ADAPTER",
+            "PARSER_REJECTED_INPUT",
+            "UNSUPPORTED_PROPERTY_DECLARATION",
+            "UNSUPPORTED_ROUTE_DECLARATION",
+            "UNSUPPORTED_WORKFLOW_YAML"
+          ],
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 116,
+            "knownUnits": 154,
+            "knownUnresolvedConstructs": 4,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER",
+              "PARSER_REJECTED_INPUT",
+              "UNSUPPORTED_PROPERTY_DECLARATION",
+              "UNSUPPORTED_ROUTE_DECLARATION",
+              "UNSUPPORTED_WORKFLOW_YAML"
+            ],
+            "recognizedConstructs": 173,
+            "state": "partial",
+            "unresolvedUnits": 42
+          }
+        },
+        "repo:public-petclinic-angular": {
+          "state": "partial",
+          "reasons": [
+            "NO_ADAPTER",
+            "UNSUPPORTED_WORKFLOW_YAML"
+          ],
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 101,
+            "knownUnits": 339,
+            "knownUnresolvedConstructs": 1,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER",
+              "UNSUPPORTED_WORKFLOW_YAML"
+            ],
+            "recognizedConstructs": 43,
+            "state": "partial",
+            "unresolvedUnits": 239
+          }
+        }
+      },
+      "sample": [
+        {
+          "method": "GET",
+          "path": "/owners",
+          "frontendLine": 48,
+          "backendLine": 65,
+          "references": [],
+          "bindings": []
+        },
+        {
+          "method": "GET",
+          "path": "/owners/{ownerId}",
+          "frontendLine": 54,
+          "backendLine": 206,
+          "references": [],
+          "bindings": []
+        },
+        {
+          "method": "POST",
+          "path": "/owners",
+          "frontendLine": 60,
+          "backendLine": 65,
+          "references": [],
+          "bindings": []
+        },
+        {
+          "method": "PUT",
+          "path": "/owners/{ownerId}",
+          "frontendLine": 67,
+          "backendLine": 206,
+          "references": [],
+          "bindings": []
+        },
+        {
+          "method": "DELETE",
+          "path": "/owners/{ownerId}",
+          "frontendLine": 73,
+          "backendLine": 206,
+          "references": [],
+          "bindings": []
+        }
+      ]
+    }
+  ]
+}

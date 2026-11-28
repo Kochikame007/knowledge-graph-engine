@@ -168,8 +168,11 @@ def stage_refresh(registry, existing, reader, proposal, application_id, *, provi
     retired.update(path for path in inspect if states.get(path) == {"INSPECTED"})
     if ledger is not None:
         retired.update(inspect)
+    repository = next((item for item in registry.get("repositories", [])
+                       if item["id"] == proposal["repositoryId"]), {})
     candidate = prepare_contribution(proposal["repositoryId"], application_id, extraction,
-                                     module_applications=modules, ledger=ledger)
+                                     module_applications=modules, ledger=ledger,
+                                     repository_scope=repository.get("ownershipMode") == "repository")
     return stage_contribution(registry, existing, candidate,
                               provider_mappings=provider_mappings, retired_paths=retired, ledger=ledger,
                               incomplete_changes=proposal["truncated"])

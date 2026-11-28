@@ -1,0 +1,29 @@
+# Proposed contract deltas
+These examples define required semantics, not exact current wire format. G00/G01 must inspect existing schema and select compatible field names/versioning. Use typed validators, canonical JSON/digests and explicit unknown states; no secrets. IDs below are illustrative only. Maintain existing receipt and publication contracts.
+
+## Intake/session
+```json
+{"schemaVersion":"proposed-1","sessionId":"session:opaque","workspaceRef":"workspace:registered","operation":"CREATE_OR_EXTEND","sourceMode":"EXPLICIT","sources":[{"kind":"GIT_URL","location":"https://github.com/example/repo"}],"contextDocuments":[],"requestedViews":["REPOSITORY"],"mode":"deterministic","credentialProfileRef":null,"facts":[],"issues":[]}
+```
+`sourceMode` explicit or prefix discovery (can combine if approved); cardinality one/multiple determined from resolved sources. `operation` create/add/refresh/resume, not business type. Documents are referenced by approved locator and digest; bounded parsed fields carry `origin`, locator, source kind (`USER_ASSERTION`, `DOCUMENT_ASSERTION`, `AUTHORIZED_METADATA`, `SOURCE_OBSERVATION`), uncertainty and status. User confirmation and registry approval are distinct. Never persist raw credentials or raw prompt history. A document can suggest authority but cannot grant it. Conflicting inputs require explicit resolution; newer is not automatically true. Unknown optional fields omitted; invalid required fields rejected.
+
+## Readiness response
+```json
+{"sessionId":"session:opaque","state":"WAITING_FOR_AUTHORIZATION","checks":[{"id":"SOURCE_SCOPE","status":"BLOCKED","required":true,"reasonCode":"SOURCE_APPROVAL_REQUIRED","fieldPath":"sources[0]","nextAction":"REVIEW_EXACT_SOURCE_SCOPE"},{"id":"ENTERPRISE_CONTEXT","status":"NOT_REQUIRED","required":false}],"readyForGeneration":false,"registryRevision":"rev:opaque","planDigest":null}
+```
+Check statuses PASS/FAIL/NEEDS_INPUT/WAITING_AUTHORIZATION/NOT_REQUIRED/UNKNOWN; UNKNOWN cannot pass a mandatory check. Required checks are derived from intent/mode, not optional fact count. Metadata preflight, approved source read/inventory and generation have distinct readiness gates. Never echo tokens, absolute machine paths into canonical graph, or untrusted content in diagnostics without sanitization. Human-readable render and headless JSON share same result. Exit codes documented (success, needs input, blocked/denied, invalid, execution failure); don't repurpose existing codes without compatibility review.
+
+## Plan contract
+Plan records immutable base registry revision, active graph revision, approved repository identities and pinned commits, scope approval IDs, per-job technical ownership, mode/profile ref, source access/egress policy, adapter/schema versions, budgets and decision reason. Job actions INITIAL/REUSE/REFRESH/RECONCILE_ONLY; association-only plan may have no source generation jobs. Plan digest excludes host-local paths and timestamps where canonical comparisons required. Operational timings stored separately. Validate no duplicate conflicting commits, no unapproved jobs, no invented mappings, bounded budgets and applicable version receipts. Plan confirmation binds exact reviewed digest and actor. Changed plan invalidates old confirmation. Existing queue records remain authoritative execution status; session references them rather than duplicating truth.
+
+## Registry changes
+Optional app-code association for repository/application; retain required repository/application/module identity and validate explicit module links. Association add/remove/replace must be explicit, approved, collision/cycle checked and audited. Missing app code is not a wildcard and not evidence of shared ownership. Existing user-approved app-code constraints still enforced where both sides assigned; mismatches require resolution, not silently relaxed. Separate business context from operational partition. Version migration must preserve IDs or provide approved alias/identity mapping, old history and rollback. Source approval invalidation on registry changes follows current rules; no blanket privilege transfer.
+
+## Objective context request/response
+```json
+{"objective":"Identify callers affected by changing an API response","scope":{"kind":"Repository","id":"repo:registered"},"purpose":"IMPACT_ANALYSIS","seeds":[],"requiredCategories":["INTERFACES","DEPENDENCIES","TESTS"],"budget":{"maxDepth":3,"maxNodes":40,"maxEdges":80,"maxBytes":18000,"maxWork":5000}}
+```
+Response contains pinned revision, authorized concepts/assertions/paths/evidence, observed coverage, unresolved references, freshness/conflicts, selection reasons, outcome proceed/expand/blocked (knowledge sufficiency only), limitations, truncation and opaque continuation if supported. No claim of completeness solely from lack of hits. If objective ambiguous, return choices or NEEDS_INPUT; if no model, deterministic search and explicit seeds work. Token estimates optional and labeled; bytes/work limits deterministic. Continuation rechecks actor and current policy, pins revision, cannot access newly unauthorized records. `request_update` generalized to scoped proposal intake, no direct writes. Existing Discovery-based requests continue through compatibility adapter.
+
+## Error and security invariants
+Reuse existing errors where semantically accurate (NEEDS_INPUT, AMBIGUOUS_ENTITY, INVALID_SCOPE, ACCESS_DENIED, REGISTRY_STALE_BASE, INVENTORY_INCOMPLETE, SOURCE_IDENTITY_MISMATCH). Proposed additions only if needed: PLAN_STALE, READINESS_BLOCKED, DOCUMENT_CONFLICT, SESSION_CANCELED. All errors structured and redacted. No model invocation before approved egress; deterministic fallback not silently substituted after requested combined failure. No untrusted source execution, no secret storage, no automatic remote writes, no self-approval. No accepted graph change until publication gate.

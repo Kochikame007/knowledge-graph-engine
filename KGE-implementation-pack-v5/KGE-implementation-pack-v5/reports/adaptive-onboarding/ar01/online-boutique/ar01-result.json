@@ -1,0 +1,176 @@
+{
+  "sourceCommit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "publishedRevision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+  "registryRevision": "ea46258a179a63bcb2f767060a53b3f239d63073d039f38ec6690e00ee05a7a5",
+  "snapshot": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+  "candidateCounts": {
+    "NEW_PROPOSED": 12,
+    "UNSUPPORTED_CLASSIFICATION": 1
+  },
+  "coverageGaps": [
+    "PARTIAL_ECOSYSTEM_INTERPRETATION",
+    "UNSUPPORTED_DEPLOYMENT_DECLARATION"
+  ],
+  "accepted": {
+    "id": "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+    "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+    "path": "src/adservice",
+    "name": "adservice",
+    "classification": "POTENTIAL_APPLICATION",
+    "resolution": "NEW_PROPOSED",
+    "diagnostics": [],
+    "ownership": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+      "moduleId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+    },
+    "evidenceIds": [
+      "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+      "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+    ],
+    "fingerprint": "30088da34496d4847ffc4d8bf34a3fe48938b2a7c0410c220e70f8776200ae42",
+    "deployableDeclaration": true,
+    "evidenceStatus": "UNREVIEWED"
+  },
+  "rejected": {
+    "id": "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+    "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+    "path": "src/cartservice/src",
+    "name": "cartservice",
+    "classification": "POTENTIAL_APPLICATION",
+    "resolution": "NEW_PROPOSED",
+    "diagnostics": [],
+    "ownership": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+      "moduleId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4"
+    },
+    "evidenceIds": [
+      "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+      "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+      "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "fingerprint": "676d310faed4622451c9cc1cb080cf1bd6e81e6386eb88da8f380d4aa89848a1",
+    "deployableDeclaration": true,
+    "evidenceStatus": "UNREVIEWED"
+  },
+  "deferred": {
+    "id": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+    "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+    "path": "src/checkoutservice",
+    "name": "checkoutservice",
+    "classification": "POTENTIAL_APPLICATION",
+    "resolution": "NEW_PROPOSED",
+    "diagnostics": [],
+    "ownership": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+      "moduleId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+    },
+    "evidenceIds": [
+      "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+      "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+    ],
+    "fingerprint": "1668116190c72a833883858684b7eda9d9125558334bb0ab1d1e9686fba2345a",
+    "deployableDeclaration": true,
+    "evidenceStatus": "UNREVIEWED"
+  },
+  "recognizedAfterApproval": {
+    "id": "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+    "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+    "path": "src/adservice",
+    "name": "adservice",
+    "classification": "EXISTING_APPROVED",
+    "resolution": "EXISTING_MATCH",
+    "diagnostics": [],
+    "ownership": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+      "moduleId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+    },
+    "evidenceIds": [
+      "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+      "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+    ],
+    "fingerprint": "30088da34496d4847ffc4d8bf34a3fe48938b2a7c0410c220e70f8776200ae42",
+    "deployableDeclaration": true,
+    "evidenceStatus": "CURRENT"
+  },
+  "priorPlan": "91db4c24cb6c04a66f72f05d3d975d7d5e22724228f7465656bef0c6f0381067",
+  "staleScopeChecks": [
+    {
+      "check": "sourceApproval",
+      "status": "BLOCKED",
+      "reason": "REGISTRY_STALE_BASE"
+    },
+    {
+      "check": "source",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "status": "BLOCKED",
+      "reason": "SOURCE_SCOPE_REQUIRED"
+    }
+  ],
+  "conceptCounts": {
+    "Application": 1,
+    "Artifact": 1,
+    "BuildDefinition": 2,
+    "Module": 1,
+    "DependencyPackage": 17,
+    "PipelineJob": 8,
+    "Pipeline": 7,
+    "Repository": 1
+  },
+  "relationshipCounts": {
+    "DELIVERED_BY": 15,
+    "DEPENDS_ON_LIBRARY": 17,
+    "BUILD_DEFINED_BY": 2,
+    "CONTAINS": 3,
+    "PRODUCES": 1,
+    "NEEDS": 1
+  },
+  "independentProofChecks": {
+    "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": [
+      {
+        "path": "src/adservice/Dockerfile",
+        "matchingRawDigest": true
+      },
+      {
+        "path": "src/adservice/build.gradle",
+        "matchingRawDigest": true
+      },
+      {
+        "path": "skaffold.yaml",
+        "matchingRawDigest": true
+      },
+      {
+        "path": "kubernetes-manifests/adservice.yaml",
+        "matchingRawDigest": true
+      }
+    ],
+    "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": [
+      {
+        "path": "src/adservice/Dockerfile",
+        "matchingRawDigest": true
+      },
+      {
+        "path": "src/adservice/build.gradle",
+        "matchingRawDigest": true
+      },
+      {
+        "path": "skaffold.yaml",
+        "matchingRawDigest": true
+      },
+      {
+        "path": "kubernetes-manifests/adservice.yaml",
+        "matchingRawDigest": true
+      }
+    ]
+  }
+}

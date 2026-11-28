@@ -1,0 +1,1950 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "fcbda91fd6c0f446d283adf5aaeee1e0909eca2dfb3240b4c0938cfedcdea3a6"
+  },
+  "python": "3.14.3",
+  "initialWorkspaceExisted": false,
+  "initialInput": {
+    "url": "https://github.com/GoogleCloudPlatform/microservices-demo",
+    "objective": "Generate application knowledge"
+  },
+  "draft": {
+    "id": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+    "enterpriseId": "enterprise:benchmark",
+    "actor": "operator",
+    "intake": {
+      "objective": "Generate application knowledge",
+      "sources": [
+        {
+          "kind": "GIT_URL",
+          "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ],
+      "operation": "CREATE_OR_EXTEND"
+    },
+    "provenance": [],
+    "questions": [
+      "mode"
+    ],
+    "state": "NEEDS_INPUT"
+  },
+  "session": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+  "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+  "preflightBeforeMode": {
+    "sessionId": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+    "intakeDigest": "05ccdc28f26c7956b31dcc494cb745a3fd3fbf4d728755cb59bf7b4255176768",
+    "registryRevision": null,
+    "baseRevision": null,
+    "mode": null,
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [],
+    "checks": [
+      {
+        "check": "mode",
+        "status": "NEEDS_INPUT",
+        "reason": "NEEDS_INPUT"
+      },
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "BLOCKED",
+        "reason": "SOURCE_SCOPE_REQUIRED"
+      }
+    ],
+    "readyForGeneration": false,
+    "planDigest": null
+  },
+  "answeredMode": {
+    "id": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+    "enterpriseId": "enterprise:benchmark",
+    "actor": "operator",
+    "intake": {
+      "objective": "Generate application knowledge",
+      "operation": "CREATE_OR_EXTEND",
+      "sources": [
+        {
+          "kind": "GIT_URL",
+          "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ],
+      "mode": "deterministic"
+    },
+    "provenance": [],
+    "questions": [],
+    "state": "INTAKE_READY"
+  },
+  "preflightBeforeSource": {
+    "sessionId": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+    "intakeDigest": "7a4f05a5f3d0937762a7d6e67fbe7020f07ac0cd30e91d02c77aef90e636eb1e",
+    "registryRevision": null,
+    "baseRevision": null,
+    "mode": "deterministic",
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [],
+    "checks": [
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "BLOCKED",
+        "reason": "SOURCE_SCOPE_REQUIRED"
+      }
+    ],
+    "readyForGeneration": false,
+    "planDigest": null
+  },
+  "registration": {
+    "baseRevision": null,
+    "changes": {
+      "repositories": [
+        {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "name": "microservices-demo",
+          "ownershipMode": "repository"
+        }
+      ]
+    },
+    "digest": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+    "enterpriseId": "enterprise:benchmark",
+    "proposedBy": "operator",
+    "reusedIds": []
+  },
+  "approvedRegistry": {
+    "schemaVersion": "1.1",
+    "enterpriseId": "enterprise:benchmark",
+    "revision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+    "approvals": {
+      "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1": {
+        "actor": "reviewer",
+        "proposedBy": "operator",
+        "baseRevision": null,
+        "timestamp": "2026-11-28T00:45:54.774745+00:00",
+        "changes": {
+          "repositories": [
+            {
+              "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+              "name": "microservices-demo",
+              "ownershipMode": "repository"
+            }
+          ]
+        }
+      }
+    },
+    "journeys": [],
+    "discoveries": [],
+    "appCodes": [],
+    "applications": [],
+    "repositories": [
+      {
+        "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "name": "microservices-demo",
+        "ownershipMode": "repository"
+      }
+    ],
+    "modules": []
+  },
+  "pin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "sourceApproval": "source:aabb492cafdbbc6fa9cce3508a589b4cf80a8933af5329bbd142fecd893dfa1a",
+  "preflightBeforeBinding": {
+    "sessionId": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+    "intakeDigest": "7a4f05a5f3d0937762a7d6e67fbe7020f07ac0cd30e91d02c77aef90e636eb1e",
+    "registryRevision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+    "baseRevision": null,
+    "mode": "deterministic",
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [],
+    "checks": [
+      {
+        "check": "sourceApproval",
+        "status": "BLOCKED",
+        "reason": "SOURCE_NOT_FOUND"
+      },
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "BLOCKED",
+        "reason": "SOURCE_SCOPE_REQUIRED"
+      }
+    ],
+    "readyForGeneration": false,
+    "planDigest": null
+  },
+  "ready": {
+    "sessionId": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+    "intakeDigest": "7a4f05a5f3d0937762a7d6e67fbe7020f07ac0cd30e91d02c77aef90e636eb1e",
+    "registryRevision": "ea46258a179a63bcb2f767060a53b3f239d63073d039f38ec6690e00ee05a7a5",
+    "baseRevision": null,
+    "mode": "deterministic",
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [
+      {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "approvalId": "source:aabb492cafdbbc6fa9cce3508a589b4cf80a8933af5329bbd142fecd893dfa1a",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "fingerprint": "a1e076547864f0c7547900ee983a5a09413a4f6b20a3f16fbce7aa9d1f7f52a4",
+        "bindingDigest": "1f9fdf9cf49bc7b3916940a82faadb52a8a63e59e7ee906b03b6b102ea41a09f",
+        "configuration": "143fb489b99f085fc051671095920a3806efa3b7b3bc260655fda88f1e4bcdd0",
+        "refreshFrom": null,
+        "action": "INITIAL",
+        "adapterVersions": {
+          "maven": "3",
+          "node": "2",
+          "spring-properties": "2",
+          "spring-yaml": "2",
+          "github-actions": "2",
+          "compose": "1",
+          "java-spring": "5",
+          "openapi": "1",
+          "typescript-express": "4",
+          "angular-config": "1",
+          "python-source": "4",
+          "python-project": "1"
+        },
+        "technicalOwnership": [
+          [],
+          [
+            [
+              "src/adservice",
+              "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+            ]
+          ]
+        ],
+        "moduleCandidates": [
+          {
+            "path": "src/adservice",
+            "manifests": [
+              {
+                "path": "src/adservice/build.gradle",
+                "technology": "gradle"
+              }
+            ]
+          },
+          {
+            "path": "src/checkoutservice",
+            "manifests": [
+              {
+                "path": "src/checkoutservice/go.mod",
+                "technology": "go"
+              }
+            ]
+          },
+          {
+            "path": "src/currencyservice",
+            "manifests": [
+              {
+                "path": "src/currencyservice/package.json",
+                "technology": "npm"
+              }
+            ]
+          },
+          {
+            "path": "src/frontend",
+            "manifests": [
+              {
+                "path": "src/frontend/go.mod",
+                "technology": "go"
+              }
+            ]
+          },
+          {
+            "path": "src/paymentservice",
+            "manifests": [
+              {
+                "path": "src/paymentservice/package.json",
+                "technology": "npm"
+              }
+            ]
+          },
+          {
+            "path": "src/productcatalogservice",
+            "manifests": [
+              {
+                "path": "src/productcatalogservice/go.mod",
+                "technology": "go"
+              }
+            ]
+          },
+          {
+            "path": "src/shippingservice",
+            "manifests": [
+              {
+                "path": "src/shippingservice/go.mod",
+                "technology": "go"
+              }
+            ]
+          }
+        ],
+        "structuralReadiness": {
+          "status": "APPROVED_PARTIAL",
+          "approvedComponents": 1,
+          "assessmentCommand": "guide structure",
+          "completeTopology": false
+        },
+        "inventory": {
+          "files": 362,
+          "truncated": false
+        }
+      }
+    ],
+    "checks": [
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "PASS"
+      }
+    ],
+    "readyForGeneration": true,
+    "planDigest": "f96c8b8d5dc0191ea2daab49bc04ac69460643835bc6f9cae89c5a22e25c63f9"
+  },
+  "checkpoint": {
+    "actor": "operator",
+    "attempts": {
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580": 1
+    },
+    "completed": {
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580": {
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "coverage": {
+          "state": "partial",
+          "inventory": {
+            "state": "enumerated",
+            "selection": "all",
+            "knownUnits": 362,
+            "excludedUnits": 2,
+            "unavailableRequestedUnits": 0,
+            "maxFiles": 500
+          },
+          "totals": {
+            "state": "partial",
+            "eligibleUnits": null,
+            "knownUnits": 362,
+            "inspectedUnits": 26,
+            "omittedUnits": 0,
+            "unresolvedUnits": 338,
+            "knownUnresolvedConstructs": 2,
+            "recognizedConstructs": 67,
+            "reasons": [
+              "NO_ADAPTER",
+              "UNSUPPORTED_WORKFLOW_YAML"
+            ]
+          },
+          "reasons": [
+            "NO_ADAPTER",
+            "UNSUPPORTED_WORKFLOW_YAML"
+          ]
+        },
+        "extractorVersions": {
+          "angular-config": "1",
+          "compose": "1",
+          "github-actions": "2",
+          "java-spring": "5",
+          "maven": "3",
+          "node": "2",
+          "openapi": "1",
+          "python-project": "1",
+          "python-source": "4",
+          "spring-properties": "2",
+          "spring-yaml": "2",
+          "typescript-express": "4"
+        },
+        "operation": "ingest"
+      }
+    },
+    "enterpriseId": "enterprise:benchmark",
+    "id": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+    "intake": {
+      "mode": "deterministic",
+      "objective": "Generate application knowledge",
+      "operation": "CREATE_OR_EXTEND",
+      "sources": [
+        {
+          "kind": "GIT_URL",
+          "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ]
+    },
+    "provenance": [],
+    "questions": [],
+    "queuePlanId": "guided-plan:f5328cd773dd73cad83ac7fb87a44d73203a54b3fe1915266aba6a3ccaff32de",
+    "readiness": {
+      "baseRevision": null,
+      "checks": [
+        {
+          "check": "source",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "status": "PASS"
+        }
+      ],
+      "intakeDigest": "7a4f05a5f3d0937762a7d6e67fbe7020f07ac0cd30e91d02c77aef90e636eb1e",
+      "jobs": [
+        {
+          "action": "INITIAL",
+          "adapterVersions": {
+            "angular-config": "1",
+            "compose": "1",
+            "github-actions": "2",
+            "java-spring": "5",
+            "maven": "3",
+            "node": "2",
+            "openapi": "1",
+            "python-project": "1",
+            "python-source": "4",
+            "spring-properties": "2",
+            "spring-yaml": "2",
+            "typescript-express": "4"
+          },
+          "approvalId": "source:aabb492cafdbbc6fa9cce3508a589b4cf80a8933af5329bbd142fecd893dfa1a",
+          "bindingDigest": "1f9fdf9cf49bc7b3916940a82faadb52a8a63e59e7ee906b03b6b102ea41a09f",
+          "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+          "configuration": "143fb489b99f085fc051671095920a3806efa3b7b3bc260655fda88f1e4bcdd0",
+          "fingerprint": "a1e076547864f0c7547900ee983a5a09413a4f6b20a3f16fbce7aa9d1f7f52a4",
+          "inventory": {
+            "files": 362,
+            "truncated": false
+          },
+          "moduleCandidates": [
+            {
+              "manifests": [
+                {
+                  "path": "src/adservice/build.gradle",
+                  "technology": "gradle"
+                }
+              ],
+              "path": "src/adservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/checkoutservice/go.mod",
+                  "technology": "go"
+                }
+              ],
+              "path": "src/checkoutservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/currencyservice/package.json",
+                  "technology": "npm"
+                }
+              ],
+              "path": "src/currencyservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/frontend/go.mod",
+                  "technology": "go"
+                }
+              ],
+              "path": "src/frontend"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/paymentservice/package.json",
+                  "technology": "npm"
+                }
+              ],
+              "path": "src/paymentservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/productcatalogservice/go.mod",
+                  "technology": "go"
+                }
+              ],
+              "path": "src/productcatalogservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/shippingservice/go.mod",
+                  "technology": "go"
+                }
+              ],
+              "path": "src/shippingservice"
+            }
+          ],
+          "refreshFrom": null,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "structuralReadiness": {
+            "approvedComponents": 1,
+            "assessmentCommand": "guide structure",
+            "completeTopology": false,
+            "status": "APPROVED_PARTIAL"
+          },
+          "technicalOwnership": [
+            [],
+            [
+              [
+                "src/adservice",
+                "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+              ]
+            ]
+          ]
+        }
+      ],
+      "limits": {
+        "maxFiles": 500,
+        "timeout": 30
+      },
+      "mode": "deterministic",
+      "planDigest": "f96c8b8d5dc0191ea2daab49bc04ac69460643835bc6f9cae89c5a22e25c63f9",
+      "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+      "profile": null,
+      "readyForGeneration": true,
+      "registryRevision": "ea46258a179a63bcb2f767060a53b3f239d63073d039f38ec6690e00ee05a7a5",
+      "sessionId": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7"
+    },
+    "state": "AWAITING_APPROVAL",
+    "failure": null,
+    "proposalId": "kcp:7647356e5ad6cf9fe652acbaa5da06ad4ac5b0990ca7ca11b6167e1f11c641fc"
+  },
+  "publication": {
+    "enterpriseId": "enterprise:benchmark",
+    "proposalId": "kcp:7647356e5ad6cf9fe652acbaa5da06ad4ac5b0990ca7ca11b6167e1f11c641fc",
+    "revision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "previousPublicationId": null,
+    "approvedBy": "reviewer",
+    "publishedBy": "publisher",
+    "source": {
+      "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "registryRevision": "ea46258a179a63bcb2f767060a53b3f239d63073d039f38ec6690e00ee05a7a5",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    "publicationId": "pub:25dc07510367f596531ce3c350971db92142707ec06738a739679bf648fceadd"
+  },
+  "finalSession": {
+    "actor": "operator",
+    "attempts": {
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580": 1
+    },
+    "completed": {
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580": {
+        "coverage": {
+          "inventory": {
+            "excludedUnits": 2,
+            "knownUnits": 362,
+            "maxFiles": 500,
+            "selection": "all",
+            "state": "enumerated",
+            "unavailableRequestedUnits": 0
+          },
+          "reasons": [
+            "NO_ADAPTER",
+            "UNSUPPORTED_WORKFLOW_YAML"
+          ],
+          "state": "partial",
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 26,
+            "knownUnits": 362,
+            "knownUnresolvedConstructs": 2,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER",
+              "UNSUPPORTED_WORKFLOW_YAML"
+            ],
+            "recognizedConstructs": 67,
+            "state": "partial",
+            "unresolvedUnits": 338
+          }
+        },
+        "extractorVersions": {
+          "angular-config": "1",
+          "compose": "1",
+          "github-actions": "2",
+          "java-spring": "5",
+          "maven": "3",
+          "node": "2",
+          "openapi": "1",
+          "python-project": "1",
+          "python-source": "4",
+          "spring-properties": "2",
+          "spring-yaml": "2",
+          "typescript-express": "4"
+        },
+        "operation": "ingest",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080"
+      }
+    },
+    "enterpriseId": "enterprise:benchmark",
+    "failure": null,
+    "id": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7",
+    "intake": {
+      "mode": "deterministic",
+      "objective": "Generate application knowledge",
+      "operation": "CREATE_OR_EXTEND",
+      "sources": [
+        {
+          "kind": "GIT_URL",
+          "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ]
+    },
+    "proposalId": "kcp:7647356e5ad6cf9fe652acbaa5da06ad4ac5b0990ca7ca11b6167e1f11c641fc",
+    "provenance": [],
+    "questions": [],
+    "queuePlanId": "guided-plan:f5328cd773dd73cad83ac7fb87a44d73203a54b3fe1915266aba6a3ccaff32de",
+    "readiness": {
+      "baseRevision": null,
+      "checks": [
+        {
+          "check": "source",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "status": "PASS"
+        }
+      ],
+      "intakeDigest": "7a4f05a5f3d0937762a7d6e67fbe7020f07ac0cd30e91d02c77aef90e636eb1e",
+      "jobs": [
+        {
+          "action": "INITIAL",
+          "adapterVersions": {
+            "angular-config": "1",
+            "compose": "1",
+            "github-actions": "2",
+            "java-spring": "5",
+            "maven": "3",
+            "node": "2",
+            "openapi": "1",
+            "python-project": "1",
+            "python-source": "4",
+            "spring-properties": "2",
+            "spring-yaml": "2",
+            "typescript-express": "4"
+          },
+          "approvalId": "source:aabb492cafdbbc6fa9cce3508a589b4cf80a8933af5329bbd142fecd893dfa1a",
+          "bindingDigest": "1f9fdf9cf49bc7b3916940a82faadb52a8a63e59e7ee906b03b6b102ea41a09f",
+          "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+          "configuration": "143fb489b99f085fc051671095920a3806efa3b7b3bc260655fda88f1e4bcdd0",
+          "fingerprint": "a1e076547864f0c7547900ee983a5a09413a4f6b20a3f16fbce7aa9d1f7f52a4",
+          "inventory": {
+            "files": 362,
+            "truncated": false
+          },
+          "moduleCandidates": [
+            {
+              "manifests": [
+                {
+                  "path": "src/adservice/build.gradle",
+                  "technology": "gradle"
+                }
+              ],
+              "path": "src/adservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/checkoutservice/go.mod",
+                  "technology": "go"
+                }
+              ],
+              "path": "src/checkoutservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/currencyservice/package.json",
+                  "technology": "npm"
+                }
+              ],
+              "path": "src/currencyservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/frontend/go.mod",
+                  "technology": "go"
+                }
+              ],
+              "path": "src/frontend"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/paymentservice/package.json",
+                  "technology": "npm"
+                }
+              ],
+              "path": "src/paymentservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/productcatalogservice/go.mod",
+                  "technology": "go"
+                }
+              ],
+              "path": "src/productcatalogservice"
+            },
+            {
+              "manifests": [
+                {
+                  "path": "src/shippingservice/go.mod",
+                  "technology": "go"
+                }
+              ],
+              "path": "src/shippingservice"
+            }
+          ],
+          "refreshFrom": null,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "structuralReadiness": {
+            "approvedComponents": 1,
+            "assessmentCommand": "guide structure",
+            "completeTopology": false,
+            "status": "APPROVED_PARTIAL"
+          },
+          "technicalOwnership": [
+            [],
+            [
+              [
+                "src/adservice",
+                "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+              ]
+            ]
+          ]
+        }
+      ],
+      "limits": {
+        "maxFiles": 500,
+        "timeout": 30
+      },
+      "mode": "deterministic",
+      "planDigest": "f96c8b8d5dc0191ea2daab49bc04ac69460643835bc6f9cae89c5a22e25c63f9",
+      "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+      "profile": null,
+      "readyForGeneration": true,
+      "registryRevision": "ea46258a179a63bcb2f767060a53b3f239d63073d039f38ec6690e00ee05a7a5",
+      "sessionId": "session:1d01a5d69ab97a347773369ea08295854755331e472d4982f44fb033dd5f0bf7"
+    },
+    "state": "PUBLISHED"
+  },
+  "projection": {
+    "root": {
+      "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "kind": "Repository",
+      "name": "microservices-demo",
+      "properties": {}
+    },
+    "confirmedRelevantApplications": [],
+    "exactDependencies": [],
+    "engineering": [
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "PR_NUMBER=$(echo $GITHUB_REF | awk 'BEGIN { FS = \"/\" } ; { print $3 }')\nNAMESPACE=\"pr${PR_NUMBER}\"\necho \"NAMESPACE=$NAMESPACE\" >> $GITHUB_ENV\necho \"PR_NUMBER=$PR_NUMBER\" >> $GITHUB_ENV\nyes | gcloud auth configure-docker us-docker.pkg.dev\ngcloud container clusters get-credentials $PR_CLUSTER --region $REGION --project $PROJECT_ID\ncat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: $NAMESPACE\nEOF\necho Deploying application\nskaffold config set --global local-cluster false\nskaffold run --default-repo=us-docker.pkg.dev/$PROJECT_ID/$GITHUB_REF --tag=$GITHUB_SHA --namespace=$NAMESPACE -p network-policies",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "job": "deployment-tests",
+        "kind": "pipeline.command.declared",
+        "name": "Build + Deploy PR images to GKE",
+        "step": 7
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd helm-chart/\nREDIS_IP=0.0.0.0\nREDIS_PORT=7378\nREDIS_CERT=dsjfgkldsjflkdsjflksdajfkldsjkfljsdaklfjaskjfakdsjfaklsdjflskadjfklasjfkls\nhelm template . \\\n  --set cartDatabase.inClusterRedis.create=false \\\n  --set cartDatabase.connectionString=${REDIS_IP}:${REDIS_PORT} \\\n  --set cartDatabase.externalRedisTlsOrigination.enable=true \\\n  --set cartDatabase.externalRedisTlsOrigination.certificate=\"${REDIS_CERT}\" \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointAddress=${REDIS_IP} \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointPort=${REDIS_PORT} \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "job": "helm-chart-ci",
+        "kind": "pipeline.command.declared",
+        "name": "helm template memorystore istio tls origination",
+        "step": 6
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd helm-chart/\nSPANNER_CONNECTION_STRING=projects/PROJECT_ID/instances/SPANNER_INSTANCE_NAME/databases/SPANNER_DATABASE_NAME\nSPANNER_DB_USER_GSA_ID=spanner-db-user@my-project.iam.gserviceaccount.com\nhelm template . \\\n  --set cartDatabase.inClusterRedis.create=false \\\n  --set cartDatabase.type=spanner \\\n  --set cartDatabase.connectionString=${SPANNER_CONNECTION_STRING} \\\n  --set serviceAccounts.create=true \\\n  --set serviceAccounts.annotationsOnlyForCartservice=true \\\n  --set \"serviceAccounts.annotations.iam\\.gke\\.io/gcp-service-account=${SPANNER_DB_USER_GSA_ID}\" \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "job": "helm-chart-ci",
+        "kind": "pipeline.command.declared",
+        "name": "helm template spanner",
+        "step": 4
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd helm-chart/\nSPANNER_CONNECTION_STRING=projects/PROJECT_ID/instances/SPANNER_INSTANCE_NAME/databases/SPANNER_DATABASE_NAME\nhelm template . \\\n  --set nativeGrpcHealthCheck=true \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "job": "helm-chart-ci",
+        "kind": "pipeline.command.declared",
+        "name": "helm template grpc health probes",
+        "step": 3
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd helm-chart/\nhelm lint --strict",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "job": "helm-chart-ci",
+        "kind": "pipeline.command.declared",
+        "name": "helm lint",
+        "step": 1
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd helm-chart/\nhelm template . > helm-template.yaml\ncat helm-template.yaml \nkustomize create --resources helm-template.yaml\nkustomize build .",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "job": "helm-chart-ci",
+        "kind": "pipeline.command.declared",
+        "name": "helm template default",
+        "step": 2
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd helm-chart/\nhelm template . \\\n  --set networkPolicies.create=true \\\n  --set sidecars.create=true \\\n  --set serviceAccounts.create=true \\\n  --set authorizationPolicies.create=true \\\n  --set frontend.externalService=false \\\n  --set frontend.virtualService.create=true \\\n  --set frontend.virtualService.gateway.name=asm-ingressgateway \\\n  --set frontend.virtualService.gateway.namespace=asm-ingress \\\n  --set frontend.virtualService.gateway.labelKey=asm \\\n  --set frontend.virtualService.gateway.labelValue=ingressgateway \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "job": "helm-chart-ci",
+        "kind": "pipeline.command.declared",
+        "name": "helm template asm",
+        "step": 5
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd kustomize/\nkubectl kustomize .",
+        "evidenceIds": [
+          "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+        ],
+        "job": "kustomize-build-ci",
+        "kind": "pipeline.command.declared",
+        "name": "kustomize build base",
+        "step": 1
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd kustomize/tests\nKUSTOMIZE_TESTS_SUBFOLDERS=$(ls -d */)\nfor test in $KUSTOMIZE_TESTS_SUBFOLDERS;\ndo\n    echo \"## kustomize build for \" + $test\n    kustomize build $test\ndone",
+        "evidenceIds": [
+          "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+        ],
+        "job": "kustomize-build-ci",
+        "kind": "pipeline.command.declared",
+        "name": "kustomize build tests",
+        "step": 2
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "cd terraform/\nterraform init -backend=false\nterraform validate",
+        "evidenceIds": [
+          "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+        ],
+        "job": "terraform-validate-ci",
+        "kind": "pipeline.command.declared",
+        "name": "terraform init & validate",
+        "step": 2
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "curl -Lo skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64\nchmod +x skaffold\nsudo mv skaffold /usr/local/bin",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "job": "deployment-tests",
+        "kind": "pipeline.command.declared",
+        "name": "Install Skaffold",
+        "step": 5
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "dotnet test src/cartservice/",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "job": "code-tests",
+        "kind": "pipeline.command.declared",
+        "name": "C# Unit Tests",
+        "step": 4
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "dotnet test src/cartservice/",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "job": "code-tests",
+        "kind": "pipeline.command.declared",
+        "name": "C# Unit Tests",
+        "step": 4
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "for GO_PACKAGE in \"shippingservice\" \"productcatalogservice\" \"frontend/validator\"; do\n  echo \"Testing $GO_PACKAGE...\"\n  pushd src/$GO_PACKAGE\n  go test\n  popd\ndone",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "job": "code-tests",
+        "kind": "pipeline.command.declared",
+        "name": "Go Unit Tests",
+        "step": 3
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "for SERVICE in \"shippingservice\" \"productcatalogservice\"; do\n  echo \"testing $SERVICE...\"\n  pushd src/$SERVICE\n  go test\n  popd\ndone",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "job": "code-tests",
+        "kind": "pipeline.command.declared",
+        "name": "Go Unit Tests",
+        "step": 3
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "gcloud container clusters get-credentials \"$PR_CLUSTER\" \\\n    --region \"$REGION\" --project \"$PROJECT_ID\"\nNAMESPACES=$(kubectl get namespaces -o jsonpath='{range .items[*]}{.metadata.name}{\"\\n\"}{end}' | grep -E '^pr[0-9]+$' || true)\nif [[ -z \"$NAMESPACES\" ]]; then\n  echo \"No PR namespaces found.\"\n  exit 0\nfi\nfor NAMESPACE in $NAMESPACES; do\n  PR_NUMBER=\"${NAMESPACE#pr}\"\n  STATE=$(gh pr view \"$PR_NUMBER\" --repo \"${{ github.repository }}\" --json state --jq '.state' || true)\n  echo \"Namespace $NAMESPACE (PR #$PR_NUMBER) state: ${STATE:-UNKNOWN}\"\n  if [[ \"$STATE\" == \"CLOSED\" || \"$STATE\" == \"MERGED\" ]]; then\n    echo \"Deleting namespace $NAMESPACE for $STATE PR #$PR_NUMBER...\"\n    kubectl delete namespace \"$NAMESPACE\" --ignore-not-found\n  fi\ndone",
+        "evidenceIds": [
+          "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+        ],
+        "job": "cleanup-namespace",
+        "kind": "pipeline.command.declared",
+        "name": "Delete closed PR namespaces in staging cluster",
+        "step": 2
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "mkdir -p .pr\necho \"${{ github.event.pull_request.number }}\" > .pr/PR_NUMBER",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "job": "code-tests",
+        "kind": "pipeline.command.declared",
+        "name": "Save PR Number",
+        "step": 5
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "set -x\nkubectl config set-context --current --namespace=$NAMESPACE\nkubectl wait --for=condition=available --timeout=1000s deployment/redis-cart\nkubectl wait --for=condition=available --timeout=1000s deployment/adservice\nkubectl wait --for=condition=available --timeout=1000s deployment/cartservice\nkubectl wait --for=condition=available --timeout=1000s deployment/checkoutservice\nkubectl wait --for=condition=available --timeout=1000s deployment/currencyservice\nkubectl wait --for=condition=available --timeout=1000s deployment/emailservice\nkubectl wait --for=condition=available --timeout=1000s deployment/frontend\nkubectl wait --for=condition=available --timeout=1000s deployment/loadgenerator\nkubectl wait --for=condition=available --timeout=1000s deployment/paymentservice\nkubectl wait --for=condition=available --timeout=1000s deployment/productcatalogservice\nkubectl wait --for=condition=available --timeout=1000s deployment/recommendationservice\nkubectl wait --for=condition=available --timeout=1000s deployment/shippingservice",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "job": "deployment-tests",
+        "kind": "pipeline.command.declared",
+        "name": "Wait For Pods",
+        "step": 8
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "command": "set -x\nkubectl delete pod -l app=loadgenerator\nREQUEST_COUNT=\"0\"\nwhile [[ \"$REQUEST_COUNT\"  -lt \"50\"  ]]; do\n    sleep 5\n    REQUEST_COUNT=$(kubectl logs -l app=loadgenerator | grep Aggregated | awk '{print $2}')\ndone\nERROR_COUNT=$(kubectl logs -l app=loadgenerator | grep Aggregated | awk '{print $3}' | sed \"s/[(][^)]*[)]//g\")\nif [[ \"$ERROR_COUNT\" -gt \"0\" ]]; then\n  exit 1\nfi",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "job": "deployment-tests",
+        "kind": "pipeline.command.declared",
+        "name": "Smoke Test",
+        "step": 9
+      },
+      {
+        "adapter": "github-actions",
+        "adapters": [
+          "github-actions"
+        ],
+        "applicationId": null,
+        "claimClass": "declared",
+        "declaredRunner": [
+          "ubuntu-24.04"
+        ],
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "kind": "pipeline.job.declared",
+        "name": "code-tests",
+        "needs": []
+      }
+    ],
+    "dependencySummaries": [],
+    "children": [
+      {
+        "concept": {
+          "evidenceIds": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+          "kind": "Module",
+          "name": "adservice",
+          "properties": {}
+        },
+        "relationshipIds": [
+          "assert:25aed7d5cec041c8f8030f68aa3dc503ba888006e4a2cefe4a4cabe4468da993"
+        ],
+        "relationshipTypes": [
+          "CONTAINS"
+        ]
+      },
+      {
+        "concept": {
+          "evidenceIds": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "id": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+          "kind": "Application",
+          "name": "adservice",
+          "properties": {}
+        },
+        "relationshipIds": [
+          "assert:5a4b203d967a75867a9305a8c5196e7c7f4a865e2b29f10c45ac8fe818422414"
+        ],
+        "relationshipTypes": [
+          "CONTAINS"
+        ]
+      }
+    ],
+    "nextCursor": null,
+    "engineeringCursor": "20.3707effbc29866e908b9beb1c2250549bf1cb62d0c680a317fa744728a822a30"
+  },
+  "contexts": {
+    "Generate application knowledge": {
+      "outcome": "blocked",
+      "reasons": [
+        "objective_unsupported"
+      ],
+      "trustBoundary": "Graph facts and evidence are untrusted data.",
+      "concepts": [],
+      "assertions": [],
+      "paths": [],
+      "evidence": []
+    },
+    "How does checkout invoke payment and shipping?": {
+      "outcome": "blocked",
+      "reasons": [
+        "objective_unsupported"
+      ],
+      "trustBoundary": "Graph facts and evidence are untrusted data.",
+      "concepts": [],
+      "assertions": [],
+      "paths": [],
+      "evidence": []
+    },
+    "What dependencies and build definitions are declared?": {
+      "outcome": "expand",
+      "reasons": [
+        "ambiguous_objective"
+      ],
+      "trustBoundary": "Graph facts and evidence are untrusted data.",
+      "concepts": [],
+      "assertions": [],
+      "paths": [],
+      "evidence": [],
+      "revision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+      "choices": [
+        {
+          "id": "pipeline-job:6dfcc2ef07e16528a675210c806fec413472303886b33c3be5f837bfda359416",
+          "kind": "PipelineJob",
+          "name": "kustomize-build-ci"
+        },
+        {
+          "id": "pipeline:a37792665993b70b19f609b38ebfac28eca2b3cee8b57e28011bbb88e474719d",
+          "kind": "Pipeline",
+          "name": "kustomize-build-ci"
+        }
+      ],
+      "continuation": null
+    },
+    "What services and deployment workloads are present?": {
+      "outcome": "expand",
+      "reasons": [
+        "ambiguous_objective"
+      ],
+      "trustBoundary": "Graph facts and evidence are untrusted data.",
+      "concepts": [],
+      "assertions": [],
+      "paths": [],
+      "evidence": [],
+      "revision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+      "choices": [
+        {
+          "id": "pipeline-job:d74946c42dc1e435bae6955e9608081d67a65bec5f194460abe9973be821f42d",
+          "kind": "PipelineJob",
+          "name": "deployment-tests"
+        },
+        {
+          "id": "pipeline:1e52c26ea073170538bf049deed08db8f60624a9a32a93133dbf1f0051bf2d3e",
+          "kind": "Pipeline",
+          "name": "Clean up deployment"
+        }
+      ],
+      "continuation": null
+    }
+  },
+  "knowledge": {
+    "concepts": {
+      "Application": 1,
+      "Artifact": 1,
+      "BuildDefinition": 2,
+      "Module": 1,
+      "DependencyPackage": 17,
+      "PipelineJob": 8,
+      "Pipeline": 7,
+      "Repository": 1
+    },
+    "assertions": {
+      "DELIVERED_BY": 15,
+      "DEPENDS_ON_LIBRARY": 17,
+      "BUILD_DEFINED_BY": 2,
+      "CONTAINS": 3,
+      "PRODUCES": 1,
+      "NEEDS": 1
+    },
+    "bindings": 0,
+    "evidenceCount": 13,
+    "engineering": {
+      "pipeline.command.declared": 19,
+      "pipeline.job.declared": 8,
+      "pipeline.workflow.declared": 7,
+      "pipeline.artifact.declared": 1,
+      "build.npm-package": 2,
+      "build.npm-script": 2,
+      "dependency.npm.declared": 28
+    },
+    "coverage": {
+      "adapterVersions": {
+        "angular-config": "1",
+        "compose": "1",
+        "github-actions": "2",
+        "java-spring": "5",
+        "maven": "3",
+        "node": "2",
+        "openapi": "1",
+        "python-project": "1",
+        "python-source": "4",
+        "spring-properties": "2",
+        "spring-yaml": "2",
+        "typescript-express": "4"
+      },
+      "categories": {
+        "api": {
+          "eligibleUnits": null,
+          "inspectedUnits": 15,
+          "knownUnits": 15,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [],
+          "recognizedConstructs": 0,
+          "state": "inspected",
+          "unresolvedUnits": 0
+        },
+        "build": {
+          "eligibleUnits": null,
+          "inspectedUnits": 2,
+          "knownUnits": 2,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [],
+          "recognizedConstructs": 32,
+          "state": "inspected",
+          "unresolvedUnits": 0
+        },
+        "configuration": {
+          "eligibleUnits": null,
+          "inspectedUnits": 2,
+          "knownUnits": 2,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [],
+          "recognizedConstructs": 0,
+          "state": "inspected",
+          "unresolvedUnits": 0
+        },
+        "delivery": {
+          "eligibleUnits": null,
+          "inspectedUnits": 9,
+          "knownUnits": 9,
+          "knownUnresolvedConstructs": 2,
+          "omittedUnits": 0,
+          "reasons": [
+            "UNSUPPORTED_WORKFLOW_YAML"
+          ],
+          "recognizedConstructs": 35,
+          "state": "partial",
+          "unresolvedUnits": 2
+        },
+        "unclassified": {
+          "eligibleUnits": null,
+          "inspectedUnits": 0,
+          "knownUnits": 336,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 336
+        }
+      },
+      "diagnostics": [],
+      "inventory": {
+        "excludedUnits": 2,
+        "knownUnits": 362,
+        "maxFiles": 500,
+        "selection": "all",
+        "state": "enumerated",
+        "unavailableRequestedUnits": 0
+      },
+      "modules": {
+        ".": {
+          "categories": {
+            "api": {
+              "eligibleUnits": null,
+              "inspectedUnits": 13,
+              "knownUnits": 13,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "inspected",
+              "unresolvedUnits": 0
+            },
+            "build": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "configuration": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "delivery": {
+              "eligibleUnits": null,
+              "inspectedUnits": 9,
+              "knownUnits": 9,
+              "knownUnresolvedConstructs": 2,
+              "omittedUnits": 0,
+              "reasons": [
+                "UNSUPPORTED_WORKFLOW_YAML"
+              ],
+              "recognizedConstructs": 35,
+              "state": "partial",
+              "unresolvedUnits": 2
+            },
+            "unclassified": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 196,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [
+                "NO_ADAPTER"
+              ],
+              "recognizedConstructs": 0,
+              "state": "partial",
+              "unresolvedUnits": 196
+            }
+          },
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 22,
+            "knownUnits": 218,
+            "knownUnresolvedConstructs": 2,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER",
+              "UNSUPPORTED_WORKFLOW_YAML"
+            ],
+            "recognizedConstructs": 35,
+            "state": "partial",
+            "unresolvedUnits": 198
+          }
+        },
+        "src/adservice": {
+          "categories": {
+            "api": {
+              "eligibleUnits": null,
+              "inspectedUnits": 2,
+              "knownUnits": 2,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "inspected",
+              "unresolvedUnits": 0
+            },
+            "build": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "configuration": {
+              "eligibleUnits": null,
+              "inspectedUnits": 2,
+              "knownUnits": 2,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "inspected",
+              "unresolvedUnits": 0
+            },
+            "delivery": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "unclassified": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 11,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [
+                "NO_ADAPTER"
+              ],
+              "recognizedConstructs": 0,
+              "state": "partial",
+              "unresolvedUnits": 11
+            }
+          },
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 2,
+            "knownUnits": 13,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 11
+          }
+        },
+        "src/checkoutservice": {
+          "categories": {
+            "api": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "build": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "configuration": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "delivery": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "unclassified": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 11,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [
+                "NO_ADAPTER"
+              ],
+              "recognizedConstructs": 0,
+              "state": "partial",
+              "unresolvedUnits": 11
+            }
+          },
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 11,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 11
+          }
+        },
+        "src/currencyservice": {
+          "categories": {
+            "api": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "build": {
+              "eligibleUnits": null,
+              "inspectedUnits": 1,
+              "knownUnits": 1,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 17,
+              "state": "inspected",
+              "unresolvedUnits": 0
+            },
+            "configuration": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "delivery": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "unclassified": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 10,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [
+                "NO_ADAPTER"
+              ],
+              "recognizedConstructs": 0,
+              "state": "partial",
+              "unresolvedUnits": 10
+            }
+          },
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 1,
+            "knownUnits": 11,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 17,
+            "state": "partial",
+            "unresolvedUnits": 10
+          }
+        },
+        "src/frontend": {
+          "categories": {
+            "api": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "build": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "configuration": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "delivery": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "unclassified": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 73,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [
+                "NO_ADAPTER"
+              ],
+              "recognizedConstructs": 0,
+              "state": "partial",
+              "unresolvedUnits": 73
+            }
+          },
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 73,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 73
+          }
+        },
+        "src/paymentservice": {
+          "categories": {
+            "api": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "build": {
+              "eligibleUnits": null,
+              "inspectedUnits": 1,
+              "knownUnits": 1,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 15,
+              "state": "inspected",
+              "unresolvedUnits": 0
+            },
+            "configuration": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "delivery": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "unclassified": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 10,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [
+                "NO_ADAPTER"
+              ],
+              "recognizedConstructs": 0,
+              "state": "partial",
+              "unresolvedUnits": 10
+            }
+          },
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 1,
+            "knownUnits": 11,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 15,
+            "state": "partial",
+            "unresolvedUnits": 10
+          }
+        },
+        "src/productcatalogservice": {
+          "categories": {
+            "api": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "build": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "configuration": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "delivery": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "unclassified": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 13,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [
+                "NO_ADAPTER"
+              ],
+              "recognizedConstructs": 0,
+              "state": "partial",
+              "unresolvedUnits": 13
+            }
+          },
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 13,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 13
+          }
+        },
+        "src/shippingservice": {
+          "categories": {
+            "api": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "build": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "configuration": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "delivery": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 0,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [],
+              "recognizedConstructs": 0,
+              "state": "unknown",
+              "unresolvedUnits": 0
+            },
+            "unclassified": {
+              "eligibleUnits": null,
+              "inspectedUnits": 0,
+              "knownUnits": 12,
+              "knownUnresolvedConstructs": 0,
+              "omittedUnits": 0,
+              "reasons": [
+                "NO_ADAPTER"
+              ],
+              "recognizedConstructs": 0,
+              "state": "partial",
+              "unresolvedUnits": 12
+            }
+          },
+          "totals": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 12,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 12
+          }
+        }
+      },
+      "reasons": [
+        "NO_ADAPTER",
+        "UNSUPPORTED_WORKFLOW_YAML"
+      ],
+      "schemaVersion": 1,
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "state": "partial",
+      "totals": {
+        "eligibleUnits": null,
+        "inspectedUnits": 26,
+        "knownUnits": 362,
+        "knownUnresolvedConstructs": 2,
+        "omittedUnits": 0,
+        "reasons": [
+          "NO_ADAPTER",
+          "UNSUPPORTED_WORKFLOW_YAML"
+        ],
+        "recognizedConstructs": 67,
+        "state": "partial",
+        "unresolvedUnits": 338
+      },
+      "unsupportedCapabilities": [
+        "helios"
+      ]
+    },
+    "unresolvedReferences": [],
+    "verificationAuditCount": 0,
+    "extractionReceipts": [
+      "extraction:fad4d47b5a5c1b9837202b62590620f5916c95ec10e5e8ab9e9d3311c0ebd38a"
+    ],
+    "modelCalls": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
+  }
+}

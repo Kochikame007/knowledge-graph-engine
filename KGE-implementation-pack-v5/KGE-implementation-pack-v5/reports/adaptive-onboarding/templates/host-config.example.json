@@ -1,0 +1,85 @@
+{
+  "enterpriseId": "enterprise:example",
+  "workspace": "C:/KGE/example/knowledge",
+  "stateDirectory": "C:/KGE/example/state",
+  "inventory": {
+    "type": "github",
+    "host": "github.com",
+    "organization": "example-validation",
+    "tokenEnv": "KGE_GITHUB_READONLY"
+  },
+  "protectedEnv": [
+    "KGE_GITHUB_READONLY"
+  ],
+  "principals": {
+    "operator": {
+      "tokenSha256": "REPLACE_WITH_OPERATOR_TOKEN_DIGEST",
+      "grants": {
+        "propose_registry": true,
+        "propose_source_scope": true,
+        "bind_local_source": true,
+        "resume_source_onboarding": true,
+        "read_local_source": true,
+        "plan_ingestion": true,
+        "queue_approved_source": true,
+        "run_ingestion": true,
+        "read_ingestion": true,
+        "review_change": true,
+        "stage_change": true,
+        "include_registry_revision": true,
+        "read_publication_history": true,
+        "stage_rollback": true,
+        "discover_repositories": true,
+        "list_repository_metadata": true,
+        "control_ingestion": true,
+        "refresh_source": true
+      }
+    },
+    "reviewer": {
+      "tokenSha256": "REPLACE_WITH_REVIEWER_TOKEN_DIGEST",
+      "grants": {
+        "review_registry": true,
+        "approve_registry": true,
+        "review_source_scope": true,
+        "review_source_approval": true,
+        "approve_source_scope": true,
+        "approve_change": true,
+        "reject_change": true
+      }
+    },
+    "publisher": {
+      "tokenSha256": "REPLACE_WITH_PUBLISHER_TOKEN_DIGEST",
+      "grants": {
+        "publish_change": true,
+        "publish_source_revision": true,
+        "publish_rollback": true
+      }
+    },
+    "reader": {
+      "tokenSha256": "REPLACE_WITH_READER_TOKEN_DIGEST",
+      "grants": {
+        "query_knowledge": true,
+        "query_concept": true,
+        "query_assertion": true,
+        "query_binding": true,
+        "query_evidence": true,
+        "query_coverage": true,
+        "query_engineering": true,
+        "request_context": true,
+        "request_knowledge_update": true,
+        "harness_concept": true,
+        "harness_assertion": true,
+        "harness_binding": true,
+        "harness_evidence": true,
+        "harness_coverage": true,
+        "harness_engineering": true,
+        "export_explorer": true,
+        "explorer_concept": true,
+        "explorer_assertion": true,
+        "explorer_evidence": true,
+        "explorer_binding": true,
+        "explorer_coverage": true
+      }
+    }
+  }
+}

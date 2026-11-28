@@ -1,0 +1,16 @@
+{
+  "enterpriseId": "enterprise:example",
+  "appCodes": [
+    {
+      "id": "appcode:services",
+      "code": "SV001"
+    }
+  ],
+  "repositoryDiscovery": {
+    "provider": "github",
+    "host": "github.com",
+    "organization": "example-validation",
+    "delimiter": "-",
+    "caseSensitive": false
+  }
+}

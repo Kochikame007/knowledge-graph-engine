@@ -3,8 +3,9 @@ import tempfile
 import unittest
 
 from kge_v5.compiler import canonical_json, compile_graph
-from kge_v5.context import ContextBudget, ContextRequest, HarnessContext
+from kge_v5.context import ContextBudget, ContextRequest, HarnessContext, ObjectiveRequest
 from kge_v5.query import TraversalBudget
+from kge_v5.ontology import ModelError
 from kge_v5.registry import RegistryError
 from test_compiler import CompilerFixture
 
@@ -122,3 +123,47 @@ class ContextTests(CompilerFixture, unittest.TestCase):
             self.service.request_update("discovery:two", "onboarding",
                                         actor="harness", policy=self.allowed)
         self.assertEqual(self.store.reads, [])
+
+    def test_objective_cursor_rechecks_actor_visibility_and_revision(self):
+        for index in range(7):
+            key = f"api:objective-{index}"
+            original = self.model["concepts"][self.consumer]
+            self.model["concepts"][key] = {**original, "id": key, "name": f"Objective {index}",
+                                            "properties": {**original["properties"], "path": f"/objective/{index}"}}
+        self.store.graph = compile_graph(self.model)
+        scope = "repo:consumer"
+        hidden = "api:objective-0"
+
+        def allowed(actor, operation, target):
+            return (actor in {"one", "two"} and target[:2] == (self.store.enterprise, scope)
+                    and (operation == "request_scoped_context" or operation.startswith("harness_"))
+                    and not (operation == "harness_concept" and target[-1] == hidden))
+
+        request = ObjectiveRequest(scope, "objective")
+        first = self.service.resolve_objective(request, actor="one", policy=allowed)
+        self.assertEqual(first["reasons"], ["ambiguous_objective"])
+        self.assertNotIn(hidden, repr(first))
+        cursor = first["continuation"]
+        self.assertTrue(cursor)
+        follow = ObjectiveRequest(scope, "objective", cursor=cursor)
+        page = self.service.resolve_objective(follow, actor="one", policy=allowed)
+        self.assertEqual(len(page["choices"]), 1)
+        with self.assertRaisesRegex(ModelError, "^INVALID_CURSOR$"):
+            self.service.resolve_objective(follow, actor="two", policy=allowed)
+        del self.model["concepts"]["api:objective-1"]
+        self.store.graph = compile_graph(self.model)
+        with self.assertRaisesRegex(ModelError, "^INVALID_CURSOR$"):
+            self.service.resolve_objective(follow, actor="one", policy=allowed)
+
+    def test_objective_reports_stale_evidence_with_source_witnesses(self):
+        self.model["coverageReports"] = {"repo:consumer": {
+            "schemaVersion": 1, "state": "partial", "reasons": ["FILE_BUDGET"], "diagnostics": [],
+        }}
+        self.model["coverage"]["repo:consumer"] = "partial"
+        self.store.graph = compile_graph(self.model)
+        self.service._freshness = lambda key, revision, actor, policy: "stale" if key == "repo:consumer" else "unknown"
+        request = ObjectiveRequest("repo:consumer", "accounts", seed=self.consumer)
+        result = self.service.resolve_objective(request, actor="harness", policy=lambda *_: True)
+        self.assertEqual(result["outcome"], "expand")
+        self.assertIn("stale_evidence", result["reasons"])
+        self.assertTrue(result["evidence"])

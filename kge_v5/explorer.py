@@ -12,14 +12,17 @@ from kge_v5.registry import RegistryError, _authorize
 
 _TEMPLATE = Path(__file__).with_name("explorer.html")
 _HIERARCHY = {"CONTAINS", "EXPOSES", "HANDLED_BY", "PARTICIPATES", "USES"}
+_DEPENDENCIES = {"CALLS", "INVOKES"}
+_DEPENDENCY_WORK = 2000
 
 
-def explorer_payload(graph, roots, *, allowed, max_views=100, max_bytes=2 * 1024 * 1024,
+def explorer_payload(graph, roots, *, allowed, max_views=40, max_bytes=2 * 1024 * 1024, section_limit=40,
                      trace=(), trace_kind=None, freshness=None):
     """Build a bounded, authorization-filtered collection of navigable views."""
     if (type(max_views) is not int or not 1 <= max_views <= 250
             or not isinstance(roots, (tuple, list)) or not roots or len(roots) > max_views
-            or type(max_bytes) is not int or not 1024 <= max_bytes <= 8 * 1024 * 1024):
+            or type(max_bytes) is not int or not 1024 <= max_bytes <= 8 * 1024 * 1024
+            or type(section_limit) is not int or not 1 <= section_limit <= 100):
         raise RegistryError("INVALID_BUDGET")
     if trace_kind not in (None, "recorded", "synthetic"):
         raise RegistryError("INVALID_TRACE")
@@ -38,34 +41,76 @@ def explorer_payload(graph, roots, *, allowed, max_views=100, max_bytes=2 * 1024
     visited = set(authorized_roots)
     views = {}
     proof = {}
+    nodes = {}
 
     def retain_assertion(assertion_id):
+        if assertion_id in proof:
+            return
         edge = query._edge(assertion_id)
         record = {key: value for key, value in edge.items() if key in _ASSERTION_FIELDS}
-        record["evidence"] = [query._view["evidence"][key] for key in edge.get("evidenceIds", [])]
+        citations = edge.get("evidenceIds", [])
+        record["evidenceIds"] = citations[:section_limit]
+        record["evidence"] = [query._view["evidence"][key] for key in record["evidenceIds"]]
+        if len(citations) > section_limit:
+            record["evidenceLimited"] = True
         proof[assertion_id] = record
+        for key in ("from", "to", "resolvedTargetId"):
+            if key in edge:
+                nodes[edge[key]] = _node_view(query._view["concepts"][edge[key]])
 
     def visible_descendants(root):
         collected = {root}
         frontier = deque([root])
-        while frontier and len(collected) < 100:
+        work = 0
+        while frontier and len(collected) <= 100:
             branch = frontier.popleft()
             for edge in query._view["forward"][branch]:
+                work += 1
+                if work > _DEPENDENCY_WORK:
+                    return sorted(collected - {root}), True
                 record = query._view["assertions"][edge]
                 descendant = record["to"]
                 if record["type"] in _HIERARCHY and descendant not in collected:
                     collected.add(descendant)
                     frontier.append(descendant)
-                    if len(collected) == 100:
-                        break
-        return sorted(collected - {root})
+                    if len(collected) > 100:
+                        return sorted(collected - {root}), True
+        return sorted(collected - {root}), False
+
+    def dependency_page(view):
+        remaining = section_limit
+        exact, summaries = view["exactDependencies"], []
+        remaining -= min(len(exact), remaining)
+        limited = view["dependencyLimited"] or len(exact) > section_limit
+        for summary in view["dependencySummaries"]:
+            assertions = summary["assertionIds"][:remaining]
+            if assertions:
+                summaries.append({**summary, "assertionIds": assertions, "count": len(assertions)})
+            remaining -= len(assertions)
+            limited |= len(assertions) < summary["count"]
+            if remaining == 0 and limited:
+                break
+        return {"exact": exact[:section_limit], "summaries": summaries, "limited": limited}
+
+    def snapshot(events=None, limited=False):
+        return {"revision": graph["revision"] if authorized_roots else None,
+                "roots": authorized_roots, "views": views, "nodes": nodes, "proof": proof,
+                "trace": {"kind": trace_kind, "assertionIds": events} if events else None,
+                "truncated": limited}
+
+    byte_limited = False
 
     while pending and len(views) < max_views:
         item_id = pending.popleft()
-        view = query.expand(item_id, limit=100)
-        details = query.details(item_id)
+        prior_proof, prior_nodes = set(proof), set(nodes)
+        view = query.expand(item_id, limit=section_limit, dependency_work=_DEPENDENCY_WORK)
+        details = query.details(item_id, include_connections=False, evidence_limit=section_limit)
         child_ids = [item["concept"]["id"] for item in view["children"]]
-        expanded = query.expand(item_id, expanded=visible_descendants(item_id), limit=100)
+        scope, scope_limited = visible_descendants(item_id)
+        expanded = query.expand(item_id, expanded=scope, limit=section_limit, dependency_work=_DEPENDENCY_WORK)
+        collapsed, expanded = dependency_page(view), dependency_page(expanded)
+        expanded["limited"] |= scope_limited
+        relevant = view["confirmedRelevantApplications"]
         views[item_id] = {
             "concept": _node_view(details["concept"]),
             "children": [{**item, "concept": _node_view(item["concept"])} for item in view["children"]],
@@ -74,31 +119,47 @@ def explorer_payload(graph, roots, *, allowed, max_views=100, max_bytes=2 * 1024
             **({"reference": details["reference"]} if "reference" in details else {}),
             **({"coverageReport": details["coverageReport"]} if "coverageReport" in details else {}),
             "engineering": view["engineering"], "evidence": details["evidence"],
-            "relevantApplications": view["confirmedRelevantApplications"],
-            "collapsed": {"exact": view["exactDependencies"], "summaries": view["dependencySummaries"]},
-            "expanded": {"exact": expanded["exactDependencies"], "summaries": expanded["dependencySummaries"]},
+            "relevantApplications": relevant[:section_limit],
+            "collapsed": collapsed, "expanded": expanded,
             "crosslinks": {"incoming": [], "outgoing": []},
-            "truncated": (view["nextCursor"] is not None or view["engineeringCursor"] is not None
-                          or details["connections"]["nextCursor"] is not None),
+            "limits": {"children": view["nextCursor"] is not None,
+                       "engineering": view["engineeringCursor"] is not None,
+                       "evidence": details["evidenceLimited"], "relevance": len(relevant) > section_limit},
         }
+        for item in view["children"]:
+            for assertion_id in item["relationshipIds"]:
+                retain_assertion(assertion_id)
         outgoing = []
-        for connection in details["connections"]["items"]:
-            edge = connection["assertion"]
-            direction = connection["direction"]
-            if edge["type"] in _HIERARCHY or direction == "outgoing" and edge["type"] in {"CALLS", "INVOKES"}:
-                continue
-            retain_assertion(edge["id"])
-            views[item_id]["crosslinks"][direction].append(edge["id"])
-            outgoing.append(connection["neighborId"])
-        for group in (view, expanded):
-            for item in group["exactDependencies"]:
+        for direction in ("incoming", "outgoing"):
+            excluded = _HIERARCHY if direction == "incoming" else _HIERARCHY | _DEPENDENCIES
+            page = query.connections(item_id, direction=direction, limit=section_limit, exclude=excluded)
+            views[item_id]["limits"][direction] = page["nextCursor"] is not None
+            for connection in page["items"]:
+                edge = connection["assertion"]
+                retain_assertion(edge["id"])
+                views[item_id]["crosslinks"][direction].append(edge["id"])
+                outgoing.append(connection["neighborId"])
+        for group in (collapsed, expanded):
+            for item in group["exact"]:
                 outgoing.append(item["to"])
                 retain_assertion(item["assertionId"])
-            for item in group["dependencySummaries"]:
+            for item in group["summaries"]:
                 outgoing.append(item["targetId"])
                 for assertion_id in item["assertionIds"]:
                     retain_assertion(assertion_id)
-        for item in (*child_ids, *view["confirmedRelevantApplications"], *outgoing):
+        for target in relevant[:section_limit]:
+            nodes[target] = _node_view(query._view["concepts"][target])
+        if len(render_data(snapshot(limited=True)).encode("utf-8")) > max_bytes:
+            if item_id in authorized_roots:
+                raise RegistryError("BUDGET_EXCEEDED")
+            del views[item_id]
+            for key in proof.keys() - prior_proof:
+                del proof[key]
+            for key in nodes.keys() - prior_nodes:
+                del nodes[key]
+            byte_limited = True
+            break
+        for item in (*child_ids, *relevant[:section_limit], *outgoing):
             if item not in visited:
                 visited.add(item)
                 pending.append(item)
@@ -109,25 +170,23 @@ def explorer_payload(graph, roots, *, allowed, max_views=100, max_bytes=2 * 1024
                 break
             if isinstance(assertion_id, str) and assertion_id in proof and allowed("trace", assertion_id) is True:
                 events.append(assertion_id)
-    payload = {
-        "revision": graph["revision"] if authorized_roots else None,
-        "roots": authorized_roots, "views": views, "proof": proof,
-        "trace": {"kind": trace_kind, "assertionIds": events} if events else None,
-        "truncated": bool(pending),
-    }
-    if len(canonical_json(payload)) > max_bytes:
-        raise RegistryError("BUDGET_EXCEEDED")
+    payload = snapshot(events, limited=bool(pending) or byte_limited)
+    if len(render_data(payload).encode("utf-8")) > max_bytes:
+        payload = snapshot(limited=True)
     return payload
+
+
+def render_data(payload):
+    return canonical_json(payload).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
 def render_explorer(payload):
     """Embed filtered JSON without allowing source text to become HTML or script."""
-    data = canonical_json(payload).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
-    return _TEMPLATE.read_text(encoding="utf-8").replace("__KGE_EXPLORER_DATA__", data, 1)
+    return _TEMPLATE.read_text(encoding="utf-8").replace("__KGE_EXPLORER_DATA__", render_data(payload), 1)
 
 
 def export_explorer(store, roots, *, actor, policy, service_actor, service_policy,
-                    max_views=100, max_bytes=2 * 1024 * 1024, trace=(), trace_kind=None,
+                    max_views=40, max_bytes=2 * 1024 * 1024, section_limit=40, trace=(), trace_kind=None,
                     trace_store=None, trace_id=None, freshness=None):
     """Authorize an export before the internal service reads any graph."""
     _authorize(actor, policy, "export_explorer", store.enterprise)
@@ -144,5 +203,6 @@ def export_explorer(store, roots, *, actor, policy, service_actor, service_polic
         return policy(actor, "explorer_" + kind, (store.enterprise, graph["revision"], item_id))
 
     return render_explorer(explorer_payload(graph, roots, allowed=allowed, max_views=max_views,
-                                            max_bytes=max_bytes, trace=trace, trace_kind=trace_kind,
+                                            max_bytes=max_bytes, section_limit=section_limit,
+                                            trace=trace, trace_kind=trace_kind,
                                             freshness=freshness))

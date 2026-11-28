@@ -1,0 +1,9 @@
+{
+  "enterpriseId": "enterprise:example",
+  "repositories": [
+    {
+      "id": "repo:catalog",
+      "name": "Catalog source"
+    }
+  ]
+}

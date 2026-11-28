@@ -1,0 +1,135 @@
+{
+    "sessionId":  "session:0e8d8bdfd1edf7f59b2e60e10fb1c724b08ebfb2383219d873dc5019007a2537",
+    "intakeDigest":  "4f23956b891df7401098d6ba9c929513ab8a64b8ceeff7959dcb26a619f7d026",
+    "registryRevision":  "ea46258a179a63bcb2f767060a53b3f239d63073d039f38ec6690e00ee05a7a5",
+    "baseRevision":  "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "mode":  "deterministic",
+    "profile":  null,
+    "policyVersion":  "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits":  {
+                   "maxFiles":  500,
+                   "timeout":  30
+               },
+    "jobs":  [
+                 {
+                     "repositoryId":  "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                     "commit":  "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+                     "approvalId":  "source:aabb492cafdbbc6fa9cce3508a589b4cf80a8933af5329bbd142fecd893dfa1a",
+                     "snapshotId":  "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+                     "fingerprint":  "a1e076547864f0c7547900ee983a5a09413a4f6b20a3f16fbce7aa9d1f7f52a4",
+                     "bindingDigest":  "1f9fdf9cf49bc7b3916940a82faadb52a8a63e59e7ee906b03b6b102ea41a09f",
+                     "configuration":  "143fb489b99f085fc051671095920a3806efa3b7b3bc260655fda88f1e4bcdd0",
+                     "refreshFrom":  null,
+                     "action":  "REUSE",
+                     "adapterVersions":  {
+                                             "maven":  "3",
+                                             "node":  "2",
+                                             "spring-properties":  "2",
+                                             "spring-yaml":  "2",
+                                             "github-actions":  "2",
+                                             "compose":  "1",
+                                             "java-spring":  "5",
+                                             "openapi":  "1",
+                                             "typescript-express":  "4",
+                                             "angular-config":  "1",
+                                             "python-source":  "4",
+                                             "python-project":  "1"
+                                         },
+                     "technicalOwnership":  [
+                                                [
+
+                                                ],
+                                                [
+                                                    [
+                                                        "src/adservice",
+                                                        "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+                                                    ]
+                                                ]
+                                            ],
+                     "moduleCandidates":  [
+                                              {
+                                                  "path":  "src/adservice",
+                                                  "manifests":  [
+                                                                    {
+                                                                        "path":  "src/adservice/build.gradle",
+                                                                        "technology":  "gradle"
+                                                                    }
+                                                                ]
+                                              },
+                                              {
+                                                  "path":  "src/checkoutservice",
+                                                  "manifests":  [
+                                                                    {
+                                                                        "path":  "src/checkoutservice/go.mod",
+                                                                        "technology":  "go"
+                                                                    }
+                                                                ]
+                                              },
+                                              {
+                                                  "path":  "src/currencyservice",
+                                                  "manifests":  [
+                                                                    {
+                                                                        "path":  "src/currencyservice/package.json",
+                                                                        "technology":  "npm"
+                                                                    }
+                                                                ]
+                                              },
+                                              {
+                                                  "path":  "src/frontend",
+                                                  "manifests":  [
+                                                                    {
+                                                                        "path":  "src/frontend/go.mod",
+                                                                        "technology":  "go"
+                                                                    }
+                                                                ]
+                                              },
+                                              {
+                                                  "path":  "src/paymentservice",
+                                                  "manifests":  [
+                                                                    {
+                                                                        "path":  "src/paymentservice/package.json",
+                                                                        "technology":  "npm"
+                                                                    }
+                                                                ]
+                                              },
+                                              {
+                                                  "path":  "src/productcatalogservice",
+                                                  "manifests":  [
+                                                                    {
+                                                                        "path":  "src/productcatalogservice/go.mod",
+                                                                        "technology":  "go"
+                                                                    }
+                                                                ]
+                                              },
+                                              {
+                                                  "path":  "src/shippingservice",
+                                                  "manifests":  [
+                                                                    {
+                                                                        "path":  "src/shippingservice/go.mod",
+                                                                        "technology":  "go"
+                                                                    }
+                                                                ]
+                                              }
+                                          ],
+                     "structuralReadiness":  {
+                                                 "status":  "APPROVED_PARTIAL",
+                                                 "approvedComponents":  1,
+                                                 "assessmentCommand":  "guide structure",
+                                                 "completeTopology":  false
+                                             },
+                     "inventory":  {
+                                       "files":  362,
+                                       "truncated":  false
+                                   }
+                 }
+             ],
+    "checks":  [
+                   {
+                       "check":  "source",
+                       "repositoryId":  "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                       "status":  "PASS"
+                   }
+               ],
+    "readyForGeneration":  true,
+    "planDigest":  "cba225b8c556fee0b1da3192de99bfc2e861aa945dd07a569f96426f12ac310e"
+}

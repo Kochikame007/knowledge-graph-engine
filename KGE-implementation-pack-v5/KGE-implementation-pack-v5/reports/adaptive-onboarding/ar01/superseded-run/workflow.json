@@ -1,0 +1,189 @@
+{
+  "engine": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "df8cfa2b5264f26ec09f085a94fa1317ac15a3f07471759bd5d925d48ac8b901"
+  },
+  "python": "3.14.3",
+  "initialWorkspaceExisted": false,
+  "initialInput": {
+    "url": "https://github.com/GoogleCloudPlatform/microservices-demo",
+    "objective": "Generate application knowledge"
+  },
+  "draft": {
+    "id": "session:891c9e4085d873bc12fd33aa3393ee0d77b08b1ab8037fc6d5b88054833a7d0a",
+    "enterpriseId": "enterprise:benchmark",
+    "actor": "operator",
+    "intake": {
+      "objective": "Generate application knowledge",
+      "sources": [
+        {
+          "kind": "GIT_URL",
+          "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ],
+      "operation": "CREATE_OR_EXTEND"
+    },
+    "provenance": [],
+    "questions": [
+      "mode"
+    ],
+    "state": "NEEDS_INPUT"
+  },
+  "session": "session:891c9e4085d873bc12fd33aa3393ee0d77b08b1ab8037fc6d5b88054833a7d0a",
+  "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+  "preflightBeforeMode": {
+    "sessionId": "session:891c9e4085d873bc12fd33aa3393ee0d77b08b1ab8037fc6d5b88054833a7d0a",
+    "intakeDigest": "05ccdc28f26c7956b31dcc494cb745a3fd3fbf4d728755cb59bf7b4255176768",
+    "registryRevision": null,
+    "baseRevision": null,
+    "mode": null,
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [],
+    "checks": [
+      {
+        "check": "mode",
+        "status": "NEEDS_INPUT",
+        "reason": "NEEDS_INPUT"
+      },
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "BLOCKED",
+        "reason": "SOURCE_SCOPE_REQUIRED"
+      }
+    ],
+    "readyForGeneration": false,
+    "planDigest": null
+  },
+  "answeredMode": {
+    "id": "session:891c9e4085d873bc12fd33aa3393ee0d77b08b1ab8037fc6d5b88054833a7d0a",
+    "enterpriseId": "enterprise:benchmark",
+    "actor": "operator",
+    "intake": {
+      "objective": "Generate application knowledge",
+      "operation": "CREATE_OR_EXTEND",
+      "sources": [
+        {
+          "kind": "GIT_URL",
+          "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ],
+      "mode": "deterministic"
+    },
+    "provenance": [],
+    "questions": [],
+    "state": "INTAKE_READY"
+  },
+  "preflightBeforeSource": {
+    "sessionId": "session:891c9e4085d873bc12fd33aa3393ee0d77b08b1ab8037fc6d5b88054833a7d0a",
+    "intakeDigest": "7a4f05a5f3d0937762a7d6e67fbe7020f07ac0cd30e91d02c77aef90e636eb1e",
+    "registryRevision": null,
+    "baseRevision": null,
+    "mode": "deterministic",
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [],
+    "checks": [
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "BLOCKED",
+        "reason": "SOURCE_SCOPE_REQUIRED"
+      }
+    ],
+    "readyForGeneration": false,
+    "planDigest": null
+  },
+  "registration": {
+    "baseRevision": null,
+    "changes": {
+      "repositories": [
+        {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "name": "microservices-demo",
+          "ownershipMode": "repository"
+        }
+      ]
+    },
+    "digest": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+    "enterpriseId": "enterprise:benchmark",
+    "proposedBy": "operator",
+    "reusedIds": []
+  },
+  "approvedRegistry": {
+    "schemaVersion": "1.1",
+    "enterpriseId": "enterprise:benchmark",
+    "revision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+    "approvals": {
+      "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1": {
+        "actor": "reviewer",
+        "proposedBy": "operator",
+        "baseRevision": null,
+        "timestamp": "2026-11-28T00:42:36.407193+00:00",
+        "changes": {
+          "repositories": [
+            {
+              "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+              "name": "microservices-demo",
+              "ownershipMode": "repository"
+            }
+          ]
+        }
+      }
+    },
+    "journeys": [],
+    "discoveries": [],
+    "appCodes": [],
+    "applications": [],
+    "repositories": [
+      {
+        "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "name": "microservices-demo",
+        "ownershipMode": "repository"
+      }
+    ],
+    "modules": []
+  },
+  "pin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "sourceApproval": "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a",
+  "preflightBeforeBinding": {
+    "sessionId": "session:891c9e4085d873bc12fd33aa3393ee0d77b08b1ab8037fc6d5b88054833a7d0a",
+    "intakeDigest": "7a4f05a5f3d0937762a7d6e67fbe7020f07ac0cd30e91d02c77aef90e636eb1e",
+    "registryRevision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+    "baseRevision": null,
+    "mode": "deterministic",
+    "profile": null,
+    "policyVersion": "4066e78e94c26b856acc19ac5f91fe95223e27a2af8dd4a0488dee36fbf20d89",
+    "limits": {
+      "maxFiles": 500,
+      "timeout": 30
+    },
+    "jobs": [],
+    "checks": [
+      {
+        "check": "sourceApproval",
+        "status": "BLOCKED",
+        "reason": "SOURCE_NOT_FOUND"
+      },
+      {
+        "check": "source",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "BLOCKED",
+        "reason": "SOURCE_SCOPE_REQUIRED"
+      }
+    ],
+    "readyForGeneration": false,
+    "planDigest": null
+  }
+}

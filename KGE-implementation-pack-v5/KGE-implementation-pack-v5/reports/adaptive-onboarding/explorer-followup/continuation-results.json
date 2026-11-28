@@ -1,0 +1,10 @@
+{
+    "revision":  "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "direction":  "outgoing",
+    "pageLengths":  [
+                        20,
+                        16
+                    ],
+    "comparisonCount":  36,
+    "exactOrderedMatch":  true
+}

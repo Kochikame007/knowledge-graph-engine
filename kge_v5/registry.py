@@ -11,6 +11,7 @@ import tempfile
 
 
 SCHEMA_VERSION = "1.0"
+OPTIONAL_SCOPE_VERSION = "1.1"
 COLLECTIONS = {
     "journeys": "journey",
     "discoveries": "discovery",
@@ -23,8 +24,8 @@ FIELDS = {
     "journeys": {"name", "purpose", "discoveryRefs", "legacyAppCodeRefs"},
     "discoveries": {"name", "purpose", "appCodeRefs"},
     "appCodes": {"code", "name", "parentId"},
-    "applications": {"name", "appCodeId"},
-    "repositories": {"name", "appCodeId"},
+    "applications": {"name", "appCodeId", "repositoryId"},
+    "repositories": {"name", "appCodeId", "ownershipMode", "providerHost", "providerId", "technicalApplicationId"},
     "modules": {"name", "applicationId", "repositoryId", "sourcePath"},
 }
 LINKS = {
@@ -35,10 +36,14 @@ LINKS = {
 OWNERS = {
     ("appCodes", "parentId"): "appCodes",
     ("applications", "appCodeId"): "appCodes",
+    ("applications", "repositoryId"): "repositories",
     ("repositories", "appCodeId"): "appCodes",
+    ("repositories", "technicalApplicationId"): "applications",
     ("modules", "applicationId"): "applications",
     ("modules", "repositoryId"): "repositories",
 }
+OPTIONAL_OWNERS = {("applications", "appCodeId"), ("applications", "repositoryId"),
+                   ("repositories", "appCodeId"), ("repositories", "technicalApplicationId")}
 DISCOVERY_FLAGS = {"includeArchived", "includeForks", "includeTemplates", "includeDisabled"}
 DISCOVERY_FIELDS = {"provider", "host", "organization", "delimiter", "caseSensitive", *DISCOVERY_FLAGS}
 
@@ -84,9 +89,35 @@ def _load(workspace, enterprise):
         raise RegistryError("INVALID_SCHEMA")
     if data.get("enterpriseId") != enterprise:
         raise RegistryError("INVALID_SCOPE")
-    if data.get("schemaVersion") != SCHEMA_VERSION:
+    if data.get("schemaVersion") not in {SCHEMA_VERSION, OPTIONAL_SCOPE_VERSION}:
         raise RegistryError("INVALID_SCHEMA")
     return data
+
+
+def repository_ownership(registry, repository_id):
+    repository = next(item for item in registry["repositories"] if item["id"] == repository_id)
+    code = repository.get("appCodeId")
+    explicit = repository.get("ownershipMode") == "repository"
+    apps = {item["id"] for item in registry.get("applications", [])
+            if item.get("repositoryId") == repository_id
+            or not explicit and code and item.get("appCodeId") == code and "repositoryId" not in item}
+    if pinned := repository.get("technicalApplicationId"):
+        apps.add(pinned)
+    modules = {item["sourcePath"]: item["applicationId"] for item in registry.get("modules", [])
+               if item["repositoryId"] == repository_id and "sourcePath" in item}
+    return explicit, apps, modules
+
+
+def _freeze_legacy_ownership(records, repository):
+    if repository.get("ownershipMode") == "repository":
+        return
+    scope = {key: list(items.values()) for key, items in records.items()}
+    _, apps, modules = repository_ownership(scope, repository["id"])
+    if not modules and len(apps) != 1:
+        raise RegistryError("NEEDS_INPUT", ("technicalApplicationId",))
+    if not modules:
+        repository["technicalApplicationId"] = next(iter(apps))
+    repository["ownershipMode"] = "repository"
 
 
 def _validate_records(records):
@@ -117,15 +148,30 @@ def _validate_records(records):
                 if not entry.get("name"):
                     raise RegistryError("NEEDS_INPUT", (f"{collection}.name",))
                 for parent_collection, field in OWNERS:
-                    if parent_collection == collection and field not in entry:
+                    if (parent_collection == collection and field not in entry
+                            and (collection, field) not in OPTIONAL_OWNERS):
                         raise RegistryError("NEEDS_INPUT", (f"{collection}.{field}",))
 
     applications = records["applications"]
     repositories = records["repositories"]
+    identities = set()
+    for repository in repositories.values():
+        if repository.get("ownershipMode", "repository") != "repository":
+            raise RegistryError("INVALID_SCHEMA", ("repositories.ownershipMode",))
+        host, provider = repository.get("providerHost"), repository.get("providerId")
+        if host is not None or provider is not None:
+            if (not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9.-]+", host)
+                    or not isinstance(provider, str) or not re.fullmatch(r"[A-Za-z0-9._:-]+", provider)):
+                raise RegistryError("INVALID_SCHEMA", ("repositories.providerId",))
+            identity = (host.casefold(), provider)
+            if identity in identities:
+                raise RegistryError("DUPLICATE_REPOSITORY_IDENTITY")
+            identities.add(identity)
     module_paths = set()
     for module in records["modules"].values():
-        if (applications[module["applicationId"]]["appCodeId"]
-                != repositories[module["repositoryId"]]["appCodeId"]):
+        app_code = applications[module["applicationId"]].get("appCodeId")
+        repo_code = repositories[module["repositoryId"]].get("appCodeId")
+        if app_code is not None and repo_code is not None and app_code != repo_code:
             raise RegistryError("INVALID_SCOPE", ("modules.repositoryId",))
         if "sourcePath" in module:
             raw = module["sourcePath"]
@@ -185,7 +231,8 @@ def _collect_input(current, request, prompt):
             raise RegistryError("INVALID_SCHEMA", (collection,))
         known = {item["id"]: item for item in current[collection]}
         required = ["code"] if collection == "appCodes" else [
-            "name", *(field for group, field in OWNERS if group == collection)
+            "name", *(field for group, field in OWNERS if group == collection
+                      and (group, field) not in OPTIONAL_OWNERS)
         ]
         for index, entry in enumerate(entries):
             if not isinstance(entry, dict):
@@ -241,18 +288,63 @@ def _merge(current, request):
                     if any(not isinstance(ref, str) for ref in value):
                         raise RegistryError("INVALID_SCHEMA", (f"{collection}.{field}",))
                     value = sorted(set(merged.get(field, [])) | set(value))
-                if field in previous and field in {"code", "appCodeId", "parentId", "applicationId", "repositoryId"}:
+                if field == "appCodeId" and previous and field not in previous:
+                    raise RegistryError("OWNERSHIP_CONFLICT", (f"{collection}.{field}",))
+                if field in previous and field in {"code", "appCodeId", "parentId", "applicationId", "repositoryId",
+                                                  "ownershipMode", "providerHost", "providerId", "technicalApplicationId"}:
                     if previous[field] != value:
                         raise RegistryError("OWNERSHIP_CONFLICT", (f"{collection}.{field}",))
                 merged[field] = value
+            if collection == "repositories" and not previous and "appCodeId" not in merged:
+                merged["ownershipMode"] = "repository"
             if merged != previous:
-                changed.append(merged)
+                changed.append(deepcopy(merged))
             elif previous:
                 reused.append(item_id)
             entries[item_id] = merged
         records[collection] = entries
         if changed:
             changes[collection] = sorted(changed, key=lambda item: item["id"])
+    if "associations" in request:
+        operations = request["associations"]
+        if (not isinstance(operations, list) or any(
+                not isinstance(operation, dict) or operation.keys() != {"id", "field", "value"}
+                or not isinstance(operation["id"], str) or not isinstance(operation["field"], str)
+                for operation in operations)):
+            raise RegistryError("INVALID_SCHEMA", ("associations",))
+        normalized = []
+        targets = set()
+        for operation in sorted(operations, key=lambda item: (item["id"], item["field"])):
+            item_id, field, value = operation["id"], operation["field"], operation["value"]
+            collection = next((key for key, items in records.items() if item_id in items), None)
+            if (collection, field) not in {*LINKS, ("repositories", "appCodeId"), ("applications", "appCodeId")}:
+                raise RegistryError("INVALID_SCOPE", ("associations",))
+            if (item_id, field) in targets:
+                raise RegistryError("INVALID_SCHEMA", ("associations",))
+            targets.add((item_id, field))
+            if collection == "repositories" and field == "appCodeId":
+                _freeze_legacy_ownership(records, records[collection][item_id])
+            if collection == "applications" and field == "appCodeId":
+                affected = {records[collection][item_id].get(field), value} - {None} if (
+                    value is None or isinstance(value, str)
+                ) else set()
+                for repository in records["repositories"].values():
+                    if repository.get("appCodeId") in affected:
+                        _freeze_legacy_ownership(records, repository)
+            if (collection, field) in LINKS:
+                if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+                    raise RegistryError("INVALID_SCHEMA", ("associations.value",))
+                value = sorted(set(value))
+                records[collection][item_id][field] = value
+            elif value is None:
+                records[collection][item_id].pop(field, None)
+            elif isinstance(value, str):
+                records[collection][item_id][field] = value
+            else:
+                raise RegistryError("INVALID_SCHEMA", ("associations.value",))
+            normalized.append({**operation, "value": value})
+        if normalized:
+            changes["associations"] = normalized
     _validate_records(records)
     if "repositoryDiscovery" in request:
         discovery = _discovery_rule(request["repositoryDiscovery"])
@@ -262,26 +354,32 @@ def _merge(current, request):
         incoming = request["providerMappings"]
         if not isinstance(incoming, list):
             raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
-        known = {(item["serviceKey"], item["applicationId"]) for item in current.get("providerMappings", [])}
+        owner_types = {"applicationId": "applications", "repositoryId": "repositories"}
+        known = {(item["serviceKey"], field, item[field]) for item in current.get("providerMappings", [])
+                 for field in item.keys() & owner_types.keys()}
         reviewed = set()
         for item in incoming:
-            if not isinstance(item, dict) or item.keys() != {"serviceKey", "applicationId"}:
+            if not isinstance(item, dict) or len(item) != 2 or "serviceKey" not in item:
                 raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
-            key, app = item["serviceKey"], item["applicationId"]
+            field, = item.keys() - {"serviceKey"}
+            if field not in owner_types:
+                raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
+            key, owner = item["serviceKey"], item[field]
             if (not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", key)
-                    or not isinstance(app, str) or app not in records["applications"]):
+                    or not isinstance(owner, str) or owner not in records[owner_types[field]]):
                 raise RegistryError("INVALID_SCOPE", ("providerMappings",))
-            reviewed.add((key, app))
+            reviewed.add((key, field, owner))
         if additions := reviewed - known:
             changes["providerMappings"] = [
-                {"serviceKey": key, "applicationId": app} for key, app in sorted(additions)
+                {"serviceKey": key, field: owner} for key, field, owner in sorted(additions)
             ]
     return records, changes, sorted(reused)
 
 
-def setup(workspace, request, *, actor, policy, prompt=None):
+def setup(workspace, request, *, actor, policy, prompt=None, structural_review=None):
     """Preview a registry proposal. The optional prompt is supplied by the host."""
-    if not isinstance(request, dict) or request.get("schemaVersion", SCHEMA_VERSION) != SCHEMA_VERSION:
+    if not isinstance(request, dict) or request.get("schemaVersion", SCHEMA_VERSION) not in {
+            SCHEMA_VERSION, OPTIONAL_SCOPE_VERSION}:
         raise RegistryError("INVALID_SCHEMA")
     request = deepcopy(request)
     enterprise = request.get("enterpriseId")
@@ -301,10 +399,12 @@ def setup(workspace, request, *, actor, policy, prompt=None):
         "proposedBy": actor,
         "changes": changes,
     }
+    if structural_review is not None:
+        payload["structuralReview"] = structural_review
     return {**payload, "digest": _digest(payload), "reusedIds": reused}
 
 
-def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
+def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy, verify_structure=None):
     """Commit the reviewed registry delta under a single-writer lock."""
     required = {"enterpriseId", "baseRevision", "proposedBy", "changes", "digest"}
     if not isinstance(proposal, dict) or required - proposal.keys():
@@ -312,8 +412,12 @@ def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
     enterprise = proposal["enterpriseId"]
     _authorize(actor, policy, "approve_registry", enterprise)
     payload = {key: proposal[key] for key in ("enterpriseId", "baseRevision", "proposedBy", "changes")}
+    review = proposal.get("structuralReview")
+    if review is not None:
+        payload["structuralReview"] = review
     if (not isinstance(payload["changes"], dict)
-            or payload["changes"].keys() - (COLLECTIONS.keys() | {"repositoryDiscovery", "providerMappings"})):
+            or payload["changes"].keys() - (COLLECTIONS.keys() | {"repositoryDiscovery", "providerMappings",
+                                                                   "associations"})):
         raise RegistryError("INVALID_SCHEMA")
     if reviewed_digest != proposal.get("digest") or reviewed_digest != _digest(payload):
         raise RegistryError("APPROVAL_MISMATCH")
@@ -336,7 +440,10 @@ def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
         records, changes, _ = _merge(current, proposal["changes"])
         if changes != proposal["changes"]:
             raise RegistryError("APPROVAL_MISMATCH")
-        if not changes:
+        if review is not None and verify_structure is None:
+            raise RegistryError("VERIFICATION_REQUIRED")
+        verified = verify_structure(proposal) if review is not None else {}
+        if not changes and review is None:
             return current
         approval = {
             "actor": actor,
@@ -345,8 +452,15 @@ def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "changes": changes,
         }
+        if review is not None:
+            approval["structuralReview"] = review
+        optional_scope = ("associations" in changes or current["schemaVersion"] == OPTIONAL_SCOPE_VERSION
+                          or any("ownershipMode" in item or "providerId" in item
+                                 for item in records["repositories"].values())
+                          or any("repositoryId" in item or "appCodeId" not in item
+                                 for item in records["applications"].values()))
         accepted = {
-            "schemaVersion": SCHEMA_VERSION,
+            "schemaVersion": OPTIONAL_SCOPE_VERSION if optional_scope else SCHEMA_VERSION,
             "enterpriseId": enterprise,
             "revision": reviewed_digest,
             "approvals": {**current.get("approvals", {}), reviewed_digest: approval},
@@ -361,6 +475,9 @@ def approve_registry(workspace, proposal, reviewed_digest, *, actor, policy):
         )]
         if mappings:
             accepted["providerMappings"] = mappings
+        provenance = {**current.get("structuralProvenance", {}), **verified}
+        if provenance:
+            accepted["structuralProvenance"] = provenance
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as output:
             pending = Path(output.name)
             json.dump(accepted, output, indent=2, ensure_ascii=True)

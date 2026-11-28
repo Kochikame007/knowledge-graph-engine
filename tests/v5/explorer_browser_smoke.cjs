@@ -21,7 +21,7 @@ async function eventually(check, description) {
   throw new Error("Timed out waiting for " + description);
 }
 
-async function smoke(browserPath, documentPath) {
+async function smoke(browserPath, documentPath, scenario) {
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), "kge-v5-browser-"));
   const url = pathToFileURL(path.resolve(documentPath)).href;
   const browser = spawn(browserPath, [
@@ -62,8 +62,59 @@ async function smoke(browserPath, documentPath) {
       });
     }
 
-    await eventually(() => evaluate('document.querySelector("#title")?.textContent === "switch"'),
+    const title = scenario === "online-boutique" ? "microservices-demo" : "switch";
+    await eventually(() => evaluate(`document.querySelector("#title")?.textContent === ${JSON.stringify(title)}`),
       "the initialized explorer");
+    if (scenario === "online-boutique") {
+      const result = await evaluate(`(() => {
+        const findPanel = name => [...document.querySelectorAll("#panels section")].find(
+          panel => panel.querySelector("h3")?.textContent === name);
+        const graph = () => document.querySelector("#topology");
+        const contains = findPanel("Contents");
+        const graphNodes = [...graph().querySelectorAll(".graph-node")].map(item => item.firstElementChild.textContent);
+        const edges = graph().querySelectorAll("path[marker-end]").length;
+        const proof = [...graph().querySelectorAll("summary")].find(
+          item => item.textContent === "Relationships and source evidence");
+        proof.click();
+        const hasOwnershipProof = proof.parentElement.innerText.includes("kubernetes-manifests/adservice.yaml");
+        const branch = [...contains.querySelectorAll("summary")].find(item => item.textContent === "Expand adservice");
+        branch.click();
+        const expandedModule = branch.parentElement.open &&
+          !!branch.parentElement.querySelector('button[aria-label="adservice, Module"]');
+        branch.click();
+        const collapsed = !branch.parentElement.open;
+        const engineering = findPanel("Engineering records");
+        const before = engineering.querySelectorAll("li").length;
+        engineering.querySelector("button").click();
+        const additionalRows = engineering.querySelectorAll("li").length > before;
+        const limitIsScoped = engineering.innerText.includes("continues beyond this snapshot") &&
+          !contains.innerText.includes("Contents continues");
+        const mode = document.querySelector("#graph-mode");
+        mode.value = "upstream";
+        mode.dispatchEvent(new Event("change"));
+        const noUpstream = graph().innerText.includes("No matching relationships in this snapshot");
+        document.querySelector("#graph-mode").value = "structure";
+        document.querySelector("#graph-mode").dispatchEvent(new Event("change"));
+        graph().querySelector('.graph-node[aria-label="adservice, Application"]').click();
+        const canonicalId = document.querySelector("#identifier").textContent;
+        const serviceEvidence = findPanel("Evidence and coverage").innerText.includes("src/adservice/Dockerfile");
+        const moduleButton = findPanel("Contents")?.querySelector('button[aria-label="adservice, Module"]');
+        if (moduleButton) moduleButton.click();
+        const moduleEvidence = document.querySelector("#identifier").textContent.startsWith("module:") &&
+          findPanel("Evidence and coverage").innerText.includes("src/adservice/Dockerfile");
+        const moduleKnowledgeGap = findPanel("Engineering records").innerText.includes("No scoped engineering records") &&
+          findPanel("Contents").innerText.includes("No visible child records");
+        return {graphNodes, edges, hasOwnershipProof, expandedModule, collapsed, additionalRows,
+          limitIsScoped, noUpstream, application: canonicalId.startsWith("app:"), serviceEvidence, moduleEvidence,
+          moduleKnowledgeGap};
+      })()`);
+      assert.deepEqual(result, {graphNodes: ["microservices-demo", "adservice", "adservice"], edges: 2,
+        hasOwnershipProof: true, expandedModule: true, collapsed: true, additionalRows: true,
+        limitIsScoped: true, noUpstream: true, application: true, serviceEvidence: true, moduleEvidence: true,
+        moduleKnowledgeGap: true});
+      console.log(JSON.stringify(result));
+      return;
+    }
     const result = await evaluate(`(() => {
       const press = (name, accessible = false) => {
         const button = [...document.querySelectorAll("#panels button")].find(item =>
@@ -74,31 +125,51 @@ async function smoke(browserPath, documentPath) {
       press("switch");
       press("001");
       press("consumer, Application", true);
+      const mode = value => {
+        const select = document.querySelector("#graph-mode");
+        select.value = value;
+        select.dispatchEvent(new Event("change"));
+      };
+      mode("downstream");
+      const graphSummary = !!document.querySelector("#topology path[stroke-dasharray]");
       const summary = document.querySelector("#panels").innerText.includes("supporting assertion");
       press("Show exact links");
       const precise = document.querySelector(".toggle").getAttribute("aria-pressed") === "true"
         && !document.querySelector("#panels").innerText.includes("supporting assertion");
       const focus = document.activeElement.textContent;
+      const graphExact = !!document.querySelector("#topology path[marker-end]") &&
+        !document.querySelector("#topology path[stroke-dasharray]");
       press("POST /eligibility");
+      mode("upstream");
+      const graphUpstream = !!document.querySelector("#topology path[marker-end]");
       const search = document.querySelector("#find-view");
       search.value = "AccountsController";
       search.dispatchEvent(new Event("input", { bubbles: true }));
       const controllerGroup = [...document.querySelectorAll("#view-results button")]
         .some(button => button.textContent === "AccountsController");
-      return {
-        summary, precise, focus,
+      const kind = document.querySelector("#kind-filter");
+      kind.value = "APIOperation";
+      kind.dispatchEvent(new Event("change"));
+      const kindFilter = document.querySelector("#view-results").innerText.includes("No matching exported views");
+      const result = {
+        summary, precise, focus, graphSummary, graphExact, graphUpstream,
         title: document.querySelector("#title").textContent,
         evidence: document.querySelector("#panels").innerText.includes("EligibilityController.java"),
         coverage: document.querySelector("#panels").innerText.includes("recognized")
           && document.querySelector("#panels").innerText.includes("unresolved units"),
         inbound: document.querySelector("#panels").innerText.includes("Incoming connections"),
-        controllerGroup,
+        controllerGroup, kindFilter,
         trace: document.querySelector("#panels").innerText.includes("Synthetic traversal trace")
       };
+      const before = document.querySelector("#identifier").textContent;
+      document.querySelector("#topology .graph-node:not(:disabled)").click();
+      result.upstreamNavigation = before !== document.querySelector("#identifier").textContent;
+      return result;
     })()`);
     assert.deepEqual(result, {
       summary: true, precise: true, focus: "Show summaries", title: "POST /eligibility",
       evidence: true, coverage: true, inbound: true, controllerGroup: true, trace: true,
+      graphSummary: true, graphExact: true, graphUpstream: true, upstreamNavigation: true, kindFilter: true,
     });
     console.log(JSON.stringify(result));
   } finally {
@@ -107,7 +178,7 @@ async function smoke(browserPath, documentPath) {
   }
 }
 
-smoke(process.argv[2], process.argv[3]).catch(error => {
+smoke(process.argv[2], process.argv[3], process.argv[4]).catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

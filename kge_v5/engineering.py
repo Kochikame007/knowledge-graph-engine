@@ -39,7 +39,7 @@ def engineering_projection(registry, contributions, concepts, assertions, identi
             module = next((item for item in modules if path is not None and (
                 item["sourcePath"] == "." or PurePosixPath(item["sourcePath"]) in PurePosixPath(path).parents)), None)
             app = fact.get("applicationId", module["applicationId"] if module else contribution["applicationId"])
-            owner = module["id"] if module else app
+            owner = module["id"] if module else app or repo
             if owner is None or path is None:
                 continue
             claim_class = "source-observed" if fact["kind"] == "config.binding" else "declared"
@@ -88,7 +88,7 @@ def engineering_projection(registry, contributions, concepts, assertions, identi
                     config = node("ConfigurationKey", identity("configuration", repo, owner, key),
                                   owner, key, citations, key=key)
                     source = node("CodeSymbol", identity("symbol", repo, [path], label),
-                                  fact["applicationId"], label, citations, symbol=label)
+                                  fact["applicationId"] or repo, label, citations, symbol=label)
                     link(source, "CONFIGURED_BY", config, citations, claimClass="source-observed")
             workflow = next((fact for fact in facts if fact["kind"] == "pipeline.workflow.declared"), None)
             if workflow is None:

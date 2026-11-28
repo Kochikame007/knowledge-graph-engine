@@ -1,6 +1,10 @@
-"""Deterministic queue records used by the ingestion coordinator."""
+"""Deterministic ingestion records and advisory acquisition requirements."""
 
-from kge_v5.registry import RegistryError, _authorize, _digest, _load
+from pathlib import PurePosixPath
+import re
+
+from kge_v5 import structure
+from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id
 from kge_v5.source import SourceScope
 
 
@@ -32,3 +36,416 @@ def plan_ingestion(workspace, enterprise, scopes, *, actor, policy, settings=Non
         payload["settings"] = settings
     return {"id": "plan:" + _digest(payload), **payload,
             "jobs": [{**job, "state": "QUEUED", "attempt": 0} for job in jobs]}
+
+
+_REQUEST_CATEGORIES = {"api", "call", "resolution", "verification", "runtime",
+                       "structure", "build", "configuration", "delivery"}
+_SCOPE_LIMIT = 64
+_ARCHITECTURE_PROFILE = ("structure", "api", "resolution", "build", "configuration", "delivery")
+_PROFILE_REPOSITORY_LIMIT = 16
+_IRRELEVANT_API_SUFFIXES = {".md", ".rst", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".css"}
+
+
+def interpret_objective(intake, reviewed=None):
+    """Propose a bounded, versioned profile. Only the exact reviewed proposal derives requirements."""
+    objective = intake.get("objective")
+    if not isinstance(objective, str) or not objective.strip() or intake["operation"] == "EXPLORE":
+        if reviewed is not None:
+            raise RegistryError("OBJECTIVE_REVIEW_MISMATCH")
+        return None, ()
+    normalized = " ".join(objective.casefold().split()) if len(objective) <= 512 else None
+    objective_id = "objective:" + _digest(normalized if normalized is not None else objective)
+    assessment = {"id": objective_id}
+    if "knowledgeRequirements" in intake:
+        if reviewed is not None:
+            raise RegistryError("OBJECTIVE_REVIEW_MISMATCH")
+        return {**assessment, "status": "EXPLICIT"}, intake["knowledgeRequirements"]
+    if normalized not in {"repository architecture", "describe repository architecture",
+                          "document repository architecture"}:
+        if reviewed is not None:
+            raise RegistryError("OBJECTIVE_REVIEW_MISMATCH")
+        return {**assessment, "status": "UNRESOLVED", "reason": "USE_EXPLICIT_REQUIREMENTS"}, ()
+    repos = sorted(item["repositoryId"] for item in intake["sources"])
+    proposal = {**assessment, "profile": "repository-architecture", "version": 1,
+                "repositoryIds": repos, "categories": list(_ARCHITECTURE_PROFILE)}
+    if omitted := repos[_PROFILE_REPOSITORY_LIMIT:]:
+        proposal["unassessedRepositoryIds"] = omitted
+    digest = _digest(proposal)
+    if reviewed is not None and (not repos or reviewed != digest):
+        raise RegistryError("OBJECTIVE_REVIEW_MISMATCH")
+    requirements = [{"repositoryId": repo, "category": category, "required": True}
+                    for repo in repos[:_PROFILE_REPOSITORY_LIMIT] for category in _ARCHITECTURE_PROFILE] if reviewed else ()
+    return {**proposal, "reviewDigest": digest, "status": "REVIEWED" if reviewed else "PROPOSED"}, requirements
+
+
+def acquisition_requirements(rows, repositories):
+    """Validate bounded intent. A requirement never changes authorized source scope."""
+    if not isinstance(rows, list) or len(rows) > 16:
+        raise RegistryError("INVALID_KNOWLEDGE_REQUIREMENTS")
+    normalized = {}
+    for row in rows:
+        if (not isinstance(row, dict) or row.keys() - {"category", "repositoryId", "scopeId", "format",
+                                                      "required", "deferred"}
+                or not isinstance(row.get("category"), str) or row["category"] not in _REQUEST_CATEGORIES
+                or any(type(row[name]) is not bool for name in ("required", "deferred") if name in row)
+                or not _valid_id(row.get("repositoryId"), "repo")
+                or len(row["repositoryId"]) > 160):
+            raise RegistryError("INVALID_KNOWLEDGE_REQUIREMENTS")
+        repo = row["repositoryId"]
+        if repo not in repositories:
+            raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
+        if "scopeId" in row and (not any(_valid_id(row["scopeId"], prefix) for prefix in
+                                      ("repo", "app", "module", "structure-candidate"))
+                                 or len(row["scopeId"]) > 160):
+            raise RegistryError("INVALID_KNOWLEDGE_REQUIREMENTS")
+        if "format" in row and (not isinstance(row["format"], str)
+                                 or not re.fullmatch(r"\.[a-z0-9][a-z0-9_-]{0,15}", row["format"])):
+            raise RegistryError("INVALID_KNOWLEDGE_REQUIREMENTS")
+        key = requirement_id(None, row)
+        if key in normalized and _disposition(row) != _disposition(normalized[key]):
+            raise RegistryError("CONFLICTING_KNOWLEDGE_REQUIREMENTS")
+        normalized[key] = min((row, normalized.get(key, row)), key=_digest)
+    return [normalized[key] for key in sorted(normalized)]
+
+
+def _disposition(requirement):
+    return {"required": requirement.get("required", True), "deferred": requirement.get("deferred", False)}
+
+
+def requirement_id(objective_id, requirement):
+    fields = {name: requirement[name] for name in ("category", "repositoryId", "scopeId", "format")
+              if name in requirement}
+    if fields.get("scopeId") == fields["repositoryId"]:
+        del fields["scopeId"]
+    return "requirement:" + _digest((objective_id, fields))
+
+
+def _acquisition_scopes(reader, registry, ownership):
+    observed = structure.discover(reader, registry)
+    repo = reader.inventory["repositoryId"]
+    decisions = {}
+    for approval in registry.get("approvals", {}).values():
+        review = approval.get("structuralReview")
+        if review and review["snapshotId"] == observed["snapshotId"]:
+            decisions.update(review["decisions"])
+    scopes = {".": {"scopeId": repo, "path": ".", "structureStatus": "REPOSITORY"}}
+    targets = {repo: set()}
+    for row in observed["candidates"]:
+        path, candidate = row["path"], row["id"]
+        module = row["ownership"].get("moduleId") if row["resolution"] == "EXISTING_MATCH" else None
+        disposition = decisions.get(candidate)
+        status = ("APPROVED" if module else
+                  {"REJECT": "REJECTED", "DEFER": "DEFERRED"}.get(disposition, row["resolution"]))
+        scope = {"scopeId": module or candidate, "candidateId": candidate, "path": path,
+                 "structureStatus": status, "evidenceStatus": row["evidenceStatus"],
+                 "currentStructuralProof": bool(module and row["evidenceStatus"] == "CURRENT"
+                                                and row.get("deployableDeclaration"))}
+        scopes[path] = scope
+        targets[candidate] = {path}
+        if module:
+            targets[module] = {path}
+            targets.setdefault(row["ownership"]["applicationId"], set()).add(path)
+    for row in registry["modules"]:
+        if row["repositoryId"] != repo or "sourcePath" not in row:
+            continue
+        path = row["sourcePath"]
+        existing = scopes.get(path, {})
+        scopes[path] = {**existing, "scopeId": row["id"], "path": path, "structureStatus": "APPROVED"}
+        targets[row["id"]] = {path}
+        targets.setdefault(row["applicationId"], set()).add(path)
+    for app in ownership[0]:
+        targets.setdefault(app, {"."})
+    targets[repo] = set(scopes)
+    return scopes, targets, observed
+
+
+def _mechanisms(category, matching, roles, structure_observed):
+    if category == "structure":
+        return [structure_observed["mechanism"]], [], ["REGISTRY_REVIEW_REQUIRED"]
+    matching = [adapter for adapter in matching if adapter.available]
+    if category in {"call", "resolution"}:
+        adapters = [adapter for adapter in matching if adapter.outbound_references]
+        stages = ["STATIC_REFERENCE"]
+        if category == "resolution":
+            stages.append("APPROVED_PROVIDER_MAPPING_AND_EXACT_INTERFACE")
+        reasons = ["STATIC_HTTP_SUBSET_ONLY"]
+    elif category == "verification":
+        adapters = [adapter for adapter in matching if "api" in adapter.categories and roles]
+        stages = ["INDEPENDENT_SOURCE_REVIEW"]
+        reasons = ["REVIEW_RECEIPT_REQUIRED"] if roles else ["COMBINED_MODE_REQUIRED"]
+    elif category == "runtime":
+        return [], [], ["NO_RUNTIME_ACQUISITION_MECHANISM"]
+    else:
+        adapters = [adapter for adapter in matching if category in adapter.categories]
+        stages = ["STATIC_EXTRACTION"]
+        reasons = ["MATCHING_PATH_DOES_NOT_ESTABLISH_A_FACT"]
+    return [{"id": adapter.id, "version": adapter.version,
+             **({"limitations": list(adapter.limitations)} if adapter.limitations else {})}
+            for adapter in adapters], stages if adapters else [], reasons
+
+
+def _relevance(units, eligible_ids, category, source_format):
+    counts = dict.fromkeys(("supported", "unsupported", "unknown", "irrelevant"), 0)
+    for path, matches in units:
+        suffix = path.suffix.casefold()
+        if any(adapter.id in eligible_ids for adapter in matches):
+            outcome = "supported"
+        elif (source_format or any(category in adapter.categories for adapter in matches)
+              or category == "api" and suffix == ".proto"):
+            outcome = "unsupported"
+        elif category == "api" and (suffix in _IRRELEVANT_API_SUFFIXES or path.name.casefold() in {"readme", "license"}):
+            outcome = "irrelevant"
+        else:
+            outcome = "unknown"
+        counts[outcome] += 1
+    return counts
+
+
+def assess_acquisition(reader, registry, requirements, *, ownership, coverage, adapters=None, mechanisms=None,
+                       roles, objective_id=None):
+    """Assess only already-authorized units. Report possible inspection, never completeness."""
+    scopes, targets, observed = _acquisition_scopes(reader, registry, ownership)
+    adapters = mechanisms.declarations if mechanisms is not None else adapters
+    paths_by_scope = {path: [] for path in scopes}
+    for entry in reader.inventory["files"]:
+        path = PurePosixPath(entry["path"])
+        root = next(parent.as_posix() for parent in path.parents if parent.as_posix() in scopes)
+        matches = tuple(adapter for adapter in adapters if adapter.matches(path))
+        paths_by_scope[root].append((path, matches))
+    assessments = []
+    for requirement in requirements:
+        subject = requirement.get("scopeId", requirement["repositoryId"])
+        if subject not in targets:
+            raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
+        paths = sorted(targets[subject])
+        category = requirement["category"]
+        rows = []
+        for scope_path in paths[:_SCOPE_LIMIT]:
+            source_format = requirement.get("format")
+            units = [(path, matches) for path, matches in paths_by_scope[scope_path]
+                     if source_format is None or path.suffix.casefold() == source_format]
+            matching = sorted({adapter.id: adapter for _, matches in units for adapter in matches}.values(),
+                              key=lambda adapter: adapter.id)
+            declarations, stages, reasons = _mechanisms(category, matching, roles, observed)
+            correlations = [{"id": item.id, "version": item.version, "limitations": list(item.limitations)}
+                            for item in (mechanisms.correlators if mechanisms else ())
+                            if item.available and category in item.categories and item.recognizes
+                            and any(item.recognizes(path) for path, _ in units)]
+            eligible_ids = {mechanism["id"] for mechanism in declarations}
+            relevance = _relevance(units, eligible_ids, category, source_format)
+            eligible = relevance["supported"]
+            scope = scopes[scope_path]
+            recorded = None if source_format else coverage.get("modules", {}).get(scope_path, {}).get(
+                "categories", {}).get(category)
+            if not units and category not in {"structure", "runtime"}:
+                status = "NO_MATCHING_SOURCE"
+            elif category == "api" and not declarations and not relevance["unsupported"]:
+                status = "SOURCE_RELEVANCE_UNKNOWN" if relevance["unknown"] else "NO_MATCHING_SOURCE"
+            elif not declarations:
+                status = "UNSUPPORTED_CAPABILITY"
+            elif category == "structure":
+                status = scope["structureStatus"]
+            else:
+                status = "INSPECTION_RECORDED" if recorded and recorded["inspectedUnits"] else "READY_FOR_INSPECTION"
+            if reader.inventory["truncated"]:
+                reasons.append("INVENTORY_TRUNCATED")
+            if units and category not in {"structure", "runtime"} and eligible < len(units):
+                reasons.append("OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM")
+            if relevance["unsupported"] and category not in {"structure", "runtime"}:
+                reasons.append("RELEVANT_SOURCE_UNSUPPORTED")
+            if relevance["unknown"] and category == "api":
+                reasons.append("SOURCE_RELEVANCE_UNKNOWN")
+            if (scope.get("evidenceStatus") in {"CHANGED", "MISSING"}
+                    or category == "structure" and scope["structureStatus"] == "APPROVED"
+                    and not scope.get("currentStructuralProof")):
+                reasons.append("STRUCTURAL_EVIDENCE_REVIEW_REQUIRED")
+            if status in {"UNSUPPORTED_CAPABILITY", "NO_MATCHING_SOURCE", "SOURCE_RELEVANCE_UNKNOWN"}:
+                follow_up = "REQUEST_COVERAGE"
+            elif ((category == "structure" or subject != requirement["repositoryId"])
+                  and scope["structureStatus"] not in {"REPOSITORY", "APPROVED"}
+                  or "STRUCTURAL_EVIDENCE_REVIEW_REQUIRED" in reasons):
+                follow_up = "REVIEW_STRUCTURE"
+            else:
+                follow_up = "REVIEW_INSPECTION" if status == "INSPECTION_RECORDED" else "USE_GOVERNED_INGESTION"
+            rows.append({**scope, "status": status, "followUp": follow_up, "reasons": reasons,
+                         "resolutionState": "DEFERRED" if requirement.get("deferred") else status,
+                         **({"requestScopeId": (scope["scopeId"] if scope["structureStatus"] == "APPROVED"
+                                               else requirement["repositoryId"])}
+                            if follow_up == "REQUEST_COVERAGE" else {}),
+                         "observedUnits": len(units), "matchedUnits": sum(bool(matches) for _, matches in units),
+                         "supportingUnits": eligible,
+                         "sourceRelevance": relevance,
+                         "samplePaths": [path.as_posix() for path, _ in units[:4]], "mechanisms": declarations,
+                         **({"repositoryCorrelators": correlations} if correlations else {}),
+                         **({"reviewRoles": [{"id": role[0], "version": role[1]} for role in roles]}
+                            if category == "verification" and stages else {}),
+                         "stages": stages, **({"recordedCoverage": recorded} if recorded else {})})
+        assessments.append({"requirement": requirement, "requirementId": requirement_id(objective_id, requirement),
+                            "objectiveId": objective_id, **_disposition(requirement),
+                            "scopes": rows, "scopeLimitReached": len(paths) > _SCOPE_LIMIT})
+    return {"requirements": assessments, "structuralCoverageGaps": observed["coverageGaps"]}
+
+
+def objective_readiness(interpretation, jobs, checks, requirements):
+    """Keep operational permissions and objective feasibility separate."""
+    if interpretation is None:
+        return None
+    reasons = set()
+    if interpretation["status"] in {"PROPOSED", "UNRESOLVED"}:
+        reasons.add("INTERPRETATION_REVIEW_REQUIRED")
+    if interpretation.get("unassessedRepositoryIds"):
+        reasons.add("REPOSITORY_ASSESSMENT_LIMIT")
+    if any(check["check"] == "sources" for check in checks):
+        reasons.add("REQUIRED_SOURCES_MISSING")
+    if any(check.get("reason") in {"SOURCE_SCOPE_REQUIRED", "ACCESS_DENIED", "REGISTRY_STALE_BASE"}
+           for check in checks):
+        reasons.add("SOURCE_AUTHORIZATION_REQUIRED")
+    if any(check["status"] != "PASS" for check in checks):
+        reasons.add("OPERATIONAL_CHECKS_PENDING")
+    assessed = [item for job in jobs for item in job.get("acquisition", {}).get("requirements", ())]
+    if len(assessed) != len(requirements):
+        reasons.add("REQUIREMENTS_UNASSESSED")
+    supported = False
+    for item in assessed:
+        if item["deferred"]:
+            if item["required"]:
+                reasons.add("REQUIRED_REQUIREMENT_DEFERRED")
+            continue
+        for scope in item["scopes"]:
+            if scope["status"] in {"UNSUPPORTED_CAPABILITY", "NO_MATCHING_SOURCE"}:
+                if item["required"]:
+                    reasons.add("REQUIRED_CAPABILITY_UNSUPPORTED" if scope["status"] == "UNSUPPORTED_CAPABILITY"
+                                else "REQUIRED_SOURCE_UNOBSERVED")
+            elif scope["status"] == "SOURCE_RELEVANCE_UNKNOWN":
+                reasons.update({"REQUIRED_SOURCE_RELEVANCE_UNKNOWN"} if item["required"] else ())
+            elif scope["followUp"] == "REVIEW_STRUCTURE":
+                if item["required"]:
+                    reasons.add("STRUCTURAL_REVIEW_REQUIRED")
+            else:
+                supported = True
+            if item["required"] and "INVENTORY_TRUNCATED" in scope["reasons"]:
+                reasons.add("REQUIRED_SCOPE_INCOMPLETE")
+            if item["required"] and "RELEVANT_SOURCE_UNSUPPORTED" in scope["reasons"]:
+                reasons.add("REQUIRED_CAPABILITY_UNSUPPORTED")
+            if item["required"] and "SOURCE_RELEVANCE_UNKNOWN" in scope["reasons"]:
+                reasons.add("REQUIRED_SOURCE_RELEVANCE_UNKNOWN")
+        if item["required"] and item["scopeLimitReached"]:
+            reasons.add("REQUIRED_SCOPE_INCOMPLETE")
+    status = "PARTIAL" if reasons and supported else "BLOCKED" if reasons else (
+        "POTENTIALLY_ESTABLISHABLE" if supported else "UNASSESSED")
+    return {"objectiveId": interpretation["id"], "status": status, "reasons": sorted(reasons),
+            "supportedWorkIdentified": supported, "assessedRequirements": len(assessed)}
+
+
+def _published_records(category, repo, graph, contribution, scope):
+    if category == "structure":
+        citations = contribution.get("structuralEvidence", {}).get(scope["scopeId"])
+        concept = graph["concepts"].get(scope["scopeId"], {})
+        if citations and scope.get("currentStructuralProof") and set(citations) <= set(concept.get("evidenceIds", ())):
+            yield citations
+    elif category == "api":
+        for concept in contribution["concepts"]:
+            if concept["kind"] == "APIOperation" and concept["id"] in graph["concepts"]:
+                yield concept["evidenceIds"]
+    elif category == "call":
+        for assertion in contribution["assertions"]:
+            if assertion["type"] in {"CALLS", "INVOKES"} and assertion["id"] in graph["assertions"]:
+                yield assertion["evidenceIds"]
+    elif category == "resolution":
+        for binding in graph["bindings"].values():
+            reference = graph["concepts"][binding["referenceId"]]
+            target = graph["concepts"][binding["apiId"]]
+            if reference.get("contributionId") == target.get("contributionId") == repo:
+                target_citations = target.get("evidenceIds", ())
+                reference_citations = reference.get("evidenceIds", ())
+                if reference_citations and target_citations:
+                    yield [*reference_citations, *target_citations]
+    elif category == "verification":
+        for audit in contribution.get("verificationAudit", ()):
+            if audit["snapshotId"] != contribution["snapshotId"]:
+                continue
+            for record in audit["verification"]:
+                if record["outcome"] == "supported":
+                    yield [witness["evidenceId"] for witness in record["witnesses"]]
+    elif category in {"build", "configuration", "delivery"}:
+        prefixes = {"build": ("build.", "dependency."), "configuration": ("config.",),
+                    "delivery": ("pipeline.",)}
+        for fact in graph.get("engineering", {}).get(repo, ()):
+            if fact["kind"].startswith(prefixes[category]):
+                yield fact["evidenceIds"]
+
+
+def _scope_citations(records, evidence, job, scope, source_format, boundaries):
+    citations = set()
+    for record in records:
+        witnesses = [evidence.get(key, {}) for key in record]
+        if not witnesses or any(witness.get("snapshotId") != job["snapshotId"]
+                                or witness.get("repositoryId") != job["repositoryId"]
+                                or witness.get("kind") != "SOURCE_CODE"
+                                or witness.get("verification") != "EVIDENCE_CHECKED" for witness in witnesses):
+            continue
+        for key, witness in zip(record, witnesses):
+            path = PurePosixPath(witness["path"])
+            if source_format and path.suffix.casefold() != source_format:
+                continue
+            boundary = next((parent.as_posix() for parent in path.parents if parent.as_posix() in boundaries), ".")
+            if boundary == scope["path"]:
+                citations.add(key)
+    return sorted(citations)[:4]
+
+
+def publication_assessment(job, graph, contribution):
+    """Read positive witnesses from a validated, exact publication. Coverage remains bounded."""
+    repo = job["repositoryId"]
+    requirements = job.get("acquisition", {}).get("requirements", ())
+    boundaries = {scope["path"] for item in requirements for scope in item["scopes"]}
+    report = contribution.get("coverageReport", {})
+    evidence = graph["evidence"] if graph else {}
+    rows = []
+    for item in requirements:
+        requirement = item["requirement"]
+        category = requirement["category"]
+        source_format = requirement.get("format")
+        for scope in item["scopes"]:
+            metrics = (report.get("modules", {}).get(scope["path"], {}).get("categories", {}).get(category)
+                       if not source_format and report.get("snapshotId") == job["snapshotId"] else None)
+            records = _published_records(category, repo, graph, contribution, scope) if graph else ()
+            witnesses = [] if item["deferred"] else _scope_citations(
+                records, evidence, job, scope, source_format, boundaries)
+            observed_state = "VERIFIED_POSITIVE" if witnesses else (
+                "INSPECTED" if metrics and metrics["inspectedUnits"] else "NOT_ESTABLISHED")
+            limited = (item["scopeLimitReached"] or "INVENTORY_TRUNCATED" in scope["reasons"]
+                       or bool(metrics and (metrics["unresolvedUnits"] or metrics["omittedUnits"]))
+                       or "OBSERVED_UNITS_WITHOUT_APPLICABLE_MECHANISM" in scope["reasons"])
+            if item["deferred"]:
+                status = "DEFERRED"
+            elif not graph:
+                status = "INSPECTED" if observed_state == "INSPECTED" else "PLANNED"
+            elif witnesses:
+                status = "PARTIAL" if limited else "VERIFIED_POSITIVE"
+            elif scope["status"] == "UNSUPPORTED_CAPABILITY":
+                status = "UNSUPPORTED"
+            elif (scope.get("evidenceStatus") in {"CHANGED", "MISSING"} or category in {"resolution", "structure"}
+                  or scope["status"] == "NO_MATCHING_SOURCE"):
+                status = "UNRESOLVED"
+            else:
+                status = observed_state
+            rows.append({"requirementId": item["requirementId"], "objectiveId": item["objectiveId"],
+                         "required": item["required"], "scopeId": scope["scopeId"], "path": scope["path"],
+                         "category": category, "snapshotId": job["snapshotId"], "status": status,
+                         "observation": "NOT_EVALUATED" if item["deferred"] else observed_state,
+                         "completeness": "PARTIAL" if limited else "UNKNOWN",
+                         **({"coverageReference": {"repositoryId": repo, "path": scope["path"],
+                                                   "category": category, "metrics": metrics}} if metrics else {}),
+                         **({"evidenceIds": witnesses} if witnesses else {})})
+    return rows
+
+
+def summarize_assessment(rows, readiness):
+    """Separate demonstrated knowledge from unknown or open requirements."""
+    required_gaps = {row["requirementId"] for row in rows if row["required"]
+                     and (row["observation"] != "VERIFIED_POSITIVE" or row["completeness"] == "PARTIAL")}
+    verified = sum(row["observation"] == "VERIFIED_POSITIVE" for row in rows)
+    partial = verified > 0 and (required_gaps or (readiness and readiness["reasons"]))
+    return {"completeness": "PARTIAL" if partial else "UNKNOWN", "verifiedPositiveScopes": verified,
+            "openRequiredRequirementIds": sorted(required_gaps)}

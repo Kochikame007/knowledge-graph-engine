@@ -61,6 +61,53 @@ class ExplorerTests(CompilerFixture, unittest.TestCase):
             self.assertNotIn(item, html)
         self.assertNotIn("provider.py", html)
 
+    def test_snapshot_caps_are_section_specific_and_child_proof_is_authorized(self):
+        root = "journey:one"
+        complete = explorer_payload(self.graph, [root], allowed=self.allow)
+        limited = explorer_payload(self.graph, [root], allowed=self.allow, max_views=1, section_limit=1)
+        view = limited["views"][root]
+        self.assertTrue(limited["truncated"])
+        self.assertEqual(len(view["children"]), 1)
+        self.assertEqual(view["limits"]["children"], len(complete["views"][root]["children"]) > 1)
+        self.assertFalse(view["limits"]["engineering"])
+        child = view["children"][0]
+        target = child["concept"]["id"]
+        self.assertNotIn(target, limited["views"])
+        self.assertEqual(limited["nodes"][target]["id"], target)
+        for edge_id in child["relationshipIds"]:
+            self.assertEqual(limited["proof"][edge_id]["to"], target)
+        for edge_id in child["relationshipIds"]:
+            denied = explorer_payload(self.graph, [root], allowed=lambda _, key: key != edge_id)
+            self.assertNotIn(edge_id, denied["proof"])
+
+    def test_dependency_work_reports_incomplete_projection(self):
+        query = GraphQuery(self.graph, allowed=self.allow)
+        root = "journey:one"
+        partial = query.expand(root, dependency_work=1)
+        complete = query.expand(root)
+        self.assertTrue(partial["dependencyLimited"])
+        self.assertEqual(partial["children"], complete["children"])
+
+    def test_connection_continuation_is_bound_to_direction_and_authorized_results(self):
+        query = GraphQuery(self.graph, allowed=self.allow, cursor_key=b"reader")
+        root = "app:consumer"
+        expected = query.connections(root, limit=100)["items"]
+        first = query.connections(root, limit=1)
+        self.assertTrue(first["nextCursor"])
+        cursor = first["nextCursor"]
+        with self.assertRaisesRegex(ValueError, "INVALID_CURSOR"):
+            query.connections(root, direction="incoming", limit=1, cursor=cursor)
+        restricted = GraphQuery(self.graph, allowed=lambda _, key: key != expected[-1]["assertion"]["id"],
+                                cursor_key=b"reader")
+        with self.assertRaisesRegex(ValueError, "INVALID_CURSOR"):
+            restricted.connections(root, limit=1, cursor=cursor)
+        rows = first["items"]
+        while cursor:
+            page = query.connections(root, limit=1, cursor=cursor)
+            rows.extend(page["items"])
+            cursor = page["nextCursor"]
+        self.assertEqual(rows, expected)
+
     def test_source_labels_are_inert_json_and_trace_has_origin_label(self):
         graph = deepcopy(self.graph)
         graph["concepts"]["journey:one"]["name"] = '</script><script>alert("fixture")</script>'

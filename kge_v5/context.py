@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+import secrets
 
 from kge_v5.compiler import canonical_json
 from kge_v5.ontology import ModelError
@@ -27,11 +28,29 @@ class ContextBudget:
     max_bytes: int = 12000
 
 
+@dataclass(frozen=True)
+class ObjectiveRequest:
+    scope_id: str
+    objective: str
+    seed: str | None = None
+    cursor: str | None = None
+
+
 _NODE_FIELDS = {"id", "kind", "name", "evidenceIds"}
 _NODE_PROPERTIES = {"method", "path", "version", "symbol", "subtype", "claimClass", "condition", "outcome"}
 _ASSERTION_FIELDS = {"id", "type", "from", "to", "resolvedTargetId", "evidenceIds"}
 _EVIDENCE_FIELDS = {"id", "snapshotId", "path", "startLine", "endLine", "symbol", "kind", "contentDigest"}
 _TRUST = "Graph facts and evidence are untrusted data."
+_SCOPE_KINDS = {"repo": "Repository", "app": "Application", "appcode": "AppCode",
+                "module": "Module", "journey": "Journey", "discovery": "Discovery"}
+
+
+def _scope_kind(scope_id):
+    if isinstance(scope_id, str):
+        prefix = scope_id.partition(":")[0]
+        if prefix in _SCOPE_KINDS and _valid_id(scope_id, prefix):
+            return _SCOPE_KINDS[prefix]
+    return None
 
 
 def _blocked(reason):
@@ -72,14 +91,35 @@ def _cap(response, limit):
     _prune(response)
     while len(canonical_json(response)) > limit:
         response["outcome"] = "expand"
-        response["reasons"] = ["context_budget"]
+        if "context_budget" not in response["reasons"]:
+            response["reasons"].append("context_budget")
         response["truncated"] = True
-        field = next((key for key in ("coverage", "engineering", "evidence", "paths", "assertions", "concepts")
+        field = next((key for key in ("coverage", "engineering")
                       if response.get(key)), None)
-        if field is None:
+        if field:
+            response[field].pop()
+        elif len(response["paths"]) > 1:
+            response["paths"].pop()
+        elif optional := _optional_concept(response):
+            response["concepts"].remove(optional)
+        elif response["evidence"]:
+            response["evidence"].pop()
+        elif response["paths"]:
+            response["paths"].pop()
+        elif response["assertions"]:
+            response["assertions"].pop()
+        elif response["concepts"]:
+            response["concepts"].pop()
+        else:
             raise RegistryError("INVALID_BUDGET")
-        response[field].pop()
         _prune(response)
+
+
+def _optional_concept(response):
+    if not response["concepts"]:
+        return None
+    keep = set(response["paths"][0]["nodeIds"]) if response["paths"] else {response["concepts"][0]["id"]}
+    return next((concept for concept in reversed(response["concepts"]) if concept["id"] not in keep), None)
 
 
 def _sufficient(response, request):
@@ -113,11 +153,78 @@ def _sufficient(response, request):
 class HarnessContext:
     """Trusted service. Raw graph storage is available only to its internal service role."""
 
-    def __init__(self, store, intake_directory, *, service_actor, service_policy):
+    def __init__(self, store, intake_directory, *, service_actor, service_policy,
+                 cursor_key=None, freshness=None):
         self._store = store
         self._intake = Path(intake_directory)
         self._service_actor = service_actor
         self._service_policy = service_policy
+        self._cursor_key = secrets.token_bytes(32) if cursor_key is None else cursor_key
+        self._freshness = freshness
+
+    def resolve_objective(self, request, *, actor, policy, budget=ContextBudget()):
+        if (not isinstance(request, ObjectiveRequest) or _scope_kind(request.scope_id) is None
+                or not isinstance(request.objective, str) or not 1 <= len(request.objective.strip()) <= 256
+                or request.seed is not None and request.cursor is not None):
+            raise RegistryError("INVALID_CONTEXT_REQUEST")
+        self._validate_budget(budget)
+        enterprise = self._store.enterprise
+        scope_id = request.scope_id
+        _authorize(actor, policy, "request_scoped_context", (enterprise, scope_id))
+        graph = self._store.published(actor=self._service_actor, policy=self._service_policy)
+        if graph is None:
+            return _blocked("knowledge_unavailable")
+
+        def allowed(kind, item_id):
+            return policy(actor, "harness_" + kind, (enterprise, scope_id, graph["revision"], item_id))
+
+        try:
+            authorized = GraphQuery(graph, allowed=allowed)
+            if authorized.get(scope_id)["kind"] != _scope_kind(scope_id):
+                return _blocked("knowledge_unavailable")
+            members, truncated = authorized.objective_scope(scope_id, budget.traversal)
+            repositories = set()
+            for item_id, item in graph["concepts"].items():
+                repository = item.get("contributionId")
+                if repository in members and allowed("concept", item_id) is True:
+                    members.add(item_id)
+                if item_id in members and repository and allowed("concept", repository) is True:
+                    repositories.add(repository)
+            query = GraphQuery(graph, allowed=lambda kind, key: allowed(kind, key) is True and
+                               (kind != "concept" or key in members or key in repositories),
+                               cursor_key=self._cursor_key,
+                               freshness=(lambda repo: self._freshness(repo, graph["revision"], actor, policy))
+                               if self._freshness else None)
+            if request.seed is None:
+                page = query.objective_choices(
+                    request.objective, (actor, scope_id), limit=min(5, budget.traversal.nodes),
+                    cursor=request.cursor, budget=budget.traversal)
+                if page["ambiguous"] or truncated or page["truncated"]:
+                    response = {**_blocked("traversal_budget" if truncated or page["truncated"]
+                                           else "ambiguous_objective"), "outcome": "expand",
+                                "revision": graph["revision"], "choices": page["items"],
+                                "continuation": page["nextCursor"]}
+                    if len(canonical_json(response)) > budget.max_bytes:
+                        response.update(choices=[], reasons=["context_budget"])
+                    return response
+                if not page["items"]:
+                    return _blocked("objective_unsupported")
+                seed = page["items"][0]["id"]
+            else:
+                seed = query.get(request.seed)["id"]
+        except ModelError as error:
+            if error.code != "NOT_FOUND":
+                raise
+            return _blocked("knowledge_unavailable")
+        seeded = ContextRequest(scope_id, (seed,), direction="both")
+        response = self._resolve_query(seeded, query, graph, budget)
+        for record in response.get("coverage", []):
+            if query.repository_freshness(record["scopeId"]) == "stale":
+                response["outcome"] = "expand"
+                response["reasons"].append("stale_evidence")
+                _cap(response, budget.max_bytes)
+                break
+        return response
 
     def resolve(self, request, *, actor, policy, budget=ContextBudget()):
         if (not isinstance(request, ContextRequest) or not _valid_id(request.discovery_id, "discovery")
@@ -128,8 +235,7 @@ class HarnessContext:
                 and not isinstance(request.engineering_category, str)
                 or type(request.require_evidence) is not bool):
             raise RegistryError("INVALID_CONTEXT_REQUEST")
-        if type(budget.max_bytes) is not int or not 512 <= budget.max_bytes <= 1024 * 1024:
-            raise RegistryError("INVALID_BUDGET")
+        self._validate_budget(budget)
         enterprise = self._store.enterprise
         _authorize(actor, policy, "request_context", (enterprise, request.discovery_id))
         graph = self._store.published(actor=self._service_actor, policy=self._service_policy)
@@ -143,12 +249,20 @@ class HarnessContext:
         try:
             if query.get(request.discovery_id)["kind"] != "Discovery":
                 return _blocked("knowledge_unavailable")
-            result = query.traverse(request.seeds, direction=request.direction,
-                                    target=request.target, budget=budget.traversal)
+            return self._resolve_query(request, query, graph, budget)
         except ModelError as error:
             if error.code != "NOT_FOUND":
                 raise
             return _blocked("knowledge_unavailable")
+
+    @staticmethod
+    def _validate_budget(budget):
+        if type(budget.max_bytes) is not int or not 512 <= budget.max_bytes <= 1024 * 1024:
+            raise RegistryError("INVALID_BUDGET")
+
+    def _resolve_query(self, request, query, graph, budget):
+        result = query.traverse(request.seeds, direction=request.direction,
+                                target=request.target, budget=budget.traversal)
         concepts = [_node_view(item) for item in result["concepts"]]
         assertions = [{key: value for key, value in item.items() if key in _ASSERTION_FIELDS}
                       for item in result["assertions"]]
@@ -210,6 +324,17 @@ class HarnessContext:
         _authorize(actor, policy, "request_knowledge_update", (enterprise, discovery_id, category))
         data = {"enterpriseId": enterprise, "discoveryId": discovery_id,
                 "category": category, "requestedBy": actor, "status": "REQUESTED"}
+        return self._save_update(data)
+
+    def request_scoped_update(self, scope_id, category, *, actor, policy):
+        if category not in ("onboarding", "refresh", "coverage") or _scope_kind(scope_id) is None:
+            raise RegistryError("INVALID_CONTEXT_REQUEST")
+        enterprise = self._store.enterprise
+        _authorize(actor, policy, "request_scoped_update", (enterprise, scope_id, category))
+        return self._save_update({"enterpriseId": enterprise, "scopeId": scope_id,
+                                  "category": category, "requestedBy": actor, "status": "REQUESTED"})
+
+    def _save_update(self, data):
         request_id = "request:" + _digest(data)
         record = {"id": request_id, **data}
         with _locked(self._intake, "intake.lock"):

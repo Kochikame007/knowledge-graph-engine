@@ -1,0 +1,22 @@
+{
+  "stage": "AR03-B B0",
+  "branch": "feature/kge-v5-t14",
+  "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+  "baselinePythonDigest": "285144a98bb634628107d9223959fed2781c3a9610308ee761d796f09f85460e",
+  "b0PythonDigest": "6112125d8b462f46c1a761ee1af297f00d0291c49d3a3d5f0c0263fa64ab5455",
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "focusedTests": {
+    "command": "python -B -m unittest test_ingestion_plan test_cli.CliTests.test_guided_batch_keeps_valid_checkpoints_and_discards_cancelled_work test_cli.CliTests.test_acquisition_objective_review_and_governed_publication_assessment test_cli.CliTests.test_guided_acquisition_uses_existing_authorized_plan_and_reports_unsupported_scope -v",
+    "passed": 9,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 45.454
+  },
+  "baselineReproduction": {
+    "profileStatusByRepositoryCount": {"1": "PROPOSED", "2": "PROPOSED", "3": "UNRESOLVED", "10": "UNRESOLVED"},
+    "mixedApiReadiness": "POTENTIALLY_ESTABLISHABLE",
+    "mixedApiAggregateReasons": []
+  },
+  "approvedPortfolioControl": {"repositories": 10, "requirements": 60, "readyForGeneration": true}
+}

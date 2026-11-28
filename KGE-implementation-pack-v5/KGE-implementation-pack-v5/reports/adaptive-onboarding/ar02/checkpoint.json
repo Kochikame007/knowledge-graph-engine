@@ -1,0 +1,50 @@
+{
+  "task": "KGE-AR02 Baseline and Architecture Addendum A01-A07",
+  "branch": "feature/kge-v5-t14",
+  "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+  "workingTree": {
+    "baseline": "Modified and untracked files from prior Guided Lifecycle, remediation, AR01 and explorer work",
+    "final": "Prior modifications and untracked files preserved, with AR02 changes and evidence added",
+    "stagedChanges": false,
+    "gitHistoryChanged": false
+  },
+  "runtime": "Windows AMD64, Python 3.14.3",
+  "engineDigestAlgorithm": "SHA-256 of the sorted JSON map from relative kge_v5 Python paths to their SHA-256 digests after CRLF-to-LF normalization",
+  "baselineEngineDigest": "e24b1dac1cb6a1e5b51e87accf2585491d532f64458fb5919f50492c0cba0fb3",
+  "finalEngineDigest": "5969fa6138a053139c5350d68dbf796c82b689c35be4e05c4926837df4060062",
+  "regression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "baselinePasses": 128,
+    "baselineSeconds": 326.377,
+    "isolatedDigestCrossCheck": "127 passes, one missing example fixture in the copied workspace, then the affected test passed after copying the example directory",
+    "finalPasses": 131,
+    "finalSeconds": 371.148,
+    "finalFailures": 0,
+    "finalSkips": 0,
+    "chromeScenariosPassed": 2
+  },
+  "specifications": {
+    "ontology": "1.0",
+    "registry": ["1.0", "1.1"],
+    "coverage": 1,
+    "ar01Mechanism": "static-structure/1",
+    "guidedPackBaseline": "97e7962 with evidence follow-up 2b8ee3a",
+    "fileSha256": {
+      "V5 ARCHITECTURE.md": "569dfb696241533c1faed58d51e6f99c1b6193dc504afb2aa69e8b9348ca9375",
+      "V5 REQUIREMENTS.md": "6c715f9f396d4440950bfe8c1e5033ff04386d5ee2fad4321ad92ae6871fa11c",
+      "V5 CONTRACTS.md": "e70e1fe2228658ece3725b9b1eccd3465d1b623fd08fb96f94882203a1e92c00",
+      "V5 F01-F10 remediation specification": "32966df5f0096ef0e2f40c2395750299869c6e9e41a1432261684f0b07afbfb0",
+      "Guided Lifecycle README.md": "49424182da0b8b692d65729742ec17c089e8f494b40154a7093ae092e7f82826",
+      "Guided Lifecycle 03-CONTRACTS.md": "b8fa773f1fc97273bb60325366ef51c7469bdf766c7be4db0a80104d0fc916e1",
+      "Guided Lifecycle 06-ACCEPTANCE-AND-VALIDATION.md": "46d015e4ce3e796d1cd8633153a30ca48c594da32abee0b614591a8a566531e3",
+      "AR01 task specification": "db7dd1907be8c18962b5ccfd75246e23a2746c1d6c9ecf4fc39c13af5e5e42e5"
+    }
+  },
+  "benchmark": {
+    "repository": "GoogleCloudPlatform/microservices-demo",
+    "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+    "preAR01PublishedRevision": "rev:08a9a53463fdeb8afa9f88f4b809ce16e1e6b8f6b7ff4668209da1cf38389839",
+    "ar02InputAndFinalPublishedRevision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "planDigest": "a177b7b991884ad9af553b87cc64139625201a6d0311acc33b26ee87ea90b59d"
+  }
+}

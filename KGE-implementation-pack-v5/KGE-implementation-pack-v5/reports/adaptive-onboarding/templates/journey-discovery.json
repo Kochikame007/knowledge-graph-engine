@@ -1,0 +1,41 @@
+{
+  "enterpriseId": "enterprise:example",
+  "appCodes": [
+    {
+      "id": "appcode:services",
+      "code": "SV001"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app:catalog",
+      "name": "Catalog",
+      "appCodeId": "appcode:services"
+    }
+  ],
+  "repositories": [
+    {
+      "id": "repo:catalog",
+      "name": "Catalog source",
+      "appCodeId": "appcode:services"
+    }
+  ],
+  "discoveries": [
+    {
+      "id": "discovery:catalog",
+      "name": "Catalog capabilities",
+      "appCodeRefs": [
+        "appcode:services"
+      ]
+    }
+  ],
+  "journeys": [
+    {
+      "id": "journey:delivery",
+      "name": "Delivery",
+      "discoveryRefs": [
+        "discovery:catalog"
+      ]
+    }
+  ]
+}

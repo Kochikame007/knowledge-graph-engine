@@ -53,3 +53,11 @@ See ACCEPTANCE-MATRIX.md for requirement-to-test IDs. T14 basic explorer is requ
 - F10 keeps R01–25 traceable to the scenario evidence and product-owner decision. R16 compatibility is covered by the knowledge-layout tests and preserved baseline. OKF compatibility remains unverified.
 
 See the [candidate acceptance record](ACCEPTANCE-MATRIX.md#candidate-scenario-evidence) and [release checklist](RELEASE-CHECKLIST.md).
+
+## Guided lifecycle traceability
+
+- **G01, G02 and G03** extend F01/F04 and T01/T04/T05/T08/T10. Optional registry scope, authorized intake and digest-pinned preflight are implemented with mixed fixture coverage.
+- **G04 and G05** extend F02/F04/F05/F06 and T05/T06/T07/T08/T09/T10/T14. Guided staging uses durable queue checkpoints. Independent publication, canonical identity, evidence-bound provider resolution and authorized projections have local evidence. An isolated schema migration and rollback passed. A live external model interruption was not exercised.
+- **G06** extends F07 and T09/T11. Objective retrieval uses typed scopes and the existing authorized evidence and traversal interfaces. The checks exercised freshness, scoped visibility, bounded evidence and cursor rejection across actors and revisions.
+- **G07** extends F07 and T12/T13. Full pinned public REST, Angular, Microservices and FastAPI workflows have scoped, independently scored Windows evidence across one engine snapshot. The remaining coverage limits are recorded in the public reports.
+- **G08** extends F08/F09/F10 and T13/T14. Final native comparison, formal release acceptance and approved enterprise validation are pending.

@@ -1,0 +1,138 @@
+{
+  "scope": "local Windows x64 working-tree validation",
+  "workingTree": {
+    "head": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+    "pythonSourceDigest": "25e91d6a76e53732d7a483911f66cf3710f1e534043bd529f1adb21741b782ee"
+  },
+  "officialEmbeddablePython31210Sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+  "officialEmbeddableExecutableAuthenticode": "Valid, Python Software Foundation",
+  "matchedPublicFacts": [
+    8,
+    5,
+    4,
+    5
+  ],
+  "regression": {
+    "3.12.10": {
+      "tests": 120,
+      "seconds": 171.666
+    },
+    "3.14.3": {
+      "tests": 120,
+      "seconds": 209.482
+    }
+  },
+  "browser": "headless Chrome explorer regression passed",
+  "equalFixedInputFixtures": true,
+  "nativeMatrix": "pending exact candidate on Linux x64, macOS ARM64 and macOS x64",
+  "windowsFixtureRuns": [
+    {
+      "engineCommit": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+      "fixture": {
+        "commits": {
+          "repo:consumer": "652673e82e4957b376c07f33a54dc3945154c928",
+          "repo:provider": "c0bb782d8b075e07cd624063bbf63a06c8cfb419"
+        },
+        "graph": "rev:70c302448e1960db87a8f8aea446a6452b09de7ed8b260a5905588135eac9039",
+        "portability": {
+          "infrastructure": {
+            "commit": "a69ea5f3c167c6befd5e0feccc37d2e53283c5f4",
+            "digest": "570e4a3cc5cfbafd63411c9af4aa4c325fdd4c989400fb80caed2b8fb9b8cbc6"
+          },
+          "library": {
+            "commit": "170fb6b7796d0420c1b019e3d556a1c1f885b2aa",
+            "digest": "fd324163d1bacd49a82f0f2d9d580784f9adac5f7044bf2e48672db95f4b8e22"
+          },
+          "polyglot": {
+            "commit": "d398a658f2b395ab1f5529cd64c718760f76ff63",
+            "digest": "457cafd4a8de703cbd4e21be7f196a09c0645aa031241a445f76e67917fcefc7"
+          },
+          "unsupported": {
+            "commit": "061dcce7af21fb960c99f6c99e640ba5112a4243",
+            "digest": "97c579ac0b368240e66ef40b091c6255718bf2bbcff52208c7ff98f0990ca1a2"
+          }
+        },
+        "traversal": "19682ef2cb80ae603af2f87ee141d704ba63e59ee24dfc408b0e8875baa80d38",
+        "warehouse": {
+          "adapterVersions": {
+            "angular-config": "1",
+            "compose": "1",
+            "github-actions": "2",
+            "java-spring": "5",
+            "maven": "3",
+            "node": "2",
+            "openapi": "1",
+            "python-project": "1",
+            "python-source": "4",
+            "spring-properties": "2",
+            "spring-yaml": "2",
+            "typescript-express": "4"
+          },
+          "commits": {
+            "repo:inventory": "dae3f7242bd3c6cd354315f31453d86347c7bc96",
+            "repo:picking": "d1547a53fb755aee8a2f05b9cae06006419965ce"
+          },
+          "revision": "rev:85326257cd0f2b4025138222b914d52b3fb3b74fca2a0b85db51eb7a302e4df6"
+        }
+      },
+      "git": "git version 2.45.1.windows.1",
+      "machine": "AMD64",
+      "python": "3.12.10",
+      "system": "Windows"
+    },
+    {
+      "engineCommit": "2b8ee3adc250e9196bd4d9b857e901e4139f2a60",
+      "fixture": {
+        "commits": {
+          "repo:consumer": "652673e82e4957b376c07f33a54dc3945154c928",
+          "repo:provider": "c0bb782d8b075e07cd624063bbf63a06c8cfb419"
+        },
+        "graph": "rev:70c302448e1960db87a8f8aea446a6452b09de7ed8b260a5905588135eac9039",
+        "portability": {
+          "infrastructure": {
+            "commit": "a69ea5f3c167c6befd5e0feccc37d2e53283c5f4",
+            "digest": "570e4a3cc5cfbafd63411c9af4aa4c325fdd4c989400fb80caed2b8fb9b8cbc6"
+          },
+          "library": {
+            "commit": "170fb6b7796d0420c1b019e3d556a1c1f885b2aa",
+            "digest": "fd324163d1bacd49a82f0f2d9d580784f9adac5f7044bf2e48672db95f4b8e22"
+          },
+          "polyglot": {
+            "commit": "d398a658f2b395ab1f5529cd64c718760f76ff63",
+            "digest": "457cafd4a8de703cbd4e21be7f196a09c0645aa031241a445f76e67917fcefc7"
+          },
+          "unsupported": {
+            "commit": "061dcce7af21fb960c99f6c99e640ba5112a4243",
+            "digest": "97c579ac0b368240e66ef40b091c6255718bf2bbcff52208c7ff98f0990ca1a2"
+          }
+        },
+        "traversal": "19682ef2cb80ae603af2f87ee141d704ba63e59ee24dfc408b0e8875baa80d38",
+        "warehouse": {
+          "adapterVersions": {
+            "angular-config": "1",
+            "compose": "1",
+            "github-actions": "2",
+            "java-spring": "5",
+            "maven": "3",
+            "node": "2",
+            "openapi": "1",
+            "python-project": "1",
+            "python-source": "4",
+            "spring-properties": "2",
+            "spring-yaml": "2",
+            "typescript-express": "4"
+          },
+          "commits": {
+            "repo:inventory": "dae3f7242bd3c6cd354315f31453d86347c7bc96",
+            "repo:picking": "d1547a53fb755aee8a2f05b9cae06006419965ce"
+          },
+          "revision": "rev:85326257cd0f2b4025138222b914d52b3fb3b74fca2a0b85db51eb7a302e4df6"
+        }
+      },
+      "git": "git version 2.45.1.windows.1",
+      "machine": "AMD64",
+      "python": "3.14.3",
+      "system": "Windows"
+    }
+  ]
+}

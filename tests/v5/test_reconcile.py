@@ -25,7 +25,7 @@ REGISTRY["approvals"] = {"one": {"changes": {"providerMappings": [
 ]}}}
 
 
-def contribution(name, facts, *, incomplete=False):
+def contribution(name, facts, *, incomplete=False, standalone=False):
     evidence_id, snapshot_id, repository = f"ev:{name}", f"snap:{name}", f"repo:{name}"
     extraction = {
         "snapshotId": snapshot_id,
@@ -33,7 +33,8 @@ def contribution(name, facts, *, incomplete=False):
         "evidence": {evidence_id: {"path": f"{name}.py", "repositoryId": repository, "snapshotId": snapshot_id}},
         "coverage": [{"state": "INSPECTED"}], "truncated": incomplete,
     }
-    return prepare_contribution(repository, f"app:{name}", extraction)
+    return prepare_contribution(repository, None if standalone else f"app:{name}", extraction,
+                                repository_scope=standalone)
 
 
 class ReconciliationTests(unittest.TestCase):
@@ -60,6 +61,27 @@ class ReconciliationTests(unittest.TestCase):
         self.assertEqual(call["evidenceIds"], ["ev:consumer"])
         self.assertEqual(len([item for item in combined["model"]["concepts"].values()
                               if item["kind"] == "AppCode"]), 1)
+
+    def test_standalone_provider_requires_review_and_exact_matching_source(self):
+        mapping = {"serviceKey": "eligibility", "repositoryId": "repo:provider"}
+        registry = {**REGISTRY, "repositories": [
+            {"id": f"repo:{name}", "ownershipMode": "repository"} for name in ("consumer", "provider")
+        ], "providerMappings": [], "approvals": {}}
+        consumer = contribution("consumer", [
+            {"kind": "api.reference", "path": "/eligibility", "method": "POST", "serviceKey": "eligibility"},
+        ], standalone=True)
+        provider = contribution("provider", [self.route], standalone=True)
+        existing = {"repo:provider": provider, "repo:consumer": consumer}
+        self.assertEqual(reconcile(registry, existing)["bindings"], {})
+        pending = {**registry, "providerMappings": [{**mapping, "approvalId": "approval:one"}]}
+        with self.assertRaisesRegex(ModelError, "MAPPING_APPROVAL_REQUIRED"):
+            reconcile(pending, existing)
+        reviewed = {**pending, "approvals": {"one": {"changes": {"providerMappings": [mapping]}}}}
+        self.assertEqual(reconcile(reviewed, {"repo:consumer": consumer})["bindings"], {})
+        bound = reconcile(reviewed, existing)
+        binding, = bound["bindings"].values()
+        self.assertEqual(bound["concepts"][binding["apiId"]]["ownerId"], "repo:provider")
+        self.assertEqual(bound, reconcile(reviewed, {"repo:consumer": consumer, "repo:provider": provider}))
 
     def test_competing_mapping_is_ambiguous_and_identical_route_in_other_app_is_distinct(self):
         contributions = {entry["repositoryId"]: entry for entry in (self.consumer, self.provider, self.other)}
