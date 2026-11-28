@@ -20,6 +20,7 @@ class RoleAdapter:
     destination: str
     run: Callable
     version: str = "1"
+    adaptive_only: bool = False
 
 
 @dataclass(frozen=True)

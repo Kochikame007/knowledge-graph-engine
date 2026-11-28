@@ -80,6 +80,7 @@ def parser():
         item.add_argument("--objective")
         item.add_argument("--non-interactive", action="store_true")
     actions("registry", {"review": "id", "approve": "id digest"})
+    actions("model", {"diagnose": "profile"})
     actions("acquisition", {"stage": "manifest", "review": "id", "list": "repository", "approve": "id digest",
                             "reject": "id digest", "deprecate": "id digest", "revoke": "id digest"})
     actions("discover", {"repositories": ""})["repositories"].add_argument("--app-code", required=True)
@@ -402,6 +403,8 @@ class Commands:
         action = getattr(args, "action", None)
         if group == "guide":
             return self._guide(args)
+        if group == "model":
+            return self.host.diagnose_model(args.profile, protected_values=self.runtime.protected_values)
         if group == "acquisition":
             if action == "stage":
                 return self.acquisition.stage(read_json(args.manifest), protected_values=self.runtime.protected_values,

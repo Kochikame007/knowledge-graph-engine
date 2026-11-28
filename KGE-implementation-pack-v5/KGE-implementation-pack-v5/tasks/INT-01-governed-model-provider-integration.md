@@ -1,0 +1,85 @@
+# KGE-INT-01 · Governed model provider integration
+
+INT-01 adds a native, opt-in Ollama transport for adaptive acquisition and independent verification. The existing HTTPS gateway remains the path for an approved frontier model. Model quality is an outstanding benchmark question. The deterministic Online Boutique baseline remains 60 canonical entities, 83 relationships, 44 evidence records, 79 of 376 reference facts and an unsuccessful impact gate. [Baseline and impact gate](../reports/adaptive-onboarding/bench-02/gate-01/REPORT.md)
+
+## Integration boundary
+
+- The host owns role and destination configuration. The existing adapter factory creates each `RoleAdapter`, controls the invocation slot and enforces the call count and deadline. The adaptive executor continues to send the same declarative investigation plan and witness contracts. The earlier HTTPS profile shape works without changes, including its optional `X-KGE-Total-Tokens` header. Native Ollama is scoped to adaptive mode. Combined mode continues to use the existing gateway contract. [Host adapter](../../../kge_v5/cli_host.py) · [Factory](../../../kge_v5/execution.py)
+- The guided preflight authorizes generation and verification for the exact repository and commit. Each role needs its own destination grant. The source reader checks scope and destination again before providing model input. Acquisition and verification must use different identities, destinations and callbacks. The deployment may use the same approved local daemon for both logical roles. The verifier still performs its own investigation, and deterministic evidence checks and publication approval remain mandatory. [Lifecycle admission](../../../kge_v5/lifecycle.py) · [Snapshot reader](../../../kge_v5/evidence.py) · [Adaptive verification](../../../kge_v5/adaptive_verification.py) · [Runtime](../../../kge_v5/runtime.py)
+- The Ollama adapter reads the trusted daemon’s model listing and requires the configured tag and digest before sending content. It uses only a host-configured literal loopback address and port, with neither redirects nor environment proxies. Chat requests are non-streaming, schema-constrained and carry no provider tools. Plans pass the ordinary engine validation before any follow-up action. The destination, configured local model and transport settings are bound to the reviewed role provenance. [Ollama adapter](../../../kge_v5/model_ollama.py) · [Ollama Chat API](https://docs.ollama.com/api/chat)
+- Complete prompt and completion counts from the provider become a measured total and split in adaptive metrics. The HTTPS gateway can continue to report the total alone. Missing usage remains unmeasured. Timeouts, reported context limits, output limits and invalid responses surface as distinct dispositions. Neither provider path was given a larger engine budget for INT-01. [Investigation accounting](../../../kge_v5/adaptive.py) · [Repository budgets](../../../kge_v5/adaptive_execution.py)
+
+## Configure an approved frontier model
+
+Use an HTTPS gateway that implements KGE’s adaptive request and response contract. The gateway must return the plan object directly and may send trusted usage in `X-KGE-Total-Tokens`. A raw provider chat endpoint has its own message envelope and is not a KGE-compatible gateway. Record the provider and pinned model in each role’s deployed configuration. Coordinate the role identity and version with the gateway operator so a reviewed plan does not silently change providers or models. The endpoint and egress approval must specify where source will be processed. No direct provider credentials are required in the project or in chat.
+
+```json
+{
+  "models": {
+    "frontier": {
+      "generation": {
+        "identity": "approved-frontier-planner",
+        "version": "deployment-1",
+        "destination": "frontier:planner",
+        "model": "approved-provider-model-version",
+        "url": "https://models.example.invalid/kge/plan",
+        "tokenEnv": "KGE_FRONTIER_PLANNER_TOKEN"
+      },
+      "verification": {
+        "identity": "approved-frontier-verifier",
+        "version": "deployment-1",
+        "destination": "frontier:verifier",
+        "model": "approved-verification-model-version",
+        "url": "https://models.example.invalid/kge/verify",
+        "tokenEnv": "KGE_FRONTIER_VERIFIER_TOKEN"
+      }
+    }
+  }
+}
+```
+
+The values are configuration examples. A deployment owner must replace them explicitly. This task does not ship a cloud gateway.
+
+## Configure the optional local profile
+
+Run the approved daemon with cloud functionality disabled and outbound access controlled by the deployment. Set Ollama’s `OLLAMA_NO_CLOUD=1`, restart it through the normal deployment procedure, and verify the local-only setting in the daemon logs. KGE’s `localOnly` setting is a deployment attestation. It does not change the daemon’s configuration. Use an already installed, explicitly approved model and obtain its tagged digest from `GET /api/tags`. KGE neither pulls a model nor selects another one. [Ollama local-only settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) · [Model listing API](https://docs.ollama.com/api/tags)
+
+Example generation role inside the host’s `models.<profile>` configuration. Add the verification role with its own identity, destination and approved model settings. Either role may address the same daemon. `contextTokens` is an optional requested allocation and timeout is configurable within the existing engine deadline. A host must explicitly opt in to loopback HTTP for each local role.
+
+```json
+{
+  "type": "ollama",
+  "url": "http://127.0.0.1:11434",
+  "allowLoopbackHttp": true,
+  "localOnly": true,
+  "identity": "approved-local-planner",
+  "version": "deployment-1",
+  "destination": "ollama:planner",
+  "model": "approved-local-model:pinned-tag",
+  "modelDigest": "REPLACE_WITH_THE_64_HEX_CHARACTERS_FROM_API_TAGS",
+  "contextTokens": 8192,
+  "timeoutSeconds": 30
+}
+```
+
+## Source-free diagnostics and qualification
+
+Grant the diagnostic principal the profile-specific `diagnose_model` operation, for example `[["frontier"]]` for the frontier profile. This grant allows a fixed, synthetic request and confers no source access or egress. The command exercises the actual role admission and one structured call per role.
+
+```text
+python -B -m kge_v5 --workspace <workspace> --host-config <host-config.json> --json model diagnose <profile>
+```
+
+A successful result reports role identity and version, provider type, configured model where provided, requested context, validated plan shape, elapsed time and available token usage. Check the actual effective local context with `ollama ps` while the model is loaded and record the backend version. Check a frontier role’s effective context in its gateway configuration or telemetry. If the provider omits tokens or effective context evidence, leave them unmeasured. Errors distinguish admission configuration and authorization, model availability or pin mismatches, transport and timeout, reported context exhaustion, malformed output and provider errors. No error body or source text is returned. A source-free smoke confirms adapter behavior only. [Ollama context and allocated context diagnostics](https://docs.ollama.com/context-length)
+
+After role smoke succeeds, run the existing unfamiliar Protobuf and Forge fixtures through the ordinary guided lifecycle and evaluate the published graph against the archived independent expectations. The expected answers stay outside both role inputs. Preserve the model and tool transcripts, verification outcomes, source reads, token usage, timings and approvals. Qualify the pinned Online Boutique checkout only after this fixture run, and perform GATE-01 against its authorized publication. The deterministic graph-only trace remains the control. [Fixture expectations](../fixtures/adaptive-v1r/README.md) · [Historical scripted evidence](../reports/adaptive-onboarding/ar04-v1r/qualification.json) · [GATE-01 control](../reports/adaptive-onboarding/bench-02/gate-01/query-trace.json)
+
+## Qualification status
+
+- **Stage A, controlled adapter tests.** Seven provider tests and six adaptive planning tests passed. The suite covers JSON translation, verified pin and loopback handling, structured response rejection, measured usage, timeout and provider error mapping, diagnostic grants, and source-pin and destination authorization. The existing HTTPS transport and usage-header test also passed. A source-free CLI probe against a controlled HTTP fixture completed both roles over actual loopback transport. Its durations were 20 ms for acquisition and 16 ms for verification. The fixture supplied 9 prompt and 5 completion tokens per response. These counts are synthetic test inputs.
+- **Stage B, live smoke.** Blocked. Ollama is installed, but the source-free `/api/version` probe on loopback returned `WebException ConnectFailure` with no listener observed. No approved local model or frontier gateway/profile was supplied. No live prompts were sent, no calls or tokens were consumed, and no model response, token measurements or live latency were available.
+- **Stages C, D and E.** Waiting on live provider qualification. No unfamiliar-source live run, adaptive publication, new adaptive scores or adaptive GATE-01 result exists.
+
+All 198 V5 regression tests passed on Windows x64 with Python 3.14.3 in 540.221 seconds. The affected provider, planning and HTTPS compatibility tests also passed after the final refinements. The production changes are limited to model integration, diagnostics and provider usage accounting. The GitHub smoke workflow remains disabled. [Reproducible checkpoint and production digest](../reports/adaptive-onboarding/int-01/checkpoint.json)
+
+Qualify the chosen frontier deployment first for the main benchmark. Then test its ability to generate plans and witnesses in an unfamiliar source setting. If it produces valid candidates that fail source proof or correlation, isolate the first failing stage before revising the semantic design. Keep AR05-V2-CDE and provider quality comparisons outside INT-01 implementation.

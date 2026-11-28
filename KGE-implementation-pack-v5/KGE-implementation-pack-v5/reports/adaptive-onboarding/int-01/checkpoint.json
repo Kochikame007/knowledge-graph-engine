@@ -1,0 +1,58 @@
+{
+  "branch": "feature/kge-int-01",
+  "baseCommit": "817abd10819b7632e1d36cd17547c42525aeffcc",
+  "benchmarkEngineCommit": "24fc23056620b48def4b6c24736365298d8a4d57",
+  "baselineProductionDigest": "b5a3398525a840fb9d4b1fe4853b91e6b1500a5e6a033edf3b2ca63ac2cc3107",
+  "productionDigest": "08e4fda13624d2d16e5447b37717e56667fb0e824b4751cd944b2c9ef1aae4e0",
+  "productionDigestMethod": "Map each kge_v5 Python path to SHA-256 of LF-normalized bytes, then SHA-256 the canonical JSON mapping",
+  "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "platform": "Windows 11 x64",
+  "python": "3.14.3",
+  "smokeWorkflow": "disabled_manually",
+  "regression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "status": "PASS",
+    "historicalTestCount": 191,
+    "testsPassed": 198,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "wallSeconds": 540.221,
+    "postRefinementRerun": "Seven provider tests, six adaptive planning tests and the existing HTTPS usage test passed against the final working tree."
+  },
+  "stageA": {
+    "focusedProviderTestsPassed": 7,
+    "focusedPlanningTestsPassed": 6,
+    "existingHttpsTransportTestPassed": true,
+    "controlledLoopbackCli": {
+      "status": "PASS",
+      "providerType": "controlled HTTP fixture",
+      "sourceIncluded": false,
+      "requests": ["/api/tags", "adaptive-planner", "/api/tags", "adaptive-verifier"],
+      "acquisitionDurationMs": 20,
+      "verificationDurationMs": 16,
+      "scriptedPromptTokensPerRole": 9,
+      "scriptedCompletionTokensPerRole": 5,
+      "actualModelCalls": 0
+    }
+  },
+  "liveQualification": {
+    "status": "BLOCKED",
+    "preferredBenchmarkProvider": "approved frontier model via existing HTTPS gateway",
+    "approvedProfileAvailable": false,
+    "selectedModel": null,
+    "localMetadataProbe": "WebException ConnectFailure",
+    "actualModelCalls": 0,
+    "actualTokensConsumed": 0,
+    "effectiveContextTokens": null,
+    "liveDurationMs": null,
+    "unfamiliarSource": "NOT_RUN",
+    "benchmark": "NOT_RUN",
+    "adaptiveGate": "NOT_RUN_NO_PUBLICATION"
+  },
+  "preservedUntrackedFiles": [
+    "KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+    "architecture.svg",
+    "composability.png"
+  ]
+}

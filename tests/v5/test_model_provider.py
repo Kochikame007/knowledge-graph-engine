@@ -1,0 +1,183 @@
+"""Exercise the trusted transport with controlled responses and normal role admission."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from kge_v5.__main__ import Commands, parser
+from kge_v5.adaptive import AdaptiveReply
+from kge_v5.cli_host import LocalHost
+from kge_v5.execution import AdapterFactory
+from kge_v5.lifecycle import _guided_roles
+from kge_v5.model_ollama import OllamaProvider
+from kge_v5.registry import RegistryError
+
+
+MODEL = "sample:local"
+DIGEST = "a" * 64
+TOKEN = "test-credential" * 4
+SETTINGS = {"type": "ollama", "url": "http://127.0.0.1:11434", "allowLoopbackHttp": True, "localOnly": True,
+            "identity": "planner", "version": "1", "destination": "local:planner", "model": MODEL,
+            "modelDigest": DIGEST, "contextTokens": 8192, "timeoutSeconds": 9}
+
+
+def plan(claims="candidates", requirement="test:one"):
+    return {"requirementId": requirement, "status": "DEFER", "actions": [], claims: []}
+
+
+def response(result, *, usage=True, **changes):
+    envelope = {"done": True, "done_reason": "stop", "model": MODEL,
+                "message": {"role": "assistant", "content": json.dumps(result)}}
+    if usage:
+        envelope.update(prompt_eval_count=11, eval_count=7)
+    return {**envelope, **changes}
+
+
+def http_response(status, body):
+    result = Mock(status=status)
+    result.read.return_value = body if isinstance(body, bytes) else json.dumps(body).encode()
+    result.__enter__ = Mock(return_value=result)
+    result.__exit__ = Mock(return_value=False)
+    return result
+
+
+class ModelProviderTests(TestCase):
+    def setUp(self):
+        self.provider = OllamaProvider(SETTINGS)
+        self.payload = {"role": "adaptive-planner", "requirement": {"requirementId": "test:one"},
+                        "tools": [{"id": "list"}, {"id": "read"}], "semanticKinds": ["interface"], "feedback": []}
+        self.listing = {"models": [{"model": MODEL, "digest": DIGEST}]}
+
+    def test_loopback_is_literal_and_opted_in(self):
+        for entry in (
+                {"url": "http://localhost:11434"}, {"url": "http://127.0.0.1:11434/api/chat"},
+                {"url": "http://127.0.0.1:11434?x=1"}, {"url": "http://user@127.0.0.1:11434"},
+                {"url": "http://127.0.0.1:11434@192.0.2.1"}, {"url": "http://192.0.2.1:11434"},
+                {"url": "http://[::ffff:127.0.0.1]:11434"}, {"allowLoopbackHttp": False},
+                {"localOnly": False}, {"model": "sample:cloud"}, {"modelDigest": "not-a-pin"}):
+            with self.subTest(entry=entry), self.assertRaisesRegex(RegistryError, "INVALID_HOST_CONFIG"):
+                OllamaProvider({**SETTINGS, **entry})
+        self.assertEqual(OllamaProvider({**SETTINGS, "url": "http://[::1]:11434"}).host, "::1")
+        self.assertNotEqual(OllamaProvider({**SETTINGS, "modelDigest": "b" * 64}).version, self.provider.version)
+
+    def test_adaptive_translation_and_token_counts(self):
+        with patch.object(self.provider, "_request", side_effect=[self.listing, response(plan())]) as send:
+            result = self.provider.invoke(self.payload)
+        self.assertEqual(result, AdaptiveReply(plan(), 18, 11, 7))
+        path, deadline, chat = send.call_args.args
+        self.assertEqual((path, chat["model"], chat["stream"]), ("/api/chat", MODEL, False))
+        self.assertEqual(send.call_args_list[0].args, ("/api/tags", deadline))
+        self.assertEqual(chat["options"]["num_ctx"], 8192)
+        self.assertFalse(chat["truncate"] or chat["shift"])
+        self.assertEqual(json.loads(chat["messages"][1]["content"]), self.payload)
+        self.assertEqual(set(chat["format"]["required"]), {"requirementId", "status", "actions", "candidates"})
+        self.assertNotIn("tools", chat)
+        with patch.object(self.provider, "_request", side_effect=[self.listing, response(plan("witnesses"), usage=False)]):
+            unmeasured = self.provider.invoke({**self.payload, "role": "adaptive-verifier"})
+        self.assertEqual(unmeasured, plan("witnesses"))
+
+    def test_model_mismatch_blocks_source_transfer(self):
+        for item in ({"digest": "b" * 64}, {"remote_host": "unapproved.example"}, {"model": "something:else"}):
+            with self.subTest(item=item), patch.object(self.provider, "_request",
+                                                       return_value={"models": [{**self.listing["models"][0], **item}]}) as request:
+                with self.assertRaisesRegex(RegistryError, "MODEL_NOT_AVAILABLE"):
+                    self.provider.invoke(self.payload)
+                self.assertEqual(request.call_count, 1)
+
+    def test_bad_output_is_rejected_without_fabricating_usage(self):
+        envelopes = (
+            (response(plan(), done=False), "MODEL_RESPONSE_INVALID"),
+            (response(plan("witnesses")), "MODEL_RESPONSE_INVALID"),
+            (response(plan(requirement="other")), "MODEL_RESPONSE_INVALID"),
+            (response(plan(), prompt_eval_count=True), "INVALID_TRANSPORT_USAGE"),
+            (response(plan(), done_reason="length"), "MODEL_OUTPUT_LIMIT"),
+            (response(plan(), message={"role": "assistant", "content": '{"a": 1, "a": 2}'}), "MODEL_RESPONSE_INVALID"),
+            (response(plan(), message={"role": "assistant", "content": "not json"}), "MODEL_RESPONSE_INVALID"),
+        )
+        for envelope, code in envelopes:
+            with self.subTest(code=code), patch.object(self.provider, "_request", side_effect=[self.listing, envelope]):
+                with self.assertRaisesRegex(RegistryError, code):
+                    AdapterFactory({}).invocation(4, 1)(self.provider.adapter(), self.payload)
+
+    def test_transport_denies_redirect_and_distinguishes_provider_errors(self):
+        outcomes = ((302, b"", "MODEL_REDIRECT_DENIED"), (404, b"", "MODEL_NOT_AVAILABLE"),
+                    (403, b"", "MODEL_PROVIDER_DENIED"), (400, b'{"error":"context length exceeded"}', "MODEL_CONTEXT_LIMIT"),
+                    (500, b"", "MODEL_PROVIDER_FAILED"), (200, b"malformed", "MODEL_RESPONSE_INVALID"))
+        for status, body, code in outcomes:
+            with self.subTest(status=status), patch("kge_v5.model_ollama.http.client.HTTPConnection") as http:
+                http.return_value.getresponse.return_value = http_response(status, body)
+                with patch.object(self.provider, "_admit_model"), self.assertRaisesRegex(RegistryError, code):
+                    self.provider.invoke(self.payload)
+                self.assertEqual(http.call_count, 1)
+                self.assertEqual(http.call_args.args, ("127.0.0.1", 11434))
+                http.return_value.request.assert_called_once()
+                http.return_value.close.assert_called_once()
+        for error, code in ((TimeoutError, "MODEL_TIMEOUT"), (ConnectionRefusedError, "MODEL_PROVIDER_UNAVAILABLE")):
+            with self.subTest(code=code), patch("kge_v5.model_ollama.http.client.HTTPConnection") as http:
+                http.return_value.request.side_effect = error
+                with self.assertRaisesRegex(RegistryError, code):
+                    self.provider.invoke(self.payload)
+                http.return_value.request.assert_called_once()
+
+    def test_diagnostics_authorize_profile_and_separate_roles_before_transport(self):
+        with TemporaryDirectory() as directory, patch.dict(os.environ, {"KGE_ACCESS_TOKEN": TOKEN}):
+            root = Path(directory)
+            verifier = {**SETTINGS, "identity": "verifier", "destination": "local:verifier"}
+            grants = {}
+            config = {"enterpriseId": "enterprise:diagnostics", "workspace": str(root / "workspace"),
+                      "stateDirectory": str(root / "state"), "models": {"local": {
+                          "generation": SETTINGS, "verification": verifier}},
+                      "principals": {"operator": {"tokenSha256": hashlib.sha256(TOKEN.encode()).hexdigest(),
+                                                  "grants": grants}}}
+            host = LocalHost(config, root / "workspace")
+            with patch.object(OllamaProvider, "_request") as request:
+                with self.assertRaisesRegex(RegistryError, "ACCESS_DENIED"):
+                    host.diagnose_model("local")
+                grants["diagnose_model"] = [["local"]]
+                verifier["destination"] = SETTINGS["destination"]
+                with self.assertRaisesRegex(RegistryError, "INDEPENDENT_VERIFICATION_REQUIRED"):
+                    host.diagnose_model("local")
+                request.assert_not_called()
+            verifier["destination"] = "local:verifier"
+            expected = "diagnostic:no-source"
+            with patch.object(OllamaProvider, "_request", side_effect=[
+                    self.listing, response(plan(requirement=expected)),
+                    self.listing, response(plan("witnesses", expected))]) as request:
+                args = parser().parse_args(["--workspace", config["workspace"], "--host-config", "unused",
+                                            "model", "diagnose", "local"])
+                result = Commands(host).run(args)
+            self.assertEqual(request.call_count, 4)
+            self.assertFalse(result["sourceIncluded"])
+            self.assertEqual(result["roles"]["verification"]["promptTokens"], 11)
+            with self.assertRaisesRegex(RegistryError, "MODEL_ROLE_UNSUPPORTED"):
+                host.adapter_factory().roles("local")
+
+    def test_local_roles_still_require_pin_and_destination_egress(self):
+        verifier = {**SETTINGS, "identity": "verifier", "destination": "local:verifier"}
+        factory = AdapterFactory({"local": {"generation": OllamaProvider(SETTINGS).adapter,
+                                           "verification": OllamaProvider(verifier).adapter}})
+        runtime = SimpleNamespace(adapter_factory=factory, protected_values=())
+        scope = SimpleNamespace(enterprise="enterprise:demo", repository_id="repo:demo", commit="a" * 40)
+        bound = (scope.enterprise, scope.repository_id, scope.commit)
+        destinations = [(*bound, "local:planner")]
+
+        def policy(actor, operation, target):
+            if actor != "operator":
+                return False
+            return target in destinations if operation == "model_egress" else target == bound
+
+        with patch.object(OllamaProvider, "_request") as request:
+            with self.assertRaisesRegex(RegistryError, "VERIFICATION_EGRESS_DENIED"):
+                _guided_roles(runtime, scope, {"mode": "adaptive", "profile": "local"}, "operator", policy)
+            destinations.append((*bound, "local:verifier"))
+            roles = _guided_roles(runtime, scope, {"mode": "adaptive", "profile": "local"}, "operator", policy)
+            self.assertEqual([entry[-1] for entry in roles], ["local:planner", "local:verifier"])
+            scope.commit = "b" * 40
+            with self.assertRaisesRegex(RegistryError, "ACCESS_DENIED"):
+                _guided_roles(runtime, scope, {"mode": "adaptive", "profile": "local"}, "operator", policy)
+            request.assert_not_called()
