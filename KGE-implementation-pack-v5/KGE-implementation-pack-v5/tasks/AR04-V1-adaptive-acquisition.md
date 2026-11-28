@@ -1,0 +1,31 @@
+# AR04-V1 Adaptive Knowledge Acquisition
+
+The implementation starts on `feature/kge-v5-ar04-v1` at merged C3 commit `48f550bcb7709d18829447b3f6ec704441f8d86d`. C3 implementation commit `4e4963cd502e5b6f98df31b31932e9f643be2326` is in its ancestry. The normalized production Python digest is `977ca8083acea88846800984de771d1388081294f8993c4ace68edacc23945a0`. The handoff SHA-256 is `e988963af4188b708e65615ac36acdb77ca7f02fd65fc630f107991167c52d56`. The initial checkout had no tracked changes. The pre-existing `reports.zip`, `architecture.svg` and `composability.png` remain outside the task.
+
+Baseline on Windows x64 with Python 3.14.3 passed all 154 tests in 418.978 seconds using `python -B -m unittest discover -s tests/v5 -q`. There were zero failures, errors and skips.
+
+## Architecture extension points
+
+- `source.py` and `evidence.py` own local source authorization, revision pins, portable locators, redaction, model egress and evidence verification. Investigation operations use these boundaries for metadata and content.
+- `mechanism_catalog.py`, `extraction.py`, `correlation.py` and `observations.py` own registered declaration and correlation contracts. The audit retains 256 records, while the live correlation set has its own processing limit. A replay checks the original attested extraction and the registered mechanisms, then retrieves only the requested exact observation.
+- `ingestion_plan.py` owns reviewed requirements, scope-specific support assessments and publication coverage. Adaptive investigation is scoped to reviewed requirements and records progress independently of semantic sufficiency.
+- `agents.py` and `execution.py` provide trusted role configuration, transport and bounded calls. An adaptive planner proposes actions through a separate validated request contract.
+- `semantic.py`, `verification.py` and `reconcile.py` own typed candidate interpretation, witness receipts, contribution reconciliation, shared ownership and provider mappings. Adaptive source observations and candidate outcomes use these contracts.
+- `lifecycle.py`, `runtime.py`, `queue.py`, `__main__.py` and `publication.py` own interactive intake, whole-scope preflight, job recovery and independent publication. Adaptive execution uses the existing guided session state and repository contribution path.
+
+## Checkpoints
+
+1. V1-A. Authorized, bounded investigation tools and exact observation replay.
+2. V1-B. Requirement-scoped strategies, validated declarative plans and bounded feedback-driven execution.
+3. V1-C. Typed semantic candidates, trusted verifier selection and independent evidence binding.
+4. V1-D. Guided lifecycle integration, restart validation and unfamiliar-framework qualification.
+
+## V1-A investigation contract
+
+The versioned contract accepts a tool name and a JSON argument object. A trusted host supplies the `SnapshotReader`, optional component root, destination, budgets and attested extraction. Tool inputs cannot supply any of those authorities. `list` returns bounded pages of visible paths. `metadata` reports tracked file size. `read` takes a bounded line range. `search` uses a literal, one authorized file and a line continuation. Optional whole-token matching narrows textual declaration or reference searches. Results carry no claim about syntax, binding or completeness. `observation` retrieves a retained attested record or attempts replay by exact identity. `verified` returns the bounded established-knowledge summary selected by a trusted caller. `require-source` can request separately governed acquisition of a missing path. It cannot change the current scope.
+
+Source-derived text is marked `UNTRUSTED_SOURCE`. Paths, source text and observations pass model-egress authorization before delivery to a configured destination. No tool accepts URLs, shell commands, local absolute paths or executable instructions. A read or search produces existing `ev:` source evidence. Page continuations are valid only inside the existing authorized tool scope. All results distinguish success, unavailability and unsupported format. Policy failures and exhausted budgets fail before further reads.
+
+Replay requires an exact repository, source snapshot and registry revision match. Opt-in extraction receipts bind the input selection, mechanism fingerprint and the digest of the bounded live observation set. The rerun uses current redaction and must reproduce the attested output before returning a record and its original provenance. Replay uses the same read and byte budgets as other investigation operations. Older receipts may support retained records. Replay outside retention requires repository scope because registered correlation may depend on sibling paths. Records outside both retention and replay support are unavailable.
+
+V1-A passed 22 Windows tests covering source, evidence, observation volume and adaptive tools in 22.979 seconds. The final four adaptive tool tests also passed in 5.549 seconds after strengthening the replay fixture to detect a different omitted observation despite an unchanged registration identity. Tests exercised malformed plans and out-of-scope paths, revoked read and model egress authority, literal-only search, untrusted output, source read limits, a changed pin and exact reconstruction of observation 260. Commands used `PYTHONPATH=tests/v5` and `python -B -m unittest test_adaptive_tools test_source test_evidence test_observation_volume -q` or `python -B -m unittest test_adaptive_tools -q`. The production source digest is `647d16546850a891d0da7ccd111330bde1d4352b952bf97b9580d8cb9f4eafda`.

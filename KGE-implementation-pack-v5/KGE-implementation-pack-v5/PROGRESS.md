@@ -390,3 +390,7 @@ Windows x64 passed all 153 final tests on Python 3.14.3. All 12 compatibility co
 The registry and structural review can approve repository-owned modules without an application. Ontology 1.2 supports approved shared interface, schema and channel bindings. Each participating repository retains its own source evidence, and a verified symbol equivalence can reuse an existing legacy identifier.
 
 All 154 final Windows x64 tests passed on Python 3.14.3. The shared-ownership fixture passed with different guided assessment batch sizes and opposite staging orders. All 12 archived controls were byte-identical to C2, the 50-repository runs preserved canonical results, and archived 1.0 and 1.1 fixture graphs recompiled identically. C3 is ready for independent review. [Ownership contract and traceability](tasks/AR03-C3-shared-ownership.md) · [Historical checks](reports/adaptive-onboarding/ar03-c3/historical-revisions.json) · [Reproducible checkpoint](reports/adaptive-onboarding/ar03-c3/checkpoint.json)
+
+## AR04-V1-A trusted investigation
+
+All 154 tests passed on the merged C3 baseline. V1-A adds bounded investigation through the authorized snapshot reader and exact replay beyond audit retention. The focused Windows suite passed 22 tests. Tests confirmed recovery of observation 260 and rejection of incompatible pins, changed observations, invalid arguments and revoked access. [Architecture extension points, tool contracts and test evidence](tasks/AR04-V1-adaptive-acquisition.md)

@@ -107,7 +107,8 @@ def _requests(path, candidate, contributors):
     return requests
 
 
-def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, paths=None, module_paths=(), ledger=None):
+def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, paths=None, module_paths=(),
+                     ledger=None, replayable=False, _capture=None):
     """Run explicitly registered, trusted adapters and return candidate facts and coverage."""
     if type(max_files) is not int or not 1 <= max_files <= 10000:
         raise RegistryError("INVALID_BUDGET")
@@ -263,6 +264,13 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
         "adapterVersions": report["adapterVersions"],
         "unsupportedCapabilities": ["helios"] if "helios" not in adapter_ids else [],
     }
+    if replayable:
+        result["observationReplay"] = {"version": 1, "maxFiles": max_files,
+                                       "paths": sorted(selected) if selected is not None else None,
+                                       "modulePaths": sorted(module_paths),
+                                       "workingDigest": _digest(observations.working)}
+    if _capture is not None:
+        _capture(observations.working, {**operational_evidence, **evidence})
     if ledger is not None:
         if ledger.enterprise != reader._scope.enterprise:
             raise RegistryError("INVALID_SCOPE")
