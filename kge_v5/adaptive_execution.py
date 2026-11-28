@@ -6,7 +6,8 @@ from pathlib import PurePosixPath
 from time import monotonic
 
 from kge_v5.adaptive import AdaptiveBudget, VERSION, acquisition_strategy, run_investigation
-from kge_v5.adaptive_verification import review_adaptive, supported_kinds, verifier_contract
+from kge_v5.adaptive_verification import NATIVE_VERIFIER, needs_independent_review, review_adaptive, verifier_contract
+from kge_v5.agents import validate_role_declarations
 from kge_v5.evidence import reject_sensitive_intake
 from kge_v5.ingestion_plan import publication_assessment
 from kge_v5.investigation import InvestigationTools, TOOL_VERSION
@@ -16,23 +17,41 @@ from kge_v5.semantic import valid_name
 
 _JOB_LIMITS = {"modelCalls": 12, "toolCalls": 36, "sourceReads": 96, "sourceBytes": 768 * 1024,
                "candidates": 24, "reportedTokens": 48000}
+_VERIFIER_TOOLS = frozenset({"list", "read", "search", "metadata", "require-source"})
 
 
 def adaptive_contract():
     return {"version": VERSION, "toolVersion": TOOL_VERSION, "verifiers": verifier_contract(),
-            "limits": _JOB_LIMITS.copy()}
+            "limits": _JOB_LIMITS.copy(), "verificationLimits": _JOB_LIMITS.copy(),
+            "verificationTools": sorted(_VERIFIER_TOOLS)}
 
 
-def adaptive_role(factory, profile, protected_values):
+def adaptive_role(factory, profile, protected_values, name="generation"):
     if factory is None:
         raise RegistryError("MODEL_ADAPTER_REQUIRED")
-    role = factory.role(profile, "generation")
+    role = factory.role(profile, name)
     if (not valid_name(role.identity) or not valid_name(role.version) or role.identity in verifier_contract()
             or not isinstance(role.destination, str) or not role.destination.strip() or len(role.destination) > 256
             or not callable(role.run)):
         raise RegistryError("INVALID_MODEL_ADAPTER")
     reject_sensitive_intake(role.destination, protected_values)
     return role
+
+
+def adaptive_verifier_role(factory, profile, planner, protected_values):
+    if not factory.has_role(profile, "verification"):
+        return None
+    verifier = adaptive_role(factory, profile, protected_values, "verification")
+    validate_role_declarations(planner, verifier, "v1r", protected_values)
+    if planner.destination == verifier.destination or planner.run == verifier.run:
+        raise RegistryError("INDEPENDENT_VERIFICATION_REQUIRED")
+    return verifier
+
+
+def verification_capabilities(verifier):
+    return {"deterministic": {"id": "static-registration", "status": "REQUIRES_REGISTRATION_EVIDENCE"},
+            "independent": {"id": NATIVE_VERIFIER, "status": "AVAILABLE" if verifier else "UNCONFIGURED",
+                            "kinds": verifier_contract()[NATIVE_VERIFIER]["kinds"]}}
 
 
 def _verified_rows(job, graph, prior, actor, policy, enterprise):
@@ -76,6 +95,11 @@ def _assessment(row, review, verified_ids):
     supported = sorted({key for key in selected if key in verified_ids})
     rejections = review.get("rejections", [])
     row.update(supported=len(supported), insufficient=len(set(selected) - set(supported)), rejections=rejections)
+    if "independentWitnesses" in review:
+        row["independentWitnesses"] = review["independentWitnesses"]
+        row["unverified"] = [item for item in review["unverified"] if item["candidateId"] not in verified_ids]
+    if review.get("unsupportedByNative") and not review.get("staticEvidenceObserved"):
+        row["unsupportedByNative"] = review["unsupportedByNative"]
     if row["status"] == "AWAITING_VERIFICATION":
         if supported:
             row["status"] = "VERIFIED_AWAITING_PUBLICATION"
@@ -87,14 +111,68 @@ def _assessment(row, review, verified_ids):
             row["status"] = "INSUFFICIENT_EVIDENCE"
 
 
+def _verify_scopes(reader, investigations, verification_role, factory, base, remaining_seconds,
+                   state, checkpoint, binding, boundaries):
+    """Run a second bounded investigation with only reviewed scope and its own tool feedback."""
+    saved = state.setdefault("verificationScopes", {})
+    results = {}
+    used = {**dict.fromkeys(_JOB_LIMITS, 0), "elapsedMs": 0, "measuredCalls": 0, "iterations": 0}
+    invoker = factory.invocation(max(0.01, remaining_seconds - sum(
+        value["metrics"]["elapsedMs"] for value in saved.values()) / 1000), _JOB_LIMITS["modelCalls"])
+    for request, _ in investigations:
+        path = request["scope"]
+        scope_key = (request["requirementId"], path)
+        key = _digest(scope_key)
+        remaining = {name: limit - used[name] for name, limit in _JOB_LIMITS.items()}
+        seconds = remaining_seconds - (used["elapsedMs"] + 999) // 1000
+        if min(remaining.values()) <= 0 or seconds <= 0:
+            results[scope_key] = {"status": "DEFERRED", "reason": "VERIFICATION_BUDGET_EXCEEDED",
+                                  "results": [], "candidates": []}
+            continue
+        budget = replace(base, model_calls=min(base.model_calls, remaining["modelCalls"]),
+                         tool_calls=min(base.tool_calls, remaining["toolCalls"]),
+                         candidates=min(base.candidates, remaining["candidates"]),
+                         reported_tokens=min(base.reported_tokens, remaining["reportedTokens"]),
+                         duration_seconds=seconds)
+        tools = InvestigationTools(reader, destination=verification_role.destination, root=path,
+                                   max_reads=min(32, remaining["sourceReads"]),
+                                   max_bytes=min(256 * 1024, remaining["sourceBytes"]),
+                                   excluded_roots=_excluded_roots(path, boundaries), allowed_tools=_VERIFIER_TOOLS)
+        scope = {field: request[field] for field in ("requirementId", "scope", "scopeId", "category", "format")}
+
+        def persist(record):
+            saved[key] = record
+            checkpoint(state)
+
+        result = run_investigation(scope, tools, lambda data: invoker(verification_role, data), budget=budget,
+                                   configuration=binding, resume=saved.get(key), checkpoint=persist, verification=True)
+        results[scope_key] = result
+        for name, value in result["metrics"].items():
+            used[name] += value
+        used["candidates"] += len(result["candidates"])
+    used["witnesses"] = used.pop("candidates")
+    return results, {"metrics": used, "tokenMeasurement": "COMPLETE"
+                     if used["modelCalls"] == used["measuredCalls"] else "UNAVAILABLE_OR_PARTIAL"}
+
+
+def _excluded_roots(path, boundaries):
+    return sorted(other for other in boundaries if other != path and other != "." and (
+        path == "." or PurePosixPath(path) in PurePosixPath(other).parents))
+
+
 def execute_adaptive_job(reader, extraction, job, *, factory, settings, objective, previous, prior, ledger,
                          actor, policy, resume, checkpoint):
     """Execute only assessed scopes. Whole-scope preflight and publication remain in GuidedSessions."""
     role = adaptive_role(factory, settings["profile"], reader._protected_values)
+    verifier_role = adaptive_verifier_role(factory, settings["profile"], role, reader._protected_values)
+    verifier_identity = [verifier_role.identity, verifier_role.version, verifier_role.destination] if verifier_role else None
     if job["adaptiveContract"] != adaptive_contract() or job["adaptivePlanner"] != [role.identity, role.version,
-                                                                                    role.destination]:
+                                                                                    role.destination] or (
+            job.get("adaptiveVerifier") != verifier_identity):
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     reader.authorize(role.destination)
+    if verifier_role:
+        reader.authorize(verifier_role.destination)
     binding = _digest((job, objective, extraction["receiptId"], reader._scope.registry_revision,
                        sorted(set(reader._protected_values))))
     if resume is not None and resume.get("binding") != binding:
@@ -138,8 +216,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                              candidates=min(base.candidates, remaining["candidates"]),
                              reported_tokens=min(base.reported_tokens, remaining["reportedTokens"]),
                              duration_seconds=available_seconds)
-            excluded = sorted(other for other in boundaries if other != path and other != "." and (
-                path == "." or PurePosixPath(path) in PurePosixPath(other).parents))
+            excluded = _excluded_roots(path, boundaries)
             tools = InvestigationTools(reader, destination=role.destination, root=path, excluded_roots=excluded,
                                        max_reads=min(32, remaining["sourceReads"]),
                                        max_bytes=min(256 * 1024, remaining["sourceBytes"]), extraction=extraction,
@@ -171,13 +248,21 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     preserve = prior_review is not None
     verified = None
     verification_metrics = {"sourceReads": 0, "sourceBytes": 0}
+    independent, independent_metrics = {}, {}
+    fallback = [(request, result) for request, result in investigations if needs_independent_review(reader, request, result)]
+    fallback_keys = {(request["requirementId"], request["scope"]) for request, _ in fallback}
+    if fallback and verifier_role:
+        seconds = base.duration_seconds - (used["elapsedMs"] + 999) // 1000
+        independent, independent_metrics = _verify_scopes(reader, fallback, verifier_role, factory, base, seconds,
+                                                         state, checkpoint, binding, boundaries)
     if investigations:
         can_carry = prior_review is None or prior_review["verifierVersion"] == verifier_contract().get(
             prior_review["verifier"], {}).get("version")
         if can_carry:
             batches = ([_carry(prior_review, prior)] if prior_review else []) + investigations
             reviewed_input, candidate_review, outcomes, verification_metrics = review_adaptive(
-                reader, extraction, batches, producer=role.identity, ledger=ledger, actor=actor, policy=policy)
+                reader, extraction, batches, producer=role.identity, ledger=ledger, actor=actor, policy=policy,
+                independent=independent, model_role=verifier_role if independent else None)
             verified_ids = {item["id"] for item in (candidate_review or {}).get("candidates", ())
                             if item["outcome"] == "supported"}
             old_ids = {item["id"] for item in (prior_review or {}).get("candidates", ())
@@ -186,13 +271,30 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                 extraction, verified, preserve = reviewed_input, candidate_review, False
                 by_scope = {(item["requirementId"], item["scope"]): item for item in outcomes}
                 for row in summaries:
-                    if review := by_scope.get((row["requirementId"], row["scope"])):
+                    key = (row["requirementId"], row["scope"])
+                    if review := by_scope.get(key):
                         _assessment(row, review, verified_ids)
+                        if (not row["supported"] and row.get("unsupportedByNative")
+                                and row["unsupportedByNative"] == row["insufficient"]):
+                            row["status"] = "INSUFFICIENT_VERIFICATION_CAPABILITY"
+                        if key in fallback_keys:
+                            result = independent.get(key, {})
+                            row["verificationInvestigation"] = {"status": result.get("status", "UNCONFIGURED"),
+                                                                "reason": result.get("reason")}
+                            if not row["supported"]:
+                                if result.get("status") == "DEFERRED":
+                                    row["status"] = "DEFERRED"
+                                elif result.get("status") in {"AUTHORIZATION_REQUIRED", "SOURCE_SCOPE_REQUIRED",
+                                                               "SOURCE_NOT_OBSERVED", "UNSUPPORTED_INTERPRETATION"}:
+                                    row["status"] = result["status"]
+                                elif not verifier_role and not review.get("staticEvidenceObserved"):
+                                    row["status"] = "INSUFFICIENT_VERIFICATION_CAPABILITY"
         if preserve:
             for row in summaries:
                 if row["status"] == "AWAITING_VERIFICATION":
                     row.update(status="DEFERRED", reason="EXISTING_REVIEW_REQUIRES_COMPATIBLE_EXTENSION")
     return extraction, verified, preserve, {"planner": {"identity": role.identity, "version": role.version},
             "requirements": summaries, "metrics": used, "verificationMetrics": verification_metrics,
+            **({"independentVerification": {"identity": verifier_identity, **independent_metrics}} if independent else {}),
             "tokenMeasurement": "COMPLETE" if used["modelCalls"] == used["measuredCalls"] else "UNAVAILABLE_OR_PARTIAL",
             "boundedRequirements": len(summaries), "completeness": "UNKNOWN"}

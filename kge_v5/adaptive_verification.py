@@ -12,6 +12,7 @@ from kge_v5.investigation import investigation_producer
 from kge_v5.observations import captured_fragment
 from kge_v5.registry import RegistryError, _digest
 from kge_v5.semantic import SemanticVerifier, _FIELDS, _attributes, review_semantics
+from kge_v5.source_witness import KINDS as NATIVE_KINDS, SourceProof
 
 
 STATIC_REGISTRATION = "kge-static-registration/1"
@@ -126,36 +127,56 @@ class _Registration:
 
 
 _STATIC = _Registration(SemanticVerifier("static-registration", "1", _static_witnesses), _DECLARATIONS | _REGISTRATIONS)
-_VERIFIERS = MappingProxyType({_STATIC.verifier.identity: _STATIC})
+NATIVE_VERIFIER = "independent-source"
+NATIVE_VERSION = "1"
+_NATIVE = _Registration(SemanticVerifier(NATIVE_VERIFIER, NATIVE_VERSION, SourceProof), NATIVE_KINDS)
+_VERIFIERS = MappingProxyType({item.verifier.identity: item for item in (_STATIC, _NATIVE)})
 
 
 def verifier_contract():
     """Declare capabilities from the same allow-list that supplies executable verification."""
     return {name: {"version": item.verifier.version, "kinds": sorted(item.capabilities),
-                   "sourceFormat": STATIC_REGISTRATION, "assertionMode": "STATIC_DECLARATION"}
+                   **({"sourceFormat": STATIC_REGISTRATION, "assertionMode": "STATIC_DECLARATION"}
+                      if item is _STATIC else {"assertionMode": "INDEPENDENT_SOURCE_WITH_STATIC_PROOF"})}
             for name, item in _VERIFIERS.items()}
 
 
-def supported_kinds(category):
+def supported_kinds(category, *, native=False):
+    available = _REQUIREMENT_KINDS.get(category, set())
     return {kind: {"required": sorted(required), "optional": sorted(optional)}
-            for kind in sorted(_REQUIREMENT_KINDS.get(category, ()))
+            for kind in sorted(available & NATIVE_KINDS if native else available)
             for required, optional in [_FIELDS[kind]]}
+
+
+def _tool_evidence(result):
+    for step in result["results"]:
+        data = step["result"]
+        yield from data.get("matches", [data])
 
 
 def _observations(reader, result):
     observations = {}
-    for step in result["results"]:
-        data = step["result"]
-        for item in data.get("matches", [data]):
-            if item.get("kind") == "UNTRUSTED_SOURCE":
-                citation = item["evidence"]
-                identity, record = captured_fragment(reader, citation, investigation_producer())
-                if identity != item["observationId"]:
-                    raise RegistryError("VERIFICATION_MISMATCH")
-                observations[identity] = (record, {citation["id"]: citation})
-            elif item.get("kind") == "UNTRUSTED_OBSERVATION":
-                observations[item["id"]] = (item["record"], {key["id"]: key for key in item["evidence"]})
+    for item in _tool_evidence(result):
+        if item.get("kind") == "UNTRUSTED_SOURCE":
+            citation = item["evidence"]
+            identity, record = captured_fragment(reader, citation, investigation_producer())
+            if identity != item["observationId"]:
+                raise RegistryError("VERIFICATION_MISMATCH")
+            observations[identity] = (record, {citation["id"]: citation})
+        elif item.get("kind") == "UNTRUSTED_OBSERVATION":
+            observations[item["id"]] = (item["record"], {key["id"]: key for key in item["evidence"]})
     return observations
+
+
+def _documents(result):
+    documents = {}
+    for item in _tool_evidence(result):
+        if item.get("kind") == "UNTRUSTED_SOURCE":
+            citation = item["evidence"]
+            key = citation["id"]
+            documents[key] = {"evidenceId": key, "text": item["text"], **{
+                field: citation[field] for field in ("path", "startLine", "endLine")}}
+    return documents
 
 
 def _candidate(reader, draft, observed, capabilities):
@@ -186,17 +207,61 @@ def _candidate(reader, draft, observed, capabilities):
         raise RegistryError("INVALID_SEMANTIC_ANCHOR")
     if not 1 <= len(evidence) <= 16:
         raise RegistryError("SEMANTIC_EVIDENCE_BUDGET")
-    identity = _digest({"kind": kind, "attributes": draft["attributes"], "observationIds": keys,
-                        "anchorEvidenceId": anchored, "occurrence": observed[anchor][0]["occurrence"],
-                        "evidenceIds": sorted(evidence)})
-    return "semantic-candidate:" + identity, keys, evidence
+    witness = {"kind": kind, "attributes": draft["attributes"], "anchorEvidenceId": anchored,
+               "occurrence": observed[anchor][0]["occurrence"], "evidenceIds": sorted(evidence)}
+    return "semantic-candidate:" + _digest({**witness, "observationIds": keys}), keys, evidence, witness
+
+
+def _witness_key(witness):
+    return _digest({**witness, "evidenceIds": sorted(set(witness["evidenceIds"]))})
+
+
+def _witness_subject(witness):
+    return (witness["kind"], *(witness["attributes"].get(field)
+                              for field in ("namespace", "name", "version", "operation", "symbol")))
+
+
+def needs_independent_review(reader, requirement, result):
+    """Select fallback work without using this preliminary check as a receipt."""
+    static = {_witness_key(item) for item in _static_witnesses(_documents(result).values())}
+    observed = _observations(reader, result)
+    capabilities = _REQUIREMENT_KINDS.get(requirement["category"], set()) & NATIVE_KINDS
+    for draft in result["candidates"]:
+        try:
+            _, _, _, witness = _candidate(reader, draft, observed, capabilities)
+        except RegistryError:
+            continue
+        if _witness_key(witness) not in static:
+            return True
+    return False
+
+
+def _independent_witnesses(reader, requirement, result):
+    documents = _documents(result)
+    source = _NATIVE.verifier.inspect(documents.values())
+    observed = _observations(reader, result)
+    capabilities = NATIVE_KINDS & _REQUIREMENT_KINDS.get(requirement["category"], set())
+    witnesses, rejections = {}, []
+    for index, draft in enumerate(result["candidates"]):
+        try:
+            _, _, _, witness = _candidate(reader, draft, observed, capabilities)
+        except RegistryError as error:
+            rejections.append({"index": index, "reason": error.code})
+            continue
+        if reason := source.check(witness):
+            rejections.append({"index": index, "reason": reason, "witnessDigest": _witness_key(witness)})
+            continue
+        witnesses[_witness_key(witness)] = witness
+    return documents, witnesses, rejections
 
 
 def review_adaptive(reader, extraction, investigations, *, producer, ledger, actor, policy,
-                    verifier_id="static-registration", max_reads=64, max_bytes=4 * 1024 * 1024):
+                    verifier_id="static-registration", max_reads=64, max_bytes=4 * 1024 * 1024,
+                    independent=None, model_role=None):
     """Use a host allow-list and the semantic ledger to review candidates from executed tools."""
     registration = _VERIFIERS.get(verifier_id)
-    if registration is None or producer in _VERIFIERS:
+    if (registration is not _STATIC or producer in _VERIFIERS or bool(independent) != bool(model_role)
+            or model_role and (producer == model_role.identity or model_role.identity in verifier_contract())):
         raise RegistryError("INDEPENDENT_VERIFICATION_REQUIRED")
     scope = reader._scope
     if ledger.enterprise != scope.enterprise:
@@ -208,20 +273,24 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
     reader.authorize()
     scalar = {"sourceReads": 0, "sourceBytes": 0}
     drafts, records, evidence, assessments = {}, {}, {}, []
+    independent = independent or {}
+    native_scopes, requested = {}, {}
     for requirement, result in investigations:
         assessment = {"requirementId": requirement["requirementId"], "scope": requirement["scope"],
                       "submissions": [], "rejections": []}
+        assessment["staticEvidenceObserved"] = any(_registration_document(document) is not None
+                                                   for document in _documents(result).values())
+        scope_key = (requirement["requirementId"], requirement["scope"])
         assessments.append(assessment)
         observed = _observations(reader, result)
         capabilities = registration.capabilities & _REQUIREMENT_KINDS.get(requirement["category"], set())
         for index, draft in enumerate(result["candidates"]):
             try:
-                identity, keys, citations = _candidate(reader, draft, observed, capabilities)
+                identity, keys, citations, witness = _candidate(reader, draft, observed, capabilities)
                 if (len(drafts) >= 64 and identity not in drafts or len(evidence.keys() | citations.keys()) > 64
                         or len(records.keys() | set(keys)) > 256):
                     raise RegistryError("SEMANTIC_EVIDENCE_BUDGET")
-                if any(registration.verifier.identity == origin["id"] for key in keys
-                       for origin in observed[key][0]["producers"]):
+                if any(origin["id"] in _VERIFIERS for key in keys for origin in observed[key][0]["producers"]):
                     raise RegistryError("INDEPENDENT_VERIFICATION_REQUIRED")
             except RegistryError as error:
                 assessment["rejections"].append({"index": index, "reason": error.code})
@@ -231,6 +300,22 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
             evidence.update(citations)
             drafts[identity] = draft
             assessment["submissions"].append(identity)
+            requested.setdefault(scope_key, {})[_witness_key(witness)] = (identity, witness)
+        if scope_key in independent:
+            documents, witnesses, rejections = _independent_witnesses(reader, requirement, independent[scope_key])
+            allowed = requested.get(scope_key, {})
+            native_scopes[scope_key] = (documents.keys(), {key: item for key, item in witnesses.items() if key in allowed})
+            assessment["independentWitnesses"] = {"submitted": len(independent[scope_key]["candidates"]),
+                                                  "passedSourceProof": len(witnesses), "rejections": rejections}
+            by_subject = {_witness_subject(item) for item in witnesses.values()}
+            declined = {item["witnessDigest"]: item["reason"] for item in rejections if "witnessDigest" in item}
+            assessment["unverified"] = [{"candidateId": identity, "reason": declined.get(key,
+                "CONFLICTING_INDEPENDENT_INTERPRETATION" if _witness_subject(witness) in by_subject
+                else "NO_INDEPENDENT_WITNESS")} for key, (identity, witness) in sorted(allowed.items())
+                if key not in witnesses]
+        if assessment["submissions"]:
+            assessment["unsupportedByNative"] = sum(drafts[key]["kind"] not in NATIVE_KINDS
+                                                    for key in set(assessment["submissions"]))
     if not drafts:
         return extraction, None, assessments, scalar
     sizes = {item["path"]: item["bytes"] for item in reader.inventory["files"]}
@@ -264,6 +349,45 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
         "omittedCandidateLinks": audit["omittedCandidateLinks"] + len(audit["candidateLinks"]) - len(links),
     }
     enriched["receiptId"] = ledger._attest_extraction(enriched, scope)
-    reviewed = review_semantics(bounded, enriched, list(drafts.values()), producer=producer,
-                                verifier=registration.verifier, ledger=ledger, actor=actor, policy=policy)
+    verifier = registration.verifier
+    provenance = None
+    if model_role:
+        reader.authorize(model_role.destination)
+        methods = {}
+
+        def inspect(documents):
+            witnesses = registration.verifier.inspect(documents)
+            for witness in witnesses:
+                methods.setdefault(_witness_key(witness), set()).add(registration.verifier.identity)
+            by_id = {item["evidenceId"]: item for item in documents}
+            for keys, native in native_scopes.values():
+                source = _NATIVE.verifier.inspect(by_id[key] for key in sorted(keys & by_id.keys()))
+                for key, witness in native.items():
+                    if source.check(witness) is None:
+                        methods.setdefault(key, set()).add(NATIVE_VERIFIER)
+                        witnesses.append(witness)
+            admitted = witnesses[:128]
+            candidate_ids = {key: identity for scope in requested.values() for key, (identity, _) in scope.items()}
+            provenance["witnessStrategies"] = {candidate_ids[key]: sorted(methods[key])
+                                                for key in sorted({_witness_key(witness) for witness in admitted}
+                                                                  & candidate_ids.keys())}
+            return admitted
+
+        verifier = SemanticVerifier(_NATIVE.verifier.identity, _NATIVE.verifier.version, inspect)
+        provenance = {"staticVerifier": registration.verifier.identity,
+                      "independentRole": [model_role.identity, model_role.version, model_role.destination],
+                      "investigations": [{"requirementId": key[0], "scope": key[1], "status": value["status"],
+                                          "metrics": value.get("metrics", {}), "resultDigest": _digest(value)}
+                                         for key, value in sorted(independent.items())]}
+    try:
+        reviewed = review_semantics(bounded, enriched, list(drafts.values()), producer=producer,
+                                    verifier=verifier, ledger=ledger, actor=actor, policy=policy, provenance=provenance)
+    except RegistryError as error:
+        if error.code != "SEMANTIC_EVIDENCE_BUDGET":
+            raise
+        for assessment in assessments:
+            if assessment["submissions"]:
+                assessment["rejections"].append({"reason": error.code})
+                assessment["submissions"] = []
+        return extraction, None, assessments, scalar
     return enriched, reviewed, assessments, scalar

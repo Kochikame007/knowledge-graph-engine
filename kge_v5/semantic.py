@@ -68,7 +68,7 @@ class SemanticVerifier:
     inspect: Callable
 
 
-def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, actor, policy):
+def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, actor, policy, provenance=None):
     """Bind typed candidates to independent witnesses and the existing extraction receipt."""
     scope = reader._scope
     target = (scope.enterprise, scope.repository_id, scope.commit)
@@ -163,6 +163,8 @@ def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, 
               "extractionReceiptId": extraction["receiptId"], "producer": producer,
               "verifier": verifier.identity, "verifierVersion": verifier.version,
               "candidates": candidates, "evidence": evidence}
+    if provenance is not None:
+        review["verificationProvenance"] = provenance
     return {**review, "receiptId": ledger._record("semantic-review", {
         "repositoryId": scope.repository_id, "snapshotId": reader.snapshot_id,
         "extractionReceiptId": extraction["receiptId"], "reviewDigest": _digest(review),

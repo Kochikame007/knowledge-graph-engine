@@ -1,0 +1,10 @@
+syntax = "proto3";
+package inventory.catalog;
+
+message StockRequest {
+  string item_key = 1;
+}
+
+message StockResult {
+  int32 quantity = 1;
+}

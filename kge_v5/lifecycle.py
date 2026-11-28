@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from kge_v5 import structure
-from kge_v5.adaptive_execution import adaptive_contract, adaptive_role
+from kge_v5.adaptive_execution import adaptive_contract, adaptive_role, adaptive_verifier_role, verification_capabilities
 from kge_v5.agents import RoleBudget, validate_role_declarations
 from kge_v5.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
@@ -562,15 +562,19 @@ def _guided_roles(runtime, scope, intake, actor, policy):
         validate_role_declarations(generator, verifier, "1", runtime.protected_values)
         roles = [generator, verifier]
     else:
-        roles = [adaptive_role(runtime.adapter_factory, intake.get("profile"), runtime.protected_values)]
+        profile = intake.get("profile")
+        generator = adaptive_role(runtime.adapter_factory, profile, runtime.protected_values)
+        verifier = adaptive_verifier_role(runtime.adapter_factory, profile, generator, runtime.protected_values)
+        roles = [generator, verifier] if verifier else [generator]
     for operation in ("generate_candidates", "verify_candidates"):
         _authorize(actor, policy, operation, (scope.enterprise, scope.repository_id, scope.commit))
-    for role in roles:
+    for index, role in enumerate(roles):
         try:
             _authorize(actor, policy, "model_egress",
                        (scope.enterprise, scope.repository_id, scope.commit, role.destination))
         except RegistryError:
-            raise RegistryError("MODEL_EGRESS_DENIED") from None
+            reason = "VERIFICATION_EGRESS_DENIED" if mode == "adaptive" and index == 1 else "MODEL_EGRESS_DENIED"
+            raise RegistryError(reason) from None
     return [[role.identity, role.version, role.destination] for role in roles]
 
 
@@ -742,7 +746,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                                            "approvedComponents": len(structural), "assessmentCommand": "guide structure",
                                            "completeTopology": False}}
             if adaptive:
-                job.update(adaptiveContract=adaptive, adaptivePlanner=roles[0])
+                job.update(adaptiveContract=adaptive, adaptivePlanner=roles[0],
+                           adaptiveVerifier=roles[1] if len(roles) > 1 else None)
             job["assessmentFingerprint"] = _digest((assessment_input, job))
             eligible[repo] = (job, scope, binding, roles)
         except RegistryError as error:
@@ -761,6 +766,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                     reader, registry, requested, ownership=job["technicalOwnership"],
                     coverage=before.get("coverageReport", {}) if job["action"] in {"REUSE", "RECONCILE_ONLY"} else {},
                     mechanisms=MECHANISMS, roles=roles, objective_id=interpretation["id"])
+                if adaptive:
+                    job["acquisition"]["verificationCapabilities"] = verification_capabilities(job["adaptiveVerifier"])
             inventory = reader.inventory
             jobs[repo] = {**job, "moduleCandidates": inventory["moduleCandidates"],
                           "inventory": {"files": len(inventory["files"]), "truncated": inventory["truncated"],
@@ -775,7 +782,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
         checks.append({"check": "source", "repositoryId": repo, **source_checks.get(repo, check)})
     pending = len(intended) - len(jobs) - len(source_checks)
     denied = sum(item.get("reason") in {"SOURCE_SCOPE_REQUIRED", "ACCESS_DENIED", "REGISTRY_STALE_BASE",
-                                      "MODEL_EGRESS_DENIED"} for item in source_checks.values())
+                                      "MODEL_EGRESS_DENIED", "VERIFICATION_EGRESS_DENIED"} for item in source_checks.values())
     unavailable = sum(item.get("reason") in {"SOURCE_NOT_FOUND", "REVISION_UNAVAILABLE", "CHECKOUT_CHANGED",
                                            "DIRTY_CHECKOUT"} for item in source_checks.values())
     assessment = {"inputDigest": assessment_input, "batchSize": size, "batchCount": len(batches),

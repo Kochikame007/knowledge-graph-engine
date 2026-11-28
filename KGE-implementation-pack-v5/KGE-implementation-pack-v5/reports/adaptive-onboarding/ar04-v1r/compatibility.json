@@ -1,0 +1,43 @@
+{
+  "archivedOntologyRevisions": {
+    "1.0": {
+      "readAndRecompileIdentical": true,
+      "revision": "rev:914a6c52bc86154d7ac101460cf6b76e09c2353b3bd41b1b57c546757cd95061"
+    },
+    "1.1": {
+      "readAndRecompileIdentical": true,
+      "revision": "rev:d4fc0de2e33702234dfca25cdd76d14164b90ce564aa2be439685983d002ee40"
+    }
+  },
+  "baselineControlSha256": "962dcd7158214cc29917c126d99a246d4ee2f0605b6198ec156f9b308aa8ff1b",
+  "bothFiftyRepositoryRunsMatchedV1": true,
+  "byteIdenticalToV1": true,
+  "controlBaseline": "../ar04-v1/compatibility.json",
+  "controlCases": [
+    "angular-0",
+    "angular-1",
+    "angular-2",
+    "composition",
+    "consumer-static",
+    "fastapi-0",
+    "fastapi-1",
+    "openapi-0",
+    "openapi-1",
+    "openapi-2",
+    "openapi-3",
+    "structural"
+  ],
+  "currentControlSha256": "962dcd7158214cc29917c126d99a246d4ee2f0605b6198ec156f9b308aa8ff1b",
+  "scaleFieldsCompared": [
+    "order",
+    "assessmentBatchSizes",
+    "assessmentInventoryReaders",
+    "assessmentEvidenceReads",
+    "graphRevision",
+    "graphBytes",
+    "pins",
+    "reusedCompletedAtRestart",
+    "sessionBytes",
+    "queueBytes"
+  ]
+}
