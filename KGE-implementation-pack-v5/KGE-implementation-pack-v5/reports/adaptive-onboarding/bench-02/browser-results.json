@@ -1,0 +1,62 @@
+{
+  "deterministic": {
+    "root": {
+      "title": "microservices-demo",
+      "visibleApplicationEntries": 4,
+      "nodeCount": 5,
+      "edgeCount": 4,
+      "requestsAnotherExport": true
+    },
+    "expanded": true,
+    "collapsed": true,
+    "searchHitCount": 2,
+    "applicationName": "currencyservice",
+    "appId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+    "applicationEvidence": true,
+    "directions": {
+      "upstream": {
+        "nodeCount": 1,
+        "edgeCount": 0,
+        "emptyMessage": true
+      },
+      "downstream": {
+        "nodeCount": 1,
+        "edgeCount": 0,
+        "emptyMessage": true
+      }
+    },
+    "moduleId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+    "noModuleChildren": true,
+    "engineering": "Engineering records\ngrpc-currency-service\ntest\n@google-cloud/profiler\n@google-cloud/trace-agent\n@grpc/grpc-js\n@grpc/proto-loader\n@opentelemetry/api\n@opentelemetry/exporter-otlp-grpc\nShow more from snapshot"
+  },
+  "declarative": {
+    "root": {
+      "title": "microservices-demo",
+      "visibleApplicationEntries": 4,
+      "nodeCount": 5,
+      "edgeCount": 4,
+      "requestsAnotherExport": true
+    },
+    "expanded": true,
+    "collapsed": true,
+    "searchHitCount": 2,
+    "applicationName": "currencyservice",
+    "appId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+    "applicationEvidence": true,
+    "directions": {
+      "upstream": {
+        "nodeCount": 1,
+        "edgeCount": 0,
+        "emptyMessage": true
+      },
+      "downstream": {
+        "nodeCount": 1,
+        "edgeCount": 0,
+        "emptyMessage": true
+      }
+    },
+    "moduleId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+    "noModuleChildren": true,
+    "engineering": "Engineering records\ngrpc-currency-service\ntest\n@google-cloud/profiler\n@google-cloud/trace-agent\n@grpc/grpc-js\n@grpc/proto-loader\n@opentelemetry/api\n@opentelemetry/exporter-otlp-grpc\nShow more from snapshot"
+  }
+}

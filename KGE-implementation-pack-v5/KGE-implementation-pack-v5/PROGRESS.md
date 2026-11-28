@@ -426,3 +426,9 @@ Guided declarative acquisition selects approved capabilities against actual pinn
 The 46-test focused suite passed. The 12 historical captures, both 50-repository runs, the Aster V1 and V1R benchmark revisions and the archived ontology checks matched earlier results. Live-model qualification remains open. [Compatibility evidence](reports/adaptive-onboarding/ar05-v2-ab/compatibility.json)
 
 All 191 final V5 tests passed on Windows x64 with Python 3.14.3. [Final checkpoint and reproduction commands](reports/adaptive-onboarding/ar05-v2-ab/checkpoint.json)
+
+## BENCH-02 · Online Boutique blind acquisition
+
+Deterministic and declarative mode published the same canonical graph from the pinned public checkout after normal registry, source and publication approvals. Both established 79 of 376 source-reference facts, including all 12 component hierarchies. Canonical interfaces, schemas, implementation bindings, service calls and flows remain absent. Declarative mode reported no approved capability. Combined and adaptive stopped at the missing live model adapter. The exact onboarding objective required reviewed administrative normalization for downstream qualification.
+
+All 191 V5 regression tests passed on Windows x64. Both offline Chrome checks and both authorized pagination controls passed. The benchmark preserved the production source and disabled GitHub smoke workflow. [Benchmark report](reports/adaptive-onboarding/bench-02/REPORT.md) · [Evidence checkpoint](reports/adaptive-onboarding/bench-02/checkpoint.json)

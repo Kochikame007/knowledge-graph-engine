@@ -1,0 +1,3616 @@
+{
+  "historicalAR01": {
+    "assertionTypes": {
+      "BUILD_DEFINED_BY": 2,
+      "CONTAINS": 3,
+      "DELIVERED_BY": 15,
+      "DEPENDS_ON_LIBRARY": 17,
+      "NEEDS": 1,
+      "PRODUCES": 1
+    },
+    "assertions": 39,
+    "bindings": 0,
+    "conceptKinds": {
+      "Application": 1,
+      "Artifact": 1,
+      "BuildDefinition": 2,
+      "DependencyPackage": 17,
+      "Module": 1,
+      "Pipeline": 7,
+      "PipelineJob": 8,
+      "Repository": 1
+    },
+    "concepts": 38,
+    "engineering": 67,
+    "evidence": 13,
+    "ontology": "1.0",
+    "revision": "rev:f975aba08a656be04c1d0ca403bbbd93bac70df0616e53507e1d33225ba245ae",
+    "unresolvedReferences": 0
+  },
+  "historicalOriginal": {
+    "assertionTypes": {
+      "BUILD_DEFINED_BY": 2,
+      "DELIVERED_BY": 15,
+      "DEPENDS_ON_LIBRARY": 17,
+      "NEEDS": 1,
+      "PRODUCES": 1
+    },
+    "assertions": 36,
+    "bindings": 0,
+    "conceptKinds": {
+      "Artifact": 1,
+      "BuildDefinition": 2,
+      "DependencyPackage": 17,
+      "Pipeline": 7,
+      "PipelineJob": 8,
+      "Repository": 1
+    },
+    "concepts": 36,
+    "eligibleFiles": 362,
+    "engineering": 67,
+    "evidence": 9,
+    "ontology": "1.0",
+    "revision": "rev:08a9a53463fdeb8afa9f88f4b809ce16e1e6b8f6b7ff4668209da1cf38389839",
+    "structuralCandidates": 7,
+    "unresolvedReferences": 0
+  },
+  "modes": {
+    "adaptive": {
+      "blockers": [
+        {
+          "check": "source",
+          "reason": "MODEL_ADAPTER_REQUIRED",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "status": "BLOCKED"
+        }
+      ],
+      "elapsedSeconds": 107.447236899985,
+      "modelCalls": 0,
+      "resourceUsage": {
+        "assessmentCommandSeconds": 0.1288646999746561,
+        "distinctReadPaths": 128,
+        "generationCommand": null,
+        "gitBlobBytes": 1577276,
+        "peakPythonTracedBytes": 16347813,
+        "phaseCalls": {},
+        "phasesSeconds": {},
+        "readerCalls": 664,
+        "sourceBytes": 1577412
+      },
+      "scoring": "not executed",
+      "status": "BLOCKED"
+    },
+    "combined": {
+      "blockers": [
+        {
+          "check": "source",
+          "reason": "MODEL_ADAPTER_REQUIRED",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "status": "BLOCKED"
+        }
+      ],
+      "elapsedSeconds": 122.64613969996572,
+      "modelCalls": 0,
+      "resourceUsage": {
+        "assessmentCommandSeconds": 0.11154040019027889,
+        "distinctReadPaths": 128,
+        "generationCommand": null,
+        "gitBlobBytes": 1577276,
+        "peakPythonTracedBytes": 12672345,
+        "phaseCalls": {},
+        "phasesSeconds": {},
+        "readerCalls": 664,
+        "sourceBytes": 1577412
+      },
+      "scoring": "not executed",
+      "status": "BLOCKED"
+    },
+    "declarative": {
+      "coverage": {
+        "eligibleUnits": null,
+        "inspectedUnits": 26,
+        "knownUnits": 362,
+        "knownUnresolvedConstructs": 2,
+        "omittedUnits": 0,
+        "reasons": [
+          "NO_ADAPTER",
+          "UNSUPPORTED_WORKFLOW_YAML"
+        ],
+        "recognizedConstructs": 67,
+        "state": "partial",
+        "unresolvedUnits": 338
+      },
+      "duplicateComparableIdentities": [],
+      "elapsedSeconds": 180.8859498000238,
+      "engineeringCandidates": 67,
+      "evidenceDetails": [
+        {
+          "id": "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/productcatalogservice.yaml"
+        },
+        {
+          "id": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+          "outcome": "matches_id_token_redaction",
+          "path": ".github/workflows/ci-main.yaml"
+        },
+        {
+          "id": "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/shippingservice.yaml"
+        },
+        {
+          "id": "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+          "outcome": "exact",
+          "path": "src/currencyservice/Dockerfile"
+        },
+        {
+          "id": "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+          "outcome": "exact",
+          "path": "kustomize/components/shopping-assistant/shoppingassistantservice.yaml"
+        },
+        {
+          "id": "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+          "outcome": "exact",
+          "path": "src/loadgenerator/requirements.txt"
+        },
+        {
+          "id": "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+          "outcome": "exact",
+          "path": "src/emailservice/requirements.txt"
+        },
+        {
+          "id": "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/paymentservice.yaml"
+        },
+        {
+          "id": "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/checkoutservice.yaml"
+        },
+        {
+          "id": "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+          "outcome": "exact",
+          "path": "src/recommendationservice/requirements.txt"
+        },
+        {
+          "id": "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+          "outcome": "exact",
+          "path": "src/shoppingassistantservice/requirements.txt"
+        },
+        {
+          "id": "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/loadgenerator.yaml"
+        },
+        {
+          "id": "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+          "outcome": "exact",
+          "path": "src/emailservice/Dockerfile"
+        },
+        {
+          "id": "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f",
+          "outcome": "exact",
+          "path": ".github/workflows/kubevious-manifests-ci.yaml"
+        },
+        {
+          "id": "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+          "outcome": "exact",
+          "path": "src/cartservice/src/cartservice.csproj"
+        },
+        {
+          "id": "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+          "outcome": "exact",
+          "path": "src/adservice/Dockerfile"
+        },
+        {
+          "id": "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+          "outcome": "exact",
+          "path": "src/productcatalogservice/Dockerfile"
+        },
+        {
+          "id": "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29",
+          "outcome": "matches_id_token_redaction",
+          "path": ".github/workflows/cleanup.yaml"
+        },
+        {
+          "id": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+          "outcome": "exact",
+          "path": ".github/workflows/helm-chart-ci.yaml"
+        },
+        {
+          "id": "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+          "outcome": "exact",
+          "path": "src/shoppingassistantservice/Dockerfile"
+        },
+        {
+          "id": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+          "outcome": "exact",
+          "path": "src/paymentservice/package.json"
+        },
+        {
+          "id": "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+          "outcome": "exact",
+          "path": "src/recommendationservice/Dockerfile"
+        },
+        {
+          "id": "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720",
+          "outcome": "exact",
+          "path": ".github/workflows/kustomize-build-ci.yaml"
+        },
+        {
+          "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+          "outcome": "exact",
+          "path": "src/checkoutservice/go.mod"
+        },
+        {
+          "id": "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+          "outcome": "exact",
+          "path": "src/cartservice/src/Dockerfile"
+        },
+        {
+          "id": "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/recommendationservice.yaml"
+        },
+        {
+          "id": "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/frontend.yaml"
+        },
+        {
+          "id": "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/emailservice.yaml"
+        },
+        {
+          "id": "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+          "outcome": "exact",
+          "path": "src/productcatalogservice/go.mod"
+        },
+        {
+          "id": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+          "outcome": "exact",
+          "path": ".github/workflows/ci-pr.yaml"
+        },
+        {
+          "id": "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+          "outcome": "exact",
+          "path": "src/adservice/build.gradle"
+        },
+        {
+          "id": "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+          "outcome": "exact",
+          "path": "src/loadgenerator/Dockerfile"
+        },
+        {
+          "id": "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+          "outcome": "exact",
+          "path": "src/shippingservice/Dockerfile"
+        },
+        {
+          "id": "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/cartservice.yaml"
+        },
+        {
+          "id": "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+          "outcome": "exact",
+          "path": "src/frontend/go.mod"
+        },
+        {
+          "id": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+          "outcome": "exact",
+          "path": ".github/workflows/terraform-validate-ci.yaml"
+        },
+        {
+          "id": "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+          "outcome": "exact",
+          "path": "src/frontend/Dockerfile"
+        },
+        {
+          "id": "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+          "outcome": "exact",
+          "path": "skaffold.yaml"
+        },
+        {
+          "id": "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309",
+          "outcome": "exact",
+          "path": "src/checkoutservice/Dockerfile"
+        },
+        {
+          "id": "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857",
+          "outcome": "exact",
+          "path": "src/paymentservice/Dockerfile"
+        },
+        {
+          "id": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+          "outcome": "exact",
+          "path": "src/currencyservice/package.json"
+        },
+        {
+          "id": "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/adservice.yaml"
+        },
+        {
+          "id": "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430",
+          "outcome": "exact",
+          "path": "src/shippingservice/go.mod"
+        },
+        {
+          "id": "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/currencyservice.yaml"
+        }
+      ],
+      "evidenceIntegrity": {
+        "exact": 42,
+        "matches_id_token_redaction": 2
+      },
+      "extractionReceiptCount": 1,
+      "graph": {
+        "assertionTypes": {
+          "BUILD_DEFINED_BY": 2,
+          "CONTAINS": 36,
+          "DELIVERED_BY": 15,
+          "DEPENDS_ON_LIBRARY": 28,
+          "NEEDS": 1,
+          "PRODUCES": 1
+        },
+        "assertions": 83,
+        "bindings": 0,
+        "conceptKinds": {
+          "Application": 12,
+          "Artifact": 1,
+          "BuildDefinition": 2,
+          "DependencyPackage": 17,
+          "Module": 12,
+          "Pipeline": 7,
+          "PipelineJob": 8,
+          "Repository": 1
+        },
+        "concepts": 60,
+        "engineering": 67,
+        "evidence": 44,
+        "ontology": "1.0",
+        "revision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "unresolvedReferences": 0
+      },
+      "incorrectOwnership": [],
+      "layers": {
+        "L1": {
+          "correct": 8,
+          "establishedIds": [
+            "repository|Online Boutique|https://github.com/GoogleCloudPlatform/microservices-demo",
+            "technology|adservice|gradle",
+            "technology|checkoutservice|go",
+            "technology|currencyservice|npm",
+            "technology|frontend|go",
+            "technology|paymentservice|npm",
+            "technology|productcatalogservice|go",
+            "technology|shippingservice|go"
+          ],
+          "expected": 29,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 21,
+          "missingIds": [
+            "framework|frontend|gRPC",
+            "framework|frontend|gorilla/mux",
+            "framework|loadgenerator|Locust",
+            "framework|shoppingassistantservice|Flask",
+            "language|adservice|Java",
+            "language|cartservice|C#",
+            "language|checkoutservice|Go",
+            "language|currencyservice|JavaScript",
+            "language|emailservice|Python",
+            "language|frontend|Go",
+            "language|loadgenerator|Python",
+            "language|paymentservice|JavaScript",
+            "language|productcatalogservice|Go",
+            "language|recommendationservice|Python",
+            "language|shippingservice|Go",
+            "language|shoppingassistantservice|Python",
+            "technology|cartservice|.NET",
+            "technology|emailservice|pip",
+            "technology|loadgenerator|pip",
+            "technology|recommendationservice|pip",
+            "technology|shoppingassistantservice|pip"
+          ],
+          "precision": 1.0,
+          "recall": 0.27586206896551724
+        },
+        "L2": {
+          "correct": 36,
+          "establishedIds": [
+            "application|adservice|src/adservice",
+            "application|cartservice|src/cartservice",
+            "application|checkoutservice|src/checkoutservice",
+            "application|currencyservice|src/currencyservice",
+            "application|emailservice|src/emailservice",
+            "application|frontend|src/frontend",
+            "application|loadgenerator|src/loadgenerator",
+            "application|paymentservice|src/paymentservice",
+            "application|productcatalogservice|src/productcatalogservice",
+            "application|recommendationservice|src/recommendationservice",
+            "application|shippingservice|src/shippingservice",
+            "application|shoppingassistantservice|src/shoppingassistantservice",
+            "component|adservice|src/adservice",
+            "component|cartservice|src/cartservice",
+            "component|checkoutservice|src/checkoutservice",
+            "component|currencyservice|src/currencyservice",
+            "component|emailservice|src/emailservice",
+            "component|frontend|src/frontend",
+            "component|loadgenerator|src/loadgenerator",
+            "component|paymentservice|src/paymentservice",
+            "component|productcatalogservice|src/productcatalogservice",
+            "component|recommendationservice|src/recommendationservice",
+            "component|shippingservice|src/shippingservice",
+            "component|shoppingassistantservice|src/shoppingassistantservice",
+            "module|adservice|src/adservice",
+            "module|cartservice|src/cartservice/src",
+            "module|checkoutservice|src/checkoutservice",
+            "module|currencyservice|src/currencyservice",
+            "module|emailservice|src/emailservice",
+            "module|frontend|src/frontend",
+            "module|loadgenerator|src/loadgenerator",
+            "module|paymentservice|src/paymentservice",
+            "module|productcatalogservice|src/productcatalogservice",
+            "module|recommendationservice|src/recommendationservice",
+            "module|shippingservice|src/shippingservice",
+            "module|shoppingassistantservice|src/shoppingassistantservice"
+          ],
+          "expected": 36,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 0,
+          "missingIds": [],
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "L3": {
+          "correct": 0,
+          "establishedIds": [],
+          "expected": 39,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 39,
+          "missingIds": [
+            "httpOperation|frontend|GET /",
+            "httpOperation|frontend|GET /assistant",
+            "httpOperation|frontend|GET /cart",
+            "httpOperation|frontend|GET /logout",
+            "httpOperation|frontend|GET /product-meta/{ids}",
+            "httpOperation|frontend|GET /product/{id}",
+            "httpOperation|frontend|HEAD /",
+            "httpOperation|frontend|HEAD /cart",
+            "httpOperation|frontend|HEAD /product/{id}",
+            "httpOperation|frontend|POST /bot",
+            "httpOperation|frontend|POST /cart",
+            "httpOperation|frontend|POST /cart/checkout",
+            "httpOperation|frontend|POST /cart/empty",
+            "httpOperation|frontend|POST /setCurrency",
+            "httpOperation|shoppingassistantservice|POST /",
+            "interface|hipstershop.AdService|protobuf",
+            "interface|hipstershop.CartService|protobuf",
+            "interface|hipstershop.CheckoutService|protobuf",
+            "interface|hipstershop.CurrencyService|protobuf",
+            "interface|hipstershop.EmailService|protobuf",
+            "interface|hipstershop.PaymentService|protobuf",
+            "interface|hipstershop.ProductCatalogService|protobuf",
+            "interface|hipstershop.RecommendationService|protobuf",
+            "interface|hipstershop.ShippingService|protobuf",
+            "operation|hipstershop.AdService.GetAds|rpc",
+            "operation|hipstershop.CartService.AddItem|rpc",
+            "operation|hipstershop.CartService.EmptyCart|rpc",
+            "operation|hipstershop.CartService.GetCart|rpc",
+            "operation|hipstershop.CheckoutService.PlaceOrder|rpc",
+            "operation|hipstershop.CurrencyService.Convert|rpc",
+            "operation|hipstershop.CurrencyService.GetSupportedCurrencies|rpc",
+            "operation|hipstershop.EmailService.SendOrderConfirmation|rpc",
+            "operation|hipstershop.PaymentService.Charge|rpc",
+            "operation|hipstershop.ProductCatalogService.GetProduct|rpc",
+            "operation|hipstershop.ProductCatalogService.ListProducts|rpc",
+            "operation|hipstershop.ProductCatalogService.SearchProducts|rpc",
+            "operation|hipstershop.RecommendationService.ListRecommendations|rpc",
+            "operation|hipstershop.ShippingService.GetQuote|rpc",
+            "operation|hipstershop.ShippingService.ShipOrder|rpc"
+          ],
+          "precision": null,
+          "recall": 0.0
+        },
+        "L4": {
+          "correct": 0,
+          "establishedIds": [],
+          "expected": 62,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 62,
+          "missingIds": [
+            "requestSchema|hipstershop.AdService.GetAds|hipstershop.AdRequest",
+            "requestSchema|hipstershop.CartService.AddItem|hipstershop.AddItemRequest",
+            "requestSchema|hipstershop.CartService.EmptyCart|hipstershop.EmptyCartRequest",
+            "requestSchema|hipstershop.CartService.GetCart|hipstershop.GetCartRequest",
+            "requestSchema|hipstershop.CheckoutService.PlaceOrder|hipstershop.PlaceOrderRequest",
+            "requestSchema|hipstershop.CurrencyService.Convert|hipstershop.CurrencyConversionRequest",
+            "requestSchema|hipstershop.CurrencyService.GetSupportedCurrencies|hipstershop.Empty",
+            "requestSchema|hipstershop.EmailService.SendOrderConfirmation|hipstershop.SendOrderConfirmationRequest",
+            "requestSchema|hipstershop.PaymentService.Charge|hipstershop.ChargeRequest",
+            "requestSchema|hipstershop.ProductCatalogService.GetProduct|hipstershop.GetProductRequest",
+            "requestSchema|hipstershop.ProductCatalogService.ListProducts|hipstershop.Empty",
+            "requestSchema|hipstershop.ProductCatalogService.SearchProducts|hipstershop.SearchProductsRequest",
+            "requestSchema|hipstershop.RecommendationService.ListRecommendations|hipstershop.ListRecommendationsRequest",
+            "requestSchema|hipstershop.ShippingService.GetQuote|hipstershop.GetQuoteRequest",
+            "requestSchema|hipstershop.ShippingService.ShipOrder|hipstershop.ShipOrderRequest",
+            "responseSchema|hipstershop.AdService.GetAds|hipstershop.AdResponse",
+            "responseSchema|hipstershop.CartService.AddItem|hipstershop.Empty",
+            "responseSchema|hipstershop.CartService.EmptyCart|hipstershop.Empty",
+            "responseSchema|hipstershop.CartService.GetCart|hipstershop.Cart",
+            "responseSchema|hipstershop.CheckoutService.PlaceOrder|hipstershop.PlaceOrderResponse",
+            "responseSchema|hipstershop.CurrencyService.Convert|hipstershop.Money",
+            "responseSchema|hipstershop.CurrencyService.GetSupportedCurrencies|hipstershop.GetSupportedCurrenciesResponse",
+            "responseSchema|hipstershop.EmailService.SendOrderConfirmation|hipstershop.Empty",
+            "responseSchema|hipstershop.PaymentService.Charge|hipstershop.ChargeResponse",
+            "responseSchema|hipstershop.ProductCatalogService.GetProduct|hipstershop.Product",
+            "responseSchema|hipstershop.ProductCatalogService.ListProducts|hipstershop.ListProductsResponse",
+            "responseSchema|hipstershop.ProductCatalogService.SearchProducts|hipstershop.SearchProductsResponse",
+            "responseSchema|hipstershop.RecommendationService.ListRecommendations|hipstershop.ListRecommendationsResponse",
+            "responseSchema|hipstershop.ShippingService.GetQuote|hipstershop.GetQuoteResponse",
+            "responseSchema|hipstershop.ShippingService.ShipOrder|hipstershop.ShipOrderResponse",
+            "schema|hipstershop.AdRequest|protobuf",
+            "schema|hipstershop.AdResponse|protobuf",
+            "schema|hipstershop.AddItemRequest|protobuf",
+            "schema|hipstershop.Address|protobuf",
+            "schema|hipstershop.Ad|protobuf",
+            "schema|hipstershop.CartItem|protobuf",
+            "schema|hipstershop.Cart|protobuf",
+            "schema|hipstershop.ChargeRequest|protobuf",
+            "schema|hipstershop.ChargeResponse|protobuf",
+            "schema|hipstershop.CreditCardInfo|protobuf",
+            "schema|hipstershop.CurrencyConversionRequest|protobuf",
+            "schema|hipstershop.EmptyCartRequest|protobuf",
+            "schema|hipstershop.Empty|protobuf",
+            "schema|hipstershop.GetCartRequest|protobuf",
+            "schema|hipstershop.GetProductRequest|protobuf",
+            "schema|hipstershop.GetQuoteRequest|protobuf",
+            "schema|hipstershop.GetQuoteResponse|protobuf",
+            "schema|hipstershop.GetSupportedCurrenciesResponse|protobuf",
+            "schema|hipstershop.ListProductsResponse|protobuf",
+            "schema|hipstershop.ListRecommendationsRequest|protobuf",
+            "schema|hipstershop.ListRecommendationsResponse|protobuf",
+            "schema|hipstershop.Money|protobuf",
+            "schema|hipstershop.OrderItem|protobuf",
+            "schema|hipstershop.OrderResult|protobuf",
+            "schema|hipstershop.PlaceOrderRequest|protobuf",
+            "schema|hipstershop.PlaceOrderResponse|protobuf",
+            "schema|hipstershop.Product|protobuf",
+            "schema|hipstershop.SearchProductsRequest|protobuf",
+            "schema|hipstershop.SearchProductsResponse|protobuf",
+            "schema|hipstershop.SendOrderConfirmationRequest|protobuf",
+            "schema|hipstershop.ShipOrderRequest|protobuf",
+            "schema|hipstershop.ShipOrderResponse|protobuf"
+          ],
+          "precision": null,
+          "recall": 0.0
+        },
+        "L5": {
+          "correct": 0,
+          "establishedIds": [],
+          "expected": 9,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 9,
+          "missingIds": [
+            "implementation|adservice|hipstershop.AdService.GetAds",
+            "implementation|cartservice|hipstershop.CartService.GetCart",
+            "implementation|checkoutservice|hipstershop.CheckoutService.PlaceOrder",
+            "implementation|currencyservice|hipstershop.CurrencyService.Convert",
+            "implementation|emailservice|hipstershop.EmailService.SendOrderConfirmation",
+            "implementation|paymentservice|hipstershop.PaymentService.Charge",
+            "implementation|productcatalogservice|hipstershop.ProductCatalogService.GetProduct",
+            "implementation|recommendationservice|hipstershop.RecommendationService.ListRecommendations",
+            "implementation|shippingservice|hipstershop.ShippingService.ShipOrder"
+          ],
+          "precision": null,
+          "recall": 0.0
+        },
+        "L6": {
+          "correct": 28,
+          "establishedIds": [
+            "npmDependency|src/currencyservice/package.json|@google-cloud/profiler@8.0.1 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@google-cloud/trace-agent@8.0.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@grpc/grpc-js@1.14.4 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@grpc/proto-loader@0.8.1 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/api@1.9.1 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/exporter-otlp-grpc@0.26.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/instrumentation-grpc@0.222.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/resources@2.11.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/sdk-node@0.222.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/sdk-trace-base@2.11.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/semantic-conventions@1.43.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|async@3.2.6 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|google-protobuf@4.0.2 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|pino@10.3.1 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|xml2js@0.6.2 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@google-cloud/profiler@8.0.1 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@grpc/grpc-js@1.14.4 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@grpc/proto-loader@0.8.1 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/api@1.9.1 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/exporter-otlp-grpc@0.26.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/instrumentation-grpc@0.222.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/resources@2.11.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/sdk-node@0.222.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/sdk-trace-base@2.11.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/semantic-conventions@1.43.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|pino@10.3.1 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|simple-card-validator@^1.1.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|uuid@^14.0.0 [dependencies]"
+          ],
+          "expected": 65,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 37,
+          "missingIds": [
+            "callSite|checkoutservice:src/checkoutservice/main.go:314|hipstershop.ShippingService.GetQuote",
+            "callSite|checkoutservice:src/checkoutservice/main.go:325|hipstershop.CartService.GetCart",
+            "callSite|checkoutservice:src/checkoutservice/main.go:333|hipstershop.CartService.EmptyCart",
+            "callSite|checkoutservice:src/checkoutservice/main.go:360|hipstershop.CurrencyService.Convert",
+            "callSite|checkoutservice:src/checkoutservice/main.go:370|hipstershop.PaymentService.Charge",
+            "callSite|checkoutservice:src/checkoutservice/main.go:380|hipstershop.EmailService.SendOrderConfirmation",
+            "callSite|checkoutservice:src/checkoutservice/main.go:387|hipstershop.ShippingService.ShipOrder",
+            "callSite|frontend:src/frontend/handlers.go:354|hipstershop.CheckoutService.PlaceOrder",
+            "callSite|frontend:src/frontend/rpc.go:100|hipstershop.RecommendationService.ListRecommendations",
+            "callSite|frontend:src/frontend/rpc.go:123|hipstershop.AdService.GetAds",
+            "callSite|frontend:src/frontend/rpc.go:31|hipstershop.CurrencyService.GetSupportedCurrencies",
+            "callSite|frontend:src/frontend/rpc.go:46|hipstershop.ProductCatalogService.ListProducts",
+            "callSite|frontend:src/frontend/rpc.go:52|hipstershop.ProductCatalogService.GetProduct",
+            "callSite|frontend:src/frontend/rpc.go:58|hipstershop.CartService.GetCart",
+            "callSite|frontend:src/frontend/rpc.go:63|hipstershop.CartService.EmptyCart",
+            "callSite|frontend:src/frontend/rpc.go:68|hipstershop.CartService.AddItem",
+            "callSite|frontend:src/frontend/rpc.go:81|hipstershop.CurrencyService.Convert",
+            "callSite|frontend:src/frontend/rpc.go:88|hipstershop.ShippingService.GetQuote",
+            "callSite|recommendationservice:src/recommendationservice/recommendation_server.py:73|hipstershop.ProductCatalogService.ListProducts",
+            "configuredDependency|cartservice->redis-cart|address",
+            "configuredDependency|checkoutservice->cartservice|address",
+            "configuredDependency|checkoutservice->currencyservice|address",
+            "configuredDependency|checkoutservice->emailservice|address",
+            "configuredDependency|checkoutservice->paymentservice|address",
+            "configuredDependency|checkoutservice->productcatalogservice|address",
+            "configuredDependency|checkoutservice->shippingservice|address",
+            "configuredDependency|frontend->adservice|address",
+            "configuredDependency|frontend->cartservice|address",
+            "configuredDependency|frontend->checkoutservice|address",
+            "configuredDependency|frontend->currencyservice|address",
+            "configuredDependency|frontend->productcatalogservice|address",
+            "configuredDependency|frontend->recommendationservice|address",
+            "configuredDependency|frontend->shippingservice|address",
+            "configuredDependency|frontend->shoppingassistantservice|address",
+            "configuredDependency|loadgenerator->frontend|address",
+            "configuredDependency|recommendationservice->productcatalogservice|address",
+            "externalServiceUse|shoppingassistantservice|Gemini"
+          ],
+          "precision": 1.0,
+          "recall": 0.4307692307692308
+        },
+        "L7": {
+          "correct": 7,
+          "establishedIds": [
+            "ciWorkflow|.github/workflows/ci-main.yaml|Continuous Integration - Main/Release",
+            "ciWorkflow|.github/workflows/ci-pr.yaml|Continuous Integration - Pull Request",
+            "ciWorkflow|.github/workflows/cleanup.yaml|Clean up deployment",
+            "ciWorkflow|.github/workflows/helm-chart-ci.yaml|helm-chart-ci",
+            "ciWorkflow|.github/workflows/kubevious-manifests-ci.yaml|kubevious-manifests-ci",
+            "ciWorkflow|.github/workflows/kustomize-build-ci.yaml|kustomize-build-ci",
+            "ciWorkflow|.github/workflows/terraform-validate-ci.yaml|terraform-validate-ci"
+          ],
+          "expected": 131,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 124,
+          "missingIds": [
+            "ciWorkflow|.github/workflows/deploy-pr.yaml|Deploy Staging - Pull Request",
+            "ciWorkflow|.github/workflows/make-release.yaml|Manual Release Builder",
+            "configuration|adservice|PORT",
+            "configuration|cartservice|REDIS_ADDR",
+            "configuration|checkoutservice|CART_SERVICE_ADDR",
+            "configuration|checkoutservice|CURRENCY_SERVICE_ADDR",
+            "configuration|checkoutservice|EMAIL_SERVICE_ADDR",
+            "configuration|checkoutservice|PAYMENT_SERVICE_ADDR",
+            "configuration|checkoutservice|PORT",
+            "configuration|checkoutservice|PRODUCT_CATALOG_SERVICE_ADDR",
+            "configuration|checkoutservice|SHIPPING_SERVICE_ADDR",
+            "configuration|currencyservice|DISABLE_PROFILER",
+            "configuration|currencyservice|PORT",
+            "configuration|emailservice|DISABLE_PROFILER",
+            "configuration|emailservice|PORT",
+            "configuration|frontend|AD_SERVICE_ADDR",
+            "configuration|frontend|CART_SERVICE_ADDR",
+            "configuration|frontend|CHECKOUT_SERVICE_ADDR",
+            "configuration|frontend|CURRENCY_SERVICE_ADDR",
+            "configuration|frontend|CYMBAL_BRANDING",
+            "configuration|frontend|ENABLE_ASSISTANT",
+            "configuration|frontend|ENABLE_PROFILER",
+            "configuration|frontend|ENV_PLATFORM",
+            "configuration|frontend|FRONTEND_MESSAGE",
+            "configuration|frontend|PACKAGING_SERVICE_URL",
+            "configuration|frontend|PORT",
+            "configuration|frontend|PRODUCT_CATALOG_SERVICE_ADDR",
+            "configuration|frontend|RECOMMENDATION_SERVICE_ADDR",
+            "configuration|frontend|SHIPPING_SERVICE_ADDR",
+            "configuration|frontend|SHOPPING_ASSISTANT_SERVICE_ADDR",
+            "configuration|loadgenerator|FRONTEND_ADDR",
+            "configuration|loadgenerator|RATE",
+            "configuration|loadgenerator|USERS",
+            "configuration|paymentservice|DISABLE_PROFILER",
+            "configuration|paymentservice|PORT",
+            "configuration|productcatalogservice|DISABLE_PROFILER",
+            "configuration|productcatalogservice|PORT",
+            "configuration|recommendationservice|DISABLE_PROFILER",
+            "configuration|recommendationservice|PORT",
+            "configuration|recommendationservice|PRODUCT_CATALOG_SERVICE_ADDR",
+            "configuration|shippingservice|DISABLE_PROFILER",
+            "configuration|shippingservice|PORT",
+            "containerBase|adservice|eclipse-temurin:25.0.4_7-jdk-noble@sha256:534968c051301957beae735e7ba1db54d99ddecf08746d3b9d4f318cc132dbc3",
+            "containerBase|adservice|eclipse-temurin:25.0.4_7-jre-alpine@sha256:3137541deb3cac6626b5d9a4a2187bc0d6a34312f858bd2c67dd01e732e6b682",
+            "containerBase|cartservice|mcr.microsoft.com/dotnet/runtime-deps:10.0.0-noble-chiseled@sha256:b857c8cb8d929183cfe4c6dd9994abba92a2639dd2dbaf06005379f815991604",
+            "containerBase|cartservice|mcr.microsoft.com/dotnet/sdk:10.0.100-noble@sha256:c7445f141c04f1a6b454181bd098dcfa606c61ba0bd213d0a702489e5bd4cd71",
+            "containerBase|checkoutservice|gcr.io/distroless/static",
+            "containerBase|checkoutservice|golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc",
+            "containerBase|currencyservice|alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b",
+            "containerBase|currencyservice|node:24.20.0-alpine@sha256:e67514e5d0f6c46656005e1b693b2ec9d52e80b641307de684d4a015ba7a4eaf",
+            "containerBase|emailservice|base",
+            "containerBase|emailservice|python:3.14.7-alpine@sha256:05b2b8b732ecd268fee8727a369f936f022d1321b59befd13c30ede22769dcdc",
+            "containerBase|frontend|gcr.io/distroless/static",
+            "containerBase|frontend|golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc",
+            "containerBase|loadgenerator|base",
+            "containerBase|loadgenerator|python:3.14.7-alpine@sha256:05b2b8b732ecd268fee8727a369f936f022d1321b59befd13c30ede22769dcdc",
+            "containerBase|paymentservice|alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b",
+            "containerBase|paymentservice|node:24.20.0-alpine@sha256:e67514e5d0f6c46656005e1b693b2ec9d52e80b641307de684d4a015ba7a4eaf",
+            "containerBase|productcatalogservice|gcr.io/distroless/static",
+            "containerBase|productcatalogservice|golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc",
+            "containerBase|recommendationservice|base",
+            "containerBase|recommendationservice|python:3.14.7-alpine@sha256:05b2b8b732ecd268fee8727a369f936f022d1321b59befd13c30ede22769dcdc",
+            "containerBase|shippingservice|gcr.io/distroless/static",
+            "containerBase|shippingservice|golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc",
+            "containerBase|shoppingassistantservice|base",
+            "containerBase|shoppingassistantservice|python:3.14.7-slim@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6",
+            "containerRecipe|adservice|src/adservice/Dockerfile",
+            "containerRecipe|cartservice|src/cartservice/src/Dockerfile",
+            "containerRecipe|checkoutservice|src/checkoutservice/Dockerfile",
+            "containerRecipe|currencyservice|src/currencyservice/Dockerfile",
+            "containerRecipe|emailservice|src/emailservice/Dockerfile",
+            "containerRecipe|frontend|src/frontend/Dockerfile",
+            "containerRecipe|loadgenerator|src/loadgenerator/Dockerfile",
+            "containerRecipe|paymentservice|src/paymentservice/Dockerfile",
+            "containerRecipe|productcatalogservice|src/productcatalogservice/Dockerfile",
+            "containerRecipe|recommendationservice|src/recommendationservice/Dockerfile",
+            "containerRecipe|shippingservice|src/shippingservice/Dockerfile",
+            "containerRecipe|shoppingassistantservice|src/shoppingassistantservice/Dockerfile",
+            "kubernetes|adservice|Deployment",
+            "kubernetes|adservice|Service",
+            "kubernetes|adservice|ServiceAccount",
+            "kubernetes|cartservice|Deployment",
+            "kubernetes|cartservice|Service",
+            "kubernetes|cartservice|ServiceAccount",
+            "kubernetes|checkoutservice|Deployment",
+            "kubernetes|checkoutservice|Service",
+            "kubernetes|checkoutservice|ServiceAccount",
+            "kubernetes|currencyservice|Deployment",
+            "kubernetes|currencyservice|Service",
+            "kubernetes|currencyservice|ServiceAccount",
+            "kubernetes|emailservice|Deployment",
+            "kubernetes|emailservice|Service",
+            "kubernetes|emailservice|ServiceAccount",
+            "kubernetes|frontend-external|Service",
+            "kubernetes|frontend|Deployment",
+            "kubernetes|frontend|Service",
+            "kubernetes|frontend|ServiceAccount",
+            "kubernetes|loadgenerator|Deployment",
+            "kubernetes|loadgenerator|ServiceAccount",
+            "kubernetes|paymentservice|Deployment",
+            "kubernetes|paymentservice|Service",
+            "kubernetes|paymentservice|ServiceAccount",
+            "kubernetes|productcatalogservice|Deployment",
+            "kubernetes|productcatalogservice|Service",
+            "kubernetes|productcatalogservice|ServiceAccount",
+            "kubernetes|recommendationservice|Deployment",
+            "kubernetes|recommendationservice|Service",
+            "kubernetes|recommendationservice|ServiceAccount",
+            "kubernetes|redis-cart|Deployment",
+            "kubernetes|redis-cart|Service",
+            "kubernetes|shippingservice|Deployment",
+            "kubernetes|shippingservice|Service",
+            "kubernetes|shippingservice|ServiceAccount",
+            "kubernetes|shoppingassistantservice|Deployment",
+            "kubernetes|shoppingassistantservice|Service",
+            "kubernetes|shoppingassistantservice|ServiceAccount",
+            "terraform|terraform/main.tf|module:enable_google_apis",
+            "terraform|terraform/main.tf|module:gcloud",
+            "terraform|terraform/main.tf|resource:google_container_cluster:my_cluster",
+            "terraform|terraform/main.tf|resource:null_resource:apply_deployment",
+            "terraform|terraform/main.tf|resource:null_resource:wait_conditions",
+            "terraform|terraform/memorystore.tf|resource:google_redis_instance:redis-cart",
+            "terraform|terraform/memorystore.tf|resource:null_resource:kustomization-update",
+            "terraform|terraform/providers.tf|provider:google"
+          ],
+          "precision": 1.0,
+          "recall": 0.05343511450381679
+        },
+        "L8": {
+          "correct": 0,
+          "establishedIds": [],
+          "expected": 5,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 5,
+          "missingIds": [
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|charge-payment",
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|empty-cart-best-effort",
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|prepare-cart-and-shipping",
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|send-email-best-effort",
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|ship-order"
+          ],
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "missingRelationshipEvidence": [],
+      "modelCalls": 0,
+      "objectiveReassessment": {
+        "INSPECTED": 1,
+        "NOT_ESTABLISHED": 1,
+        "NO_APPROVED_CAPABILITY": 28,
+        "PARTIAL": 3,
+        "UNRESOLVED": 3,
+        "UNSUPPORTED": 78,
+        "VERIFIED_POSITIVE": 12
+      },
+      "ownership": [
+        {
+          "component": "adservice",
+          "evidence": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "joins": [
+            "assert:5a4b203d967a75867a9305a8c5196e7c7f4a865e2b29f10c45ac8fe818422414",
+            "assert:25aed7d5cec041c8f8030f68aa3dc503ba888006e4a2cefe4a4cabe4468da993",
+            "assert:6d1d23df1a84c4098db90f346ebe5dda3e8151ec0215ce604df0322bf312cb14"
+          ],
+          "scopePath": "src/adservice"
+        },
+        {
+          "component": "cartservice",
+          "evidence": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:2a706569c776035681c2473be8762a7e936ee84fef7b52271c3f738589254f2d",
+            "assert:7e1e0c2af3e1b50cbee97ebb405a514ef1672bf94afe9396a7364dbcc367ebd0",
+            "assert:037996a98f58f6f2d855126a62d06c403ffce175a3609cb9375908329a9f07b7"
+          ],
+          "scopePath": "src/cartservice/src"
+        },
+        {
+          "component": "checkoutservice",
+          "evidence": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "joins": [
+            "assert:fc8e87ec1094a4a16d112238bb9188bfe7d89c116dd2a4f5006c865c2d06588e",
+            "assert:2746b67007989c708cb72dc79986f8b7e5c5e515449e0cd02f02a763df7733e4",
+            "assert:e4f935ba9b17a0d9cdd656261b13f7d68a4912ab0f62f7d14d18acea62c7223a"
+          ],
+          "scopePath": "src/checkoutservice"
+        },
+        {
+          "component": "currencyservice",
+          "evidence": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "joins": [
+            "assert:0b3bff201144a1d0473eae6be962715ffc48dd4ce37800b6b08f10046f1d3c47",
+            "assert:cbfbbce4b97da0c58147c9a3517db89ce5a630a51b57a11232c3fd410ad9c2d3",
+            "assert:3eff73bdf844304cc112311eeb888b1ac1cc853a7ae56fdf2037e2336aa829d6"
+          ],
+          "scopePath": "src/currencyservice"
+        },
+        {
+          "component": "emailservice",
+          "evidence": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:cfdda99de0b075bd722b127ee751cbc67f242f4bf7c31e68fc50c6e0f237b009",
+            "assert:8e4c69d269b4d952f6823939f5c7f11a435a9fd41d71db653b849f7f6fc4a1c5",
+            "assert:b9d37f9eaa9658081f9dc4e2d1bb110cab396fe4726e616c1a3a8dd0d7ec5b3d"
+          ],
+          "scopePath": "src/emailservice"
+        },
+        {
+          "component": "frontend",
+          "evidence": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:6c4d2eba53e7257d6e2cee334614775efc5eb9aa4f72e2067c5f9b5dbd8de64b",
+            "assert:d266eeb9055038e03e5f0a16e6efb687c6e75de6c4a43bfa70b39ba2e7d92e99",
+            "assert:a13fa85677151063ad3b7a7fd2a357532ed2e939466af5d8aeb3273ec4a25589"
+          ],
+          "scopePath": "src/frontend"
+        },
+        {
+          "component": "loadgenerator",
+          "evidence": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:1198309d00480a82b04a06a458e9baed51e8f76f3823341844a58ce7902ca669",
+            "assert:613934d7a8d57f902b8735ca6f0220f60d4b5c0f5054b87d84742523860ae3ba",
+            "assert:e34129595aa7faa47f7e6e7979cf5d30e5140f6bf3b732bdc03fbc4ff8b77794"
+          ],
+          "scopePath": "src/loadgenerator"
+        },
+        {
+          "component": "paymentservice",
+          "evidence": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "joins": [
+            "assert:45f5817dc64687b8a6a2c934d4469aeacf38db7f5adc0d466d12b247fb780479",
+            "assert:e43abd428ca9f3f2338fc3ffc3073c3793a5b95478d425c5c97dec6558fb0c3b",
+            "assert:18424a2ffa81dc58b8bccaa06af431802fc524678846d4b6c515a8402b56bc2f"
+          ],
+          "scopePath": "src/paymentservice"
+        },
+        {
+          "component": "productcatalogservice",
+          "evidence": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:4e43840f7a0d6e30e387227d3fb73213869d34107d2ad83825926e03bd7b0b9d",
+            "assert:a7280f85f2a8618c0f50e221b2a485d16006f791ecd2ac85637195800a84ef61",
+            "assert:6c184ab3b96f8e59f82a2f362271072207be3c9c0f62e376bbd78ad474f96a18"
+          ],
+          "scopePath": "src/productcatalogservice"
+        },
+        {
+          "component": "recommendationservice",
+          "evidence": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:61f4c5dece20e396890e1d5476b37905c0827a4adcce4374869cbd39e1e32717",
+            "assert:45c90abd234a514b9489233094479e5cd7672ad1e3d410c399210b6aafaefec5",
+            "assert:a4cc4579bb35dca050e6fbfd5a5dc67cd5dfa41c0296294539e5038b3dedf180"
+          ],
+          "scopePath": "src/recommendationservice"
+        },
+        {
+          "component": "shippingservice",
+          "evidence": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "joins": [
+            "assert:86f501621d3833b4a7fe588e57e40c420b63bb78313d9a0a7fcdae9ed0be1813",
+            "assert:cbaeffd6cab8a13680809b08db4b531c0e35eb37586b408890b2713d296b8675",
+            "assert:cfb54e8eb0b598fa58403fcbd52e59fd1761c6cab322df3cd2308bc2b23ac7d7"
+          ],
+          "scopePath": "src/shippingservice"
+        },
+        {
+          "component": "shoppingassistantservice",
+          "evidence": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:6933f430c615d28b43343634b68b5685ecbc115d9351f8a8582a4dbdac7f3381",
+            "assert:18eb7609800b481c49e5b29544eadab9ca850e46814190471159cbe1fb405a5a",
+            "assert:09a34a281d8fec158d5d26adb2474bf7257f55ea360efa53a98eb915f0b8a3ed"
+          ],
+          "scopePath": "src/shoppingassistantservice"
+        }
+      ],
+      "positiveMatches": {
+        "application|adservice|src/adservice": {
+          "evidence": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "kind": "application"
+        },
+        "application|cartservice|src/cartservice": {
+          "evidence": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|checkoutservice|src/checkoutservice": {
+          "evidence": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "kind": "application"
+        },
+        "application|currencyservice|src/currencyservice": {
+          "evidence": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "kind": "application"
+        },
+        "application|emailservice|src/emailservice": {
+          "evidence": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|frontend|src/frontend": {
+          "evidence": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|loadgenerator|src/loadgenerator": {
+          "evidence": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|paymentservice|src/paymentservice": {
+          "evidence": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "kind": "application"
+        },
+        "application|productcatalogservice|src/productcatalogservice": {
+          "evidence": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|recommendationservice|src/recommendationservice": {
+          "evidence": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|shippingservice|src/shippingservice": {
+          "evidence": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "kind": "application"
+        },
+        "application|shoppingassistantservice|src/shoppingassistantservice": {
+          "evidence": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "ciWorkflow|.github/workflows/ci-main.yaml|Continuous Integration - Main/Release": {
+          "evidence": [
+            "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/ci-pr.yaml|Continuous Integration - Pull Request": {
+          "evidence": [
+            "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/cleanup.yaml|Clean up deployment": {
+          "evidence": [
+            "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/helm-chart-ci.yaml|helm-chart-ci": {
+          "evidence": [
+            "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/kubevious-manifests-ci.yaml|kubevious-manifests-ci": {
+          "evidence": [
+            "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/kustomize-build-ci.yaml|kustomize-build-ci": {
+          "evidence": [
+            "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/terraform-validate-ci.yaml|terraform-validate-ci": {
+          "evidence": [
+            "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "component|adservice|src/adservice": {
+          "evidence": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "kind": "component"
+        },
+        "component|cartservice|src/cartservice": {
+          "evidence": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|checkoutservice|src/checkoutservice": {
+          "evidence": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "kind": "component"
+        },
+        "component|currencyservice|src/currencyservice": {
+          "evidence": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "kind": "component"
+        },
+        "component|emailservice|src/emailservice": {
+          "evidence": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|frontend|src/frontend": {
+          "evidence": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|loadgenerator|src/loadgenerator": {
+          "evidence": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|paymentservice|src/paymentservice": {
+          "evidence": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "kind": "component"
+        },
+        "component|productcatalogservice|src/productcatalogservice": {
+          "evidence": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|recommendationservice|src/recommendationservice": {
+          "evidence": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|shippingservice|src/shippingservice": {
+          "evidence": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "kind": "component"
+        },
+        "component|shoppingassistantservice|src/shoppingassistantservice": {
+          "evidence": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "module|adservice|src/adservice": {
+          "evidence": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "kind": "module"
+        },
+        "module|cartservice|src/cartservice/src": {
+          "evidence": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|checkoutservice|src/checkoutservice": {
+          "evidence": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "kind": "module"
+        },
+        "module|currencyservice|src/currencyservice": {
+          "evidence": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "kind": "module"
+        },
+        "module|emailservice|src/emailservice": {
+          "evidence": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|frontend|src/frontend": {
+          "evidence": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|loadgenerator|src/loadgenerator": {
+          "evidence": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|paymentservice|src/paymentservice": {
+          "evidence": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "kind": "module"
+        },
+        "module|productcatalogservice|src/productcatalogservice": {
+          "evidence": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|recommendationservice|src/recommendationservice": {
+          "evidence": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|shippingservice|src/shippingservice": {
+          "evidence": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "kind": "module"
+        },
+        "module|shoppingassistantservice|src/shoppingassistantservice": {
+          "evidence": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "npmDependency|src/currencyservice/package.json|@google-cloud/profiler@8.0.1 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@google-cloud/trace-agent@8.0.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@grpc/grpc-js@1.14.4 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@grpc/proto-loader@0.8.1 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/api@1.9.1 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/exporter-otlp-grpc@0.26.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/instrumentation-grpc@0.222.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/resources@2.11.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/sdk-node@0.222.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/sdk-trace-base@2.11.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/semantic-conventions@1.43.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|async@3.2.6 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|google-protobuf@4.0.2 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|pino@10.3.1 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|xml2js@0.6.2 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@google-cloud/profiler@8.0.1 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@grpc/grpc-js@1.14.4 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@grpc/proto-loader@0.8.1 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/api@1.9.1 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/exporter-otlp-grpc@0.26.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/instrumentation-grpc@0.222.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/resources@2.11.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/sdk-node@0.222.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/sdk-trace-base@2.11.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/semantic-conventions@1.43.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|pino@10.3.1 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|simple-card-validator@^1.1.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|uuid@^14.0.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "repository|Online Boutique|https://github.com/GoogleCloudPlatform/microservices-demo": {
+          "evidence": [
+            {
+              "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+              "registryRevision": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            }
+          ],
+          "kind": "repository"
+        },
+        "technology|adservice|gradle": {
+          "evidence": [
+            "src/adservice/build.gradle"
+          ],
+          "kind": "technology"
+        },
+        "technology|checkoutservice|go": {
+          "evidence": [
+            "src/checkoutservice/go.mod"
+          ],
+          "kind": "technology"
+        },
+        "technology|currencyservice|npm": {
+          "evidence": [
+            "src/currencyservice/package.json"
+          ],
+          "kind": "technology"
+        },
+        "technology|frontend|go": {
+          "evidence": [
+            "src/frontend/go.mod"
+          ],
+          "kind": "technology"
+        },
+        "technology|paymentservice|npm": {
+          "evidence": [
+            "src/paymentservice/package.json"
+          ],
+          "kind": "technology"
+        },
+        "technology|productcatalogservice|go": {
+          "evidence": [
+            "src/productcatalogservice/go.mod"
+          ],
+          "kind": "technology"
+        },
+        "technology|shippingservice|go": {
+          "evidence": [
+            "src/shippingservice/go.mod"
+          ],
+          "kind": "technology"
+        }
+      },
+      "precision": 1.0,
+      "recall": 0.21010638297872342,
+      "resourceUsage": {
+        "assessmentCommandSeconds": 28.258282900089398,
+        "distinctReadPaths": 143,
+        "generationCommand": {
+          "elapsedSeconds": 43.37473260005936,
+          "gitBlobBytes": 568827,
+          "phaseCalls": {
+            "batchReconciliation": 1,
+            "declarative": 1,
+            "extraction": 1,
+            "preflight": 1,
+            "repositoryReconciliation": 1
+          },
+          "phasesSeconds": {
+            "batchReconciliation": 0.03775890008546412,
+            "declarative": 0.0004891999997198582,
+            "extraction": 5.738248500041664,
+            "preflight": 0.16288170008920133,
+            "repositoryReconciliation": 0.06021509994752705
+          },
+          "pythonPeakBytes": 20594252,
+          "readerCalls": 201,
+          "sourceBytes": 568896,
+          "sourcePaths": [
+            ".deploystack/deploystack.yaml",
+            ".deploystack/test.yaml",
+            ".github/auto-approve.yml",
+            ".github/header-checker-lint.yml",
+            ".github/release-cluster/backend-config.yaml",
+            ".github/release-cluster/frontend-config.yaml",
+            ".github/release-cluster/frontend-ingress.yaml",
+            ".github/release-cluster/frontend-service.yaml",
+            ".github/release-cluster/managed-cert.yaml",
+            ".github/snippet-bot.yml",
+            ".github/workflows/ci-main.yaml",
+            ".github/workflows/ci-pr.yaml",
+            ".github/workflows/cleanup.yaml",
+            ".github/workflows/deploy-pr.yaml",
+            ".github/workflows/helm-chart-ci.yaml",
+            ".github/workflows/kubevious-manifests-ci.yaml",
+            ".github/workflows/kustomize-build-ci.yaml",
+            ".github/workflows/make-release.yaml",
+            ".github/workflows/terraform-validate-ci.yaml",
+            "cloudbuild.yaml",
+            "helm-chart/Chart.yaml",
+            "helm-chart/templates/adservice.yaml",
+            "helm-chart/templates/cartservice.yaml",
+            "helm-chart/templates/checkoutservice.yaml",
+            "helm-chart/templates/common.yaml",
+            "helm-chart/templates/currencyservice.yaml",
+            "helm-chart/templates/emailservice.yaml",
+            "helm-chart/templates/frontend.yaml",
+            "helm-chart/templates/loadgenerator.yaml",
+            "helm-chart/templates/opentelemetry-collector.yaml",
+            "helm-chart/templates/paymentservice.yaml",
+            "helm-chart/templates/productcatalogservice.yaml",
+            "helm-chart/templates/recommendationservice.yaml",
+            "helm-chart/templates/shippingservice.yaml",
+            "helm-chart/values.yaml",
+            "istio-manifests/allow-egress-googleapis.yaml",
+            "istio-manifests/frontend-gateway.yaml",
+            "istio-manifests/frontend.yaml",
+            "kubernetes-manifests/adservice.yaml",
+            "kubernetes-manifests/cartservice.yaml",
+            "kubernetes-manifests/checkoutservice.yaml",
+            "kubernetes-manifests/currencyservice.yaml",
+            "kubernetes-manifests/emailservice.yaml",
+            "kubernetes-manifests/frontend.yaml",
+            "kubernetes-manifests/kustomization.yaml",
+            "kubernetes-manifests/loadgenerator.yaml",
+            "kubernetes-manifests/paymentservice.yaml",
+            "kubernetes-manifests/productcatalogservice.yaml",
+            "kubernetes-manifests/recommendationservice.yaml",
+            "kubernetes-manifests/shippingservice.yaml",
+            "kustomize/base/adservice.yaml",
+            "kustomize/base/cartservice.yaml",
+            "kustomize/base/checkoutservice.yaml",
+            "kustomize/base/currencyservice.yaml",
+            "kustomize/base/emailservice.yaml",
+            "kustomize/base/frontend.yaml",
+            "kustomize/base/kustomization.yaml",
+            "kustomize/base/loadgenerator.yaml",
+            "kustomize/base/paymentservice.yaml",
+            "kustomize/base/productcatalogservice.yaml",
+            "kustomize/base/recommendationservice.yaml",
+            "kustomize/base/shippingservice.yaml",
+            "kustomize/components/alloydb/kustomization.yaml",
+            "kustomize/components/container-images-registry/kustomization.yaml",
+            "kustomize/components/container-images-tag-suffix/kustomization.yaml",
+            "kustomize/components/container-images-tag/kustomization.yaml",
+            "kustomize/components/custom-base-url/kustomization.yaml",
+            "kustomize/components/cymbal-branding/kustomization.yaml",
+            "kustomize/components/google-cloud-operations/kustomization.yaml",
+            "kustomize/components/google-cloud-operations/otel-collector.yaml",
+            "kustomize/components/memorystore/kustomization.yaml",
+            "kustomize/components/network-policies/kustomization.yaml",
+            "kustomize/components/network-policies/network-policy-adservice.yaml",
+            "kustomize/components/network-policies/network-policy-cartservice.yaml",
+            "kustomize/components/network-policies/network-policy-checkoutservice.yaml",
+            "kustomize/components/network-policies/network-policy-currencyservice.yaml",
+            "kustomize/components/network-policies/network-policy-deny-all.yaml",
+            "kustomize/components/network-policies/network-policy-emailservice.yaml",
+            "kustomize/components/network-policies/network-policy-frontend.yaml",
+            "kustomize/components/network-policies/network-policy-loadgenerator.yaml",
+            "kustomize/components/network-policies/network-policy-paymentservice.yaml",
+            "kustomize/components/network-policies/network-policy-productcatalogservice.yaml",
+            "kustomize/components/network-policies/network-policy-recommendationservice.yaml",
+            "kustomize/components/network-policies/network-policy-redis.yaml",
+            "kustomize/components/network-policies/network-policy-shippingservice.yaml",
+            "kustomize/components/non-public-frontend/kustomization.yaml",
+            "kustomize/components/service-mesh-istio/allow-egress-googleapis.yaml",
+            "kustomize/components/service-mesh-istio/frontend-gateway.yaml",
+            "kustomize/components/service-mesh-istio/frontend.yaml",
+            "kustomize/components/service-mesh-istio/kustomization.yaml",
+            "kustomize/components/shopping-assistant/kustomization.yaml",
+            "kustomize/components/shopping-assistant/scripts/generate_sql_from_products.py",
+            "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+            "kustomize/components/single-shared-session/kustomization.yaml",
+            "kustomize/components/spanner/kustomization.yaml",
+            "kustomize/components/without-loadgenerator/delete-loadgenerator.patch.yaml",
+            "kustomize/components/without-loadgenerator/kustomization.yaml",
+            "kustomize/kustomization.yaml",
+            "kustomize/tests/memorystore-with-all-components/kustomization.yaml",
+            "kustomize/tests/service-mesh-istio-with-all-components/kustomization.yaml",
+            "kustomize/tests/spanner-with-all-components/kustomization.yaml",
+            "release/istio-manifests.yaml",
+            "release/kubernetes-manifests.yaml",
+            "skaffold.yaml",
+            "src/adservice/Dockerfile",
+            "src/adservice/build.gradle",
+            "src/adservice/src/main/java/hipstershop/AdService.java",
+            "src/adservice/src/main/java/hipstershop/AdServiceClient.java",
+            "src/cartservice/src/Dockerfile",
+            "src/cartservice/src/cartservice.csproj",
+            "src/cartservice/tests/cartservice.tests.csproj",
+            "src/checkoutservice/Dockerfile",
+            "src/checkoutservice/go.mod",
+            "src/currencyservice/Dockerfile",
+            "src/currencyservice/package.json",
+            "src/emailservice/Dockerfile",
+            "src/emailservice/demo_pb2.py",
+            "src/emailservice/demo_pb2_grpc.py",
+            "src/emailservice/email_client.py",
+            "src/emailservice/email_server.py",
+            "src/emailservice/logger.py",
+            "src/emailservice/requirements.txt",
+            "src/frontend/Dockerfile",
+            "src/frontend/go.mod",
+            "src/loadgenerator/Dockerfile",
+            "src/loadgenerator/locustfile.py",
+            "src/loadgenerator/requirements.txt",
+            "src/paymentservice/Dockerfile",
+            "src/paymentservice/package.json",
+            "src/productcatalogservice/Dockerfile",
+            "src/productcatalogservice/go.mod",
+            "src/recommendationservice/Dockerfile",
+            "src/recommendationservice/client.py",
+            "src/recommendationservice/demo_pb2.py",
+            "src/recommendationservice/demo_pb2_grpc.py",
+            "src/recommendationservice/logger.py",
+            "src/recommendationservice/recommendation_server.py",
+            "src/recommendationservice/requirements.txt",
+            "src/shippingservice/Dockerfile",
+            "src/shippingservice/go.mod",
+            "src/shoppingassistantservice/Dockerfile",
+            "src/shoppingassistantservice/requirements.txt",
+            "src/shoppingassistantservice/shoppingassistantservice.py"
+          ]
+        },
+        "gitBlobBytes": 2540422,
+        "peakPythonTracedBytes": 22182759,
+        "phaseCalls": {
+          "batchReconciliation": 1,
+          "declarative": 1,
+          "extraction": 1,
+          "preflight": 1,
+          "repositoryReconciliation": 1
+        },
+        "phasesSeconds": {
+          "batchReconciliation": 0.03775890008546412,
+          "declarative": 0.0004891999997198582,
+          "extraction": 5.738248500041664,
+          "preflight": 0.16288170008920133,
+          "repositoryReconciliation": 0.06021509994752705
+        },
+        "readerCalls": 1031,
+        "sourceBytes": 2540661
+      },
+      "semanticReview": false,
+      "serviceTopologyDisconnected": [
+        "adservice",
+        "cartservice",
+        "checkoutservice",
+        "currencyservice",
+        "emailservice",
+        "frontend",
+        "loadgenerator",
+        "paymentservice",
+        "productcatalogservice",
+        "recommendationservice",
+        "shippingservice",
+        "shoppingassistantservice"
+      ],
+      "sourceObservationCounts": {
+        "build.npm-package": 2,
+        "build.npm-script": 2,
+        "dependency.npm.declared": 28,
+        "pipeline.artifact.declared": 1,
+        "pipeline.command.declared": 19,
+        "pipeline.job.declared": 8,
+        "pipeline.workflow.declared": 7
+      },
+      "status": "PUBLISHED",
+      "unsupportedGraphKinds": [
+        "CodeSymbol",
+        "DataContract",
+        "InterfaceContract",
+        "InterfaceOperation",
+        "Invocation"
+      ],
+      "verificationAuditCount": 0
+    },
+    "deterministic": {
+      "coverage": {
+        "eligibleUnits": null,
+        "inspectedUnits": 26,
+        "knownUnits": 362,
+        "knownUnresolvedConstructs": 2,
+        "omittedUnits": 0,
+        "reasons": [
+          "NO_ADAPTER",
+          "UNSUPPORTED_WORKFLOW_YAML"
+        ],
+        "recognizedConstructs": 67,
+        "state": "partial",
+        "unresolvedUnits": 338
+      },
+      "duplicateComparableIdentities": [],
+      "elapsedSeconds": 153.70679460000247,
+      "engineeringCandidates": 67,
+      "evidenceDetails": [
+        {
+          "id": "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/productcatalogservice.yaml"
+        },
+        {
+          "id": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+          "outcome": "matches_id_token_redaction",
+          "path": ".github/workflows/ci-main.yaml"
+        },
+        {
+          "id": "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/shippingservice.yaml"
+        },
+        {
+          "id": "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+          "outcome": "exact",
+          "path": "src/currencyservice/Dockerfile"
+        },
+        {
+          "id": "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+          "outcome": "exact",
+          "path": "kustomize/components/shopping-assistant/shoppingassistantservice.yaml"
+        },
+        {
+          "id": "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+          "outcome": "exact",
+          "path": "src/loadgenerator/requirements.txt"
+        },
+        {
+          "id": "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+          "outcome": "exact",
+          "path": "src/emailservice/requirements.txt"
+        },
+        {
+          "id": "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/paymentservice.yaml"
+        },
+        {
+          "id": "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/checkoutservice.yaml"
+        },
+        {
+          "id": "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+          "outcome": "exact",
+          "path": "src/recommendationservice/requirements.txt"
+        },
+        {
+          "id": "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+          "outcome": "exact",
+          "path": "src/shoppingassistantservice/requirements.txt"
+        },
+        {
+          "id": "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/loadgenerator.yaml"
+        },
+        {
+          "id": "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+          "outcome": "exact",
+          "path": "src/emailservice/Dockerfile"
+        },
+        {
+          "id": "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f",
+          "outcome": "exact",
+          "path": ".github/workflows/kubevious-manifests-ci.yaml"
+        },
+        {
+          "id": "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+          "outcome": "exact",
+          "path": "src/cartservice/src/cartservice.csproj"
+        },
+        {
+          "id": "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+          "outcome": "exact",
+          "path": "src/adservice/Dockerfile"
+        },
+        {
+          "id": "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+          "outcome": "exact",
+          "path": "src/productcatalogservice/Dockerfile"
+        },
+        {
+          "id": "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29",
+          "outcome": "matches_id_token_redaction",
+          "path": ".github/workflows/cleanup.yaml"
+        },
+        {
+          "id": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+          "outcome": "exact",
+          "path": ".github/workflows/helm-chart-ci.yaml"
+        },
+        {
+          "id": "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+          "outcome": "exact",
+          "path": "src/shoppingassistantservice/Dockerfile"
+        },
+        {
+          "id": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+          "outcome": "exact",
+          "path": "src/paymentservice/package.json"
+        },
+        {
+          "id": "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+          "outcome": "exact",
+          "path": "src/recommendationservice/Dockerfile"
+        },
+        {
+          "id": "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720",
+          "outcome": "exact",
+          "path": ".github/workflows/kustomize-build-ci.yaml"
+        },
+        {
+          "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+          "outcome": "exact",
+          "path": "src/checkoutservice/go.mod"
+        },
+        {
+          "id": "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+          "outcome": "exact",
+          "path": "src/cartservice/src/Dockerfile"
+        },
+        {
+          "id": "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/recommendationservice.yaml"
+        },
+        {
+          "id": "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/frontend.yaml"
+        },
+        {
+          "id": "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/emailservice.yaml"
+        },
+        {
+          "id": "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+          "outcome": "exact",
+          "path": "src/productcatalogservice/go.mod"
+        },
+        {
+          "id": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+          "outcome": "exact",
+          "path": ".github/workflows/ci-pr.yaml"
+        },
+        {
+          "id": "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+          "outcome": "exact",
+          "path": "src/adservice/build.gradle"
+        },
+        {
+          "id": "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+          "outcome": "exact",
+          "path": "src/loadgenerator/Dockerfile"
+        },
+        {
+          "id": "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+          "outcome": "exact",
+          "path": "src/shippingservice/Dockerfile"
+        },
+        {
+          "id": "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/cartservice.yaml"
+        },
+        {
+          "id": "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+          "outcome": "exact",
+          "path": "src/frontend/go.mod"
+        },
+        {
+          "id": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+          "outcome": "exact",
+          "path": ".github/workflows/terraform-validate-ci.yaml"
+        },
+        {
+          "id": "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+          "outcome": "exact",
+          "path": "src/frontend/Dockerfile"
+        },
+        {
+          "id": "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+          "outcome": "exact",
+          "path": "skaffold.yaml"
+        },
+        {
+          "id": "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309",
+          "outcome": "exact",
+          "path": "src/checkoutservice/Dockerfile"
+        },
+        {
+          "id": "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857",
+          "outcome": "exact",
+          "path": "src/paymentservice/Dockerfile"
+        },
+        {
+          "id": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+          "outcome": "exact",
+          "path": "src/currencyservice/package.json"
+        },
+        {
+          "id": "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/adservice.yaml"
+        },
+        {
+          "id": "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430",
+          "outcome": "exact",
+          "path": "src/shippingservice/go.mod"
+        },
+        {
+          "id": "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246",
+          "outcome": "exact",
+          "path": "kubernetes-manifests/currencyservice.yaml"
+        }
+      ],
+      "evidenceIntegrity": {
+        "exact": 42,
+        "matches_id_token_redaction": 2
+      },
+      "extractionReceiptCount": 1,
+      "graph": {
+        "assertionTypes": {
+          "BUILD_DEFINED_BY": 2,
+          "CONTAINS": 36,
+          "DELIVERED_BY": 15,
+          "DEPENDS_ON_LIBRARY": 28,
+          "NEEDS": 1,
+          "PRODUCES": 1
+        },
+        "assertions": 83,
+        "bindings": 0,
+        "conceptKinds": {
+          "Application": 12,
+          "Artifact": 1,
+          "BuildDefinition": 2,
+          "DependencyPackage": 17,
+          "Module": 12,
+          "Pipeline": 7,
+          "PipelineJob": 8,
+          "Repository": 1
+        },
+        "concepts": 60,
+        "engineering": 67,
+        "evidence": 44,
+        "ontology": "1.0",
+        "revision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "unresolvedReferences": 0
+      },
+      "incorrectOwnership": [],
+      "layers": {
+        "L1": {
+          "correct": 8,
+          "establishedIds": [
+            "repository|Online Boutique|https://github.com/GoogleCloudPlatform/microservices-demo",
+            "technology|adservice|gradle",
+            "technology|checkoutservice|go",
+            "technology|currencyservice|npm",
+            "technology|frontend|go",
+            "technology|paymentservice|npm",
+            "technology|productcatalogservice|go",
+            "technology|shippingservice|go"
+          ],
+          "expected": 29,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 21,
+          "missingIds": [
+            "framework|frontend|gRPC",
+            "framework|frontend|gorilla/mux",
+            "framework|loadgenerator|Locust",
+            "framework|shoppingassistantservice|Flask",
+            "language|adservice|Java",
+            "language|cartservice|C#",
+            "language|checkoutservice|Go",
+            "language|currencyservice|JavaScript",
+            "language|emailservice|Python",
+            "language|frontend|Go",
+            "language|loadgenerator|Python",
+            "language|paymentservice|JavaScript",
+            "language|productcatalogservice|Go",
+            "language|recommendationservice|Python",
+            "language|shippingservice|Go",
+            "language|shoppingassistantservice|Python",
+            "technology|cartservice|.NET",
+            "technology|emailservice|pip",
+            "technology|loadgenerator|pip",
+            "technology|recommendationservice|pip",
+            "technology|shoppingassistantservice|pip"
+          ],
+          "precision": 1.0,
+          "recall": 0.27586206896551724
+        },
+        "L2": {
+          "correct": 36,
+          "establishedIds": [
+            "application|adservice|src/adservice",
+            "application|cartservice|src/cartservice",
+            "application|checkoutservice|src/checkoutservice",
+            "application|currencyservice|src/currencyservice",
+            "application|emailservice|src/emailservice",
+            "application|frontend|src/frontend",
+            "application|loadgenerator|src/loadgenerator",
+            "application|paymentservice|src/paymentservice",
+            "application|productcatalogservice|src/productcatalogservice",
+            "application|recommendationservice|src/recommendationservice",
+            "application|shippingservice|src/shippingservice",
+            "application|shoppingassistantservice|src/shoppingassistantservice",
+            "component|adservice|src/adservice",
+            "component|cartservice|src/cartservice",
+            "component|checkoutservice|src/checkoutservice",
+            "component|currencyservice|src/currencyservice",
+            "component|emailservice|src/emailservice",
+            "component|frontend|src/frontend",
+            "component|loadgenerator|src/loadgenerator",
+            "component|paymentservice|src/paymentservice",
+            "component|productcatalogservice|src/productcatalogservice",
+            "component|recommendationservice|src/recommendationservice",
+            "component|shippingservice|src/shippingservice",
+            "component|shoppingassistantservice|src/shoppingassistantservice",
+            "module|adservice|src/adservice",
+            "module|cartservice|src/cartservice/src",
+            "module|checkoutservice|src/checkoutservice",
+            "module|currencyservice|src/currencyservice",
+            "module|emailservice|src/emailservice",
+            "module|frontend|src/frontend",
+            "module|loadgenerator|src/loadgenerator",
+            "module|paymentservice|src/paymentservice",
+            "module|productcatalogservice|src/productcatalogservice",
+            "module|recommendationservice|src/recommendationservice",
+            "module|shippingservice|src/shippingservice",
+            "module|shoppingassistantservice|src/shoppingassistantservice"
+          ],
+          "expected": 36,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 0,
+          "missingIds": [],
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "L3": {
+          "correct": 0,
+          "establishedIds": [],
+          "expected": 39,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 39,
+          "missingIds": [
+            "httpOperation|frontend|GET /",
+            "httpOperation|frontend|GET /assistant",
+            "httpOperation|frontend|GET /cart",
+            "httpOperation|frontend|GET /logout",
+            "httpOperation|frontend|GET /product-meta/{ids}",
+            "httpOperation|frontend|GET /product/{id}",
+            "httpOperation|frontend|HEAD /",
+            "httpOperation|frontend|HEAD /cart",
+            "httpOperation|frontend|HEAD /product/{id}",
+            "httpOperation|frontend|POST /bot",
+            "httpOperation|frontend|POST /cart",
+            "httpOperation|frontend|POST /cart/checkout",
+            "httpOperation|frontend|POST /cart/empty",
+            "httpOperation|frontend|POST /setCurrency",
+            "httpOperation|shoppingassistantservice|POST /",
+            "interface|hipstershop.AdService|protobuf",
+            "interface|hipstershop.CartService|protobuf",
+            "interface|hipstershop.CheckoutService|protobuf",
+            "interface|hipstershop.CurrencyService|protobuf",
+            "interface|hipstershop.EmailService|protobuf",
+            "interface|hipstershop.PaymentService|protobuf",
+            "interface|hipstershop.ProductCatalogService|protobuf",
+            "interface|hipstershop.RecommendationService|protobuf",
+            "interface|hipstershop.ShippingService|protobuf",
+            "operation|hipstershop.AdService.GetAds|rpc",
+            "operation|hipstershop.CartService.AddItem|rpc",
+            "operation|hipstershop.CartService.EmptyCart|rpc",
+            "operation|hipstershop.CartService.GetCart|rpc",
+            "operation|hipstershop.CheckoutService.PlaceOrder|rpc",
+            "operation|hipstershop.CurrencyService.Convert|rpc",
+            "operation|hipstershop.CurrencyService.GetSupportedCurrencies|rpc",
+            "operation|hipstershop.EmailService.SendOrderConfirmation|rpc",
+            "operation|hipstershop.PaymentService.Charge|rpc",
+            "operation|hipstershop.ProductCatalogService.GetProduct|rpc",
+            "operation|hipstershop.ProductCatalogService.ListProducts|rpc",
+            "operation|hipstershop.ProductCatalogService.SearchProducts|rpc",
+            "operation|hipstershop.RecommendationService.ListRecommendations|rpc",
+            "operation|hipstershop.ShippingService.GetQuote|rpc",
+            "operation|hipstershop.ShippingService.ShipOrder|rpc"
+          ],
+          "precision": null,
+          "recall": 0.0
+        },
+        "L4": {
+          "correct": 0,
+          "establishedIds": [],
+          "expected": 62,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 62,
+          "missingIds": [
+            "requestSchema|hipstershop.AdService.GetAds|hipstershop.AdRequest",
+            "requestSchema|hipstershop.CartService.AddItem|hipstershop.AddItemRequest",
+            "requestSchema|hipstershop.CartService.EmptyCart|hipstershop.EmptyCartRequest",
+            "requestSchema|hipstershop.CartService.GetCart|hipstershop.GetCartRequest",
+            "requestSchema|hipstershop.CheckoutService.PlaceOrder|hipstershop.PlaceOrderRequest",
+            "requestSchema|hipstershop.CurrencyService.Convert|hipstershop.CurrencyConversionRequest",
+            "requestSchema|hipstershop.CurrencyService.GetSupportedCurrencies|hipstershop.Empty",
+            "requestSchema|hipstershop.EmailService.SendOrderConfirmation|hipstershop.SendOrderConfirmationRequest",
+            "requestSchema|hipstershop.PaymentService.Charge|hipstershop.ChargeRequest",
+            "requestSchema|hipstershop.ProductCatalogService.GetProduct|hipstershop.GetProductRequest",
+            "requestSchema|hipstershop.ProductCatalogService.ListProducts|hipstershop.Empty",
+            "requestSchema|hipstershop.ProductCatalogService.SearchProducts|hipstershop.SearchProductsRequest",
+            "requestSchema|hipstershop.RecommendationService.ListRecommendations|hipstershop.ListRecommendationsRequest",
+            "requestSchema|hipstershop.ShippingService.GetQuote|hipstershop.GetQuoteRequest",
+            "requestSchema|hipstershop.ShippingService.ShipOrder|hipstershop.ShipOrderRequest",
+            "responseSchema|hipstershop.AdService.GetAds|hipstershop.AdResponse",
+            "responseSchema|hipstershop.CartService.AddItem|hipstershop.Empty",
+            "responseSchema|hipstershop.CartService.EmptyCart|hipstershop.Empty",
+            "responseSchema|hipstershop.CartService.GetCart|hipstershop.Cart",
+            "responseSchema|hipstershop.CheckoutService.PlaceOrder|hipstershop.PlaceOrderResponse",
+            "responseSchema|hipstershop.CurrencyService.Convert|hipstershop.Money",
+            "responseSchema|hipstershop.CurrencyService.GetSupportedCurrencies|hipstershop.GetSupportedCurrenciesResponse",
+            "responseSchema|hipstershop.EmailService.SendOrderConfirmation|hipstershop.Empty",
+            "responseSchema|hipstershop.PaymentService.Charge|hipstershop.ChargeResponse",
+            "responseSchema|hipstershop.ProductCatalogService.GetProduct|hipstershop.Product",
+            "responseSchema|hipstershop.ProductCatalogService.ListProducts|hipstershop.ListProductsResponse",
+            "responseSchema|hipstershop.ProductCatalogService.SearchProducts|hipstershop.SearchProductsResponse",
+            "responseSchema|hipstershop.RecommendationService.ListRecommendations|hipstershop.ListRecommendationsResponse",
+            "responseSchema|hipstershop.ShippingService.GetQuote|hipstershop.GetQuoteResponse",
+            "responseSchema|hipstershop.ShippingService.ShipOrder|hipstershop.ShipOrderResponse",
+            "schema|hipstershop.AdRequest|protobuf",
+            "schema|hipstershop.AdResponse|protobuf",
+            "schema|hipstershop.AddItemRequest|protobuf",
+            "schema|hipstershop.Address|protobuf",
+            "schema|hipstershop.Ad|protobuf",
+            "schema|hipstershop.CartItem|protobuf",
+            "schema|hipstershop.Cart|protobuf",
+            "schema|hipstershop.ChargeRequest|protobuf",
+            "schema|hipstershop.ChargeResponse|protobuf",
+            "schema|hipstershop.CreditCardInfo|protobuf",
+            "schema|hipstershop.CurrencyConversionRequest|protobuf",
+            "schema|hipstershop.EmptyCartRequest|protobuf",
+            "schema|hipstershop.Empty|protobuf",
+            "schema|hipstershop.GetCartRequest|protobuf",
+            "schema|hipstershop.GetProductRequest|protobuf",
+            "schema|hipstershop.GetQuoteRequest|protobuf",
+            "schema|hipstershop.GetQuoteResponse|protobuf",
+            "schema|hipstershop.GetSupportedCurrenciesResponse|protobuf",
+            "schema|hipstershop.ListProductsResponse|protobuf",
+            "schema|hipstershop.ListRecommendationsRequest|protobuf",
+            "schema|hipstershop.ListRecommendationsResponse|protobuf",
+            "schema|hipstershop.Money|protobuf",
+            "schema|hipstershop.OrderItem|protobuf",
+            "schema|hipstershop.OrderResult|protobuf",
+            "schema|hipstershop.PlaceOrderRequest|protobuf",
+            "schema|hipstershop.PlaceOrderResponse|protobuf",
+            "schema|hipstershop.Product|protobuf",
+            "schema|hipstershop.SearchProductsRequest|protobuf",
+            "schema|hipstershop.SearchProductsResponse|protobuf",
+            "schema|hipstershop.SendOrderConfirmationRequest|protobuf",
+            "schema|hipstershop.ShipOrderRequest|protobuf",
+            "schema|hipstershop.ShipOrderResponse|protobuf"
+          ],
+          "precision": null,
+          "recall": 0.0
+        },
+        "L5": {
+          "correct": 0,
+          "establishedIds": [],
+          "expected": 9,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 9,
+          "missingIds": [
+            "implementation|adservice|hipstershop.AdService.GetAds",
+            "implementation|cartservice|hipstershop.CartService.GetCart",
+            "implementation|checkoutservice|hipstershop.CheckoutService.PlaceOrder",
+            "implementation|currencyservice|hipstershop.CurrencyService.Convert",
+            "implementation|emailservice|hipstershop.EmailService.SendOrderConfirmation",
+            "implementation|paymentservice|hipstershop.PaymentService.Charge",
+            "implementation|productcatalogservice|hipstershop.ProductCatalogService.GetProduct",
+            "implementation|recommendationservice|hipstershop.RecommendationService.ListRecommendations",
+            "implementation|shippingservice|hipstershop.ShippingService.ShipOrder"
+          ],
+          "precision": null,
+          "recall": 0.0
+        },
+        "L6": {
+          "correct": 28,
+          "establishedIds": [
+            "npmDependency|src/currencyservice/package.json|@google-cloud/profiler@8.0.1 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@google-cloud/trace-agent@8.0.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@grpc/grpc-js@1.14.4 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@grpc/proto-loader@0.8.1 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/api@1.9.1 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/exporter-otlp-grpc@0.26.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/instrumentation-grpc@0.222.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/resources@2.11.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/sdk-node@0.222.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/sdk-trace-base@2.11.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|@opentelemetry/semantic-conventions@1.43.0 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|async@3.2.6 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|google-protobuf@4.0.2 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|pino@10.3.1 [dependencies]",
+            "npmDependency|src/currencyservice/package.json|xml2js@0.6.2 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@google-cloud/profiler@8.0.1 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@grpc/grpc-js@1.14.4 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@grpc/proto-loader@0.8.1 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/api@1.9.1 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/exporter-otlp-grpc@0.26.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/instrumentation-grpc@0.222.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/resources@2.11.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/sdk-node@0.222.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/sdk-trace-base@2.11.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|@opentelemetry/semantic-conventions@1.43.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|pino@10.3.1 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|simple-card-validator@^1.1.0 [dependencies]",
+            "npmDependency|src/paymentservice/package.json|uuid@^14.0.0 [dependencies]"
+          ],
+          "expected": 65,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 37,
+          "missingIds": [
+            "callSite|checkoutservice:src/checkoutservice/main.go:314|hipstershop.ShippingService.GetQuote",
+            "callSite|checkoutservice:src/checkoutservice/main.go:325|hipstershop.CartService.GetCart",
+            "callSite|checkoutservice:src/checkoutservice/main.go:333|hipstershop.CartService.EmptyCart",
+            "callSite|checkoutservice:src/checkoutservice/main.go:360|hipstershop.CurrencyService.Convert",
+            "callSite|checkoutservice:src/checkoutservice/main.go:370|hipstershop.PaymentService.Charge",
+            "callSite|checkoutservice:src/checkoutservice/main.go:380|hipstershop.EmailService.SendOrderConfirmation",
+            "callSite|checkoutservice:src/checkoutservice/main.go:387|hipstershop.ShippingService.ShipOrder",
+            "callSite|frontend:src/frontend/handlers.go:354|hipstershop.CheckoutService.PlaceOrder",
+            "callSite|frontend:src/frontend/rpc.go:100|hipstershop.RecommendationService.ListRecommendations",
+            "callSite|frontend:src/frontend/rpc.go:123|hipstershop.AdService.GetAds",
+            "callSite|frontend:src/frontend/rpc.go:31|hipstershop.CurrencyService.GetSupportedCurrencies",
+            "callSite|frontend:src/frontend/rpc.go:46|hipstershop.ProductCatalogService.ListProducts",
+            "callSite|frontend:src/frontend/rpc.go:52|hipstershop.ProductCatalogService.GetProduct",
+            "callSite|frontend:src/frontend/rpc.go:58|hipstershop.CartService.GetCart",
+            "callSite|frontend:src/frontend/rpc.go:63|hipstershop.CartService.EmptyCart",
+            "callSite|frontend:src/frontend/rpc.go:68|hipstershop.CartService.AddItem",
+            "callSite|frontend:src/frontend/rpc.go:81|hipstershop.CurrencyService.Convert",
+            "callSite|frontend:src/frontend/rpc.go:88|hipstershop.ShippingService.GetQuote",
+            "callSite|recommendationservice:src/recommendationservice/recommendation_server.py:73|hipstershop.ProductCatalogService.ListProducts",
+            "configuredDependency|cartservice->redis-cart|address",
+            "configuredDependency|checkoutservice->cartservice|address",
+            "configuredDependency|checkoutservice->currencyservice|address",
+            "configuredDependency|checkoutservice->emailservice|address",
+            "configuredDependency|checkoutservice->paymentservice|address",
+            "configuredDependency|checkoutservice->productcatalogservice|address",
+            "configuredDependency|checkoutservice->shippingservice|address",
+            "configuredDependency|frontend->adservice|address",
+            "configuredDependency|frontend->cartservice|address",
+            "configuredDependency|frontend->checkoutservice|address",
+            "configuredDependency|frontend->currencyservice|address",
+            "configuredDependency|frontend->productcatalogservice|address",
+            "configuredDependency|frontend->recommendationservice|address",
+            "configuredDependency|frontend->shippingservice|address",
+            "configuredDependency|frontend->shoppingassistantservice|address",
+            "configuredDependency|loadgenerator->frontend|address",
+            "configuredDependency|recommendationservice->productcatalogservice|address",
+            "externalServiceUse|shoppingassistantservice|Gemini"
+          ],
+          "precision": 1.0,
+          "recall": 0.4307692307692308
+        },
+        "L7": {
+          "correct": 7,
+          "establishedIds": [
+            "ciWorkflow|.github/workflows/ci-main.yaml|Continuous Integration - Main/Release",
+            "ciWorkflow|.github/workflows/ci-pr.yaml|Continuous Integration - Pull Request",
+            "ciWorkflow|.github/workflows/cleanup.yaml|Clean up deployment",
+            "ciWorkflow|.github/workflows/helm-chart-ci.yaml|helm-chart-ci",
+            "ciWorkflow|.github/workflows/kubevious-manifests-ci.yaml|kubevious-manifests-ci",
+            "ciWorkflow|.github/workflows/kustomize-build-ci.yaml|kustomize-build-ci",
+            "ciWorkflow|.github/workflows/terraform-validate-ci.yaml|terraform-validate-ci"
+          ],
+          "expected": 131,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 124,
+          "missingIds": [
+            "ciWorkflow|.github/workflows/deploy-pr.yaml|Deploy Staging - Pull Request",
+            "ciWorkflow|.github/workflows/make-release.yaml|Manual Release Builder",
+            "configuration|adservice|PORT",
+            "configuration|cartservice|REDIS_ADDR",
+            "configuration|checkoutservice|CART_SERVICE_ADDR",
+            "configuration|checkoutservice|CURRENCY_SERVICE_ADDR",
+            "configuration|checkoutservice|EMAIL_SERVICE_ADDR",
+            "configuration|checkoutservice|PAYMENT_SERVICE_ADDR",
+            "configuration|checkoutservice|PORT",
+            "configuration|checkoutservice|PRODUCT_CATALOG_SERVICE_ADDR",
+            "configuration|checkoutservice|SHIPPING_SERVICE_ADDR",
+            "configuration|currencyservice|DISABLE_PROFILER",
+            "configuration|currencyservice|PORT",
+            "configuration|emailservice|DISABLE_PROFILER",
+            "configuration|emailservice|PORT",
+            "configuration|frontend|AD_SERVICE_ADDR",
+            "configuration|frontend|CART_SERVICE_ADDR",
+            "configuration|frontend|CHECKOUT_SERVICE_ADDR",
+            "configuration|frontend|CURRENCY_SERVICE_ADDR",
+            "configuration|frontend|CYMBAL_BRANDING",
+            "configuration|frontend|ENABLE_ASSISTANT",
+            "configuration|frontend|ENABLE_PROFILER",
+            "configuration|frontend|ENV_PLATFORM",
+            "configuration|frontend|FRONTEND_MESSAGE",
+            "configuration|frontend|PACKAGING_SERVICE_URL",
+            "configuration|frontend|PORT",
+            "configuration|frontend|PRODUCT_CATALOG_SERVICE_ADDR",
+            "configuration|frontend|RECOMMENDATION_SERVICE_ADDR",
+            "configuration|frontend|SHIPPING_SERVICE_ADDR",
+            "configuration|frontend|SHOPPING_ASSISTANT_SERVICE_ADDR",
+            "configuration|loadgenerator|FRONTEND_ADDR",
+            "configuration|loadgenerator|RATE",
+            "configuration|loadgenerator|USERS",
+            "configuration|paymentservice|DISABLE_PROFILER",
+            "configuration|paymentservice|PORT",
+            "configuration|productcatalogservice|DISABLE_PROFILER",
+            "configuration|productcatalogservice|PORT",
+            "configuration|recommendationservice|DISABLE_PROFILER",
+            "configuration|recommendationservice|PORT",
+            "configuration|recommendationservice|PRODUCT_CATALOG_SERVICE_ADDR",
+            "configuration|shippingservice|DISABLE_PROFILER",
+            "configuration|shippingservice|PORT",
+            "containerBase|adservice|eclipse-temurin:25.0.4_7-jdk-noble@sha256:534968c051301957beae735e7ba1db54d99ddecf08746d3b9d4f318cc132dbc3",
+            "containerBase|adservice|eclipse-temurin:25.0.4_7-jre-alpine@sha256:3137541deb3cac6626b5d9a4a2187bc0d6a34312f858bd2c67dd01e732e6b682",
+            "containerBase|cartservice|mcr.microsoft.com/dotnet/runtime-deps:10.0.0-noble-chiseled@sha256:b857c8cb8d929183cfe4c6dd9994abba92a2639dd2dbaf06005379f815991604",
+            "containerBase|cartservice|mcr.microsoft.com/dotnet/sdk:10.0.100-noble@sha256:c7445f141c04f1a6b454181bd098dcfa606c61ba0bd213d0a702489e5bd4cd71",
+            "containerBase|checkoutservice|gcr.io/distroless/static",
+            "containerBase|checkoutservice|golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc",
+            "containerBase|currencyservice|alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b",
+            "containerBase|currencyservice|node:24.20.0-alpine@sha256:e67514e5d0f6c46656005e1b693b2ec9d52e80b641307de684d4a015ba7a4eaf",
+            "containerBase|emailservice|base",
+            "containerBase|emailservice|python:3.14.7-alpine@sha256:05b2b8b732ecd268fee8727a369f936f022d1321b59befd13c30ede22769dcdc",
+            "containerBase|frontend|gcr.io/distroless/static",
+            "containerBase|frontend|golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc",
+            "containerBase|loadgenerator|base",
+            "containerBase|loadgenerator|python:3.14.7-alpine@sha256:05b2b8b732ecd268fee8727a369f936f022d1321b59befd13c30ede22769dcdc",
+            "containerBase|paymentservice|alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b",
+            "containerBase|paymentservice|node:24.20.0-alpine@sha256:e67514e5d0f6c46656005e1b693b2ec9d52e80b641307de684d4a015ba7a4eaf",
+            "containerBase|productcatalogservice|gcr.io/distroless/static",
+            "containerBase|productcatalogservice|golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc",
+            "containerBase|recommendationservice|base",
+            "containerBase|recommendationservice|python:3.14.7-alpine@sha256:05b2b8b732ecd268fee8727a369f936f022d1321b59befd13c30ede22769dcdc",
+            "containerBase|shippingservice|gcr.io/distroless/static",
+            "containerBase|shippingservice|golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc",
+            "containerBase|shoppingassistantservice|base",
+            "containerBase|shoppingassistantservice|python:3.14.7-slim@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6",
+            "containerRecipe|adservice|src/adservice/Dockerfile",
+            "containerRecipe|cartservice|src/cartservice/src/Dockerfile",
+            "containerRecipe|checkoutservice|src/checkoutservice/Dockerfile",
+            "containerRecipe|currencyservice|src/currencyservice/Dockerfile",
+            "containerRecipe|emailservice|src/emailservice/Dockerfile",
+            "containerRecipe|frontend|src/frontend/Dockerfile",
+            "containerRecipe|loadgenerator|src/loadgenerator/Dockerfile",
+            "containerRecipe|paymentservice|src/paymentservice/Dockerfile",
+            "containerRecipe|productcatalogservice|src/productcatalogservice/Dockerfile",
+            "containerRecipe|recommendationservice|src/recommendationservice/Dockerfile",
+            "containerRecipe|shippingservice|src/shippingservice/Dockerfile",
+            "containerRecipe|shoppingassistantservice|src/shoppingassistantservice/Dockerfile",
+            "kubernetes|adservice|Deployment",
+            "kubernetes|adservice|Service",
+            "kubernetes|adservice|ServiceAccount",
+            "kubernetes|cartservice|Deployment",
+            "kubernetes|cartservice|Service",
+            "kubernetes|cartservice|ServiceAccount",
+            "kubernetes|checkoutservice|Deployment",
+            "kubernetes|checkoutservice|Service",
+            "kubernetes|checkoutservice|ServiceAccount",
+            "kubernetes|currencyservice|Deployment",
+            "kubernetes|currencyservice|Service",
+            "kubernetes|currencyservice|ServiceAccount",
+            "kubernetes|emailservice|Deployment",
+            "kubernetes|emailservice|Service",
+            "kubernetes|emailservice|ServiceAccount",
+            "kubernetes|frontend-external|Service",
+            "kubernetes|frontend|Deployment",
+            "kubernetes|frontend|Service",
+            "kubernetes|frontend|ServiceAccount",
+            "kubernetes|loadgenerator|Deployment",
+            "kubernetes|loadgenerator|ServiceAccount",
+            "kubernetes|paymentservice|Deployment",
+            "kubernetes|paymentservice|Service",
+            "kubernetes|paymentservice|ServiceAccount",
+            "kubernetes|productcatalogservice|Deployment",
+            "kubernetes|productcatalogservice|Service",
+            "kubernetes|productcatalogservice|ServiceAccount",
+            "kubernetes|recommendationservice|Deployment",
+            "kubernetes|recommendationservice|Service",
+            "kubernetes|recommendationservice|ServiceAccount",
+            "kubernetes|redis-cart|Deployment",
+            "kubernetes|redis-cart|Service",
+            "kubernetes|shippingservice|Deployment",
+            "kubernetes|shippingservice|Service",
+            "kubernetes|shippingservice|ServiceAccount",
+            "kubernetes|shoppingassistantservice|Deployment",
+            "kubernetes|shoppingassistantservice|Service",
+            "kubernetes|shoppingassistantservice|ServiceAccount",
+            "terraform|terraform/main.tf|module:enable_google_apis",
+            "terraform|terraform/main.tf|module:gcloud",
+            "terraform|terraform/main.tf|resource:google_container_cluster:my_cluster",
+            "terraform|terraform/main.tf|resource:null_resource:apply_deployment",
+            "terraform|terraform/main.tf|resource:null_resource:wait_conditions",
+            "terraform|terraform/memorystore.tf|resource:google_redis_instance:redis-cart",
+            "terraform|terraform/memorystore.tf|resource:null_resource:kustomization-update",
+            "terraform|terraform/providers.tf|provider:google"
+          ],
+          "precision": 1.0,
+          "recall": 0.05343511450381679
+        },
+        "L8": {
+          "correct": 0,
+          "establishedIds": [],
+          "expected": 5,
+          "incorrect": 0,
+          "incorrectIds": [],
+          "missing": 5,
+          "missingIds": [
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|charge-payment",
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|empty-cart-best-effort",
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|prepare-cart-and-shipping",
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|send-email-best-effort",
+            "flowStep|hipstershop.CheckoutService.PlaceOrder|ship-order"
+          ],
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "missingRelationshipEvidence": [],
+      "modelCalls": 0,
+      "objectiveReassessment": {
+        "INSPECTED": 7,
+        "NOT_ESTABLISHED": 6,
+        "PARTIAL": 3,
+        "UNRESOLVED": 3,
+        "UNSUPPORTED": 95,
+        "VERIFIED_POSITIVE": 12
+      },
+      "ownership": [
+        {
+          "component": "adservice",
+          "evidence": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "joins": [
+            "assert:5a4b203d967a75867a9305a8c5196e7c7f4a865e2b29f10c45ac8fe818422414",
+            "assert:25aed7d5cec041c8f8030f68aa3dc503ba888006e4a2cefe4a4cabe4468da993",
+            "assert:6d1d23df1a84c4098db90f346ebe5dda3e8151ec0215ce604df0322bf312cb14"
+          ],
+          "scopePath": "src/adservice"
+        },
+        {
+          "component": "cartservice",
+          "evidence": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:2a706569c776035681c2473be8762a7e936ee84fef7b52271c3f738589254f2d",
+            "assert:7e1e0c2af3e1b50cbee97ebb405a514ef1672bf94afe9396a7364dbcc367ebd0",
+            "assert:037996a98f58f6f2d855126a62d06c403ffce175a3609cb9375908329a9f07b7"
+          ],
+          "scopePath": "src/cartservice/src"
+        },
+        {
+          "component": "checkoutservice",
+          "evidence": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "joins": [
+            "assert:fc8e87ec1094a4a16d112238bb9188bfe7d89c116dd2a4f5006c865c2d06588e",
+            "assert:2746b67007989c708cb72dc79986f8b7e5c5e515449e0cd02f02a763df7733e4",
+            "assert:e4f935ba9b17a0d9cdd656261b13f7d68a4912ab0f62f7d14d18acea62c7223a"
+          ],
+          "scopePath": "src/checkoutservice"
+        },
+        {
+          "component": "currencyservice",
+          "evidence": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "joins": [
+            "assert:0b3bff201144a1d0473eae6be962715ffc48dd4ce37800b6b08f10046f1d3c47",
+            "assert:cbfbbce4b97da0c58147c9a3517db89ce5a630a51b57a11232c3fd410ad9c2d3",
+            "assert:3eff73bdf844304cc112311eeb888b1ac1cc853a7ae56fdf2037e2336aa829d6"
+          ],
+          "scopePath": "src/currencyservice"
+        },
+        {
+          "component": "emailservice",
+          "evidence": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:cfdda99de0b075bd722b127ee751cbc67f242f4bf7c31e68fc50c6e0f237b009",
+            "assert:8e4c69d269b4d952f6823939f5c7f11a435a9fd41d71db653b849f7f6fc4a1c5",
+            "assert:b9d37f9eaa9658081f9dc4e2d1bb110cab396fe4726e616c1a3a8dd0d7ec5b3d"
+          ],
+          "scopePath": "src/emailservice"
+        },
+        {
+          "component": "frontend",
+          "evidence": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:6c4d2eba53e7257d6e2cee334614775efc5eb9aa4f72e2067c5f9b5dbd8de64b",
+            "assert:d266eeb9055038e03e5f0a16e6efb687c6e75de6c4a43bfa70b39ba2e7d92e99",
+            "assert:a13fa85677151063ad3b7a7fd2a357532ed2e939466af5d8aeb3273ec4a25589"
+          ],
+          "scopePath": "src/frontend"
+        },
+        {
+          "component": "loadgenerator",
+          "evidence": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:1198309d00480a82b04a06a458e9baed51e8f76f3823341844a58ce7902ca669",
+            "assert:613934d7a8d57f902b8735ca6f0220f60d4b5c0f5054b87d84742523860ae3ba",
+            "assert:e34129595aa7faa47f7e6e7979cf5d30e5140f6bf3b732bdc03fbc4ff8b77794"
+          ],
+          "scopePath": "src/loadgenerator"
+        },
+        {
+          "component": "paymentservice",
+          "evidence": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "joins": [
+            "assert:45f5817dc64687b8a6a2c934d4469aeacf38db7f5adc0d466d12b247fb780479",
+            "assert:e43abd428ca9f3f2338fc3ffc3073c3793a5b95478d425c5c97dec6558fb0c3b",
+            "assert:18424a2ffa81dc58b8bccaa06af431802fc524678846d4b6c515a8402b56bc2f"
+          ],
+          "scopePath": "src/paymentservice"
+        },
+        {
+          "component": "productcatalogservice",
+          "evidence": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:4e43840f7a0d6e30e387227d3fb73213869d34107d2ad83825926e03bd7b0b9d",
+            "assert:a7280f85f2a8618c0f50e221b2a485d16006f791ecd2ac85637195800a84ef61",
+            "assert:6c184ab3b96f8e59f82a2f362271072207be3c9c0f62e376bbd78ad474f96a18"
+          ],
+          "scopePath": "src/productcatalogservice"
+        },
+        {
+          "component": "recommendationservice",
+          "evidence": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:61f4c5dece20e396890e1d5476b37905c0827a4adcce4374869cbd39e1e32717",
+            "assert:45c90abd234a514b9489233094479e5cd7672ad1e3d410c399210b6aafaefec5",
+            "assert:a4cc4579bb35dca050e6fbfd5a5dc67cd5dfa41c0296294539e5038b3dedf180"
+          ],
+          "scopePath": "src/recommendationservice"
+        },
+        {
+          "component": "shippingservice",
+          "evidence": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "joins": [
+            "assert:86f501621d3833b4a7fe588e57e40c420b63bb78313d9a0a7fcdae9ed0be1813",
+            "assert:cbaeffd6cab8a13680809b08db4b531c0e35eb37586b408890b2713d296b8675",
+            "assert:cfb54e8eb0b598fa58403fcbd52e59fd1761c6cab322df3cd2308bc2b23ac7d7"
+          ],
+          "scopePath": "src/shippingservice"
+        },
+        {
+          "component": "shoppingassistantservice",
+          "evidence": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "joins": [
+            "assert:6933f430c615d28b43343634b68b5685ecbc115d9351f8a8582a4dbdac7f3381",
+            "assert:18eb7609800b481c49e5b29544eadab9ca850e46814190471159cbe1fb405a5a",
+            "assert:09a34a281d8fec158d5d26adb2474bf7257f55ea360efa53a98eb915f0b8a3ed"
+          ],
+          "scopePath": "src/shoppingassistantservice"
+        }
+      ],
+      "positiveMatches": {
+        "application|adservice|src/adservice": {
+          "evidence": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "kind": "application"
+        },
+        "application|cartservice|src/cartservice": {
+          "evidence": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|checkoutservice|src/checkoutservice": {
+          "evidence": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "kind": "application"
+        },
+        "application|currencyservice|src/currencyservice": {
+          "evidence": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "kind": "application"
+        },
+        "application|emailservice|src/emailservice": {
+          "evidence": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|frontend|src/frontend": {
+          "evidence": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|loadgenerator|src/loadgenerator": {
+          "evidence": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|paymentservice|src/paymentservice": {
+          "evidence": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "kind": "application"
+        },
+        "application|productcatalogservice|src/productcatalogservice": {
+          "evidence": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|recommendationservice|src/recommendationservice": {
+          "evidence": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "application|shippingservice|src/shippingservice": {
+          "evidence": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "kind": "application"
+        },
+        "application|shoppingassistantservice|src/shoppingassistantservice": {
+          "evidence": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "application"
+        },
+        "ciWorkflow|.github/workflows/ci-main.yaml|Continuous Integration - Main/Release": {
+          "evidence": [
+            "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/ci-pr.yaml|Continuous Integration - Pull Request": {
+          "evidence": [
+            "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/cleanup.yaml|Clean up deployment": {
+          "evidence": [
+            "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/helm-chart-ci.yaml|helm-chart-ci": {
+          "evidence": [
+            "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/kubevious-manifests-ci.yaml|kubevious-manifests-ci": {
+          "evidence": [
+            "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/kustomize-build-ci.yaml|kustomize-build-ci": {
+          "evidence": [
+            "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "ciWorkflow|.github/workflows/terraform-validate-ci.yaml|terraform-validate-ci": {
+          "evidence": [
+            "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+          ],
+          "kind": "ciWorkflow"
+        },
+        "component|adservice|src/adservice": {
+          "evidence": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "kind": "component"
+        },
+        "component|cartservice|src/cartservice": {
+          "evidence": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|checkoutservice|src/checkoutservice": {
+          "evidence": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "kind": "component"
+        },
+        "component|currencyservice|src/currencyservice": {
+          "evidence": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "kind": "component"
+        },
+        "component|emailservice|src/emailservice": {
+          "evidence": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|frontend|src/frontend": {
+          "evidence": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|loadgenerator|src/loadgenerator": {
+          "evidence": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|paymentservice|src/paymentservice": {
+          "evidence": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "kind": "component"
+        },
+        "component|productcatalogservice|src/productcatalogservice": {
+          "evidence": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|recommendationservice|src/recommendationservice": {
+          "evidence": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "component|shippingservice|src/shippingservice": {
+          "evidence": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "kind": "component"
+        },
+        "component|shoppingassistantservice|src/shoppingassistantservice": {
+          "evidence": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "component"
+        },
+        "module|adservice|src/adservice": {
+          "evidence": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "kind": "module"
+        },
+        "module|cartservice|src/cartservice/src": {
+          "evidence": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|checkoutservice|src/checkoutservice": {
+          "evidence": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "kind": "module"
+        },
+        "module|currencyservice|src/currencyservice": {
+          "evidence": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "kind": "module"
+        },
+        "module|emailservice|src/emailservice": {
+          "evidence": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|frontend|src/frontend": {
+          "evidence": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|loadgenerator|src/loadgenerator": {
+          "evidence": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|paymentservice|src/paymentservice": {
+          "evidence": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "kind": "module"
+        },
+        "module|productcatalogservice|src/productcatalogservice": {
+          "evidence": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|recommendationservice|src/recommendationservice": {
+          "evidence": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "module|shippingservice|src/shippingservice": {
+          "evidence": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "kind": "module"
+        },
+        "module|shoppingassistantservice|src/shoppingassistantservice": {
+          "evidence": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "kind": "module"
+        },
+        "npmDependency|src/currencyservice/package.json|@google-cloud/profiler@8.0.1 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@google-cloud/trace-agent@8.0.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@grpc/grpc-js@1.14.4 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@grpc/proto-loader@0.8.1 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/api@1.9.1 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/exporter-otlp-grpc@0.26.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/instrumentation-grpc@0.222.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/resources@2.11.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/sdk-node@0.222.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/sdk-trace-base@2.11.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|@opentelemetry/semantic-conventions@1.43.0 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|async@3.2.6 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|google-protobuf@4.0.2 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|pino@10.3.1 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/currencyservice/package.json|xml2js@0.6.2 [dependencies]": {
+          "evidence": [
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@google-cloud/profiler@8.0.1 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@grpc/grpc-js@1.14.4 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@grpc/proto-loader@0.8.1 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/api@1.9.1 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/exporter-otlp-grpc@0.26.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/instrumentation-grpc@0.222.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/resources@2.11.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/sdk-node@0.222.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/sdk-trace-base@2.11.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|@opentelemetry/semantic-conventions@1.43.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|pino@10.3.1 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|simple-card-validator@^1.1.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "npmDependency|src/paymentservice/package.json|uuid@^14.0.0 [dependencies]": {
+          "evidence": [
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+          ],
+          "kind": "npmDependency"
+        },
+        "repository|Online Boutique|https://github.com/GoogleCloudPlatform/microservices-demo": {
+          "evidence": [
+            {
+              "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+              "registryRevision": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            }
+          ],
+          "kind": "repository"
+        },
+        "technology|adservice|gradle": {
+          "evidence": [
+            "src/adservice/build.gradle"
+          ],
+          "kind": "technology"
+        },
+        "technology|checkoutservice|go": {
+          "evidence": [
+            "src/checkoutservice/go.mod"
+          ],
+          "kind": "technology"
+        },
+        "technology|currencyservice|npm": {
+          "evidence": [
+            "src/currencyservice/package.json"
+          ],
+          "kind": "technology"
+        },
+        "technology|frontend|go": {
+          "evidence": [
+            "src/frontend/go.mod"
+          ],
+          "kind": "technology"
+        },
+        "technology|paymentservice|npm": {
+          "evidence": [
+            "src/paymentservice/package.json"
+          ],
+          "kind": "technology"
+        },
+        "technology|productcatalogservice|go": {
+          "evidence": [
+            "src/productcatalogservice/go.mod"
+          ],
+          "kind": "technology"
+        },
+        "technology|shippingservice|go": {
+          "evidence": [
+            "src/shippingservice/go.mod"
+          ],
+          "kind": "technology"
+        }
+      },
+      "precision": 1.0,
+      "recall": 0.21010638297872342,
+      "resourceUsage": {
+        "assessmentCommandSeconds": 28.097281199879944,
+        "distinctReadPaths": 143,
+        "generationCommand": {
+          "elapsedSeconds": 32.0236484000925,
+          "gitBlobBytes": 568827,
+          "phaseCalls": {
+            "batchReconciliation": 1,
+            "extraction": 1,
+            "preflight": 1,
+            "repositoryReconciliation": 1
+          },
+          "phasesSeconds": {
+            "batchReconciliation": 0.03871689992956817,
+            "extraction": 6.443707900121808,
+            "preflight": 0.31300340010784566,
+            "repositoryReconciliation": 0.08091220003552735
+          },
+          "pythonPeakBytes": 11485457,
+          "readerCalls": 201,
+          "sourceBytes": 568896,
+          "sourcePaths": [
+            ".deploystack/deploystack.yaml",
+            ".deploystack/test.yaml",
+            ".github/auto-approve.yml",
+            ".github/header-checker-lint.yml",
+            ".github/release-cluster/backend-config.yaml",
+            ".github/release-cluster/frontend-config.yaml",
+            ".github/release-cluster/frontend-ingress.yaml",
+            ".github/release-cluster/frontend-service.yaml",
+            ".github/release-cluster/managed-cert.yaml",
+            ".github/snippet-bot.yml",
+            ".github/workflows/ci-main.yaml",
+            ".github/workflows/ci-pr.yaml",
+            ".github/workflows/cleanup.yaml",
+            ".github/workflows/deploy-pr.yaml",
+            ".github/workflows/helm-chart-ci.yaml",
+            ".github/workflows/kubevious-manifests-ci.yaml",
+            ".github/workflows/kustomize-build-ci.yaml",
+            ".github/workflows/make-release.yaml",
+            ".github/workflows/terraform-validate-ci.yaml",
+            "cloudbuild.yaml",
+            "helm-chart/Chart.yaml",
+            "helm-chart/templates/adservice.yaml",
+            "helm-chart/templates/cartservice.yaml",
+            "helm-chart/templates/checkoutservice.yaml",
+            "helm-chart/templates/common.yaml",
+            "helm-chart/templates/currencyservice.yaml",
+            "helm-chart/templates/emailservice.yaml",
+            "helm-chart/templates/frontend.yaml",
+            "helm-chart/templates/loadgenerator.yaml",
+            "helm-chart/templates/opentelemetry-collector.yaml",
+            "helm-chart/templates/paymentservice.yaml",
+            "helm-chart/templates/productcatalogservice.yaml",
+            "helm-chart/templates/recommendationservice.yaml",
+            "helm-chart/templates/shippingservice.yaml",
+            "helm-chart/values.yaml",
+            "istio-manifests/allow-egress-googleapis.yaml",
+            "istio-manifests/frontend-gateway.yaml",
+            "istio-manifests/frontend.yaml",
+            "kubernetes-manifests/adservice.yaml",
+            "kubernetes-manifests/cartservice.yaml",
+            "kubernetes-manifests/checkoutservice.yaml",
+            "kubernetes-manifests/currencyservice.yaml",
+            "kubernetes-manifests/emailservice.yaml",
+            "kubernetes-manifests/frontend.yaml",
+            "kubernetes-manifests/kustomization.yaml",
+            "kubernetes-manifests/loadgenerator.yaml",
+            "kubernetes-manifests/paymentservice.yaml",
+            "kubernetes-manifests/productcatalogservice.yaml",
+            "kubernetes-manifests/recommendationservice.yaml",
+            "kubernetes-manifests/shippingservice.yaml",
+            "kustomize/base/adservice.yaml",
+            "kustomize/base/cartservice.yaml",
+            "kustomize/base/checkoutservice.yaml",
+            "kustomize/base/currencyservice.yaml",
+            "kustomize/base/emailservice.yaml",
+            "kustomize/base/frontend.yaml",
+            "kustomize/base/kustomization.yaml",
+            "kustomize/base/loadgenerator.yaml",
+            "kustomize/base/paymentservice.yaml",
+            "kustomize/base/productcatalogservice.yaml",
+            "kustomize/base/recommendationservice.yaml",
+            "kustomize/base/shippingservice.yaml",
+            "kustomize/components/alloydb/kustomization.yaml",
+            "kustomize/components/container-images-registry/kustomization.yaml",
+            "kustomize/components/container-images-tag-suffix/kustomization.yaml",
+            "kustomize/components/container-images-tag/kustomization.yaml",
+            "kustomize/components/custom-base-url/kustomization.yaml",
+            "kustomize/components/cymbal-branding/kustomization.yaml",
+            "kustomize/components/google-cloud-operations/kustomization.yaml",
+            "kustomize/components/google-cloud-operations/otel-collector.yaml",
+            "kustomize/components/memorystore/kustomization.yaml",
+            "kustomize/components/network-policies/kustomization.yaml",
+            "kustomize/components/network-policies/network-policy-adservice.yaml",
+            "kustomize/components/network-policies/network-policy-cartservice.yaml",
+            "kustomize/components/network-policies/network-policy-checkoutservice.yaml",
+            "kustomize/components/network-policies/network-policy-currencyservice.yaml",
+            "kustomize/components/network-policies/network-policy-deny-all.yaml",
+            "kustomize/components/network-policies/network-policy-emailservice.yaml",
+            "kustomize/components/network-policies/network-policy-frontend.yaml",
+            "kustomize/components/network-policies/network-policy-loadgenerator.yaml",
+            "kustomize/components/network-policies/network-policy-paymentservice.yaml",
+            "kustomize/components/network-policies/network-policy-productcatalogservice.yaml",
+            "kustomize/components/network-policies/network-policy-recommendationservice.yaml",
+            "kustomize/components/network-policies/network-policy-redis.yaml",
+            "kustomize/components/network-policies/network-policy-shippingservice.yaml",
+            "kustomize/components/non-public-frontend/kustomization.yaml",
+            "kustomize/components/service-mesh-istio/allow-egress-googleapis.yaml",
+            "kustomize/components/service-mesh-istio/frontend-gateway.yaml",
+            "kustomize/components/service-mesh-istio/frontend.yaml",
+            "kustomize/components/service-mesh-istio/kustomization.yaml",
+            "kustomize/components/shopping-assistant/kustomization.yaml",
+            "kustomize/components/shopping-assistant/scripts/generate_sql_from_products.py",
+            "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+            "kustomize/components/single-shared-session/kustomization.yaml",
+            "kustomize/components/spanner/kustomization.yaml",
+            "kustomize/components/without-loadgenerator/delete-loadgenerator.patch.yaml",
+            "kustomize/components/without-loadgenerator/kustomization.yaml",
+            "kustomize/kustomization.yaml",
+            "kustomize/tests/memorystore-with-all-components/kustomization.yaml",
+            "kustomize/tests/service-mesh-istio-with-all-components/kustomization.yaml",
+            "kustomize/tests/spanner-with-all-components/kustomization.yaml",
+            "release/istio-manifests.yaml",
+            "release/kubernetes-manifests.yaml",
+            "skaffold.yaml",
+            "src/adservice/Dockerfile",
+            "src/adservice/build.gradle",
+            "src/adservice/src/main/java/hipstershop/AdService.java",
+            "src/adservice/src/main/java/hipstershop/AdServiceClient.java",
+            "src/cartservice/src/Dockerfile",
+            "src/cartservice/src/cartservice.csproj",
+            "src/cartservice/tests/cartservice.tests.csproj",
+            "src/checkoutservice/Dockerfile",
+            "src/checkoutservice/go.mod",
+            "src/currencyservice/Dockerfile",
+            "src/currencyservice/package.json",
+            "src/emailservice/Dockerfile",
+            "src/emailservice/demo_pb2.py",
+            "src/emailservice/demo_pb2_grpc.py",
+            "src/emailservice/email_client.py",
+            "src/emailservice/email_server.py",
+            "src/emailservice/logger.py",
+            "src/emailservice/requirements.txt",
+            "src/frontend/Dockerfile",
+            "src/frontend/go.mod",
+            "src/loadgenerator/Dockerfile",
+            "src/loadgenerator/locustfile.py",
+            "src/loadgenerator/requirements.txt",
+            "src/paymentservice/Dockerfile",
+            "src/paymentservice/package.json",
+            "src/productcatalogservice/Dockerfile",
+            "src/productcatalogservice/go.mod",
+            "src/recommendationservice/Dockerfile",
+            "src/recommendationservice/client.py",
+            "src/recommendationservice/demo_pb2.py",
+            "src/recommendationservice/demo_pb2_grpc.py",
+            "src/recommendationservice/logger.py",
+            "src/recommendationservice/recommendation_server.py",
+            "src/recommendationservice/requirements.txt",
+            "src/shippingservice/Dockerfile",
+            "src/shippingservice/go.mod",
+            "src/shoppingassistantservice/Dockerfile",
+            "src/shoppingassistantservice/requirements.txt",
+            "src/shoppingassistantservice/shoppingassistantservice.py"
+          ]
+        },
+        "gitBlobBytes": 2540422,
+        "peakPythonTracedBytes": 13503666,
+        "phaseCalls": {
+          "batchReconciliation": 1,
+          "extraction": 1,
+          "preflight": 1,
+          "repositoryReconciliation": 1
+        },
+        "phasesSeconds": {
+          "batchReconciliation": 0.03871689992956817,
+          "extraction": 6.443707900121808,
+          "preflight": 0.31300340010784566,
+          "repositoryReconciliation": 0.08091220003552735
+        },
+        "readerCalls": 1031,
+        "sourceBytes": 2540661
+      },
+      "semanticReview": false,
+      "serviceTopologyDisconnected": [
+        "adservice",
+        "cartservice",
+        "checkoutservice",
+        "currencyservice",
+        "emailservice",
+        "frontend",
+        "loadgenerator",
+        "paymentservice",
+        "productcatalogservice",
+        "recommendationservice",
+        "shippingservice",
+        "shoppingassistantservice"
+      ],
+      "sourceObservationCounts": {
+        "build.npm-package": 2,
+        "build.npm-script": 2,
+        "dependency.npm.declared": 28,
+        "pipeline.artifact.declared": 1,
+        "pipeline.command.declared": 19,
+        "pipeline.job.declared": 8,
+        "pipeline.workflow.declared": 7
+      },
+      "status": "PUBLISHED",
+      "unsupportedGraphKinds": [
+        "CodeSymbol",
+        "DataContract",
+        "InterfaceContract",
+        "InterfaceOperation",
+        "Invocation"
+      ],
+      "verificationAuditCount": 0
+    }
+  }
+}

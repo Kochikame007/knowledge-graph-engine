@@ -1,0 +1,91 @@
+{
+  "artifactSha256": {
+    "REPORT.md": "d19e81be6dd05e2111a8dae6fece1e7785dc6c61fa511795d63679c3987c4b55",
+    "adaptive/result.json": "cd40119ddcbd64f06302f4e1b844672d9658506611d17174bbfe1aad1fd0dc49",
+    "adaptive/transcript.json": "2e01204d6564f7396cbda6bac103fe0001275445c057bccf6dea1d2b713b9dc8",
+    "baseline.json": "e476b001e8958cca24446d9e63ec350a28434551eb3ccaaaaa95985c72e5bbd5",
+    "bench-02.canvas.tsx": "39ccfaf34a5eb1dc125942521e68eafac89cd0256a04685b3d4a2ecb15111a44",
+    "browser-results.json": "cfae636fa77df04bce78e50d8145b3977118eefe19a8c06c69bd417b18d5fb66",
+    "browser.cjs": "53032131cab2c506e5108f1c1fc31bca6a7656d71662f547176a81d72721c297",
+    "combined/result.json": "545b5d42e4a58e0734c3b2a83572bf151ba1f5b4b9734838b2f0a836aff46010",
+    "combined/transcript.json": "796a76657a75874ab477a154e920cd4cd701d79d4bd87a37cc3efce10a072599",
+    "consume.py": "0237980aef565226af606d2aec9f7ed6594397d30bf23f4409ca80c1a6a27569",
+    "declarative/contribution.json": "5ca3af78d987d70fc92f4e66aca0b78e22962c579b06ac4b4b73ba755dcdc665",
+    "declarative/explorer.html": "97916caf534f1c5458cdb8fbf08727e8b3a090035c254fe00d53e3ab37715872",
+    "declarative/published-graph.json": "5352a706855684f80701bc07df339636688f896e18505ffa037d722462a62716",
+    "declarative/result.json": "c75dcedb3f0913394ac1d0593b64bcc0169150876135eebe825db94f58908b27",
+    "declarative/transcript.json": "7b7fb7c3f4fe4687d939e4e57b2f383e5eb0a7d2394f991869dbc379a397a4b9",
+    "deterministic/contribution.json": "79bfb0124f1c159087c3bf09649c2cc9d82a46319a59e89800e99930e1576abf",
+    "deterministic/explorer.html": "97916caf534f1c5458cdb8fbf08727e8b3a090035c254fe00d53e3ab37715872",
+    "deterministic/published-graph.json": "5352a706855684f80701bc07df339636688f896e18505ffa037d722462a62716",
+    "deterministic/result.json": "e7da14e5fe90f79117d781d209bc6888c8b25bd36f84a1b0dbb88a3b46313eab",
+    "deterministic/transcript.json": "653562de2d0060c45fc68ebe5934a243b37c9f07ae3f4e71dc50f43bf9fd3291",
+    "query-controls.json": "e95a620323066738ff57c91fae850caea87f53e2810cbcbf662bf4adbdb4f22c",
+    "reference-graph.json": "319200626865ab223bc629df30baf4558f073bee3b71581698a07e9b002c8e45",
+    "reference.py": "b185ee3c350882573d4dff065262883b8ea3f8ebf92c8b8f33b03ddd764b0cbc",
+    "run.py": "f01afd9a224fb31c868f469ee4467edad0e783f7538c6ee0365856d328ff289a",
+    "score.py": "699d7ffb25332077d25076d546518c0860a02ece946d910b6454b35d8cd55721",
+    "scores.json": "532cdc2796a7902d4cba8fac67379224303ea5b29027545be0bc9dca21858dbb"
+  },
+  "artifactsVerified": {
+    "browserModes": [
+      "deterministic",
+      "declarative"
+    ],
+    "queryControlModes": [
+      "declarative",
+      "deterministic"
+    ],
+    "referenceAssertionCount": 376
+  },
+  "base": "origin/main",
+  "executionBranch": "benchmark/kge-bench-02",
+  "executionHead": "24fc23056620b48def4b6c24736365298d8a4d57",
+  "gitHubSmokeWorkflow": {
+    "name": "kge-v5-smoke.yml",
+    "state": "disabled_manually"
+  },
+  "preCommitWorktree": [
+    " M KGE-implementation-pack-v5/KGE-implementation-pack-v5/PROGRESS.md",
+    "?? KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+    "?? KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports/adaptive-onboarding/bench-02/",
+    "?? architecture.svg",
+    "?? composability.png"
+  ],
+  "productionSourceDigestAfter": "b5a3398525a840fb9d4b1fe4853b91e6b1500a5e6a033edf3b2ca63ac2cc3107",
+  "productionSourceDigestBefore": "b5a3398525a840fb9d4b1fe4853b91e6b1500a5e6a033edf3b2ca63ac2cc3107",
+  "published": {
+    "byteIdentical": true,
+    "declarative": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+    "deterministic": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc"
+  },
+  "regression": {
+    "architecture": "x64",
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "errors": 0,
+    "failures": 0,
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.14.3",
+    "skips": 0,
+    "status": "PASS",
+    "tests": 191,
+    "wallSeconds": 473.107
+  },
+  "scope": "KGE-BENCH-02 qualification after AR05-V2-A/B and before AR05-V2-CDE",
+  "source": {
+    "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+    "origin": "https://github.com/GoogleCloudPlatform/microservices-demo",
+    "tree": "a74a104f4f41aad8d50bbb479c1313f4b08dfbbc"
+  },
+  "startingWorktree": [
+    "?? KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+    "?? KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports/adaptive-onboarding/bench-02/",
+    "?? architecture.svg",
+    "?? composability.png"
+  ],
+  "unchangedTrackedPaths": [
+    "kge_v5",
+    "tests",
+    ".github"
+  ]
+}

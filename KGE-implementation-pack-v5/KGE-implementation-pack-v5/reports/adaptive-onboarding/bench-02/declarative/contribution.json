@@ -1,0 +1,4907 @@
+{
+  "acquisitionObservations": {
+    "candidateLinks": {
+      "01c3a0c94d06793e82c8a1000ae726fcfec48eac59a94997a632d40f3cc5d0b9": {
+        "observationIds": [
+          "observation:af4c18b57017b2817964c74ad55164205a6ca3ec21a5c550ffb0fb1f9e6471e5"
+        ],
+        "origin": "DECLARATION"
+      },
+      "0501ee5fa9039da74ee85f95441c8f4e4a1a96cfca17c95b9c595cab8a0b4137": {
+        "observationIds": [
+          "observation:f6debd35f661bd88a9e21ab148188d82af7d43be57b43e14142fe61491461e77"
+        ],
+        "origin": "DECLARATION"
+      },
+      "07c9183ecfb69f1d2707cea0a105e3a1a1b41534d56eec1b6252b0ce8213936f": {
+        "observationIds": [
+          "observation:d6e02bb32831d2ca71e7ce295647971532ab044d4221227b216efae1fc33a9a5"
+        ],
+        "origin": "DECLARATION"
+      },
+      "07fe602466f13ef359749bd46fde3165e35da5923b03efefaab2186123a4182c": {
+        "observationIds": [
+          "observation:df572359fdf69361ca17cbc2416759f0faf7ba727fc49032701513bf13e426d8"
+        ],
+        "origin": "DECLARATION"
+      },
+      "10ad3ad27c74bfed12245144f573b35da30221b49493f937a977c1ab210221d1": {
+        "observationIds": [
+          "observation:4059f0458e3275a957140db9b922dcd2b16e48566efb5a9e9e7f1d6054d2999b"
+        ],
+        "origin": "DECLARATION"
+      },
+      "123d036161366ef0d5e1ecddaf07fc7342176eecee781098de7ddc8d3c1a229f": {
+        "observationIds": [
+          "observation:bd4dea30b6dc0ff3c36fdc408f0cb8081e84d1c2f23ffe994c03158a047d3174"
+        ],
+        "origin": "DECLARATION"
+      },
+      "12f7265c6392a6e4eae674c3d70d5cd25622bc2b145b367bf0348d3b7cd33d1a": {
+        "observationIds": [
+          "observation:bd8142d41685179fc2cae280dde0cf24b304a543128d74f09e7a07f71ac5af96"
+        ],
+        "origin": "DECLARATION"
+      },
+      "180cf2246a4406913a37c2bee4778136a54b4a5fcc9611d23a43afe92587cb8f": {
+        "observationIds": [
+          "observation:a7d417732bfa001dcd2bd130aa0e2006416f0fc561f92b19a5ab2a1a1ad04e47"
+        ],
+        "origin": "DECLARATION"
+      },
+      "1fbc9e06289015bab9fc23e79df4c5b848c2bb5689f5544b30b3fd1d4ad60330": {
+        "observationIds": [
+          "observation:80123ccf93b226989ea9e277a0ad9750915605c4464b1f6ba54136c6cc1fc879"
+        ],
+        "origin": "DECLARATION"
+      },
+      "22d212d6caef999b28df839fed8da3ea3c8fcea5dcf2de7a48d3b6596332eaea": {
+        "observationIds": [
+          "observation:755ca4dfb641b1757c5565628d4480ce422bdcdbc200981ff6b6aca945952200"
+        ],
+        "origin": "DECLARATION"
+      },
+      "2ab4b5dfb3ea6242beee40f969d2fc87f65499ab5c4a260afbbc642906c1d2f1": {
+        "observationIds": [
+          "observation:3b482e005c8b561ce042830f07ecd9531233ee2d0da0ea9684003d6905772dc0"
+        ],
+        "origin": "DECLARATION"
+      },
+      "309565cecd25294ecac522ecb68a072aa61b90c93797a6c11358cb716a000c70": {
+        "observationIds": [
+          "observation:946475f750031cdca567bbc61fafa01e310e03c0aeedba5393c2d7a8f840afeb"
+        ],
+        "origin": "DECLARATION"
+      },
+      "362fe474b591c1e7379f8fc09ba8ded3769cfc3fed54bd05fd721d25a00f7177": {
+        "observationIds": [
+          "observation:f8ef8734fd93314dbc5d0b03705f0081e97bff2b3bc9721b7024e76393baf061"
+        ],
+        "origin": "DECLARATION"
+      },
+      "3f333535853dbeee5d79fb7248332082cc6c238ed1585263e2f61897949680e6": {
+        "observationIds": [
+          "observation:19033e673bf99504be3cdc0dc7dc8f48959c7c42ebe668bc5172aea00a31950b"
+        ],
+        "origin": "DECLARATION"
+      },
+      "3ffe5941f80b14afe758fa718beffa2403138186b7726fb795c1ae9612b68a14": {
+        "observationIds": [
+          "observation:79f364dadd3fcd04fb957d3b8af723f4a71bca90127ad48f1a625125c6e13a94"
+        ],
+        "origin": "DECLARATION"
+      },
+      "40a1375b170a3944e329c5c90f464ffb43c88a263aadf5727c01d0ba5e72ca7c": {
+        "observationIds": [
+          "observation:0764454bf94800e832aaeaef8d7f626ed28f12924e65a038352c181550cd4b43"
+        ],
+        "origin": "DECLARATION"
+      },
+      "49a7f503c3608be34ccfee9a5ca3e24775e63c9a03742d02246670f7ff746756": {
+        "observationIds": [
+          "observation:c33980b2bf802a2f384261bf1b87aa85b0b1a0f113f0145527d59d707a939dec"
+        ],
+        "origin": "DECLARATION"
+      },
+      "4bb89bb9210a5e91a2631f00355970daa03f5eea7201bda110e8eac219773de0": {
+        "observationIds": [
+          "observation:05e23a57c2e25e883e6751b70bc161a608a09d42718802d978cf74d6a055f14f"
+        ],
+        "origin": "DECLARATION"
+      },
+      "50fb0028a21e3c76a35933f94e1e45795a6f9c2193014ffa054e8ccf76b2fee4": {
+        "observationIds": [
+          "observation:218d56ace68094c22aecb6f2a9d1f6bb32cda544c2e8381b9002332d8d31ecd9"
+        ],
+        "origin": "DECLARATION"
+      },
+      "553680064c565fd9d4ecaad18158ccc94264d96c1c2f2488e11d08c1f1f7d26b": {
+        "observationIds": [
+          "observation:7c19ed72ee8abf5da48ccace7c7aea68390745993ebad457940033908805bfc5"
+        ],
+        "origin": "DECLARATION"
+      },
+      "5657da560b5ebdbc774d93d52d38a01047af30ad90592b7415491a5f90afb2b9": {
+        "observationIds": [
+          "observation:f2da3c8384363d9a5fc781f9f7cf65570e8db8b83e9fbe9e4ab346db809b1e14"
+        ],
+        "origin": "DECLARATION"
+      },
+      "56d2ca3bb305ae46f6acf98ae07227396b332660d0a8e629490eec9d0f271f41": {
+        "observationIds": [
+          "observation:863590eddde7f620e8a46e612c811faaf783bd0e003e865697b75e65593bbc57"
+        ],
+        "origin": "DECLARATION"
+      },
+      "580822b8723c31396eaaf673291ed272e08d45e6845dae5ce7e08d2da4b20b04": {
+        "observationIds": [
+          "observation:c4b6337254b964986a4b374c3dfd375c3b1b9ab1528094e6b2d20dbb8d0d63c8"
+        ],
+        "origin": "DECLARATION"
+      },
+      "5be51109ddcce4d7e0a04329671468023a69bb2e8889a8727e462f0435535705": {
+        "observationIds": [
+          "observation:aa6542dce9c97473a50cc6af667c8cc04fe32eff740e2dc1b79616f2af5754e7"
+        ],
+        "origin": "DECLARATION"
+      },
+      "61c12c654fda683ce1a8bf1b5b55cb23e0b49962cfb2aac9b3c19b5d8fbe1bab": {
+        "observationIds": [
+          "observation:18b61af5a7aad950536b9271fd555536f86191f347d994fe08616c290e4b8fd5"
+        ],
+        "origin": "DECLARATION"
+      },
+      "6404723683eab4add798b931e65049f2c94f86be14a36ca1b986126ce2572133": {
+        "observationIds": [
+          "observation:1ab25d77693a184c517e38d6589f1fe7065fc08c4efb57499f402f667e13b048"
+        ],
+        "origin": "DECLARATION"
+      },
+      "6470460fc0b788091626fac1f30e8a7a4c243c004a88815144b7f790618c2f8f": {
+        "observationIds": [
+          "observation:32ad1a429fba2dd2f0cc6c4bed060ceeb9cc42b0c21cd1b8698f3868e14a3a1c"
+        ],
+        "origin": "DECLARATION"
+      },
+      "68b1d6a6f13544af535656b2ff404e1481f215fedc10bbeeee49303b382d26fc": {
+        "observationIds": [
+          "observation:55b8181a26301de40e1b085b29df9f86fce9f8de1b4810ffe929d332499163da"
+        ],
+        "origin": "DECLARATION"
+      },
+      "6fd10b64c0334057e6adbc0d1299a10fc084661d760582a0142e7b198ca245bb": {
+        "observationIds": [
+          "observation:8bcc3b6afe6f898812f3c698cc0bfccda40d71eeeeb56a13a039139288e80962"
+        ],
+        "origin": "DECLARATION"
+      },
+      "727691e162ca2af9d2f629de9c8e62183c2e0f83bfaaf98c0ee9a9e23cf52072": {
+        "observationIds": [
+          "observation:7806f999526868d7fb245d2d6b46feb1ba5a249f477681fd5a17f58288d4124b"
+        ],
+        "origin": "DECLARATION"
+      },
+      "76ca2bff388eb26c508beb7fa15a5ed048d2c83aa9814e38761fbeebb0f4b0ba": {
+        "observationIds": [
+          "observation:f32d5e213adec978d1385ddb81e3391748418953136c94a5a3296e3acc2b4959"
+        ],
+        "origin": "DECLARATION"
+      },
+      "795797faf3ded0daabad509bedfaf64e5580ad0bd55da039e99cfa1c082df62e": {
+        "observationIds": [
+          "observation:4f37e71f189347176fc634acc4eee799b63575ee674a7d207a553fc6b8a86948"
+        ],
+        "origin": "DECLARATION"
+      },
+      "7bb73f0dcdc499491ed92e0ea4aea6f4860a50d1ce1154f700bdb7ae76d3530a": {
+        "observationIds": [
+          "observation:b1cffd494833c6b2ddb9cb28d977f03f7f84d23a228b2ad01502ab8b8ccf20cd"
+        ],
+        "origin": "DECLARATION"
+      },
+      "7c27b4ec14240543c8042a0b05e4ff7361269e94be610394d280862a8fb158f4": {
+        "observationIds": [
+          "observation:5d389bd6951af7683a4c8fbcbc031422f99a578731dab572ebf9960e07bb2214"
+        ],
+        "origin": "DECLARATION"
+      },
+      "7c8d12285b05b7f50b2ea04af91819f69f8675dc85022466256bea089ff67f13": {
+        "observationIds": [
+          "observation:68803706afaeefcb75ecc34847aa2be9af05b5b4c580e90bd25fe7e9b02711e1"
+        ],
+        "origin": "DECLARATION"
+      },
+      "820f83bbe43d465b1978919873fdc12b35b3b347fd2e315312e79b41926a85f9": {
+        "observationIds": [
+          "observation:2563994763399f27ab206a179fc7fee35abd3e954a1284e948f919cec22af76c"
+        ],
+        "origin": "DECLARATION"
+      },
+      "841bb9f9228c50819acbb3743b769d4b6f9bec0f4424a7fde1266a4e1c24c8f8": {
+        "observationIds": [
+          "observation:eadc02675762966ad6ec5fdeb5e635748d9cbd7addde9b24030022e14eea259d"
+        ],
+        "origin": "DECLARATION"
+      },
+      "871c4a0c4d391de7611f7dcd0efbc44e4bed65219499e936ce3873d4d79d575c": {
+        "observationIds": [
+          "observation:a7d7e98b9a04981ff768bc3b2d6a84140d15d8787feda47bb51e4d8882e29cdb"
+        ],
+        "origin": "DECLARATION"
+      },
+      "8793c6c370ce3adf803d2ccfbd2311a0db66c8c6ea42f29283ad0b767c4eb9a1": {
+        "observationIds": [
+          "observation:a166803796748627222fbfb8ae7cbf9f6cddba45c08175f35a263f728271b787"
+        ],
+        "origin": "DECLARATION"
+      },
+      "94c0373e351f6784be0de828f6ce5c27fdb7b53b456f1989865eb6ca9aa1a1f9": {
+        "observationIds": [
+          "observation:b347671a27b6ac9ed5d0526715cc7ce6a0e400e68d3575583d6bf07d75de268a"
+        ],
+        "origin": "DECLARATION"
+      },
+      "959c70bf202c51575b8839e9d8adaffc787b6f4706ab3a2d8c01c2ad2e573db8": {
+        "observationIds": [
+          "observation:690a4f1dd394e6d693b02cfaa702f7ad6da6501fca8af820026d09739704e001"
+        ],
+        "origin": "DECLARATION"
+      },
+      "97ca70f95ca53cf51cb61fe4b324dc76ef502e4c5de3baa8638708b3b238a002": {
+        "observationIds": [
+          "observation:0dc205ce166d83d2bc631de9ef1d8fd60a3def75136736a2f1a88751053d61a6"
+        ],
+        "origin": "DECLARATION"
+      },
+      "9bd128682ec1671c209fb19c8a0713844e6673578071b3befee1a7f42f253923": {
+        "observationIds": [
+          "observation:8b4a8f38c196db2ddf6ad726c88d0cff00b441a4997ba405bd0082b42e2ef48d"
+        ],
+        "origin": "DECLARATION"
+      },
+      "9d3aa59f28931d4778c3c4d99c57413c78c2ecbc24fefccda5c1669ee456da56": {
+        "observationIds": [
+          "observation:98c59c43fb1bd063cc30c5c949a52de632964b798f740b6e59ca2de47e4bf06f"
+        ],
+        "origin": "DECLARATION"
+      },
+      "a12e8348d9490e8a2e6c71e952cc95541e1f844c2b6863e819e83cfac79b7471": {
+        "observationIds": [
+          "observation:1ab975f5326bd8c69671d64881f0cd43df8f6489337625c5dc29d57c9a526747"
+        ],
+        "origin": "DECLARATION"
+      },
+      "b23e9b84b088374264a9626d5aff2f5ebe7bbb277da5e5a893699a97ed41cee0": {
+        "observationIds": [
+          "observation:8aae344d8b42359d0d418a3ebcbb6ea173fb2d6124d55b416616c532f73caf1c"
+        ],
+        "origin": "DECLARATION"
+      },
+      "b2857c1e8f40960ac7289cc7fda28e976dd234260950f8ca7314635334f2edf2": {
+        "observationIds": [
+          "observation:ce98e02dea837d161da88bf3136d0737acddabb3e9415ea62826ae7b308eafd4"
+        ],
+        "origin": "DECLARATION"
+      },
+      "b5ba3811aa397e4330ee3effa37c7e34b1d6b6b7ba730d05bbd56aa51d39a574": {
+        "observationIds": [
+          "observation:4c39fee6eaf521334af518c45c65f752c81e777071690984a18a7142c357ba11"
+        ],
+        "origin": "DECLARATION"
+      },
+      "b78034847cd15c0fd73fe7b40127f87871b7fbd3a528a06d4cbcd564f20e7b86": {
+        "observationIds": [
+          "observation:e44ee1afedd90a9d40b487eabb04dad7d3b47c3594a2ad61d1cd8972432a7469"
+        ],
+        "origin": "DECLARATION"
+      },
+      "ba4c7a63d7b7e0ac8ab5b13cf69c42b3d5048f23828a703d0a69712454df822d": {
+        "observationIds": [
+          "observation:ba9eca1723e05a307a3ac23096bd3677eed4a91536ddb009fc63e07f9558d986"
+        ],
+        "origin": "DECLARATION"
+      },
+      "bfca1564f03ef48d064dae08d0c204a018520740e4cb90b89305e0cdce09977e": {
+        "observationIds": [
+          "observation:d699ec8e6dd3fc934eddc22cfa242e5e6bbdc6a28b347baef94d4dfd66653e28"
+        ],
+        "origin": "DECLARATION"
+      },
+      "c1d58239f6c995bddd684575ed7c1018d16a7a99821abc3f4312bed7d507db33": {
+        "observationIds": [
+          "observation:8b4756dea0e771a55cdc9485cfbc3b8bff369e5323737953ea48e8347c3d158e"
+        ],
+        "origin": "DECLARATION"
+      },
+      "c347debfc22fed4a4b187847012269f8759d54c915d61c051237915d4628aaf0": {
+        "observationIds": [
+          "observation:594c577ae22da6dbf38a3bdf2bf3994a35447cca41f4dcdbbaf894ce36446219"
+        ],
+        "origin": "DECLARATION"
+      },
+      "c518a7c800b0423f7a31d40b61aea840a66bde1c8517b7c68426927b3d755699": {
+        "observationIds": [
+          "observation:42879475e069e91357bd739c2b393d1233920943ff2e0fe15a665b45036f0635"
+        ],
+        "origin": "DECLARATION"
+      },
+      "c73f95bbeb44c59c0b30b3095db5cac07d89a89cb05181c250ccc377c4da9290": {
+        "observationIds": [
+          "observation:0546ff9a4b1f36fa823d0ac0d18f0c961069551187a41cf21715a032d507c8ef"
+        ],
+        "origin": "DECLARATION"
+      },
+      "c7cdc92f4819ccc0bca7935b7503945a00e22e89eac8f1b974098b0320889aaf": {
+        "observationIds": [
+          "observation:d10fd9938e37dc2b2d9738c3a61c84e05ff8e0988f67df9c2bb0008a9743fdd9"
+        ],
+        "origin": "DECLARATION"
+      },
+      "c80e25271904c44e7b05aeccdecbf20b18fc4db95829e41d7d19e94fbb26d10a": {
+        "observationIds": [
+          "observation:326c210645f3425fbdc50040cf2b3f8ba04fd98b879180f4c629ada4b38a6785"
+        ],
+        "origin": "DECLARATION"
+      },
+      "cc272ddc0332b1af280984cb98284e8911407c3b94b2ef149f0dab01aa0c32bb": {
+        "observationIds": [
+          "observation:3070ae4f5de4eb59805d15d37679aae23a22072723908c0d3dcd27d398889276"
+        ],
+        "origin": "DECLARATION"
+      },
+      "d46e9f835a63300efe76afeae30bb41b486df19e698601651ac9a70e87e8ce56": {
+        "observationIds": [
+          "observation:af7d44dcfe14772b10b025b89327c1d5816a3a8bc7fee79785c16f67676febf8"
+        ],
+        "origin": "DECLARATION"
+      },
+      "e172ed40596958f7d7f299279619aa4b40c00ca052a7c3e8e59c1b44b5c13e63": {
+        "observationIds": [
+          "observation:41767c48753a69321754e7dd9e006e9b811f9cb22c43211d0f55c76d13076713"
+        ],
+        "origin": "DECLARATION"
+      },
+      "e3a7a24274285e5740515c7e56c81b7916bcb46ec1628861da6bdf2a7c2b6615": {
+        "observationIds": [
+          "observation:4798edf64334590bf0178f0ec99f9ef39020a178cc608c569ac292995bcdbb98"
+        ],
+        "origin": "DECLARATION"
+      },
+      "e90c602f20e144c51d6a026728d958b795384594a70b518992b2b115b6fd30e9": {
+        "observationIds": [
+          "observation:3da7c4b39e26ecf1672de0a4dfae906222f9f7bf3016f6578771a13448ff4fb0"
+        ],
+        "origin": "DECLARATION"
+      },
+      "ed1ce7a657185ced5a727b3f07f2d7cd1a9e67779f18c694bbff9891e77dcaa6": {
+        "observationIds": [
+          "observation:3635f121268f7acf5800d3d3ae6fd00571cf82e81384aae50c823fd23c064699"
+        ],
+        "origin": "DECLARATION"
+      },
+      "ee4be20dbb14afcf48f4bb2b093cbf01b6fa5f83e68f40bf8568beae39fd81af": {
+        "observationIds": [
+          "observation:654aa36a0cf92e9257cedf8b133281c9bfa7613939daef5e83623c5cdee8d10e"
+        ],
+        "origin": "DECLARATION"
+      },
+      "f170d5d274178e7d9ea9629e834f56eee8dcb56588a4e31256969a283f8dfac2": {
+        "observationIds": [
+          "observation:0873d29386241f3eecdd26e2fedd867a130288a56e602749a7c1eee377abfb34"
+        ],
+        "origin": "DECLARATION"
+      },
+      "fd431973a332e391542757038c2ae5e256dce86894502af7d0904b089c2ebe25": {
+        "observationIds": [
+          "observation:8382455ecd2ffdd21d68a7c4aa77ad131454d2052ae575f302a5a5b38d94c416"
+        ],
+        "origin": "DECLARATION"
+      },
+      "fd89c41c395ba1458af56d850f7e11eeca78af689484cc030af249deffe4b09b": {
+        "observationIds": [
+          "observation:276ceb2ff046bd11ab9c766b27f0fc1e2ede2b7adbaa03d18298db340b2f3c3a"
+        ],
+        "origin": "DECLARATION"
+      }
+    },
+    "evidence": {},
+    "omittedCandidateLinks": 0,
+    "omittedRecords": 0,
+    "records": {
+      "observation:0546ff9a4b1f36fa823d0ac0d18f0c961069551187a41cf21715a032d507c8ef": {
+        "anchorEvidenceId": "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+        ],
+        "gaps": [],
+        "kind": "pipeline.workflow.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "4c88936876ea59e19d0eb8dfcee6825e43bfbb3a982ee90ae499faae299bef74"
+      },
+      "observation:05e23a57c2e25e883e6751b70bc161a608a09d42718802d978cf74d6a055f14f": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "7734a6241ca78caf5a222eef0ec3168f0bbd8eeddc545bba61318caa8aabda3c"
+      },
+      "observation:0764454bf94800e832aaeaef8d7f626ed28f12924e65a038352c181550cd4b43": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "77f700f3ca572b3087df1e673cef5c810213abcd89a88418736785c2bd574598"
+      },
+      "observation:0873d29386241f3eecdd26e2fedd867a130288a56e602749a7c1eee377abfb34": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "8e0b76c4a5f2719cc741a1264d936af1a2cb3116eed3204b74c0f00b9a22f19c"
+      },
+      "observation:0dc205ce166d83d2bc631de9ef1d8fd60a3def75136736a2f1a88751053d61a6": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "171a7975e003b0157ca64774a4973ceee3b1de55aafabfcb9c52f449a5b6d246"
+      },
+      "observation:18b61af5a7aad950536b9271fd555536f86191f347d994fe08616c290e4b8fd5": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "6d7e0090309342636bd2be721f404de59a26d9c71421b0b43c5482d2d2b84c12"
+      },
+      "observation:19033e673bf99504be3cdc0dc7dc8f48959c7c42ebe668bc5172aea00a31950b": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "1d975105e7b517cc0d002fca08a6def72dd13dd84f2389e8f3db5013ff857854"
+      },
+      "observation:1ab25d77693a184c517e38d6589f1fe7065fc08c4efb57499f402f667e13b048": {
+        "anchorEvidenceId": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "0bf79684aecc584abe1073cd8dab036b617d0b52ad05514a1881e9f7ac3ea194"
+      },
+      "observation:1ab975f5326bd8c69671d64881f0cd43df8f6489337625c5dc29d57c9a526747": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "45e7786e7dcd7588ba0e0a0c842094429a429fa11d69fb562e229e095553bc70"
+      },
+      "observation:218d56ace68094c22aecb6f2a9d1f6bb32cda544c2e8381b9002332d8d31ecd9": {
+        "anchorEvidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "789d7954dbf45ddb4332356990462180bb805b169d9d7ad2bc0195348a9faa91"
+      },
+      "observation:2563994763399f27ab206a179fc7fee35abd3e954a1284e948f919cec22af76c": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "6d7e0090309342636bd2be721f404de59a26d9c71421b0b43c5482d2d2b84c12"
+      },
+      "observation:276ceb2ff046bd11ab9c766b27f0fc1e2ede2b7adbaa03d18298db340b2f3c3a": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "162ed411ccdf634efb24146cc3cbbcc6662e81ca56a776c6fa9af8565398a896"
+      },
+      "observation:3070ae4f5de4eb59805d15d37679aae23a22072723908c0d3dcd27d398889276": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "build.npm-script",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "2b5ebfafb5eedb566088321eeecafe75124a05e5e13912c83e9f636e402d86b6"
+      },
+      "observation:326c210645f3425fbdc50040cf2b3f8ba04fd98b879180f4c629ada4b38a6785": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.job.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "563b878893e012f4889936c8bad17c05d7180fb569d49f0b9a0b4024260e4c79"
+      },
+      "observation:32ad1a429fba2dd2f0cc6c4bed060ceeb9cc42b0c21cd1b8698f3868e14a3a1c": {
+        "anchorEvidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "3901a14bf37d66a46adec1f21f99e23ec19bf153df5cd7f5820917a198f781dc"
+      },
+      "observation:3635f121268f7acf5800d3d3ae6fd00571cf82e81384aae50c823fd23c064699": {
+        "anchorEvidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "971c7236dfa8f1d7cb4d81041c351f5f9c05cc51368af377a86a9f27ff4c0706"
+      },
+      "observation:3b482e005c8b561ce042830f07ecd9531233ee2d0da0ea9684003d6905772dc0": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "85ae6453c548a91a16545a19edf1709ff764a834d3b25bc64c54a1f8bb6a24ea"
+      },
+      "observation:3da7c4b39e26ecf1672de0a4dfae906222f9f7bf3016f6578771a13448ff4fb0": {
+        "anchorEvidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "7a562b703e9f5cc90b7e18003ca4732562082767a4b85481e20ef5503dcb46a7"
+      },
+      "observation:4059f0458e3275a957140db9b922dcd2b16e48566efb5a9e9e7f1d6054d2999b": {
+        "anchorEvidenceId": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "gaps": [],
+        "kind": "pipeline.workflow.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "c8c87a30635c4f132ddaa8ff655f79d24980e7d1cc27854aea7f39ff21ab90ff"
+      },
+      "observation:41767c48753a69321754e7dd9e006e9b811f9cb22c43211d0f55c76d13076713": {
+        "anchorEvidenceId": "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "d8cdbe84419a1b0063dbadb28b5cf545e4c70c80dae9510ecec995c5f39e916c"
+      },
+      "observation:42879475e069e91357bd739c2b393d1233920943ff2e0fe15a665b45036f0635": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "2d0489bb6b54027483f9601d09e9764932303434c605b8032e36b9924965476c"
+      },
+      "observation:4798edf64334590bf0178f0ec99f9ef39020a178cc608c569ac292995bcdbb98": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "62f5f11a1dfb901796a321dd2ad78d13ed6032dea3a4130e228417f61592a3f3"
+      },
+      "observation:4c39fee6eaf521334af518c45c65f752c81e777071690984a18a7142c357ba11": {
+        "anchorEvidenceId": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "gaps": [],
+        "kind": "pipeline.job.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "563b878893e012f4889936c8bad17c05d7180fb569d49f0b9a0b4024260e4c79"
+      },
+      "observation:4f37e71f189347176fc634acc4eee799b63575ee674a7d207a553fc6b8a86948": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "a02b6d3040c6e2f22a003ce90fcc4fd1c2ed9e5ac9558c4765ca1dc6bd0af307"
+      },
+      "observation:55b8181a26301de40e1b085b29df9f86fce9f8de1b4810ffe929d332499163da": {
+        "anchorEvidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "gaps": [],
+        "kind": "pipeline.job.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "b6e6630525e6abac12541f218ded62b5180564f0690cb0dd15b1b10982948396"
+      },
+      "observation:594c577ae22da6dbf38a3bdf2bf3994a35447cca41f4dcdbbaf894ce36446219": {
+        "anchorEvidenceId": "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+        ],
+        "gaps": [],
+        "kind": "pipeline.job.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "808249ce24e0850c4ea09e442e352c2bae6ba32a98304aa4d4ddb856ac20dc20"
+      },
+      "observation:5d389bd6951af7683a4c8fbcbc031422f99a578731dab572ebf9960e07bb2214": {
+        "anchorEvidenceId": "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+        ],
+        "gaps": [],
+        "kind": "pipeline.workflow.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "05c2bc09191924ca64583ed18095699a5786dd4fb3d7a3e0c507628c08d7aaca"
+      },
+      "observation:654aa36a0cf92e9257cedf8b133281c9bfa7613939daef5e83623c5cdee8d10e": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "c930608d09cf9e2821edcc7fedc03fc3735117f166033bdb6a5ecc6cb81d63e3"
+      },
+      "observation:68803706afaeefcb75ecc34847aa2be9af05b5b4c580e90bd25fe7e9b02711e1": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "7734a6241ca78caf5a222eef0ec3168f0bbd8eeddc545bba61318caa8aabda3c"
+      },
+      "observation:690a4f1dd394e6d693b02cfaa702f7ad6da6501fca8af820026d09739704e001": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "23b0879664328bff02fe17a9285aad22ff286c112042d96fa5aa4558640d7346"
+      },
+      "observation:755ca4dfb641b1757c5565628d4480ce422bdcdbc200981ff6b6aca945952200": {
+        "anchorEvidenceId": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "7a4437cbd4dd015dd1c3c24f7764598912674cd6b26f94971d1e6b0521d4579c"
+      },
+      "observation:7806f999526868d7fb245d2d6b46feb1ba5a249f477681fd5a17f58288d4124b": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "build.npm-script",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "2b5ebfafb5eedb566088321eeecafe75124a05e5e13912c83e9f636e402d86b6"
+      },
+      "observation:79f364dadd3fcd04fb957d3b8af723f4a71bca90127ad48f1a625125c6e13a94": {
+        "anchorEvidenceId": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "gaps": [],
+        "kind": "pipeline.artifact.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "d47c123d4e14177b3e5e833f9fd287b590d4422180d345b0e5320322ccf3ce78"
+      },
+      "observation:7c19ed72ee8abf5da48ccace7c7aea68390745993ebad457940033908805bfc5": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.workflow.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "e677395e5ed10b150ce04a7f0097214b47c2b9ff0f15039c940ffa862a9d3f05"
+      },
+      "observation:80123ccf93b226989ea9e277a0ad9750915605c4464b1f6ba54136c6cc1fc879": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "28545a5cf2fa397baea640a19296c3aec933a5824be0526992ee6d7f41d2ec56"
+      },
+      "observation:8382455ecd2ffdd21d68a7c4aa77ad131454d2052ae575f302a5a5b38d94c416": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "0de52b25b5469680493ad9ba65d8867cda258f48fad3db37050b14729eb7a76c"
+      },
+      "observation:863590eddde7f620e8a46e612c811faaf783bd0e003e865697b75e65593bbc57": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "50b86c1718ee5fcee1da811f78f17c1ef6249ff13bceaaab831fe98c13acf379"
+      },
+      "observation:8aae344d8b42359d0d418a3ebcbb6ea173fb2d6124d55b416616c532f73caf1c": {
+        "anchorEvidenceId": "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+        ],
+        "gaps": [],
+        "kind": "pipeline.job.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "7270020ea2ae41e8a3ffb66162b86837f5a6e1dd963ae454198d1dbda0d16ffd"
+      },
+      "observation:8b4756dea0e771a55cdc9485cfbc3b8bff369e5323737953ea48e8347c3d158e": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "0bf79684aecc584abe1073cd8dab036b617d0b52ad05514a1881e9f7ac3ea194"
+      },
+      "observation:8b4a8f38c196db2ddf6ad726c88d0cff00b441a4997ba405bd0082b42e2ef48d": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "62f5f11a1dfb901796a321dd2ad78d13ed6032dea3a4130e228417f61592a3f3"
+      },
+      "observation:8bcc3b6afe6f898812f3c698cc0bfccda40d71eeeeb56a13a039139288e80962": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "d44d7d3e11f685c7375221df97e33a26b95f64faebeae65c05f4497ef14fc5fb"
+      },
+      "observation:946475f750031cdca567bbc61fafa01e310e03c0aeedba5393c2d7a8f840afeb": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "77f700f3ca572b3087df1e673cef5c810213abcd89a88418736785c2bd574598"
+      },
+      "observation:98c59c43fb1bd063cc30c5c949a52de632964b798f740b6e59ca2de47e4bf06f": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "b0d841db930609471be51b9e5f1f9bda11794118b20921ec633eb47161fcc74b"
+      },
+      "observation:a166803796748627222fbfb8ae7cbf9f6cddba45c08175f35a263f728271b787": {
+        "anchorEvidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "5d76742338fd84196c483e4a19559c7566afe5133b2db2b3e284623e6c61393e"
+      },
+      "observation:a7d417732bfa001dcd2bd130aa0e2006416f0fc561f92b19a5ab2a1a1ad04e47": {
+        "anchorEvidenceId": "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "615ce09a855b507d1f7ae96ac2310a86e4121a080f4574d44d159b306dc5e718"
+      },
+      "observation:a7d7e98b9a04981ff768bc3b2d6a84140d15d8787feda47bb51e4d8882e29cdb": {
+        "anchorEvidenceId": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+        ],
+        "gaps": [],
+        "kind": "pipeline.job.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "b9bb79eaed4b91f3481e502b3994595cb3f8fae6769abd37db534101e212e030"
+      },
+      "observation:aa6542dce9c97473a50cc6af667c8cc04fe32eff740e2dc1b79616f2af5754e7": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.job.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "57e6383b781e2ab8bb3dffc25448cf05cbdc4cc50b9d1835fb08afd965ee232b"
+      },
+      "observation:af4c18b57017b2817964c74ad55164205a6ca3ec21a5c550ffb0fb1f9e6471e5": {
+        "anchorEvidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "4cac3879f11d3f7da597828532d16686944143c228509e9ec6c3d6e2c04a1caa"
+      },
+      "observation:af7d44dcfe14772b10b025b89327c1d5816a3a8bc7fee79785c16f67676febf8": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "f006d24006d55b72307ab894c90673afb3003fdb6d3e439f2e1bda3496016afa"
+      },
+      "observation:b1cffd494833c6b2ddb9cb28d977f03f7f84d23a228b2ad01502ab8b8ccf20cd": {
+        "anchorEvidenceId": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "835832e5a91ff96130158693f5af46ee1e71d115652ee3908372097bc8ad7398"
+      },
+      "observation:b347671a27b6ac9ed5d0526715cc7ce6a0e400e68d3575583d6bf07d75de268a": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "build.npm-package",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "a9b8d25a49a480dee386866405d7a6e4e5e9950e8a5804b992a8a2eba8a8753d"
+      },
+      "observation:ba9eca1723e05a307a3ac23096bd3677eed4a91536ddb009fc63e07f9558d986": {
+        "anchorEvidenceId": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+        ],
+        "gaps": [],
+        "kind": "pipeline.workflow.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "f28aa6b46e41ef1a82390872b8498c6cf38d8568325c7d8361e9ce096acfa69d"
+      },
+      "observation:bd4dea30b6dc0ff3c36fdc408f0cb8081e84d1c2f23ffe994c03158a047d3174": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "b0d841db930609471be51b9e5f1f9bda11794118b20921ec633eb47161fcc74b"
+      },
+      "observation:bd8142d41685179fc2cae280dde0cf24b304a543128d74f09e7a07f71ac5af96": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "79754dedf32378e5ea110329d312e1c08b33e55230af126f30d6cad907bcd957"
+      },
+      "observation:c33980b2bf802a2f384261bf1b87aa85b0b1a0f113f0145527d59d707a939dec": {
+        "anchorEvidenceId": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "0a00c85207077a55d32b23b73d89027f08e15e7c4bca0757edab1bfe95d7efc3"
+      },
+      "observation:c4b6337254b964986a4b374c3dfd375c3b1b9ab1528094e6b2d20dbb8d0d63c8": {
+        "anchorEvidenceId": "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "bcb33570c81ba0e649a91851fcdd5f547d7079e22d504efdb6842c82987c56ff"
+      },
+      "observation:ce98e02dea837d161da88bf3136d0737acddabb3e9415ea62826ae7b308eafd4": {
+        "anchorEvidenceId": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+        ],
+        "gaps": [],
+        "kind": "pipeline.workflow.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "97002779b68d7499b988611496bd81b7751514ab90a923cdb8e32dab5eced982"
+      },
+      "observation:d10fd9938e37dc2b2d9738c3a61c84e05ff8e0988f67df9c2bb0008a9743fdd9": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "c930608d09cf9e2821edcc7fedc03fc3735117f166033bdb6a5ecc6cb81d63e3"
+      },
+      "observation:d699ec8e6dd3fc934eddc22cfa242e5e6bbdc6a28b347baef94d4dfd66653e28": {
+        "anchorEvidenceId": "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+        ],
+        "gaps": [],
+        "kind": "pipeline.workflow.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "d8ce1c44bf9765de6666e2a84a718a78786fd698f74304018ab4a4631d66e8a2"
+      },
+      "observation:d6e02bb32831d2ca71e7ce295647971532ab044d4221227b216efae1fc33a9a5": {
+        "anchorEvidenceId": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "28545a5cf2fa397baea640a19296c3aec933a5824be0526992ee6d7f41d2ec56"
+      },
+      "observation:df572359fdf69361ca17cbc2416759f0faf7ba727fc49032701513bf13e426d8": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "build.npm-package",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "7410a1a6a554ff5d0a2df35b667a3ae8b48b56d7c79f03086144a8bb610fff82"
+      },
+      "observation:e44ee1afedd90a9d40b487eabb04dad7d3b47c3594a2ad61d1cd8972432a7469": {
+        "anchorEvidenceId": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+        ],
+        "gaps": [],
+        "kind": "pipeline.command.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "8db3f355601549f0d4cac961706d6d0f8aebcacf0fa70a3efc932d12de9e8cfe"
+      },
+      "observation:eadc02675762966ad6ec5fdeb5e635748d9cbd7addde9b24030022e14eea259d": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "162ed411ccdf634efb24146cc3cbbcc6662e81ca56a776c6fa9af8565398a896"
+      },
+      "observation:f2da3c8384363d9a5fc781f9f7cf65570e8db8b83e9fbe9e4ab346db809b1e14": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "a02b6d3040c6e2f22a003ce90fcc4fd1c2ed9e5ac9558c4765ca1dc6bd0af307"
+      },
+      "observation:f32d5e213adec978d1385ddb81e3391748418953136c94a5a3296e3acc2b4959": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "23b0879664328bff02fe17a9285aad22ff286c112042d96fa5aa4558640d7346"
+      },
+      "observation:f6debd35f661bd88a9e21ab148188d82af7d43be57b43e14142fe61491461e77": {
+        "anchorEvidenceId": "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+        ],
+        "gaps": [],
+        "kind": "pipeline.job.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "github-actions",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "ba807749aa3d1c3fc3d8c51e137bd040fabd4e45a9809e3d8ea7b75d1d72aa8c"
+      },
+      "observation:f8ef8734fd93314dbc5d0b03705f0081e97bff2b3bc9721b7024e76393baf061": {
+        "anchorEvidenceId": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+        "attributes": {},
+        "compatibility": "LEGACY_FACT",
+        "evidenceIds": [
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+        ],
+        "gaps": [],
+        "kind": "dependency.npm.declared",
+        "occurrence": 0,
+        "producers": [
+          {
+            "id": "node",
+            "strategy": "DETERMINISTIC",
+            "version": "2"
+          }
+        ],
+        "state": "OBSERVED",
+        "subject": "0de52b25b5469680493ad9ba65d8867cda258f48fad3db37050b14729eb7a76c"
+      }
+    },
+    "schemaVersion": 1,
+    "scope": {
+      "enterpriseId": "enterprise:benchmark",
+      "registryRevision": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080"
+    }
+  },
+  "applicationId": null,
+  "applicationIds": [
+    "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+    "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30"
+  ],
+  "assertions": [],
+  "attestation": "contribution:836cf1365372434f2d26d32c3d3eed38290df014d93f923b3a146e50a56ecc9c",
+  "complete": false,
+  "concepts": [],
+  "correlationCoverage": {
+    "budget": {
+      "runs": 32,
+      "runsUsed": 0,
+      "units": 20000,
+      "unitsUsed": 0
+    },
+    "outcomes": [
+      {
+        "eligible": 0,
+        "id": "openapi-contract",
+        "processed": 0,
+        "status": "NOT_APPLICABLE",
+        "unresolved": 0
+      },
+      {
+        "eligible": 0,
+        "id": "fastapi-route",
+        "processed": 0,
+        "status": "NOT_APPLICABLE",
+        "unresolved": 0
+      },
+      {
+        "eligible": 0,
+        "id": "angular-http",
+        "processed": 0,
+        "status": "NOT_APPLICABLE",
+        "unresolved": 0
+      }
+    ],
+    "unresolvedObservations": {}
+  },
+  "coverageReport": {
+    "adapterVersions": {
+      "angular-config": "1",
+      "compose": "1",
+      "github-actions": "2",
+      "java-spring": "5",
+      "maven": "3",
+      "node": "2",
+      "openapi": "1",
+      "python-project": "1",
+      "python-source": "4",
+      "spring-properties": "2",
+      "spring-yaml": "2",
+      "typescript-express": "4"
+    },
+    "categories": {
+      "api": {
+        "eligibleUnits": null,
+        "inspectedUnits": 15,
+        "knownUnits": 15,
+        "knownUnresolvedConstructs": 0,
+        "omittedUnits": 0,
+        "reasons": [],
+        "recognizedConstructs": 0,
+        "state": "inspected",
+        "unresolvedUnits": 0
+      },
+      "build": {
+        "eligibleUnits": null,
+        "inspectedUnits": 2,
+        "knownUnits": 2,
+        "knownUnresolvedConstructs": 0,
+        "omittedUnits": 0,
+        "reasons": [],
+        "recognizedConstructs": 32,
+        "state": "inspected",
+        "unresolvedUnits": 0
+      },
+      "configuration": {
+        "eligibleUnits": null,
+        "inspectedUnits": 2,
+        "knownUnits": 2,
+        "knownUnresolvedConstructs": 0,
+        "omittedUnits": 0,
+        "reasons": [],
+        "recognizedConstructs": 0,
+        "state": "inspected",
+        "unresolvedUnits": 0
+      },
+      "delivery": {
+        "eligibleUnits": null,
+        "inspectedUnits": 9,
+        "knownUnits": 9,
+        "knownUnresolvedConstructs": 2,
+        "omittedUnits": 0,
+        "reasons": [
+          "UNSUPPORTED_WORKFLOW_YAML"
+        ],
+        "recognizedConstructs": 35,
+        "state": "partial",
+        "unresolvedUnits": 2
+      },
+      "unclassified": {
+        "eligibleUnits": null,
+        "inspectedUnits": 0,
+        "knownUnits": 336,
+        "knownUnresolvedConstructs": 0,
+        "omittedUnits": 0,
+        "reasons": [
+          "NO_ADAPTER"
+        ],
+        "recognizedConstructs": 0,
+        "state": "partial",
+        "unresolvedUnits": 336
+      }
+    },
+    "diagnostics": [],
+    "inventory": {
+      "excludedUnits": 2,
+      "knownUnits": 362,
+      "maxFiles": 500,
+      "selection": "all",
+      "state": "enumerated",
+      "unavailableRequestedUnits": 0
+    },
+    "modules": {
+      ".": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 1,
+            "knownUnits": 1,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 9,
+            "knownUnits": 9,
+            "knownUnresolvedConstructs": 2,
+            "omittedUnits": 0,
+            "reasons": [
+              "UNSUPPORTED_WORKFLOW_YAML"
+            ],
+            "recognizedConstructs": 35,
+            "state": "partial",
+            "unresolvedUnits": 2
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 167,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 167
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 10,
+          "knownUnits": 177,
+          "knownUnresolvedConstructs": 2,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER",
+            "UNSUPPORTED_WORKFLOW_YAML"
+          ],
+          "recognizedConstructs": 35,
+          "state": "partial",
+          "unresolvedUnits": 169
+        }
+      },
+      "src/adservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 2,
+            "knownUnits": 2,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 2,
+            "knownUnits": 2,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 11,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 11
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 2,
+          "knownUnits": 13,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 11
+        }
+      },
+      "src/cartservice/src": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 14,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 14
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 0,
+          "knownUnits": 14,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 14
+        }
+      },
+      "src/checkoutservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 11,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 11
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 0,
+          "knownUnits": 11,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 11
+        }
+      },
+      "src/currencyservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 1,
+            "knownUnits": 1,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 17,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 10,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 10
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 1,
+          "knownUnits": 11,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 17,
+          "state": "partial",
+          "unresolvedUnits": 10
+        }
+      },
+      "src/emailservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 5,
+            "knownUnits": 5,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 5,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 5
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 5,
+          "knownUnits": 10,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 5
+        }
+      },
+      "src/frontend": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 73,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 73
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 0,
+          "knownUnits": 73,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 73
+        }
+      },
+      "src/loadgenerator": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 1,
+            "knownUnits": 1,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 3,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 3
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 1,
+          "knownUnits": 4,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 3
+        }
+      },
+      "src/paymentservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 1,
+            "knownUnits": 1,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 15,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 10,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 10
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 1,
+          "knownUnits": 11,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 15,
+          "state": "partial",
+          "unresolvedUnits": 10
+        }
+      },
+      "src/productcatalogservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 13,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 13
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 0,
+          "knownUnits": 13,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 13
+        }
+      },
+      "src/recommendationservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 5,
+            "knownUnits": 5,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 4,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 4
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 5,
+          "knownUnits": 9,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 4
+        }
+      },
+      "src/shippingservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 12,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 12
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 0,
+          "knownUnits": 12,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 12
+        }
+      },
+      "src/shoppingassistantservice": {
+        "categories": {
+          "api": {
+            "eligibleUnits": null,
+            "inspectedUnits": 1,
+            "knownUnits": 1,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "inspected",
+            "unresolvedUnits": 0
+          },
+          "build": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "configuration": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "delivery": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 0,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [],
+            "recognizedConstructs": 0,
+            "state": "unknown",
+            "unresolvedUnits": 0
+          },
+          "unclassified": {
+            "eligibleUnits": null,
+            "inspectedUnits": 0,
+            "knownUnits": 3,
+            "knownUnresolvedConstructs": 0,
+            "omittedUnits": 0,
+            "reasons": [
+              "NO_ADAPTER"
+            ],
+            "recognizedConstructs": 0,
+            "state": "partial",
+            "unresolvedUnits": 3
+          }
+        },
+        "totals": {
+          "eligibleUnits": null,
+          "inspectedUnits": 1,
+          "knownUnits": 4,
+          "knownUnresolvedConstructs": 0,
+          "omittedUnits": 0,
+          "reasons": [
+            "NO_ADAPTER"
+          ],
+          "recognizedConstructs": 0,
+          "state": "partial",
+          "unresolvedUnits": 3
+        }
+      }
+    },
+    "reasons": [
+      "NO_ADAPTER",
+      "UNSUPPORTED_WORKFLOW_YAML"
+    ],
+    "schemaVersion": 1,
+    "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+    "state": "partial",
+    "totals": {
+      "eligibleUnits": null,
+      "inspectedUnits": 26,
+      "knownUnits": 362,
+      "knownUnresolvedConstructs": 2,
+      "omittedUnits": 0,
+      "reasons": [
+        "NO_ADAPTER",
+        "UNSUPPORTED_WORKFLOW_YAML"
+      ],
+      "recognizedConstructs": 67,
+      "state": "partial",
+      "unresolvedUnits": 338
+    },
+    "unsupportedCapabilities": [
+      "helios"
+    ]
+  },
+  "declarativeAssessment": {
+    "capabilities": [],
+    "diagnostics": {},
+    "matchedCapabilities": [],
+    "metrics": {
+      "candidates": 0,
+      "elapsedMs": 0.2,
+      "modelCalls": 0,
+      "proofBytes": 0,
+      "proofReads": 0,
+      "sourceBytes": 0,
+      "sourceReads": 0,
+      "toolCalls": 1
+    },
+    "outcomes": {},
+    "requirements": [
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": ".",
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/adservice",
+        "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/cartservice/src",
+        "scopeId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/cartservice/tests",
+        "scopeId": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/checkoutservice",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/currencyservice",
+        "scopeId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/emailservice",
+        "scopeId": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/frontend",
+        "scopeId": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/loadgenerator",
+        "scopeId": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/paymentservice",
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/productcatalogservice",
+        "scopeId": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/recommendationservice",
+        "scopeId": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/shippingservice",
+        "scopeId": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:bf645b863c90c1de0e251c408ae830f084cc2cbd269f06938e8711d8c1086059",
+        "scope": "src/shoppingassistantservice",
+        "scopeId": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": ".",
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/adservice",
+        "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/cartservice/src",
+        "scopeId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/cartservice/tests",
+        "scopeId": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/checkoutservice",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/currencyservice",
+        "scopeId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/emailservice",
+        "scopeId": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/frontend",
+        "scopeId": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/loadgenerator",
+        "scopeId": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/paymentservice",
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/productcatalogservice",
+        "scopeId": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/recommendationservice",
+        "scopeId": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/shippingservice",
+        "scopeId": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      },
+      {
+        "completeness": "UNKNOWN",
+        "format": null,
+        "insufficient": 0,
+        "rejections": [],
+        "requirementId": "requirement:7a92564907c1dce8f827f2fbd3777dfa9c683e0d4395c9f809fdd42042bfa211",
+        "scope": "src/shoppingassistantservice",
+        "scopeId": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+        "status": "NO_APPROVED_CAPABILITY",
+        "strategy": "APPROVED_DECLARATIVE",
+        "supported": 0
+      }
+    ],
+    "status": "NO_APPROVED_CAPABILITY"
+  },
+  "diagnostics": [],
+  "engineeringCandidates": [
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "kind": "pipeline.workflow.declared",
+      "name": "Continuous Integration - Main/Release",
+      "triggers": [
+        "push"
+      ]
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "declaredRunner": [
+        "ubuntu-24.04"
+      ],
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "kind": "pipeline.job.declared",
+      "name": "code-tests",
+      "needs": []
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "for SERVICE in \"shippingservice\" \"productcatalogservice\"; do\n  echo \"testing $SERVICE...\"\n  pushd src/$SERVICE\n  go test\n  popd\ndone",
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "job": "code-tests",
+      "kind": "pipeline.command.declared",
+      "name": "Go Unit Tests",
+      "step": 3
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "dotnet test src/cartservice/",
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "job": "code-tests",
+      "kind": "pipeline.command.declared",
+      "name": "C# Unit Tests",
+      "step": 4
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "declaredRunner": [
+        "ubuntu-24.04"
+      ],
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "kind": "pipeline.job.declared",
+      "name": "deployment-tests",
+      "needs": [
+        "code-tests"
+      ]
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "curl -Lo skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64\nchmod +x skaffold\nsudo mv skaffold /usr/local/bin",
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "job": "deployment-tests",
+      "kind": "pipeline.command.declared",
+      "name": "Install Skaffold",
+      "step": 5
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "PR_NUMBER=$(echo $GITHUB_REF | awk 'BEGIN { FS = \"/\" } ; { print $3 }')\nNAMESPACE=\"pr${PR_NUMBER}\"\necho \"NAMESPACE=$NAMESPACE\" >> $GITHUB_ENV\necho \"PR_NUMBER=$PR_NUMBER\" >> $GITHUB_ENV\nyes | gcloud auth configure-docker us-docker.pkg.dev\ngcloud container clusters get-credentials $PR_CLUSTER --region $REGION --project $PROJECT_ID\ncat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: $NAMESPACE\nEOF\necho Deploying application\nskaffold config set --global local-cluster false\nskaffold run --default-repo=us-docker.pkg.dev/$PROJECT_ID/$GITHUB_REF --tag=$GITHUB_SHA --namespace=$NAMESPACE -p network-policies",
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "job": "deployment-tests",
+      "kind": "pipeline.command.declared",
+      "name": "Build + Deploy PR images to GKE",
+      "step": 7
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "set -x\nkubectl config set-context --current --namespace=$NAMESPACE\nkubectl wait --for=condition=available --timeout=1000s deployment/redis-cart\nkubectl wait --for=condition=available --timeout=1000s deployment/adservice\nkubectl wait --for=condition=available --timeout=1000s deployment/cartservice\nkubectl wait --for=condition=available --timeout=1000s deployment/checkoutservice\nkubectl wait --for=condition=available --timeout=1000s deployment/currencyservice\nkubectl wait --for=condition=available --timeout=1000s deployment/emailservice\nkubectl wait --for=condition=available --timeout=1000s deployment/frontend\nkubectl wait --for=condition=available --timeout=1000s deployment/loadgenerator\nkubectl wait --for=condition=available --timeout=1000s deployment/paymentservice\nkubectl wait --for=condition=available --timeout=1000s deployment/productcatalogservice\nkubectl wait --for=condition=available --timeout=1000s deployment/recommendationservice\nkubectl wait --for=condition=available --timeout=1000s deployment/shippingservice",
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "job": "deployment-tests",
+      "kind": "pipeline.command.declared",
+      "name": "Wait For Pods",
+      "step": 8
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "set -x\nkubectl delete pod -l app=loadgenerator\nREQUEST_COUNT=\"0\"\nwhile [[ \"$REQUEST_COUNT\"  -lt \"50\"  ]]; do\n    sleep 5\n    REQUEST_COUNT=$(kubectl logs -l app=loadgenerator | grep Aggregated | awk '{print $2}')\ndone\nERROR_COUNT=$(kubectl logs -l app=loadgenerator | grep Aggregated | awk '{print $3}' | sed \"s/[(][^)]*[)]//g\")\nif [[ \"$ERROR_COUNT\" -gt \"0\" ]]; then\n  exit 1\nfi",
+      "evidenceIds": [
+        "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+      ],
+      "job": "deployment-tests",
+      "kind": "pipeline.command.declared",
+      "name": "Smoke Test",
+      "step": 9
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "evidenceIds": [
+        "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+      ],
+      "kind": "pipeline.workflow.declared",
+      "name": "Continuous Integration - Pull Request",
+      "triggers": [
+        "pull_request"
+      ]
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "declaredRunner": [
+        "ubuntu-24.04"
+      ],
+      "evidenceIds": [
+        "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+      ],
+      "kind": "pipeline.job.declared",
+      "name": "code-tests",
+      "needs": []
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "for GO_PACKAGE in \"shippingservice\" \"productcatalogservice\" \"frontend/validator\"; do\n  echo \"Testing $GO_PACKAGE...\"\n  pushd src/$GO_PACKAGE\n  go test\n  popd\ndone",
+      "evidenceIds": [
+        "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+      ],
+      "job": "code-tests",
+      "kind": "pipeline.command.declared",
+      "name": "Go Unit Tests",
+      "step": 3
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "dotnet test src/cartservice/",
+      "evidenceIds": [
+        "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+      ],
+      "job": "code-tests",
+      "kind": "pipeline.command.declared",
+      "name": "C# Unit Tests",
+      "step": 4
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "mkdir -p .pr\necho \"${{ github.event.pull_request.number }}\" > .pr/PR_NUMBER",
+      "evidenceIds": [
+        "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+      ],
+      "job": "code-tests",
+      "kind": "pipeline.command.declared",
+      "name": "Save PR Number",
+      "step": 5
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "evidenceIds": [
+        "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f"
+      ],
+      "job": "code-tests",
+      "kind": "pipeline.artifact.declared",
+      "location": ".pr/PR_NUMBER",
+      "name": "pr_number",
+      "step": 6
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "evidenceIds": [
+        "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+      ],
+      "kind": "pipeline.workflow.declared",
+      "name": "Clean up deployment",
+      "triggers": [
+        "schedule",
+        "workflow_dispatch"
+      ]
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "declaredRunner": [
+        "ubuntu-24.04"
+      ],
+      "evidenceIds": [
+        "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+      ],
+      "kind": "pipeline.job.declared",
+      "name": "cleanup-namespace",
+      "needs": []
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "gcloud container clusters get-credentials \"$PR_CLUSTER\" \\\n    --region \"$REGION\" --project \"$PROJECT_ID\"\nNAMESPACES=$(kubectl get namespaces -o jsonpath='{range .items[*]}{.metadata.name}{\"\\n\"}{end}' | grep -E '^pr[0-9]+$' || true)\nif [[ -z \"$NAMESPACES\" ]]; then\n  echo \"No PR namespaces found.\"\n  exit 0\nfi\nfor NAMESPACE in $NAMESPACES; do\n  PR_NUMBER=\"${NAMESPACE#pr}\"\n  STATE=$(gh pr view \"$PR_NUMBER\" --repo \"${{ github.repository }}\" --json state --jq '.state' || true)\n  echo \"Namespace $NAMESPACE (PR #$PR_NUMBER) state: ${STATE:-UNKNOWN}\"\n  if [[ \"$STATE\" == \"CLOSED\" || \"$STATE\" == \"MERGED\" ]]; then\n    echo \"Deleting namespace $NAMESPACE for $STATE PR #$PR_NUMBER...\"\n    kubectl delete namespace \"$NAMESPACE\" --ignore-not-found\n  fi\ndone",
+      "evidenceIds": [
+        "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29"
+      ],
+      "job": "cleanup-namespace",
+      "kind": "pipeline.command.declared",
+      "name": "Delete closed PR namespaces in staging cluster",
+      "step": 2
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "evidenceIds": [
+        "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+      ],
+      "kind": "pipeline.workflow.declared",
+      "name": "helm-chart-ci",
+      "triggers": [
+        "pull_request",
+        "push"
+      ]
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "declaredRunner": [
+        "ubuntu-24.04"
+      ],
+      "evidenceIds": [
+        "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+      ],
+      "kind": "pipeline.job.declared",
+      "name": "helm-chart-ci",
+      "needs": []
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd helm-chart/\nhelm lint --strict",
+      "evidenceIds": [
+        "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+      ],
+      "job": "helm-chart-ci",
+      "kind": "pipeline.command.declared",
+      "name": "helm lint",
+      "step": 1
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd helm-chart/\nhelm template . > helm-template.yaml\ncat helm-template.yaml \nkustomize create --resources helm-template.yaml\nkustomize build .",
+      "evidenceIds": [
+        "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+      ],
+      "job": "helm-chart-ci",
+      "kind": "pipeline.command.declared",
+      "name": "helm template default",
+      "step": 2
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd helm-chart/\nSPANNER_CONNECTION_STRING=projects/PROJECT_ID/instances/SPANNER_INSTANCE_NAME/databases/SPANNER_DATABASE_NAME\nhelm template . \\\n  --set nativeGrpcHealthCheck=true \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+      "evidenceIds": [
+        "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+      ],
+      "job": "helm-chart-ci",
+      "kind": "pipeline.command.declared",
+      "name": "helm template grpc health probes",
+      "step": 3
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd helm-chart/\nSPANNER_CONNECTION_STRING=projects/PROJECT_ID/instances/SPANNER_INSTANCE_NAME/databases/SPANNER_DATABASE_NAME\nSPANNER_DB_USER_GSA_ID=spanner-db-user@my-project.iam.gserviceaccount.com\nhelm template . \\\n  --set cartDatabase.inClusterRedis.create=false \\\n  --set cartDatabase.type=spanner \\\n  --set cartDatabase.connectionString=${SPANNER_CONNECTION_STRING} \\\n  --set serviceAccounts.create=true \\\n  --set serviceAccounts.annotationsOnlyForCartservice=true \\\n  --set \"serviceAccounts.annotations.iam\\.gke\\.io/gcp-service-account=${SPANNER_DB_USER_GSA_ID}\" \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+      "evidenceIds": [
+        "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+      ],
+      "job": "helm-chart-ci",
+      "kind": "pipeline.command.declared",
+      "name": "helm template spanner",
+      "step": 4
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd helm-chart/\nhelm template . \\\n  --set networkPolicies.create=true \\\n  --set sidecars.create=true \\\n  --set serviceAccounts.create=true \\\n  --set authorizationPolicies.create=true \\\n  --set frontend.externalService=false \\\n  --set frontend.virtualService.create=true \\\n  --set frontend.virtualService.gateway.name=asm-ingressgateway \\\n  --set frontend.virtualService.gateway.namespace=asm-ingress \\\n  --set frontend.virtualService.gateway.labelKey=asm \\\n  --set frontend.virtualService.gateway.labelValue=ingressgateway \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+      "evidenceIds": [
+        "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+      ],
+      "job": "helm-chart-ci",
+      "kind": "pipeline.command.declared",
+      "name": "helm template asm",
+      "step": 5
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd helm-chart/\nREDIS_IP=0.0.0.0\nREDIS_PORT=7378\nREDIS_CERT=dsjfgkldsjflkdsjflksdajfkldsjkfljsdaklfjaskjfakdsjfaklsdjflskadjfklasjfkls\nhelm template . \\\n  --set cartDatabase.inClusterRedis.create=false \\\n  --set cartDatabase.connectionString=${REDIS_IP}:${REDIS_PORT} \\\n  --set cartDatabase.externalRedisTlsOrigination.enable=true \\\n  --set cartDatabase.externalRedisTlsOrigination.certificate=\"${REDIS_CERT}\" \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointAddress=${REDIS_IP} \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointPort=${REDIS_PORT} \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+      "evidenceIds": [
+        "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+      ],
+      "job": "helm-chart-ci",
+      "kind": "pipeline.command.declared",
+      "name": "helm template memorystore istio tls origination",
+      "step": 6
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "evidenceIds": [
+        "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+      ],
+      "kind": "pipeline.workflow.declared",
+      "name": "kubevious-manifests-ci",
+      "triggers": [
+        "pull_request",
+        "push"
+      ]
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "declaredRunner": [
+        "ubuntu-24.04"
+      ],
+      "evidenceIds": [
+        "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+      ],
+      "kind": "pipeline.job.declared",
+      "name": "kubevious-manifests-ci",
+      "needs": []
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "evidenceIds": [
+        "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+      ],
+      "kind": "pipeline.workflow.declared",
+      "name": "kustomize-build-ci",
+      "triggers": [
+        "pull_request",
+        "push"
+      ]
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "declaredRunner": [
+        "ubuntu-24.04"
+      ],
+      "evidenceIds": [
+        "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+      ],
+      "kind": "pipeline.job.declared",
+      "name": "kustomize-build-ci",
+      "needs": []
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd kustomize/\nkubectl kustomize .",
+      "evidenceIds": [
+        "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+      ],
+      "job": "kustomize-build-ci",
+      "kind": "pipeline.command.declared",
+      "name": "kustomize build base",
+      "step": 1
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd kustomize/tests\nKUSTOMIZE_TESTS_SUBFOLDERS=$(ls -d */)\nfor test in $KUSTOMIZE_TESTS_SUBFOLDERS;\ndo\n    echo \"## kustomize build for \" + $test\n    kustomize build $test\ndone",
+      "evidenceIds": [
+        "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720"
+      ],
+      "job": "kustomize-build-ci",
+      "kind": "pipeline.command.declared",
+      "name": "kustomize build tests",
+      "step": 2
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "evidenceIds": [
+        "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+      ],
+      "kind": "pipeline.workflow.declared",
+      "name": "terraform-validate-ci",
+      "triggers": [
+        "pull_request",
+        "push"
+      ]
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "declaredRunner": [
+        "ubuntu-24.04"
+      ],
+      "evidenceIds": [
+        "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+      ],
+      "kind": "pipeline.job.declared",
+      "name": "terraform-validate-ci",
+      "needs": []
+    },
+    {
+      "adapter": "github-actions",
+      "adapters": [
+        "github-actions"
+      ],
+      "applicationId": null,
+      "command": "cd terraform/\nterraform init -backend=false\nterraform validate",
+      "evidenceIds": [
+        "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+      ],
+      "job": "terraform-validate-ci",
+      "kind": "pipeline.command.declared",
+      "name": "terraform init & validate",
+      "step": 2
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "declaredVersion": "0.1.0",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "build.npm-package",
+      "name": "grpc-currency-service"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "build.npm-script",
+      "name": "test",
+      "value": "echo \"Error: no test specified\" && exit 1"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@google-cloud/profiler",
+      "range": "8.0.1",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@google-cloud/trace-agent",
+      "range": "8.0.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@grpc/grpc-js",
+      "range": "1.14.4",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@grpc/proto-loader",
+      "range": "0.8.1",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "async",
+      "range": "3.2.6",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "google-protobuf",
+      "range": "4.0.2",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/api",
+      "range": "1.9.1",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/exporter-otlp-grpc",
+      "range": "0.26.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/instrumentation-grpc",
+      "range": "0.222.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/resources",
+      "range": "2.11.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/semantic-conventions",
+      "range": "1.43.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/sdk-trace-base",
+      "range": "2.11.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/sdk-node",
+      "range": "0.222.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "pino",
+      "range": "10.3.1",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "evidenceIds": [
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "xml2js",
+      "range": "0.6.2",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "declaredVersion": "0.0.1",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "build.npm-package",
+      "name": "paymentservice"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "build.npm-script",
+      "name": "test",
+      "value": "echo \"Error: no test specified\" && exit 1"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@google-cloud/profiler",
+      "range": "8.0.1",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@grpc/grpc-js",
+      "range": "1.14.4",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@grpc/proto-loader",
+      "range": "0.8.1",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/api",
+      "range": "1.9.1",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/exporter-otlp-grpc",
+      "range": "0.26.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/instrumentation-grpc",
+      "range": "0.222.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/sdk-trace-base",
+      "range": "2.11.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/sdk-node",
+      "range": "0.222.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/resources",
+      "range": "2.11.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "@opentelemetry/semantic-conventions",
+      "range": "1.43.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "pino",
+      "range": "10.3.1",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "simple-card-validator",
+      "range": "^1.1.0",
+      "scope": "dependencies"
+    },
+    {
+      "adapter": "node",
+      "adapters": [
+        "node"
+      ],
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "evidenceIds": [
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c"
+      ],
+      "kind": "dependency.npm.declared",
+      "name": "uuid",
+      "range": "^14.0.0",
+      "scope": "dependencies"
+    }
+  ],
+  "engineeringSchemaVersion": 1,
+  "entryGroupingVersion": 1,
+  "evidence": {
+    "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858": {
+      "contentDigest": "a2d7d1eb5923b54ca37cfbe0a65da8c8ea10aad2d1cab24274b5cd64a96488d9",
+      "endLine": null,
+      "id": "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/productcatalogservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72": {
+      "contentDigest": "2c28b86e92ec08ac220716940527a73c6af7f392db09c307c3b74e67d73d626b",
+      "endLine": null,
+      "id": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+      "kind": "SOURCE_CODE",
+      "path": ".github/workflows/ci-main.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c": {
+      "contentDigest": "b10de1eab50accc163cd80b07fad8311aacb5ff6a0c0113c1ef770d3b7a418e2",
+      "endLine": null,
+      "id": "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/shippingservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b": {
+      "contentDigest": "a726f1bc990cbef1539cc8869a0076249733e6f0644e0053e9af58bdcd9b14a1",
+      "endLine": null,
+      "id": "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+      "kind": "SOURCE_CODE",
+      "path": "src/currencyservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f": {
+      "contentDigest": "181ffc9457727462f5320a48e3810fb1631e22fc46d745821e2ed17f4f7b1ceb",
+      "endLine": null,
+      "id": "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+      "kind": "SOURCE_CODE",
+      "path": "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f": {
+      "contentDigest": "fd656832b559a637618012fcd4678e5eae2862d76add97f0a47a2c03368381e1",
+      "endLine": null,
+      "id": "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+      "kind": "SOURCE_CODE",
+      "path": "src/loadgenerator/requirements.txt",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621": {
+      "contentDigest": "5b8b1c8de44d4b3afdd157e286b149926b2841063f339af0dfe40c25aeb84509",
+      "endLine": null,
+      "id": "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+      "kind": "SOURCE_CODE",
+      "path": "src/emailservice/requirements.txt",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98": {
+      "contentDigest": "8499a5f215e74ea0fa12cc37ff77b74aca55d14a59a8ae69a55fd7011174205f",
+      "endLine": null,
+      "id": "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/paymentservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37": {
+      "contentDigest": "84441514b468118abfcef95d5042e956db3ebce2f41ec8d3a0118d8950be0f9b",
+      "endLine": null,
+      "id": "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/checkoutservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340": {
+      "contentDigest": "779af6a62daf6659db2128fdabeaad9aa63052f3b600361a13a72b2ff96d2540",
+      "endLine": null,
+      "id": "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+      "kind": "SOURCE_CODE",
+      "path": "src/recommendationservice/requirements.txt",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14": {
+      "contentDigest": "fdb75dd4104b0a60bb67c86217e635003a130ae06ab89ade76c88da667340694",
+      "endLine": null,
+      "id": "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+      "kind": "SOURCE_CODE",
+      "path": "src/shoppingassistantservice/requirements.txt",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb": {
+      "contentDigest": "367a01bbd6cf160eac30f013269c20e3c978f14fa2b294446ae027cbdc91b875",
+      "endLine": null,
+      "id": "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/loadgenerator.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23": {
+      "contentDigest": "210978a1c6e3bb24468a78a4274fa914d112dd6eda0d7af259277fc481344c98",
+      "endLine": null,
+      "id": "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+      "kind": "SOURCE_CODE",
+      "path": "src/emailservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f": {
+      "contentDigest": "895ab91809619c119b53e361c2327cc7ef1c9f395b235f526ed61fc31cdaae62",
+      "endLine": null,
+      "id": "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f",
+      "kind": "SOURCE_CODE",
+      "path": ".github/workflows/kubevious-manifests-ci.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e": {
+      "contentDigest": "256b767fad32bc8e0eeee598b695e820368774c1e7c503d101365404106509b5",
+      "endLine": null,
+      "id": "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+      "kind": "SOURCE_CODE",
+      "path": "src/cartservice/src/cartservice.csproj",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e": {
+      "contentDigest": "298774ff7d60cc6d1d6f1e86602211ae7804e796ad430180e841a6c9e71c714d",
+      "endLine": null,
+      "id": "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+      "kind": "SOURCE_CODE",
+      "path": "src/adservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac": {
+      "contentDigest": "4546b6e3cf0212efbd2f76b7de0346ff8d35565aa377dceee10760f6ac3793bb",
+      "endLine": null,
+      "id": "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+      "kind": "SOURCE_CODE",
+      "path": "src/productcatalogservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29": {
+      "contentDigest": "cc438e421cabde6af9f69e91d257bf43ceda8fad8fd30afd324454c8dcb5c7cc",
+      "endLine": null,
+      "id": "ev:80c1ea78d7a34af2585122278f4a615e19f8ce71dea2316ab71fe52cff36ae29",
+      "kind": "SOURCE_CODE",
+      "path": ".github/workflows/cleanup.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9": {
+      "contentDigest": "ab6ab5d32ae5709840c4e24d1d3f91d24dc177381835f1ddd862eaa48154f4ba",
+      "endLine": null,
+      "id": "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9",
+      "kind": "SOURCE_CODE",
+      "path": ".github/workflows/helm-chart-ci.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833": {
+      "contentDigest": "a98d38990ea8622ccf726c512c0cf3ffb3a70bd8202f8634b03515ce806e817c",
+      "endLine": null,
+      "id": "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+      "kind": "SOURCE_CODE",
+      "path": "src/shoppingassistantservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c": {
+      "contentDigest": "78eefae0e7f1d442b3c5696c402bed7884312ac24651378c23355f6e16e5a88e",
+      "endLine": null,
+      "id": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+      "kind": "SOURCE_CODE",
+      "path": "src/paymentservice/package.json",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213": {
+      "contentDigest": "792d11800044f9f9121719a80353b434f464e6165aecf06f2032d47f33af94ec",
+      "endLine": null,
+      "id": "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+      "kind": "SOURCE_CODE",
+      "path": "src/recommendationservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720": {
+      "contentDigest": "d1f262c0b7942e7385228869600f01a013c0a2bd4144582e1687dce12c4612a6",
+      "endLine": null,
+      "id": "ev:896c6124c976e4b15de14f6bb04340441bb26abfc8ebfd995522b1da497e8720",
+      "kind": "SOURCE_CODE",
+      "path": ".github/workflows/kustomize-build-ci.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288": {
+      "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+      "endLine": null,
+      "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+      "kind": "SOURCE_CODE",
+      "path": "src/checkoutservice/go.mod",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4": {
+      "contentDigest": "2b79faa2ddc46ef1c4f1e480385991f1b1d10a7073119c9757b8dccfab6b9ceb",
+      "endLine": null,
+      "id": "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+      "kind": "SOURCE_CODE",
+      "path": "src/cartservice/src/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377": {
+      "contentDigest": "ecdf5496ecd9b4543b6aaced38287be7ab1a019e3cb3e929a982c1dc9aa2179a",
+      "endLine": null,
+      "id": "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/recommendationservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5": {
+      "contentDigest": "3f74f35588c80760a25fda936d5d008fec4bd08b80282f66b4eae8e42f453e26",
+      "endLine": null,
+      "id": "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/frontend.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64": {
+      "contentDigest": "04a83d1dfe64bf3655a0d712dd0d6cf6d11aa1a67d8474a09b3eeeb2926d0021",
+      "endLine": null,
+      "id": "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/emailservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759": {
+      "contentDigest": "b891e7545c990ad13307d416678a9719e5f667f45e1b11bcf3e367b2713a6e8d",
+      "endLine": null,
+      "id": "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+      "kind": "SOURCE_CODE",
+      "path": "src/productcatalogservice/go.mod",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f": {
+      "contentDigest": "fa4529f560ee87b5cf8b0a3c4b074c62afb2574e2c7bad938218595a6ac13436",
+      "endLine": null,
+      "id": "ev:b2b01658d78198afe8a5e02cd8a850627bec9d90eff9603e32fd205e2ef4cb7f",
+      "kind": "SOURCE_CODE",
+      "path": ".github/workflows/ci-pr.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce": {
+      "contentDigest": "964cb960856a40aa33f17b44483e783fd57c9a9ec01f9568e33e8fdf1b385fc7",
+      "endLine": null,
+      "id": "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+      "kind": "SOURCE_CODE",
+      "path": "src/adservice/build.gradle",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7": {
+      "contentDigest": "6dc8d039394a6f9e48c9ffe6c06e4531de085e48f1b29673f1ae4b084efd8e9c",
+      "endLine": null,
+      "id": "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+      "kind": "SOURCE_CODE",
+      "path": "src/loadgenerator/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b": {
+      "contentDigest": "1836b58267af43129b56f3efd32ab03cb2fd126a4805dc53d8d5a3a1109c5e4f",
+      "endLine": null,
+      "id": "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+      "kind": "SOURCE_CODE",
+      "path": "src/shippingservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb": {
+      "contentDigest": "e4ad956409551a90e7c2fc8065f285b65255e81bc15b7b722debf3a6ec761428",
+      "endLine": null,
+      "id": "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/cartservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e": {
+      "contentDigest": "53444bed3858416081d6a206faf26c96793c47dafd27939cf096948b58efc83d",
+      "endLine": null,
+      "id": "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+      "kind": "SOURCE_CODE",
+      "path": "src/frontend/go.mod",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5": {
+      "contentDigest": "701b945a987dc2273c003cf6a92fe9da52441b8b6b527a16da37ff92c7fc2689",
+      "endLine": null,
+      "id": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+      "kind": "SOURCE_CODE",
+      "path": ".github/workflows/terraform-validate-ci.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c": {
+      "contentDigest": "6d689c6e16b6a5e5ee3b7aeda565d8eb606586bddbcbb3dae8696eb0d454b75b",
+      "endLine": null,
+      "id": "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+      "kind": "SOURCE_CODE",
+      "path": "src/frontend/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a": {
+      "contentDigest": "04ce2acc42fdcdc3378fdeda1e9a5769a307663e8d22306c1eb5d081c6627b08",
+      "endLine": null,
+      "id": "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "kind": "SOURCE_CODE",
+      "path": "skaffold.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309": {
+      "contentDigest": "78ae8494baa4b8efe062dd2afa2ed85265d31403c40e35e30c4a4527fd54585c",
+      "endLine": null,
+      "id": "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309",
+      "kind": "SOURCE_CODE",
+      "path": "src/checkoutservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857": {
+      "contentDigest": "d44569cf2ba19a7bd98873e0999b60f7b848e8c21bc700895385682493699a44",
+      "endLine": null,
+      "id": "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857",
+      "kind": "SOURCE_CODE",
+      "path": "src/paymentservice/Dockerfile",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1": {
+      "contentDigest": "55ce04d89842901925939b12cfb9ec1a76cf36676fe72524de45f4c7bee62f8b",
+      "endLine": null,
+      "id": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+      "kind": "SOURCE_CODE",
+      "path": "src/currencyservice/package.json",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6": {
+      "contentDigest": "0ade8f5abc5edd0ee25d4e7cc423c9728fd3577b266ebd0ba09f9c725c16fb82",
+      "endLine": null,
+      "id": "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/adservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430": {
+      "contentDigest": "e5a0ecc334a62ef571d6e15cc493d8e4b54ad93c6b0ef96689916fe9e604fb0d",
+      "endLine": null,
+      "id": "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430",
+      "kind": "SOURCE_CODE",
+      "path": "src/shippingservice/go.mod",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    },
+    "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246": {
+      "contentDigest": "9719c00aa72236b8a72100f937719df1ef80f3c705894e8d6a2ac01acaec1382",
+      "endLine": null,
+      "id": "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246",
+      "kind": "SOURCE_CODE",
+      "path": "kubernetes-manifests/currencyservice.yaml",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "startLine": null,
+      "symbol": null,
+      "verification": "EVIDENCE_CHECKED"
+    }
+  },
+  "extractionReceipts": [
+    "extraction:c234ee01427e009f2eac4a0f33fc70dd885603650403b4e615653d1bff01e610"
+  ],
+  "guidedConfiguration": "9514e72b4c6fc9b1ef8d88bef31f1ca3ea487f8e2144d87604c8e90f0ed089cb",
+  "guidedFingerprint": "2ed1075964c554af921932cf57b350ad138f279ef4ca25142cd97215e9691367",
+  "mechanismFingerprint": "c30ed377b2c129f18eb365b21d03181230d070c6385a20f9010574756d5cf34f",
+  "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+  "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+  "structuralEvidence": {
+    "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15": [
+      "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+      "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+      "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4": [
+      "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+      "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+      "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00": [
+      "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+      "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+    ],
+    "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723": [
+      "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+      "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+      "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114": [
+      "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+      "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+      "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": [
+      "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+      "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+    ],
+    "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": [
+      "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+      "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+    ],
+    "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30": [
+      "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+      "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+    ],
+    "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050": [
+      "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+      "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+      "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341": [
+      "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+      "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+      "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": [
+      "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+      "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+    ],
+    "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe": [
+      "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+      "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+      "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15": [
+      "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+      "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+      "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4": [
+      "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+      "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+      "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00": [
+      "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+      "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+    ],
+    "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723": [
+      "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+      "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+      "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114": [
+      "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+      "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+      "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": [
+      "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+      "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+    ],
+    "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": [
+      "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+      "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+    ],
+    "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30": [
+      "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+      "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+    ],
+    "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050": [
+      "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+      "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+      "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341": [
+      "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+      "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+      "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ],
+    "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": [
+      "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+      "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+      "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+    ],
+    "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe": [
+      "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+      "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+      "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+      "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+    ]
+  },
+  "verificationAudit": []
+}

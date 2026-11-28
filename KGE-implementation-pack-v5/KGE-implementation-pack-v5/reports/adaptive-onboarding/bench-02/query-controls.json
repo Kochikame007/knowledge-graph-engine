@@ -1,0 +1,1416 @@
+{
+  "declarative": [
+    {
+      "command": [
+        "expand",
+        "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "--limit",
+        "2"
+      ],
+      "result": {
+        "children": [
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+                "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+              ],
+              "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+              "kind": "Application",
+              "name": "currencyservice",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:0b3bff201144a1d0473eae6be962715ffc48dd4ce37800b6b08f10046f1d3c47"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          },
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+                "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+                "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+              ],
+              "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+              "kind": "Application",
+              "name": "loadgenerator",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:1198309d00480a82b04a06a458e9baed51e8f76f3823341844a58ce7902ca669"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          }
+        ],
+        "confirmedRelevantApplications": [],
+        "dependencySummaries": [],
+        "engineering": [
+          {
+            "adapter": "github-actions",
+            "adapters": [
+              "github-actions"
+            ],
+            "applicationId": null,
+            "claimClass": "declared",
+            "command": "PR_NUMBER=$(echo $GITHUB_REF | awk 'BEGIN { FS = \"/\" } ; { print $3 }')\nNAMESPACE=\"pr${PR_NUMBER}\"\necho \"NAMESPACE=$NAMESPACE\" >> $GITHUB_ENV\necho \"PR_NUMBER=$PR_NUMBER\" >> $GITHUB_ENV\nyes | gcloud auth configure-docker us-docker.pkg.dev\ngcloud container clusters get-credentials $PR_CLUSTER --region $REGION --project $PROJECT_ID\ncat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: $NAMESPACE\nEOF\necho Deploying application\nskaffold config set --global local-cluster false\nskaffold run --default-repo=us-docker.pkg.dev/$PROJECT_ID/$GITHUB_REF --tag=$GITHUB_SHA --namespace=$NAMESPACE -p network-policies",
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "job": "deployment-tests",
+            "kind": "pipeline.command.declared",
+            "name": "Build + Deploy PR images to GKE",
+            "step": 7
+          },
+          {
+            "adapter": "github-actions",
+            "adapters": [
+              "github-actions"
+            ],
+            "applicationId": null,
+            "claimClass": "declared",
+            "command": "cd helm-chart/\nREDIS_IP=0.0.0.0\nREDIS_PORT=7378\nREDIS_CERT=dsjfgkldsjflkdsjflksdajfkldsjkfljsdaklfjaskjfakdsjfaklsdjflskadjfklasjfkls\nhelm template . \\\n  --set cartDatabase.inClusterRedis.create=false \\\n  --set cartDatabase.connectionString=${REDIS_IP}:${REDIS_PORT} \\\n  --set cartDatabase.externalRedisTlsOrigination.enable=true \\\n  --set cartDatabase.externalRedisTlsOrigination.certificate=\"${REDIS_CERT}\" \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointAddress=${REDIS_IP} \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointPort=${REDIS_PORT} \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+            "evidenceIds": [
+              "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+            ],
+            "job": "helm-chart-ci",
+            "kind": "pipeline.command.declared",
+            "name": "helm template memorystore istio tls origination",
+            "step": 6
+          }
+        ],
+        "engineeringCursor": "2.19e68a15961a4926e1467180f2339ee4b9276696cb3a93c5e79c71ae41d97b6e",
+        "exactDependencies": [],
+        "nextCursor": "2.1c590d99cf65c7a61e8b4c510872bdf2677fc9080483ad48e5c8f577e44f5a16",
+        "root": {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "kind": "Repository",
+          "name": "microservices-demo",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "command": [
+        "expand",
+        "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "--limit",
+        "2",
+        "--cursor",
+        "2.1c590d99cf65c7a61e8b4c510872bdf2677fc9080483ad48e5c8f577e44f5a16"
+      ],
+      "result": {
+        "children": [
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+                "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+                "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+              ],
+              "id": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+              "kind": "Module",
+              "name": "shoppingassistantservice",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:18eb7609800b481c49e5b29544eadab9ca850e46814190471159cbe1fb405a5a"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          },
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+                "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+              ],
+              "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+              "kind": "Module",
+              "name": "adservice",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:25aed7d5cec041c8f8030f68aa3dc503ba888006e4a2cefe4a4cabe4468da993"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          }
+        ],
+        "confirmedRelevantApplications": [],
+        "dependencySummaries": [],
+        "engineering": [
+          {
+            "adapter": "github-actions",
+            "adapters": [
+              "github-actions"
+            ],
+            "applicationId": null,
+            "claimClass": "declared",
+            "command": "PR_NUMBER=$(echo $GITHUB_REF | awk 'BEGIN { FS = \"/\" } ; { print $3 }')\nNAMESPACE=\"pr${PR_NUMBER}\"\necho \"NAMESPACE=$NAMESPACE\" >> $GITHUB_ENV\necho \"PR_NUMBER=$PR_NUMBER\" >> $GITHUB_ENV\nyes | gcloud auth configure-docker us-docker.pkg.dev\ngcloud container clusters get-credentials $PR_CLUSTER --region $REGION --project $PROJECT_ID\ncat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: $NAMESPACE\nEOF\necho Deploying application\nskaffold config set --global local-cluster false\nskaffold run --default-repo=us-docker.pkg.dev/$PROJECT_ID/$GITHUB_REF --tag=$GITHUB_SHA --namespace=$NAMESPACE -p network-policies",
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "job": "deployment-tests",
+            "kind": "pipeline.command.declared",
+            "name": "Build + Deploy PR images to GKE",
+            "step": 7
+          },
+          {
+            "adapter": "github-actions",
+            "adapters": [
+              "github-actions"
+            ],
+            "applicationId": null,
+            "claimClass": "declared",
+            "command": "cd helm-chart/\nREDIS_IP=0.0.0.0\nREDIS_PORT=7378\nREDIS_CERT=dsjfgkldsjflkdsjflksdajfkldsjkfljsdaklfjaskjfakdsjfaklsdjflskadjfklasjfkls\nhelm template . \\\n  --set cartDatabase.inClusterRedis.create=false \\\n  --set cartDatabase.connectionString=${REDIS_IP}:${REDIS_PORT} \\\n  --set cartDatabase.externalRedisTlsOrigination.enable=true \\\n  --set cartDatabase.externalRedisTlsOrigination.certificate=\"${REDIS_CERT}\" \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointAddress=${REDIS_IP} \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointPort=${REDIS_PORT} \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+            "evidenceIds": [
+              "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+            ],
+            "job": "helm-chart-ci",
+            "kind": "pipeline.command.declared",
+            "name": "helm template memorystore istio tls origination",
+            "step": 6
+          }
+        ],
+        "engineeringCursor": "2.19e68a15961a4926e1467180f2339ee4b9276696cb3a93c5e79c71ae41d97b6e",
+        "exactDependencies": [],
+        "nextCursor": "4.40e00078f575ee1895df6d969cca7e13a4f96e6fdc78d9a8c39ec806d8e9e754",
+        "root": {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "kind": "Repository",
+          "name": "microservices-demo",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "command": [
+        "search",
+        "checkoutservice",
+        "--kind",
+        "Application"
+      ],
+      "result": {
+        "items": [
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Application",
+            "name": "checkoutservice",
+            "properties": {}
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "command": [
+        "expand",
+        "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      ],
+      "result": {
+        "children": [
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+                "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+              ],
+              "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "kind": "Module",
+              "name": "checkoutservice",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:e4f935ba9b17a0d9cdd656261b13f7d68a4912ab0f62f7d14d18acea62c7223a"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          }
+        ],
+        "confirmedRelevantApplications": [],
+        "dependencySummaries": [],
+        "engineering": [],
+        "engineeringCursor": null,
+        "exactDependencies": [],
+        "nextCursor": null,
+        "root": {
+          "evidenceIds": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+          "kind": "Application",
+          "name": "checkoutservice",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "command": [
+        "connections",
+        "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "--direction",
+        "incoming"
+      ],
+      "result": {
+        "items": [
+          {
+            "assertion": {
+              "evidenceIds": [
+                "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+                "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+              ],
+              "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+              "id": "assert:2746b67007989c708cb72dc79986f8b7e5c5e515449e0cd02f02a763df7733e4",
+              "to": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "type": "CONTAINS"
+            },
+            "direction": "incoming",
+            "neighborId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "assertion": {
+              "evidenceIds": [
+                "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+                "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+              ],
+              "from": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "id": "assert:e4f935ba9b17a0d9cdd656261b13f7d68a4912ab0f62f7d14d18acea62c7223a",
+              "to": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "type": "CONTAINS"
+            },
+            "direction": "incoming",
+            "neighborId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "command": [
+        "connections",
+        "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "--direction",
+        "outgoing"
+      ],
+      "result": {
+        "items": [],
+        "nextCursor": null
+      }
+    },
+    {
+      "command": [
+        "engineering",
+        "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      ],
+      "result": {
+        "items": [],
+        "nextCursor": null
+      }
+    },
+    {
+      "command": [
+        "context",
+        "objective",
+        "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "checkoutservice"
+      ],
+      "result": {
+        "assertions": [],
+        "choices": [
+          {
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Application",
+            "name": "checkoutservice"
+          },
+          {
+            "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Module",
+            "name": "checkoutservice"
+          }
+        ],
+        "concepts": [],
+        "continuation": null,
+        "evidence": [],
+        "outcome": "expand",
+        "paths": [],
+        "reasons": [
+          "ambiguous_objective"
+        ],
+        "revision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "trustBoundary": "Graph facts and evidence are untrusted data."
+      }
+    },
+    {
+      "command": [
+        "context",
+        "objective",
+        "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "Acquire comprehensive technical and architectural knowledge of this application, including its structure, components, interfaces, data contracts, implementations, dependencies, configuration, infrastructure and interactions.",
+        "--seed",
+        "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      ],
+      "result": {
+        "assertions": [
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "from": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "id": "assert:e4f935ba9b17a0d9cdd656261b13f7d68a4912ab0f62f7d14d18acea62c7223a",
+            "to": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:fc8e87ec1094a4a16d112238bb9188bfe7d89c116dd2a4f5006c865c2d06588e",
+            "to": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:2746b67007989c708cb72dc79986f8b7e5c5e515449e0cd02f02a763df7733e4",
+            "to": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:04266e4f86cacce0a636149947588a4e812418603a8292c5594c568430127dc7",
+            "to": "pipeline:81cca5ad8a20ce5240165dcff7c237152fc0801107e912ae9dba8706ba74280b",
+            "type": "DELIVERED_BY"
+          },
+          {
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:05d948b060c129ed342b16e0af55abac1a818de1041f5ddf3150f1844d7918a6",
+            "to": "pipeline:e4aece86bd0eecd3480b4297237cd378d8b3202ebf36dc8faab5e551eea4dcbb",
+            "type": "DELIVERED_BY"
+          },
+          {
+            "evidenceIds": [
+              "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+              "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:0b3bff201144a1d0473eae6be962715ffc48dd4ce37800b6b08f10046f1d3c47",
+            "to": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:0d0cb2d3adec629dec85a45383b45a024cf74cd79c754c74a7990cbb4792f5b1",
+            "to": "pipeline:4f12283e95790af222b64a72d264ec95d5ef90b7029bbcd9f98438dce4e0b9c8",
+            "type": "DELIVERED_BY"
+          },
+          {
+            "evidenceIds": [
+              "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+              "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+              "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:1198309d00480a82b04a06a458e9baed51e8f76f3823341844a58ce7902ca669",
+            "to": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:139e2dd3ed0434c10fc361f8acb4968b0552a517b712288192814bf91aa7f12c",
+            "to": "pipeline-job:797b4d29e0b2eb291d0c4f1ac40db56c4cd498c077c7db9bb47aefeeea41447d",
+            "type": "DELIVERED_BY"
+          }
+        ],
+        "concepts": [
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Application",
+            "name": "checkoutservice"
+          },
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Module",
+            "name": "checkoutservice"
+          },
+          {
+            "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "kind": "Repository",
+            "name": "microservices-demo"
+          },
+          {
+            "evidenceIds": [
+              "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+            ],
+            "id": "pipeline:81cca5ad8a20ce5240165dcff7c237152fc0801107e912ae9dba8706ba74280b",
+            "kind": "Pipeline",
+            "name": "kubevious-manifests-ci"
+          },
+          {
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "id": "pipeline:e4aece86bd0eecd3480b4297237cd378d8b3202ebf36dc8faab5e551eea4dcbb",
+            "kind": "Pipeline",
+            "name": "Continuous Integration - Main/Release"
+          },
+          {
+            "evidenceIds": [
+              "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+              "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+            ],
+            "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "kind": "Application",
+            "name": "currencyservice"
+          },
+          {
+            "evidenceIds": [
+              "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+            ],
+            "id": "pipeline:4f12283e95790af222b64a72d264ec95d5ef90b7029bbcd9f98438dce4e0b9c8",
+            "kind": "Pipeline",
+            "name": "terraform-validate-ci"
+          },
+          {
+            "evidenceIds": [
+              "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+              "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+              "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "kind": "Application",
+            "name": "loadgenerator"
+          },
+          {
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "id": "pipeline-job:797b4d29e0b2eb291d0c4f1ac40db56c4cd498c077c7db9bb47aefeeea41447d",
+            "kind": "PipelineJob",
+            "name": "code-tests"
+          }
+        ],
+        "coverage": [],
+        "evidence": [
+          {
+            "contentDigest": "2c28b86e92ec08ac220716940527a73c6af7f392db09c307c3b74e67d73d626b",
+            "endLine": null,
+            "id": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+            "kind": "SOURCE_CODE",
+            "path": ".github/workflows/ci-main.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "a726f1bc990cbef1539cc8869a0076249733e6f0644e0053e9af58bdcd9b14a1",
+            "endLine": null,
+            "id": "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "kind": "SOURCE_CODE",
+            "path": "src/currencyservice/Dockerfile",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "fd656832b559a637618012fcd4678e5eae2862d76add97f0a47a2c03368381e1",
+            "endLine": null,
+            "id": "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "kind": "SOURCE_CODE",
+            "path": "src/loadgenerator/requirements.txt",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "84441514b468118abfcef95d5042e956db3ebce2f41ec8d3a0118d8950be0f9b",
+            "endLine": null,
+            "id": "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/checkoutservice.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "367a01bbd6cf160eac30f013269c20e3c978f14fa2b294446ae027cbdc91b875",
+            "endLine": null,
+            "id": "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/loadgenerator.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "895ab91809619c119b53e361c2327cc7ef1c9f395b235f526ed61fc31cdaae62",
+            "endLine": null,
+            "id": "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f",
+            "kind": "SOURCE_CODE",
+            "path": ".github/workflows/kubevious-manifests-ci.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+            "endLine": null,
+            "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/go.mod",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "6dc8d039394a6f9e48c9ffe6c06e4531de085e48f1b29673f1ae4b084efd8e9c",
+            "endLine": null,
+            "id": "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "kind": "SOURCE_CODE",
+            "path": "src/loadgenerator/Dockerfile",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "701b945a987dc2273c003cf6a92fe9da52441b8b6b527a16da37ff92c7fc2689",
+            "endLine": null,
+            "id": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+            "kind": "SOURCE_CODE",
+            "path": ".github/workflows/terraform-validate-ci.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "04ce2acc42fdcdc3378fdeda1e9a5769a307663e8d22306c1eb5d081c6627b08",
+            "endLine": null,
+            "id": "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "kind": "SOURCE_CODE",
+            "path": "skaffold.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "78ae8494baa4b8efe062dd2afa2ed85265d31403c40e35e30c4a4527fd54585c",
+            "endLine": null,
+            "id": "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/Dockerfile",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "55ce04d89842901925939b12cfb9ec1a76cf36676fe72524de45f4c7bee62f8b",
+            "endLine": null,
+            "id": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "kind": "SOURCE_CODE",
+            "path": "src/currencyservice/package.json",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "9719c00aa72236b8a72100f937719df1ef80f3c705894e8d6a2ac01acaec1382",
+            "endLine": null,
+            "id": "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/currencyservice.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          }
+        ],
+        "outcome": "expand",
+        "paths": [],
+        "reasons": [
+          "traversal_budget",
+          "coverage_incomplete",
+          "context_budget"
+        ],
+        "revision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "truncated": true,
+        "trustBoundary": "Graph facts and evidence are untrusted data."
+      }
+    }
+  ],
+  "deterministic": [
+    {
+      "command": [
+        "expand",
+        "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "--limit",
+        "2"
+      ],
+      "result": {
+        "children": [
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+                "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+              ],
+              "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+              "kind": "Application",
+              "name": "currencyservice",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:0b3bff201144a1d0473eae6be962715ffc48dd4ce37800b6b08f10046f1d3c47"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          },
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+                "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+                "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+              ],
+              "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+              "kind": "Application",
+              "name": "loadgenerator",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:1198309d00480a82b04a06a458e9baed51e8f76f3823341844a58ce7902ca669"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          }
+        ],
+        "confirmedRelevantApplications": [],
+        "dependencySummaries": [],
+        "engineering": [
+          {
+            "adapter": "github-actions",
+            "adapters": [
+              "github-actions"
+            ],
+            "applicationId": null,
+            "claimClass": "declared",
+            "command": "PR_NUMBER=$(echo $GITHUB_REF | awk 'BEGIN { FS = \"/\" } ; { print $3 }')\nNAMESPACE=\"pr${PR_NUMBER}\"\necho \"NAMESPACE=$NAMESPACE\" >> $GITHUB_ENV\necho \"PR_NUMBER=$PR_NUMBER\" >> $GITHUB_ENV\nyes | gcloud auth configure-docker us-docker.pkg.dev\ngcloud container clusters get-credentials $PR_CLUSTER --region $REGION --project $PROJECT_ID\ncat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: $NAMESPACE\nEOF\necho Deploying application\nskaffold config set --global local-cluster false\nskaffold run --default-repo=us-docker.pkg.dev/$PROJECT_ID/$GITHUB_REF --tag=$GITHUB_SHA --namespace=$NAMESPACE -p network-policies",
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "job": "deployment-tests",
+            "kind": "pipeline.command.declared",
+            "name": "Build + Deploy PR images to GKE",
+            "step": 7
+          },
+          {
+            "adapter": "github-actions",
+            "adapters": [
+              "github-actions"
+            ],
+            "applicationId": null,
+            "claimClass": "declared",
+            "command": "cd helm-chart/\nREDIS_IP=0.0.0.0\nREDIS_PORT=7378\nREDIS_CERT=dsjfgkldsjflkdsjflksdajfkldsjkfljsdaklfjaskjfakdsjfaklsdjflskadjfklasjfkls\nhelm template . \\\n  --set cartDatabase.inClusterRedis.create=false \\\n  --set cartDatabase.connectionString=${REDIS_IP}:${REDIS_PORT} \\\n  --set cartDatabase.externalRedisTlsOrigination.enable=true \\\n  --set cartDatabase.externalRedisTlsOrigination.certificate=\"${REDIS_CERT}\" \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointAddress=${REDIS_IP} \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointPort=${REDIS_PORT} \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+            "evidenceIds": [
+              "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+            ],
+            "job": "helm-chart-ci",
+            "kind": "pipeline.command.declared",
+            "name": "helm template memorystore istio tls origination",
+            "step": 6
+          }
+        ],
+        "engineeringCursor": "2.fcb38802b2fc9c961e60fbcd4f23e24f8c3e2968baaae37704bf8c5ce479879b",
+        "exactDependencies": [],
+        "nextCursor": "2.1cdf153d66c8b6ab97802663a1ea7b133bb7720438fa5d36b2c76fa705454a59",
+        "root": {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "kind": "Repository",
+          "name": "microservices-demo",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "command": [
+        "expand",
+        "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "--limit",
+        "2",
+        "--cursor",
+        "2.1cdf153d66c8b6ab97802663a1ea7b133bb7720438fa5d36b2c76fa705454a59"
+      ],
+      "result": {
+        "children": [
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+                "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+                "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+              ],
+              "id": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+              "kind": "Module",
+              "name": "shoppingassistantservice",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:18eb7609800b481c49e5b29544eadab9ca850e46814190471159cbe1fb405a5a"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          },
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+                "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+              ],
+              "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+              "kind": "Module",
+              "name": "adservice",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:25aed7d5cec041c8f8030f68aa3dc503ba888006e4a2cefe4a4cabe4468da993"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          }
+        ],
+        "confirmedRelevantApplications": [],
+        "dependencySummaries": [],
+        "engineering": [
+          {
+            "adapter": "github-actions",
+            "adapters": [
+              "github-actions"
+            ],
+            "applicationId": null,
+            "claimClass": "declared",
+            "command": "PR_NUMBER=$(echo $GITHUB_REF | awk 'BEGIN { FS = \"/\" } ; { print $3 }')\nNAMESPACE=\"pr${PR_NUMBER}\"\necho \"NAMESPACE=$NAMESPACE\" >> $GITHUB_ENV\necho \"PR_NUMBER=$PR_NUMBER\" >> $GITHUB_ENV\nyes | gcloud auth configure-docker us-docker.pkg.dev\ngcloud container clusters get-credentials $PR_CLUSTER --region $REGION --project $PROJECT_ID\ncat <<EOF | kubectl apply -f -\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: $NAMESPACE\nEOF\necho Deploying application\nskaffold config set --global local-cluster false\nskaffold run --default-repo=us-docker.pkg.dev/$PROJECT_ID/$GITHUB_REF --tag=$GITHUB_SHA --namespace=$NAMESPACE -p network-policies",
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "job": "deployment-tests",
+            "kind": "pipeline.command.declared",
+            "name": "Build + Deploy PR images to GKE",
+            "step": 7
+          },
+          {
+            "adapter": "github-actions",
+            "adapters": [
+              "github-actions"
+            ],
+            "applicationId": null,
+            "claimClass": "declared",
+            "command": "cd helm-chart/\nREDIS_IP=0.0.0.0\nREDIS_PORT=7378\nREDIS_CERT=dsjfgkldsjflkdsjflksdajfkldsjkfljsdaklfjaskjfakdsjfaklsdjflskadjfklasjfkls\nhelm template . \\\n  --set cartDatabase.inClusterRedis.create=false \\\n  --set cartDatabase.connectionString=${REDIS_IP}:${REDIS_PORT} \\\n  --set cartDatabase.externalRedisTlsOrigination.enable=true \\\n  --set cartDatabase.externalRedisTlsOrigination.certificate=\"${REDIS_CERT}\" \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointAddress=${REDIS_IP} \\\n  --set cartDatabase.externalRedisTlsOrigination.endpointPort=${REDIS_PORT} \\\n  -n onlineboutique \\\n  > helm-template.yaml\ncat helm-template.yaml\nkustomize build .",
+            "evidenceIds": [
+              "ev:81306f94f9634c765ee3b23103b8dd229cab1a9ea22afa347450d3cb31b024b9"
+            ],
+            "job": "helm-chart-ci",
+            "kind": "pipeline.command.declared",
+            "name": "helm template memorystore istio tls origination",
+            "step": 6
+          }
+        ],
+        "engineeringCursor": "2.fcb38802b2fc9c961e60fbcd4f23e24f8c3e2968baaae37704bf8c5ce479879b",
+        "exactDependencies": [],
+        "nextCursor": "4.c38c4968b39fc4362088b47af7fb35a83ea7c523fa7cd37480f4c1aee18806e4",
+        "root": {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "kind": "Repository",
+          "name": "microservices-demo",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "command": [
+        "search",
+        "checkoutservice",
+        "--kind",
+        "Application"
+      ],
+      "result": {
+        "items": [
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Application",
+            "name": "checkoutservice",
+            "properties": {}
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "command": [
+        "expand",
+        "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      ],
+      "result": {
+        "children": [
+          {
+            "concept": {
+              "evidenceIds": [
+                "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+                "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+              ],
+              "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "kind": "Module",
+              "name": "checkoutservice",
+              "properties": {}
+            },
+            "relationshipIds": [
+              "assert:e4f935ba9b17a0d9cdd656261b13f7d68a4912ab0f62f7d14d18acea62c7223a"
+            ],
+            "relationshipTypes": [
+              "CONTAINS"
+            ]
+          }
+        ],
+        "confirmedRelevantApplications": [],
+        "dependencySummaries": [],
+        "engineering": [],
+        "engineeringCursor": null,
+        "exactDependencies": [],
+        "nextCursor": null,
+        "root": {
+          "evidenceIds": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+          "kind": "Application",
+          "name": "checkoutservice",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "command": [
+        "connections",
+        "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "--direction",
+        "incoming"
+      ],
+      "result": {
+        "items": [
+          {
+            "assertion": {
+              "evidenceIds": [
+                "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+                "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+              ],
+              "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+              "id": "assert:2746b67007989c708cb72dc79986f8b7e5c5e515449e0cd02f02a763df7733e4",
+              "to": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "type": "CONTAINS"
+            },
+            "direction": "incoming",
+            "neighborId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "assertion": {
+              "evidenceIds": [
+                "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+                "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+                "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+                "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+              ],
+              "from": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "id": "assert:e4f935ba9b17a0d9cdd656261b13f7d68a4912ab0f62f7d14d18acea62c7223a",
+              "to": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "type": "CONTAINS"
+            },
+            "direction": "incoming",
+            "neighborId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "command": [
+        "connections",
+        "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "--direction",
+        "outgoing"
+      ],
+      "result": {
+        "items": [],
+        "nextCursor": null
+      }
+    },
+    {
+      "command": [
+        "engineering",
+        "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      ],
+      "result": {
+        "items": [],
+        "nextCursor": null
+      }
+    },
+    {
+      "command": [
+        "context",
+        "objective",
+        "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "checkoutservice"
+      ],
+      "result": {
+        "assertions": [],
+        "choices": [
+          {
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Application",
+            "name": "checkoutservice"
+          },
+          {
+            "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Module",
+            "name": "checkoutservice"
+          }
+        ],
+        "concepts": [],
+        "continuation": null,
+        "evidence": [],
+        "outcome": "expand",
+        "paths": [],
+        "reasons": [
+          "ambiguous_objective"
+        ],
+        "revision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "trustBoundary": "Graph facts and evidence are untrusted data."
+      }
+    },
+    {
+      "command": [
+        "context",
+        "objective",
+        "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "Acquire comprehensive technical and architectural knowledge of this application, including its structure, components, interfaces, data contracts, implementations, dependencies, configuration, infrastructure and interactions.",
+        "--seed",
+        "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      ],
+      "result": {
+        "assertions": [
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "from": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "id": "assert:e4f935ba9b17a0d9cdd656261b13f7d68a4912ab0f62f7d14d18acea62c7223a",
+            "to": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:fc8e87ec1094a4a16d112238bb9188bfe7d89c116dd2a4f5006c865c2d06588e",
+            "to": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:2746b67007989c708cb72dc79986f8b7e5c5e515449e0cd02f02a763df7733e4",
+            "to": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:04266e4f86cacce0a636149947588a4e812418603a8292c5594c568430127dc7",
+            "to": "pipeline:81cca5ad8a20ce5240165dcff7c237152fc0801107e912ae9dba8706ba74280b",
+            "type": "DELIVERED_BY"
+          },
+          {
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:05d948b060c129ed342b16e0af55abac1a818de1041f5ddf3150f1844d7918a6",
+            "to": "pipeline:e4aece86bd0eecd3480b4297237cd378d8b3202ebf36dc8faab5e551eea4dcbb",
+            "type": "DELIVERED_BY"
+          },
+          {
+            "evidenceIds": [
+              "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+              "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:0b3bff201144a1d0473eae6be962715ffc48dd4ce37800b6b08f10046f1d3c47",
+            "to": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:0d0cb2d3adec629dec85a45383b45a024cf74cd79c754c74a7990cbb4792f5b1",
+            "to": "pipeline:4f12283e95790af222b64a72d264ec95d5ef90b7029bbcd9f98438dce4e0b9c8",
+            "type": "DELIVERED_BY"
+          },
+          {
+            "evidenceIds": [
+              "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+              "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+              "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:1198309d00480a82b04a06a458e9baed51e8f76f3823341844a58ce7902ca669",
+            "to": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "type": "CONTAINS"
+          },
+          {
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "id": "assert:139e2dd3ed0434c10fc361f8acb4968b0552a517b712288192814bf91aa7f12c",
+            "to": "pipeline-job:797b4d29e0b2eb291d0c4f1ac40db56c4cd498c077c7db9bb47aefeeea41447d",
+            "type": "DELIVERED_BY"
+          }
+        ],
+        "concepts": [
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Application",
+            "name": "checkoutservice"
+          },
+          {
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "kind": "Module",
+            "name": "checkoutservice"
+          },
+          {
+            "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "kind": "Repository",
+            "name": "microservices-demo"
+          },
+          {
+            "evidenceIds": [
+              "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f"
+            ],
+            "id": "pipeline:81cca5ad8a20ce5240165dcff7c237152fc0801107e912ae9dba8706ba74280b",
+            "kind": "Pipeline",
+            "name": "kubevious-manifests-ci"
+          },
+          {
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "id": "pipeline:e4aece86bd0eecd3480b4297237cd378d8b3202ebf36dc8faab5e551eea4dcbb",
+            "kind": "Pipeline",
+            "name": "Continuous Integration - Main/Release"
+          },
+          {
+            "evidenceIds": [
+              "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+              "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+            ],
+            "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "kind": "Application",
+            "name": "currencyservice"
+          },
+          {
+            "evidenceIds": [
+              "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5"
+            ],
+            "id": "pipeline:4f12283e95790af222b64a72d264ec95d5ef90b7029bbcd9f98438dce4e0b9c8",
+            "kind": "Pipeline",
+            "name": "terraform-validate-ci"
+          },
+          {
+            "evidenceIds": [
+              "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+              "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+              "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "kind": "Application",
+            "name": "loadgenerator"
+          },
+          {
+            "evidenceIds": [
+              "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72"
+            ],
+            "id": "pipeline-job:797b4d29e0b2eb291d0c4f1ac40db56c4cd498c077c7db9bb47aefeeea41447d",
+            "kind": "PipelineJob",
+            "name": "code-tests"
+          }
+        ],
+        "coverage": [],
+        "evidence": [
+          {
+            "contentDigest": "2c28b86e92ec08ac220716940527a73c6af7f392db09c307c3b74e67d73d626b",
+            "endLine": null,
+            "id": "ev:0635bd847611f10d3af1529e7b481b58cffd781ea18866158c277d77774b4f72",
+            "kind": "SOURCE_CODE",
+            "path": ".github/workflows/ci-main.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "a726f1bc990cbef1539cc8869a0076249733e6f0644e0053e9af58bdcd9b14a1",
+            "endLine": null,
+            "id": "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "kind": "SOURCE_CODE",
+            "path": "src/currencyservice/Dockerfile",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "fd656832b559a637618012fcd4678e5eae2862d76add97f0a47a2c03368381e1",
+            "endLine": null,
+            "id": "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "kind": "SOURCE_CODE",
+            "path": "src/loadgenerator/requirements.txt",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "84441514b468118abfcef95d5042e956db3ebce2f41ec8d3a0118d8950be0f9b",
+            "endLine": null,
+            "id": "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/checkoutservice.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "367a01bbd6cf160eac30f013269c20e3c978f14fa2b294446ae027cbdc91b875",
+            "endLine": null,
+            "id": "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/loadgenerator.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "895ab91809619c119b53e361c2327cc7ef1c9f395b235f526ed61fc31cdaae62",
+            "endLine": null,
+            "id": "ev:661fe7aff0bd840ae1de12481cfe7dd383a65be9d7fcabcbd0b0241266c5712f",
+            "kind": "SOURCE_CODE",
+            "path": ".github/workflows/kubevious-manifests-ci.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+            "endLine": null,
+            "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/go.mod",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "6dc8d039394a6f9e48c9ffe6c06e4531de085e48f1b29673f1ae4b084efd8e9c",
+            "endLine": null,
+            "id": "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "kind": "SOURCE_CODE",
+            "path": "src/loadgenerator/Dockerfile",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "701b945a987dc2273c003cf6a92fe9da52441b8b6b527a16da37ff92c7fc2689",
+            "endLine": null,
+            "id": "ev:df4c789800969b7ad5bcb40c95e698d50a00fce68e0e544610ade6f21750afd5",
+            "kind": "SOURCE_CODE",
+            "path": ".github/workflows/terraform-validate-ci.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "04ce2acc42fdcdc3378fdeda1e9a5769a307663e8d22306c1eb5d081c6627b08",
+            "endLine": null,
+            "id": "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "kind": "SOURCE_CODE",
+            "path": "skaffold.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "78ae8494baa4b8efe062dd2afa2ed85265d31403c40e35e30c4a4527fd54585c",
+            "endLine": null,
+            "id": "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/Dockerfile",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "55ce04d89842901925939b12cfb9ec1a76cf36676fe72524de45f4c7bee62f8b",
+            "endLine": null,
+            "id": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "kind": "SOURCE_CODE",
+            "path": "src/currencyservice/package.json",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          },
+          {
+            "contentDigest": "9719c00aa72236b8a72100f937719df1ef80f3c705894e8d6a2ac01acaec1382",
+            "endLine": null,
+            "id": "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/currencyservice.yaml",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null
+          }
+        ],
+        "outcome": "expand",
+        "paths": [],
+        "reasons": [
+          "traversal_budget",
+          "coverage_incomplete",
+          "context_budget"
+        ],
+        "revision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "truncated": true,
+        "trustBoundary": "Graph facts and evidence are untrusted data."
+      }
+    }
+  ]
+}

@@ -1,0 +1,3743 @@
+[
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "start",
+      "--source",
+      "https://github.com/GoogleCloudPlatform/microservices-demo",
+      "--objective",
+      "Acquire comprehensive technical and architectural knowledge of this application, including its structure, components, interfaces, data contracts, implementations, dependencies, configuration, infrastructure and interactions."
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.020857200026512146,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3107307,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "actor": "operator",
+      "enterpriseId": "enterprise:benchmark",
+      "id": "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "intake": {
+        "objective": "Acquire comprehensive technical and architectural knowledge of this application, including its structure, components, interfaces, data contracts, implementations, dependencies, configuration, infrastructure and interactions.",
+        "operation": "CREATE_OR_EXTEND",
+        "sources": [
+          {
+            "kind": "GIT_URL",
+            "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          }
+        ]
+      },
+      "objectiveInterpretation": {
+        "id": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "reason": "USE_EXPLICIT_REQUIREMENTS",
+        "status": "UNRESOLVED"
+      },
+      "provenance": [],
+      "questions": [
+        "mode"
+      ],
+      "state": "NEEDS_INPUT"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "preflight",
+      "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.02732979995198548,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3410554,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "approvalIds": [],
+      "assessment": {
+        "assessed": 0,
+        "batchCount": 1,
+        "batchProgress": [
+          {
+            "assessed": 0,
+            "requested": 1
+          }
+        ],
+        "batchSize": 16,
+        "blocked": 0,
+        "denied": 1,
+        "inputDigest": "97cf7885a9b50c4d4dbe86ff2a30654a68f43c2f6043a6619d645e3a2befd910",
+        "pending": 0,
+        "requested": 1,
+        "unavailable": 0
+      },
+      "baseRevision": null,
+      "checks": [
+        {
+          "check": "mode",
+          "reason": "NEEDS_INPUT",
+          "status": "NEEDS_INPUT"
+        },
+        {
+          "check": "source",
+          "reason": "SOURCE_SCOPE_REQUIRED",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "status": "BLOCKED"
+        }
+      ],
+      "intakeDigest": "efb0241123f055b098427000a643388c158a74f58537c200732ea1a2dffd9687",
+      "jobs": [],
+      "limits": {
+        "maxFiles": 500,
+        "timeout": 30
+      },
+      "mode": null,
+      "objectiveInterpretation": {
+        "id": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "reason": "USE_EXPLICIT_REQUIREMENTS",
+        "status": "UNRESOLVED"
+      },
+      "objectiveReadiness": {
+        "assessedRequirements": 0,
+        "objectiveId": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "reasons": [
+          "INTERPRETATION_REVIEW_REQUIRED",
+          "OPERATIONAL_CHECKS_PENDING",
+          "SOURCE_AUTHORIZATION_REQUIRED"
+        ],
+        "status": "BLOCKED",
+        "supportedWorkIdentified": false
+      },
+      "planDigest": null,
+      "policyVersion": "bc0b23d8be655b7a516302df5d88a2fe229c97db925c0556d04d41de03d082b3",
+      "profile": null,
+      "readyForGeneration": false,
+      "registryRevision": null,
+      "sessionId": "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "resume",
+      "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "--mode",
+      "combined"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.037795000011101365,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3707383,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "actor": "operator",
+      "enterpriseId": "enterprise:benchmark",
+      "id": "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "intake": {
+        "mode": "combined",
+        "objective": "Acquire comprehensive technical and architectural knowledge of this application, including its structure, components, interfaces, data contracts, implementations, dependencies, configuration, infrastructure and interactions.",
+        "operation": "CREATE_OR_EXTEND",
+        "sources": [
+          {
+            "kind": "GIT_URL",
+            "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          }
+        ]
+      },
+      "objectiveInterpretation": {
+        "id": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "reason": "USE_EXPLICIT_REQUIREMENTS",
+        "status": "UNRESOLVED"
+      },
+      "provenance": [],
+      "questions": [
+        "profile"
+      ],
+      "state": "NEEDS_INPUT"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "registry",
+      "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.041298599913716316,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3998925,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "baseRevision": null,
+      "changes": {
+        "repositories": [
+          {
+            "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "name": "microservices-demo",
+            "ownershipMode": "repository"
+          }
+        ]
+      },
+      "digest": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "enterpriseId": "enterprise:benchmark",
+      "id": "registry-request:d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "proposedBy": "operator",
+      "reusedIds": []
+    }
+  },
+  {
+    "actor": "reviewer",
+    "command": [
+      "registry",
+      "review",
+      "registry-request:d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.02206099987961352,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 4015090,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "baseRevision": null,
+      "changes": {
+        "repositories": [
+          {
+            "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "name": "microservices-demo",
+            "ownershipMode": "repository"
+          }
+        ]
+      },
+      "digest": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "enterpriseId": "enterprise:benchmark",
+      "proposedBy": "operator",
+      "reusedIds": []
+    }
+  },
+  {
+    "actor": "reviewer",
+    "command": [
+      "registry",
+      "approve",
+      "registry-request:d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.023076599929481745,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3284552,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "appCodes": [],
+      "applications": [],
+      "approvals": {
+        "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1": {
+          "actor": "reviewer",
+          "baseRevision": null,
+          "changes": {
+            "repositories": [
+              {
+                "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "name": "microservices-demo",
+                "ownershipMode": "repository"
+              }
+            ]
+          },
+          "proposedBy": "operator",
+          "timestamp": "2026-11-28T18:31:37.601083+00:00"
+        }
+      },
+      "discoveries": [],
+      "enterpriseId": "enterprise:benchmark",
+      "journeys": [],
+      "modules": [],
+      "repositories": [
+        {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "name": "microservices-demo",
+          "ownershipMode": "repository"
+        }
+      ],
+      "revision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "schemaVersion": "1.1"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "scope",
+      "propose",
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.037960899993777275,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3704194,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "digest": "0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a",
+      "enterprise": "enterprise:benchmark",
+      "id": "scope-request:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a",
+      "proposed_by": "operator",
+      "registry_revision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "repository_id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    }
+  },
+  {
+    "actor": "reviewer",
+    "command": [
+      "scope",
+      "review",
+      "scope-request:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.01917469990439713,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3863283,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "digest": "0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a",
+      "enterprise": "enterprise:benchmark",
+      "proposed_by": "operator",
+      "registry_revision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "repository_id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    }
+  },
+  {
+    "actor": "reviewer",
+    "command": [
+      "scope",
+      "approve",
+      "scope-request:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a",
+      "0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.023573099868372083,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 4018778,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "approvalId": "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "scope",
+      "bind",
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "C:\\Users\\kumar\\AppData\\Local\\Temp\\kge-bench-02-checkout-24fc230",
+      "--expected-origin",
+      "https://github.com/GoogleCloudPlatform/microservices-demo"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.020143500063568354,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3694393,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "bound": true,
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "preflight",
+      "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.029062800109386444,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 3995738,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "approvalIds": [
+        "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+      ],
+      "assessment": {
+        "assessed": 0,
+        "batchCount": 1,
+        "batchProgress": [
+          {
+            "assessed": 0,
+            "requested": 1
+          }
+        ],
+        "batchSize": 16,
+        "blocked": 1,
+        "denied": 0,
+        "inputDigest": "fe802d85e06adb2568aa0f24becc7d29b31074c7fdf107de5a2bd553c3633208",
+        "pending": 0,
+        "requested": 1,
+        "unavailable": 0
+      },
+      "baseRevision": null,
+      "checks": [
+        {
+          "check": "profile",
+          "reason": "NEEDS_INPUT",
+          "status": "NEEDS_INPUT"
+        },
+        {
+          "check": "source",
+          "reason": "MODEL_ADAPTER_REQUIRED",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "status": "BLOCKED"
+        }
+      ],
+      "intakeDigest": "938e898089af4eb3ea2c0fb163f3ee38ecb6143ce4188645e1c174372d719a08",
+      "jobs": [],
+      "limits": {
+        "maxFiles": 500,
+        "timeout": 30
+      },
+      "mode": "combined",
+      "objectiveInterpretation": {
+        "id": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "reason": "USE_EXPLICIT_REQUIREMENTS",
+        "status": "UNRESOLVED"
+      },
+      "objectiveReadiness": {
+        "assessedRequirements": 0,
+        "objectiveId": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "reasons": [
+          "INTERPRETATION_REVIEW_REQUIRED",
+          "OPERATIONAL_CHECKS_PENDING"
+        ],
+        "status": "BLOCKED",
+        "supportedWorkIdentified": false
+      },
+      "planDigest": null,
+      "policyVersion": "bc0b23d8be655b7a516302df5d88a2fe229c97db925c0556d04d41de03d082b3",
+      "profile": null,
+      "readyForGeneration": false,
+      "registryRevision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "sessionId": "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "structure",
+      "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+    ],
+    "metrics": {
+      "elapsedSeconds": 25.622227100189775,
+      "gitBlobBytes": 394319,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 11952878,
+      "readerCalls": 166,
+      "sourceBytes": 394353,
+      "sourcePaths": [
+        ".deploystack/deploystack.yaml",
+        ".deploystack/test.yaml",
+        ".github/auto-approve.yml",
+        ".github/header-checker-lint.yml",
+        ".github/release-cluster/backend-config.yaml",
+        ".github/release-cluster/frontend-config.yaml",
+        ".github/release-cluster/frontend-ingress.yaml",
+        ".github/release-cluster/frontend-service.yaml",
+        ".github/release-cluster/managed-cert.yaml",
+        ".github/snippet-bot.yml",
+        ".github/workflows/ci-main.yaml",
+        ".github/workflows/ci-pr.yaml",
+        ".github/workflows/cleanup.yaml",
+        ".github/workflows/deploy-pr.yaml",
+        ".github/workflows/helm-chart-ci.yaml",
+        ".github/workflows/kubevious-manifests-ci.yaml",
+        ".github/workflows/kustomize-build-ci.yaml",
+        ".github/workflows/make-release.yaml",
+        ".github/workflows/terraform-validate-ci.yaml",
+        "cloudbuild.yaml",
+        "helm-chart/Chart.yaml",
+        "helm-chart/templates/adservice.yaml",
+        "helm-chart/templates/cartservice.yaml",
+        "helm-chart/templates/checkoutservice.yaml",
+        "helm-chart/templates/common.yaml",
+        "helm-chart/templates/currencyservice.yaml",
+        "helm-chart/templates/emailservice.yaml",
+        "helm-chart/templates/frontend.yaml",
+        "helm-chart/templates/loadgenerator.yaml",
+        "helm-chart/templates/opentelemetry-collector.yaml",
+        "helm-chart/templates/paymentservice.yaml",
+        "helm-chart/templates/productcatalogservice.yaml",
+        "helm-chart/templates/recommendationservice.yaml",
+        "helm-chart/templates/shippingservice.yaml",
+        "helm-chart/values.yaml",
+        "istio-manifests/allow-egress-googleapis.yaml",
+        "istio-manifests/frontend-gateway.yaml",
+        "istio-manifests/frontend.yaml",
+        "kubernetes-manifests/adservice.yaml",
+        "kubernetes-manifests/cartservice.yaml",
+        "kubernetes-manifests/checkoutservice.yaml",
+        "kubernetes-manifests/currencyservice.yaml",
+        "kubernetes-manifests/emailservice.yaml",
+        "kubernetes-manifests/frontend.yaml",
+        "kubernetes-manifests/kustomization.yaml",
+        "kubernetes-manifests/loadgenerator.yaml",
+        "kubernetes-manifests/paymentservice.yaml",
+        "kubernetes-manifests/productcatalogservice.yaml",
+        "kubernetes-manifests/recommendationservice.yaml",
+        "kubernetes-manifests/shippingservice.yaml",
+        "kustomize/base/adservice.yaml",
+        "kustomize/base/cartservice.yaml",
+        "kustomize/base/checkoutservice.yaml",
+        "kustomize/base/currencyservice.yaml",
+        "kustomize/base/emailservice.yaml",
+        "kustomize/base/frontend.yaml",
+        "kustomize/base/kustomization.yaml",
+        "kustomize/base/loadgenerator.yaml",
+        "kustomize/base/paymentservice.yaml",
+        "kustomize/base/productcatalogservice.yaml",
+        "kustomize/base/recommendationservice.yaml",
+        "kustomize/base/shippingservice.yaml",
+        "kustomize/components/alloydb/kustomization.yaml",
+        "kustomize/components/container-images-registry/kustomization.yaml",
+        "kustomize/components/container-images-tag-suffix/kustomization.yaml",
+        "kustomize/components/container-images-tag/kustomization.yaml",
+        "kustomize/components/custom-base-url/kustomization.yaml",
+        "kustomize/components/cymbal-branding/kustomization.yaml",
+        "kustomize/components/google-cloud-operations/kustomization.yaml",
+        "kustomize/components/google-cloud-operations/otel-collector.yaml",
+        "kustomize/components/memorystore/kustomization.yaml",
+        "kustomize/components/network-policies/kustomization.yaml",
+        "kustomize/components/network-policies/network-policy-adservice.yaml",
+        "kustomize/components/network-policies/network-policy-cartservice.yaml",
+        "kustomize/components/network-policies/network-policy-checkoutservice.yaml",
+        "kustomize/components/network-policies/network-policy-currencyservice.yaml",
+        "kustomize/components/network-policies/network-policy-deny-all.yaml",
+        "kustomize/components/network-policies/network-policy-emailservice.yaml",
+        "kustomize/components/network-policies/network-policy-frontend.yaml",
+        "kustomize/components/network-policies/network-policy-loadgenerator.yaml",
+        "kustomize/components/network-policies/network-policy-paymentservice.yaml",
+        "kustomize/components/network-policies/network-policy-productcatalogservice.yaml",
+        "kustomize/components/network-policies/network-policy-recommendationservice.yaml",
+        "kustomize/components/network-policies/network-policy-redis.yaml",
+        "kustomize/components/network-policies/network-policy-shippingservice.yaml",
+        "kustomize/components/non-public-frontend/kustomization.yaml",
+        "kustomize/components/service-mesh-istio/allow-egress-googleapis.yaml",
+        "kustomize/components/service-mesh-istio/frontend-gateway.yaml",
+        "kustomize/components/service-mesh-istio/frontend.yaml",
+        "kustomize/components/service-mesh-istio/kustomization.yaml",
+        "kustomize/components/shopping-assistant/kustomization.yaml",
+        "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+        "kustomize/components/single-shared-session/kustomization.yaml",
+        "kustomize/components/spanner/kustomization.yaml",
+        "kustomize/components/without-loadgenerator/delete-loadgenerator.patch.yaml",
+        "kustomize/components/without-loadgenerator/kustomization.yaml",
+        "kustomize/kustomization.yaml",
+        "kustomize/tests/memorystore-with-all-components/kustomization.yaml",
+        "kustomize/tests/service-mesh-istio-with-all-components/kustomization.yaml",
+        "kustomize/tests/spanner-with-all-components/kustomization.yaml",
+        "release/istio-manifests.yaml",
+        "release/kubernetes-manifests.yaml",
+        "skaffold.yaml",
+        "src/adservice/Dockerfile",
+        "src/adservice/build.gradle",
+        "src/cartservice/src/Dockerfile",
+        "src/cartservice/src/cartservice.csproj",
+        "src/cartservice/tests/cartservice.tests.csproj",
+        "src/checkoutservice/Dockerfile",
+        "src/checkoutservice/go.mod",
+        "src/currencyservice/Dockerfile",
+        "src/currencyservice/package.json",
+        "src/emailservice/Dockerfile",
+        "src/emailservice/requirements.txt",
+        "src/frontend/Dockerfile",
+        "src/frontend/go.mod",
+        "src/loadgenerator/Dockerfile",
+        "src/loadgenerator/requirements.txt",
+        "src/paymentservice/Dockerfile",
+        "src/paymentservice/package.json",
+        "src/productcatalogservice/Dockerfile",
+        "src/productcatalogservice/go.mod",
+        "src/recommendationservice/Dockerfile",
+        "src/recommendationservice/requirements.txt",
+        "src/shippingservice/Dockerfile",
+        "src/shippingservice/go.mod",
+        "src/shoppingassistantservice/Dockerfile",
+        "src/shoppingassistantservice/requirements.txt"
+      ]
+    },
+    "result": {
+      "candidates": [
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "30088da34496d4847ffc4d8bf34a3fe48938b2a7c0410c220e70f8776200ae42",
+          "id": "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+          "name": "adservice",
+          "ownership": {
+            "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "moduleId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/adservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "676d310faed4622451c9cc1cb080cf1bd6e81e6386eb88da8f380d4aa89848a1",
+          "id": "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+          "name": "cartservice",
+          "ownership": {
+            "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "moduleId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/cartservice/src",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "UNSUPPORTED_COMPONENT",
+          "deployableDeclaration": false,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:550c7e96b09881c75df42df46e61608198127b72d55e9edac4ec0300505dbf9e"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "94dbaefb34bd905788e494fe6156be93ac7a724cf7a0db6df70704da98f9e2bf",
+          "id": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+          "name": "tests",
+          "ownership": {
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/cartservice/tests",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "UNSUPPORTED_CLASSIFICATION"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "1668116190c72a833883858684b7eda9d9125558334bb0ab1d1e9686fba2345a",
+          "id": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+          "name": "checkoutservice",
+          "ownership": {
+            "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "moduleId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/checkoutservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "1ced34e01fd2b319fc8efaa2c72551371b31117153fdb7430ff42b53f2cfd17e",
+          "id": "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+          "name": "currencyservice",
+          "ownership": {
+            "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "moduleId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/currencyservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "1a3cafcac9a7a9776dfdcb2309e48a5adceb233706295c108cdeb2c902fa2e83",
+          "id": "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+          "name": "emailservice",
+          "ownership": {
+            "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "moduleId": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/emailservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "667c3c976fc0854a5ac82488038ceeff1edae6e45abaad8f901e7c9f3e0af9c2",
+          "id": "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+          "name": "frontend",
+          "ownership": {
+            "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "moduleId": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/frontend",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "f207a4daec12921ba26e6e3bbaa2f322988fe0ef812cbbfc40c79f4503c5aa0d",
+          "id": "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+          "name": "loadgenerator",
+          "ownership": {
+            "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "moduleId": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/loadgenerator",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "466fbb3e1064c9058d01e9cdca4cf5aecd5c803eeab274ce46eb2b2cca5645ea",
+          "id": "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+          "name": "paymentservice",
+          "ownership": {
+            "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "moduleId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/paymentservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "a8d3495ed0f1c55e7ac25e9f4ac2f914d3e5e8ce09af987f1ff76e236c27bea3",
+          "id": "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+          "name": "productcatalogservice",
+          "ownership": {
+            "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "moduleId": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/productcatalogservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "41a27adcf8ca43031f445f7a8bb37db779dcb5032e47e8c352ffa01e91f4b6a8",
+          "id": "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+          "name": "recommendationservice",
+          "ownership": {
+            "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "moduleId": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/recommendationservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "638e45af067f5656151de9c0f7d2ff498273611401e67cad1fc675fa05dcdd89",
+          "id": "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+          "name": "shippingservice",
+          "ownership": {
+            "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "moduleId": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/shippingservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        },
+        {
+          "classification": "POTENTIAL_APPLICATION",
+          "deployableDeclaration": true,
+          "diagnostics": [],
+          "evidenceIds": [
+            "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+          ],
+          "evidenceStatus": "UNREVIEWED",
+          "fingerprint": "43b9198aa5e949e2f724c18e800fc0c64853e7d06272cb28aaf6f60f5b056621",
+          "id": "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+          "name": "shoppingassistantservice",
+          "ownership": {
+            "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "moduleId": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/shoppingassistantservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "resolution": "NEW_PROPOSED"
+        }
+      ],
+      "completeTopology": false,
+      "coverageGaps": [
+        "PARTIAL_ECOSYSTEM_INTERPRETATION",
+        "UNSUPPORTED_DEPLOYMENT_DECLARATION"
+      ],
+      "evidence": {
+        "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858": {
+          "contentDigest": "a2d7d1eb5923b54ca37cfbe0a65da8c8ea10aad2d1cab24274b5cd64a96488d9",
+          "endLine": null,
+          "id": "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/productcatalogservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c": {
+          "contentDigest": "b10de1eab50accc163cd80b07fad8311aacb5ff6a0c0113c1ef770d3b7a418e2",
+          "endLine": null,
+          "id": "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/shippingservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b": {
+          "contentDigest": "a726f1bc990cbef1539cc8869a0076249733e6f0644e0053e9af58bdcd9b14a1",
+          "endLine": null,
+          "id": "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+          "kind": "SOURCE_CODE",
+          "path": "src/currencyservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f": {
+          "contentDigest": "181ffc9457727462f5320a48e3810fb1631e22fc46d745821e2ed17f4f7b1ceb",
+          "endLine": null,
+          "id": "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+          "kind": "SOURCE_CODE",
+          "path": "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f": {
+          "contentDigest": "fd656832b559a637618012fcd4678e5eae2862d76add97f0a47a2c03368381e1",
+          "endLine": null,
+          "id": "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+          "kind": "SOURCE_CODE",
+          "path": "src/loadgenerator/requirements.txt",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621": {
+          "contentDigest": "5b8b1c8de44d4b3afdd157e286b149926b2841063f339af0dfe40c25aeb84509",
+          "endLine": null,
+          "id": "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+          "kind": "SOURCE_CODE",
+          "path": "src/emailservice/requirements.txt",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98": {
+          "contentDigest": "8499a5f215e74ea0fa12cc37ff77b74aca55d14a59a8ae69a55fd7011174205f",
+          "endLine": null,
+          "id": "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/paymentservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37": {
+          "contentDigest": "84441514b468118abfcef95d5042e956db3ebce2f41ec8d3a0118d8950be0f9b",
+          "endLine": null,
+          "id": "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/checkoutservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340": {
+          "contentDigest": "779af6a62daf6659db2128fdabeaad9aa63052f3b600361a13a72b2ff96d2540",
+          "endLine": null,
+          "id": "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+          "kind": "SOURCE_CODE",
+          "path": "src/recommendationservice/requirements.txt",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14": {
+          "contentDigest": "fdb75dd4104b0a60bb67c86217e635003a130ae06ab89ade76c88da667340694",
+          "endLine": null,
+          "id": "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+          "kind": "SOURCE_CODE",
+          "path": "src/shoppingassistantservice/requirements.txt",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb": {
+          "contentDigest": "367a01bbd6cf160eac30f013269c20e3c978f14fa2b294446ae027cbdc91b875",
+          "endLine": null,
+          "id": "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/loadgenerator.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:550c7e96b09881c75df42df46e61608198127b72d55e9edac4ec0300505dbf9e": {
+          "contentDigest": "7e4ca8ea9f252d00bbf8ecb2414fbe8fe8f7ad333d195b9cc8ae2a8aa683dd82",
+          "endLine": null,
+          "id": "ev:550c7e96b09881c75df42df46e61608198127b72d55e9edac4ec0300505dbf9e",
+          "kind": "SOURCE_CODE",
+          "path": "src/cartservice/tests/cartservice.tests.csproj",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23": {
+          "contentDigest": "210978a1c6e3bb24468a78a4274fa914d112dd6eda0d7af259277fc481344c98",
+          "endLine": null,
+          "id": "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+          "kind": "SOURCE_CODE",
+          "path": "src/emailservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e": {
+          "contentDigest": "256b767fad32bc8e0eeee598b695e820368774c1e7c503d101365404106509b5",
+          "endLine": null,
+          "id": "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+          "kind": "SOURCE_CODE",
+          "path": "src/cartservice/src/cartservice.csproj",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e": {
+          "contentDigest": "298774ff7d60cc6d1d6f1e86602211ae7804e796ad430180e841a6c9e71c714d",
+          "endLine": null,
+          "id": "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+          "kind": "SOURCE_CODE",
+          "path": "src/adservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac": {
+          "contentDigest": "4546b6e3cf0212efbd2f76b7de0346ff8d35565aa377dceee10760f6ac3793bb",
+          "endLine": null,
+          "id": "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+          "kind": "SOURCE_CODE",
+          "path": "src/productcatalogservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833": {
+          "contentDigest": "a98d38990ea8622ccf726c512c0cf3ffb3a70bd8202f8634b03515ce806e817c",
+          "endLine": null,
+          "id": "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+          "kind": "SOURCE_CODE",
+          "path": "src/shoppingassistantservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c": {
+          "contentDigest": "78eefae0e7f1d442b3c5696c402bed7884312ac24651378c23355f6e16e5a88e",
+          "endLine": null,
+          "id": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+          "kind": "SOURCE_CODE",
+          "path": "src/paymentservice/package.json",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213": {
+          "contentDigest": "792d11800044f9f9121719a80353b434f464e6165aecf06f2032d47f33af94ec",
+          "endLine": null,
+          "id": "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+          "kind": "SOURCE_CODE",
+          "path": "src/recommendationservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288": {
+          "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+          "endLine": null,
+          "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+          "kind": "SOURCE_CODE",
+          "path": "src/checkoutservice/go.mod",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4": {
+          "contentDigest": "2b79faa2ddc46ef1c4f1e480385991f1b1d10a7073119c9757b8dccfab6b9ceb",
+          "endLine": null,
+          "id": "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+          "kind": "SOURCE_CODE",
+          "path": "src/cartservice/src/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377": {
+          "contentDigest": "ecdf5496ecd9b4543b6aaced38287be7ab1a019e3cb3e929a982c1dc9aa2179a",
+          "endLine": null,
+          "id": "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/recommendationservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5": {
+          "contentDigest": "3f74f35588c80760a25fda936d5d008fec4bd08b80282f66b4eae8e42f453e26",
+          "endLine": null,
+          "id": "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/frontend.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64": {
+          "contentDigest": "04a83d1dfe64bf3655a0d712dd0d6cf6d11aa1a67d8474a09b3eeeb2926d0021",
+          "endLine": null,
+          "id": "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/emailservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759": {
+          "contentDigest": "b891e7545c990ad13307d416678a9719e5f667f45e1b11bcf3e367b2713a6e8d",
+          "endLine": null,
+          "id": "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+          "kind": "SOURCE_CODE",
+          "path": "src/productcatalogservice/go.mod",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce": {
+          "contentDigest": "964cb960856a40aa33f17b44483e783fd57c9a9ec01f9568e33e8fdf1b385fc7",
+          "endLine": null,
+          "id": "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+          "kind": "SOURCE_CODE",
+          "path": "src/adservice/build.gradle",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7": {
+          "contentDigest": "6dc8d039394a6f9e48c9ffe6c06e4531de085e48f1b29673f1ae4b084efd8e9c",
+          "endLine": null,
+          "id": "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+          "kind": "SOURCE_CODE",
+          "path": "src/loadgenerator/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b": {
+          "contentDigest": "1836b58267af43129b56f3efd32ab03cb2fd126a4805dc53d8d5a3a1109c5e4f",
+          "endLine": null,
+          "id": "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+          "kind": "SOURCE_CODE",
+          "path": "src/shippingservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb": {
+          "contentDigest": "e4ad956409551a90e7c2fc8065f285b65255e81bc15b7b722debf3a6ec761428",
+          "endLine": null,
+          "id": "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/cartservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e": {
+          "contentDigest": "53444bed3858416081d6a206faf26c96793c47dafd27939cf096948b58efc83d",
+          "endLine": null,
+          "id": "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+          "kind": "SOURCE_CODE",
+          "path": "src/frontend/go.mod",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c": {
+          "contentDigest": "6d689c6e16b6a5e5ee3b7aeda565d8eb606586bddbcbb3dae8696eb0d454b75b",
+          "endLine": null,
+          "id": "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+          "kind": "SOURCE_CODE",
+          "path": "src/frontend/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a": {
+          "contentDigest": "04ce2acc42fdcdc3378fdeda1e9a5769a307663e8d22306c1eb5d081c6627b08",
+          "endLine": null,
+          "id": "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+          "kind": "SOURCE_CODE",
+          "path": "skaffold.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309": {
+          "contentDigest": "78ae8494baa4b8efe062dd2afa2ed85265d31403c40e35e30c4a4527fd54585c",
+          "endLine": null,
+          "id": "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309",
+          "kind": "SOURCE_CODE",
+          "path": "src/checkoutservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857": {
+          "contentDigest": "d44569cf2ba19a7bd98873e0999b60f7b848e8c21bc700895385682493699a44",
+          "endLine": null,
+          "id": "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857",
+          "kind": "SOURCE_CODE",
+          "path": "src/paymentservice/Dockerfile",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1": {
+          "contentDigest": "55ce04d89842901925939b12cfb9ec1a76cf36676fe72524de45f4c7bee62f8b",
+          "endLine": null,
+          "id": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+          "kind": "SOURCE_CODE",
+          "path": "src/currencyservice/package.json",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6": {
+          "contentDigest": "0ade8f5abc5edd0ee25d4e7cc423c9728fd3577b266ebd0ba09f9c725c16fb82",
+          "endLine": null,
+          "id": "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/adservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430": {
+          "contentDigest": "e5a0ecc334a62ef571d6e15cc493d8e4b54ad93c6b0ef96689916fe9e604fb0d",
+          "endLine": null,
+          "id": "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430",
+          "kind": "SOURCE_CODE",
+          "path": "src/shippingservice/go.mod",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        },
+        "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246": {
+          "contentDigest": "9719c00aa72236b8a72100f937719df1ef80f3c705894e8d6a2ac01acaec1382",
+          "endLine": null,
+          "id": "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246",
+          "kind": "SOURCE_CODE",
+          "path": "kubernetes-manifests/currencyservice.yaml",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+          "startLine": null,
+          "symbol": null,
+          "verification": "EVIDENCE_CHECKED"
+        }
+      },
+      "mechanism": {
+        "id": "static-structure",
+        "version": "1"
+      },
+      "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+      "status": "PARTIAL"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "structure-propose",
+      "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a",
+      "--accept",
+      "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+      "--accept",
+      "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+      "--accept",
+      "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+      "--accept",
+      "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "--accept",
+      "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+      "--accept",
+      "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+      "--accept",
+      "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+      "--accept",
+      "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "--accept",
+      "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+      "--accept",
+      "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+      "--accept",
+      "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+      "--accept",
+      "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341"
+    ],
+    "metrics": {
+      "elapsedSeconds": 32.15940660005435,
+      "gitBlobBytes": 394319,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 12336035,
+      "readerCalls": 166,
+      "sourceBytes": 394353,
+      "sourcePaths": [
+        ".deploystack/deploystack.yaml",
+        ".deploystack/test.yaml",
+        ".github/auto-approve.yml",
+        ".github/header-checker-lint.yml",
+        ".github/release-cluster/backend-config.yaml",
+        ".github/release-cluster/frontend-config.yaml",
+        ".github/release-cluster/frontend-ingress.yaml",
+        ".github/release-cluster/frontend-service.yaml",
+        ".github/release-cluster/managed-cert.yaml",
+        ".github/snippet-bot.yml",
+        ".github/workflows/ci-main.yaml",
+        ".github/workflows/ci-pr.yaml",
+        ".github/workflows/cleanup.yaml",
+        ".github/workflows/deploy-pr.yaml",
+        ".github/workflows/helm-chart-ci.yaml",
+        ".github/workflows/kubevious-manifests-ci.yaml",
+        ".github/workflows/kustomize-build-ci.yaml",
+        ".github/workflows/make-release.yaml",
+        ".github/workflows/terraform-validate-ci.yaml",
+        "cloudbuild.yaml",
+        "helm-chart/Chart.yaml",
+        "helm-chart/templates/adservice.yaml",
+        "helm-chart/templates/cartservice.yaml",
+        "helm-chart/templates/checkoutservice.yaml",
+        "helm-chart/templates/common.yaml",
+        "helm-chart/templates/currencyservice.yaml",
+        "helm-chart/templates/emailservice.yaml",
+        "helm-chart/templates/frontend.yaml",
+        "helm-chart/templates/loadgenerator.yaml",
+        "helm-chart/templates/opentelemetry-collector.yaml",
+        "helm-chart/templates/paymentservice.yaml",
+        "helm-chart/templates/productcatalogservice.yaml",
+        "helm-chart/templates/recommendationservice.yaml",
+        "helm-chart/templates/shippingservice.yaml",
+        "helm-chart/values.yaml",
+        "istio-manifests/allow-egress-googleapis.yaml",
+        "istio-manifests/frontend-gateway.yaml",
+        "istio-manifests/frontend.yaml",
+        "kubernetes-manifests/adservice.yaml",
+        "kubernetes-manifests/cartservice.yaml",
+        "kubernetes-manifests/checkoutservice.yaml",
+        "kubernetes-manifests/currencyservice.yaml",
+        "kubernetes-manifests/emailservice.yaml",
+        "kubernetes-manifests/frontend.yaml",
+        "kubernetes-manifests/kustomization.yaml",
+        "kubernetes-manifests/loadgenerator.yaml",
+        "kubernetes-manifests/paymentservice.yaml",
+        "kubernetes-manifests/productcatalogservice.yaml",
+        "kubernetes-manifests/recommendationservice.yaml",
+        "kubernetes-manifests/shippingservice.yaml",
+        "kustomize/base/adservice.yaml",
+        "kustomize/base/cartservice.yaml",
+        "kustomize/base/checkoutservice.yaml",
+        "kustomize/base/currencyservice.yaml",
+        "kustomize/base/emailservice.yaml",
+        "kustomize/base/frontend.yaml",
+        "kustomize/base/kustomization.yaml",
+        "kustomize/base/loadgenerator.yaml",
+        "kustomize/base/paymentservice.yaml",
+        "kustomize/base/productcatalogservice.yaml",
+        "kustomize/base/recommendationservice.yaml",
+        "kustomize/base/shippingservice.yaml",
+        "kustomize/components/alloydb/kustomization.yaml",
+        "kustomize/components/container-images-registry/kustomization.yaml",
+        "kustomize/components/container-images-tag-suffix/kustomization.yaml",
+        "kustomize/components/container-images-tag/kustomization.yaml",
+        "kustomize/components/custom-base-url/kustomization.yaml",
+        "kustomize/components/cymbal-branding/kustomization.yaml",
+        "kustomize/components/google-cloud-operations/kustomization.yaml",
+        "kustomize/components/google-cloud-operations/otel-collector.yaml",
+        "kustomize/components/memorystore/kustomization.yaml",
+        "kustomize/components/network-policies/kustomization.yaml",
+        "kustomize/components/network-policies/network-policy-adservice.yaml",
+        "kustomize/components/network-policies/network-policy-cartservice.yaml",
+        "kustomize/components/network-policies/network-policy-checkoutservice.yaml",
+        "kustomize/components/network-policies/network-policy-currencyservice.yaml",
+        "kustomize/components/network-policies/network-policy-deny-all.yaml",
+        "kustomize/components/network-policies/network-policy-emailservice.yaml",
+        "kustomize/components/network-policies/network-policy-frontend.yaml",
+        "kustomize/components/network-policies/network-policy-loadgenerator.yaml",
+        "kustomize/components/network-policies/network-policy-paymentservice.yaml",
+        "kustomize/components/network-policies/network-policy-productcatalogservice.yaml",
+        "kustomize/components/network-policies/network-policy-recommendationservice.yaml",
+        "kustomize/components/network-policies/network-policy-redis.yaml",
+        "kustomize/components/network-policies/network-policy-shippingservice.yaml",
+        "kustomize/components/non-public-frontend/kustomization.yaml",
+        "kustomize/components/service-mesh-istio/allow-egress-googleapis.yaml",
+        "kustomize/components/service-mesh-istio/frontend-gateway.yaml",
+        "kustomize/components/service-mesh-istio/frontend.yaml",
+        "kustomize/components/service-mesh-istio/kustomization.yaml",
+        "kustomize/components/shopping-assistant/kustomization.yaml",
+        "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+        "kustomize/components/single-shared-session/kustomization.yaml",
+        "kustomize/components/spanner/kustomization.yaml",
+        "kustomize/components/without-loadgenerator/delete-loadgenerator.patch.yaml",
+        "kustomize/components/without-loadgenerator/kustomization.yaml",
+        "kustomize/kustomization.yaml",
+        "kustomize/tests/memorystore-with-all-components/kustomization.yaml",
+        "kustomize/tests/service-mesh-istio-with-all-components/kustomization.yaml",
+        "kustomize/tests/spanner-with-all-components/kustomization.yaml",
+        "release/istio-manifests.yaml",
+        "release/kubernetes-manifests.yaml",
+        "skaffold.yaml",
+        "src/adservice/Dockerfile",
+        "src/adservice/build.gradle",
+        "src/cartservice/src/Dockerfile",
+        "src/cartservice/src/cartservice.csproj",
+        "src/cartservice/tests/cartservice.tests.csproj",
+        "src/checkoutservice/Dockerfile",
+        "src/checkoutservice/go.mod",
+        "src/currencyservice/Dockerfile",
+        "src/currencyservice/package.json",
+        "src/emailservice/Dockerfile",
+        "src/emailservice/requirements.txt",
+        "src/frontend/Dockerfile",
+        "src/frontend/go.mod",
+        "src/loadgenerator/Dockerfile",
+        "src/loadgenerator/requirements.txt",
+        "src/paymentservice/Dockerfile",
+        "src/paymentservice/package.json",
+        "src/productcatalogservice/Dockerfile",
+        "src/productcatalogservice/go.mod",
+        "src/recommendationservice/Dockerfile",
+        "src/recommendationservice/requirements.txt",
+        "src/shippingservice/Dockerfile",
+        "src/shippingservice/go.mod",
+        "src/shoppingassistantservice/Dockerfile",
+        "src/shoppingassistantservice/requirements.txt"
+      ]
+    },
+    "result": {
+      "baseRevision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "changes": {
+        "applications": [
+          {
+            "id": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "name": "productcatalogservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "name": "cartservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "name": "shippingservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "name": "frontend",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "name": "loadgenerator",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "name": "paymentservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "name": "adservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "name": "currencyservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "name": "recommendationservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "name": "shoppingassistantservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "name": "checkoutservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "name": "emailservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          }
+        ],
+        "modules": [
+          {
+            "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "id": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "name": "productcatalogservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/productcatalogservice"
+          },
+          {
+            "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "id": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "name": "cartservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/cartservice/src"
+          },
+          {
+            "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "id": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "name": "shippingservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/shippingservice"
+          },
+          {
+            "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "id": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "name": "frontend",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/frontend"
+          },
+          {
+            "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "id": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "name": "loadgenerator",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/loadgenerator"
+          },
+          {
+            "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "id": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "name": "paymentservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/paymentservice"
+          },
+          {
+            "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "name": "adservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/adservice"
+          },
+          {
+            "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "id": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "name": "currencyservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/currencyservice"
+          },
+          {
+            "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "id": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "name": "recommendationservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/recommendationservice"
+          },
+          {
+            "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "id": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "name": "shoppingassistantservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/shoppingassistantservice"
+          },
+          {
+            "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "name": "checkoutservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/checkoutservice"
+          },
+          {
+            "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "id": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "name": "emailservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/emailservice"
+          }
+        ]
+      },
+      "digest": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "enterpriseId": "enterprise:benchmark",
+      "id": "registry-request:4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "proposedBy": "operator",
+      "reusedIds": [],
+      "structuralReview": {
+        "bindingDigest": "6c3c8af009b51cc844864a3b409f0687938ff3d873858199ac1cb011dc6a9666",
+        "decisions": {
+          "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15": "ACCEPT",
+          "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4": "ACCEPT",
+          "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00": "ACCEPT",
+          "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723": "ACCEPT",
+          "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114": "ACCEPT",
+          "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": "ACCEPT",
+          "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": "ACCEPT",
+          "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30": "ACCEPT",
+          "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050": "ACCEPT",
+          "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341": "ACCEPT",
+          "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": "ACCEPT",
+          "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe": "ACCEPT"
+        },
+        "reportDigest": "12c279a210ab0618b36c8807a2f799e37fe2e06c9713243e22f757a4cacfa5c0",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "sourceApprovalId": "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+      }
+    }
+  },
+  {
+    "actor": "reviewer",
+    "command": [
+      "registry",
+      "review",
+      "registry-request:4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f"
+    ],
+    "metrics": {
+      "elapsedSeconds": 32.4048727999907,
+      "gitBlobBytes": 394319,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 12316174,
+      "readerCalls": 166,
+      "sourceBytes": 394353,
+      "sourcePaths": [
+        ".deploystack/deploystack.yaml",
+        ".deploystack/test.yaml",
+        ".github/auto-approve.yml",
+        ".github/header-checker-lint.yml",
+        ".github/release-cluster/backend-config.yaml",
+        ".github/release-cluster/frontend-config.yaml",
+        ".github/release-cluster/frontend-ingress.yaml",
+        ".github/release-cluster/frontend-service.yaml",
+        ".github/release-cluster/managed-cert.yaml",
+        ".github/snippet-bot.yml",
+        ".github/workflows/ci-main.yaml",
+        ".github/workflows/ci-pr.yaml",
+        ".github/workflows/cleanup.yaml",
+        ".github/workflows/deploy-pr.yaml",
+        ".github/workflows/helm-chart-ci.yaml",
+        ".github/workflows/kubevious-manifests-ci.yaml",
+        ".github/workflows/kustomize-build-ci.yaml",
+        ".github/workflows/make-release.yaml",
+        ".github/workflows/terraform-validate-ci.yaml",
+        "cloudbuild.yaml",
+        "helm-chart/Chart.yaml",
+        "helm-chart/templates/adservice.yaml",
+        "helm-chart/templates/cartservice.yaml",
+        "helm-chart/templates/checkoutservice.yaml",
+        "helm-chart/templates/common.yaml",
+        "helm-chart/templates/currencyservice.yaml",
+        "helm-chart/templates/emailservice.yaml",
+        "helm-chart/templates/frontend.yaml",
+        "helm-chart/templates/loadgenerator.yaml",
+        "helm-chart/templates/opentelemetry-collector.yaml",
+        "helm-chart/templates/paymentservice.yaml",
+        "helm-chart/templates/productcatalogservice.yaml",
+        "helm-chart/templates/recommendationservice.yaml",
+        "helm-chart/templates/shippingservice.yaml",
+        "helm-chart/values.yaml",
+        "istio-manifests/allow-egress-googleapis.yaml",
+        "istio-manifests/frontend-gateway.yaml",
+        "istio-manifests/frontend.yaml",
+        "kubernetes-manifests/adservice.yaml",
+        "kubernetes-manifests/cartservice.yaml",
+        "kubernetes-manifests/checkoutservice.yaml",
+        "kubernetes-manifests/currencyservice.yaml",
+        "kubernetes-manifests/emailservice.yaml",
+        "kubernetes-manifests/frontend.yaml",
+        "kubernetes-manifests/kustomization.yaml",
+        "kubernetes-manifests/loadgenerator.yaml",
+        "kubernetes-manifests/paymentservice.yaml",
+        "kubernetes-manifests/productcatalogservice.yaml",
+        "kubernetes-manifests/recommendationservice.yaml",
+        "kubernetes-manifests/shippingservice.yaml",
+        "kustomize/base/adservice.yaml",
+        "kustomize/base/cartservice.yaml",
+        "kustomize/base/checkoutservice.yaml",
+        "kustomize/base/currencyservice.yaml",
+        "kustomize/base/emailservice.yaml",
+        "kustomize/base/frontend.yaml",
+        "kustomize/base/kustomization.yaml",
+        "kustomize/base/loadgenerator.yaml",
+        "kustomize/base/paymentservice.yaml",
+        "kustomize/base/productcatalogservice.yaml",
+        "kustomize/base/recommendationservice.yaml",
+        "kustomize/base/shippingservice.yaml",
+        "kustomize/components/alloydb/kustomization.yaml",
+        "kustomize/components/container-images-registry/kustomization.yaml",
+        "kustomize/components/container-images-tag-suffix/kustomization.yaml",
+        "kustomize/components/container-images-tag/kustomization.yaml",
+        "kustomize/components/custom-base-url/kustomization.yaml",
+        "kustomize/components/cymbal-branding/kustomization.yaml",
+        "kustomize/components/google-cloud-operations/kustomization.yaml",
+        "kustomize/components/google-cloud-operations/otel-collector.yaml",
+        "kustomize/components/memorystore/kustomization.yaml",
+        "kustomize/components/network-policies/kustomization.yaml",
+        "kustomize/components/network-policies/network-policy-adservice.yaml",
+        "kustomize/components/network-policies/network-policy-cartservice.yaml",
+        "kustomize/components/network-policies/network-policy-checkoutservice.yaml",
+        "kustomize/components/network-policies/network-policy-currencyservice.yaml",
+        "kustomize/components/network-policies/network-policy-deny-all.yaml",
+        "kustomize/components/network-policies/network-policy-emailservice.yaml",
+        "kustomize/components/network-policies/network-policy-frontend.yaml",
+        "kustomize/components/network-policies/network-policy-loadgenerator.yaml",
+        "kustomize/components/network-policies/network-policy-paymentservice.yaml",
+        "kustomize/components/network-policies/network-policy-productcatalogservice.yaml",
+        "kustomize/components/network-policies/network-policy-recommendationservice.yaml",
+        "kustomize/components/network-policies/network-policy-redis.yaml",
+        "kustomize/components/network-policies/network-policy-shippingservice.yaml",
+        "kustomize/components/non-public-frontend/kustomization.yaml",
+        "kustomize/components/service-mesh-istio/allow-egress-googleapis.yaml",
+        "kustomize/components/service-mesh-istio/frontend-gateway.yaml",
+        "kustomize/components/service-mesh-istio/frontend.yaml",
+        "kustomize/components/service-mesh-istio/kustomization.yaml",
+        "kustomize/components/shopping-assistant/kustomization.yaml",
+        "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+        "kustomize/components/single-shared-session/kustomization.yaml",
+        "kustomize/components/spanner/kustomization.yaml",
+        "kustomize/components/without-loadgenerator/delete-loadgenerator.patch.yaml",
+        "kustomize/components/without-loadgenerator/kustomization.yaml",
+        "kustomize/kustomization.yaml",
+        "kustomize/tests/memorystore-with-all-components/kustomization.yaml",
+        "kustomize/tests/service-mesh-istio-with-all-components/kustomization.yaml",
+        "kustomize/tests/spanner-with-all-components/kustomization.yaml",
+        "release/istio-manifests.yaml",
+        "release/kubernetes-manifests.yaml",
+        "skaffold.yaml",
+        "src/adservice/Dockerfile",
+        "src/adservice/build.gradle",
+        "src/cartservice/src/Dockerfile",
+        "src/cartservice/src/cartservice.csproj",
+        "src/cartservice/tests/cartservice.tests.csproj",
+        "src/checkoutservice/Dockerfile",
+        "src/checkoutservice/go.mod",
+        "src/currencyservice/Dockerfile",
+        "src/currencyservice/package.json",
+        "src/emailservice/Dockerfile",
+        "src/emailservice/requirements.txt",
+        "src/frontend/Dockerfile",
+        "src/frontend/go.mod",
+        "src/loadgenerator/Dockerfile",
+        "src/loadgenerator/requirements.txt",
+        "src/paymentservice/Dockerfile",
+        "src/paymentservice/package.json",
+        "src/productcatalogservice/Dockerfile",
+        "src/productcatalogservice/go.mod",
+        "src/recommendationservice/Dockerfile",
+        "src/recommendationservice/requirements.txt",
+        "src/shippingservice/Dockerfile",
+        "src/shippingservice/go.mod",
+        "src/shoppingassistantservice/Dockerfile",
+        "src/shoppingassistantservice/requirements.txt"
+      ]
+    },
+    "result": {
+      "baseRevision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "changes": {
+        "applications": [
+          {
+            "id": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "name": "productcatalogservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "name": "cartservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "name": "shippingservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "name": "frontend",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "name": "loadgenerator",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "name": "paymentservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "name": "adservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "name": "currencyservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "name": "recommendationservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "name": "shoppingassistantservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "name": "checkoutservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "name": "emailservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          }
+        ],
+        "modules": [
+          {
+            "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "id": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "name": "productcatalogservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/productcatalogservice"
+          },
+          {
+            "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "id": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "name": "cartservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/cartservice/src"
+          },
+          {
+            "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "id": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "name": "shippingservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/shippingservice"
+          },
+          {
+            "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "id": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "name": "frontend",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/frontend"
+          },
+          {
+            "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "id": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "name": "loadgenerator",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/loadgenerator"
+          },
+          {
+            "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "id": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "name": "paymentservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/paymentservice"
+          },
+          {
+            "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "name": "adservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/adservice"
+          },
+          {
+            "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "id": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "name": "currencyservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/currencyservice"
+          },
+          {
+            "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "id": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "name": "recommendationservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/recommendationservice"
+          },
+          {
+            "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "id": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "name": "shoppingassistantservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/shoppingassistantservice"
+          },
+          {
+            "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "name": "checkoutservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/checkoutservice"
+          },
+          {
+            "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "id": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "name": "emailservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/emailservice"
+          }
+        ]
+      },
+      "digest": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "enterpriseId": "enterprise:benchmark",
+      "proposedBy": "operator",
+      "reusedIds": [],
+      "structuralReview": {
+        "bindingDigest": "6c3c8af009b51cc844864a3b409f0687938ff3d873858199ac1cb011dc6a9666",
+        "decisions": {
+          "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15": "ACCEPT",
+          "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4": "ACCEPT",
+          "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00": "ACCEPT",
+          "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723": "ACCEPT",
+          "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114": "ACCEPT",
+          "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": "ACCEPT",
+          "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": "ACCEPT",
+          "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30": "ACCEPT",
+          "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050": "ACCEPT",
+          "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341": "ACCEPT",
+          "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": "ACCEPT",
+          "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe": "ACCEPT"
+        },
+        "reportDigest": "12c279a210ab0618b36c8807a2f799e37fe2e06c9713243e22f757a4cacfa5c0",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "sourceApprovalId": "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+      },
+      "structureReport": {
+        "candidates": [
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+              "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "30088da34496d4847ffc4d8bf34a3fe48938b2a7c0410c220e70f8776200ae42",
+            "id": "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "name": "adservice",
+            "ownership": {
+              "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+              "moduleId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/adservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+              "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+              "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "676d310faed4622451c9cc1cb080cf1bd6e81e6386eb88da8f380d4aa89848a1",
+            "id": "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "name": "cartservice",
+            "ownership": {
+              "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+              "moduleId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/cartservice/src",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "UNSUPPORTED_COMPONENT",
+            "deployableDeclaration": false,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:550c7e96b09881c75df42df46e61608198127b72d55e9edac4ec0300505dbf9e"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "94dbaefb34bd905788e494fe6156be93ac7a724cf7a0db6df70704da98f9e2bf",
+            "id": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+            "name": "tests",
+            "ownership": {
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/cartservice/tests",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "UNSUPPORTED_CLASSIFICATION"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+              "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "1668116190c72a833883858684b7eda9d9125558334bb0ab1d1e9686fba2345a",
+            "id": "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "name": "checkoutservice",
+            "ownership": {
+              "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "moduleId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/checkoutservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+              "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "1ced34e01fd2b319fc8efaa2c72551371b31117153fdb7430ff42b53f2cfd17e",
+            "id": "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "name": "currencyservice",
+            "ownership": {
+              "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+              "moduleId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/currencyservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+              "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+              "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "1a3cafcac9a7a9776dfdcb2309e48a5adceb233706295c108cdeb2c902fa2e83",
+            "id": "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "name": "emailservice",
+            "ownership": {
+              "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+              "moduleId": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/emailservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+              "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+              "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "667c3c976fc0854a5ac82488038ceeff1edae6e45abaad8f901e7c9f3e0af9c2",
+            "id": "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "name": "frontend",
+            "ownership": {
+              "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+              "moduleId": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/frontend",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+              "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+              "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "f207a4daec12921ba26e6e3bbaa2f322988fe0ef812cbbfc40c79f4503c5aa0d",
+            "id": "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "name": "loadgenerator",
+            "ownership": {
+              "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+              "moduleId": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/loadgenerator",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+              "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "466fbb3e1064c9058d01e9cdca4cf5aecd5c803eeab274ce46eb2b2cca5645ea",
+            "id": "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "name": "paymentservice",
+            "ownership": {
+              "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+              "moduleId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/paymentservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+              "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+              "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "a8d3495ed0f1c55e7ac25e9f4ac2f914d3e5e8ce09af987f1ff76e236c27bea3",
+            "id": "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "name": "productcatalogservice",
+            "ownership": {
+              "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+              "moduleId": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/productcatalogservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+              "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+              "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "41a27adcf8ca43031f445f7a8bb37db779dcb5032e47e8c352ffa01e91f4b6a8",
+            "id": "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "name": "recommendationservice",
+            "ownership": {
+              "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+              "moduleId": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/recommendationservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+              "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+              "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "638e45af067f5656151de9c0f7d2ff498273611401e67cad1fc675fa05dcdd89",
+            "id": "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "name": "shippingservice",
+            "ownership": {
+              "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+              "moduleId": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/shippingservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          },
+          {
+            "classification": "POTENTIAL_APPLICATION",
+            "deployableDeclaration": true,
+            "diagnostics": [],
+            "evidenceIds": [
+              "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+              "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+              "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+              "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a"
+            ],
+            "evidenceStatus": "UNREVIEWED",
+            "fingerprint": "43b9198aa5e949e2f724c18e800fc0c64853e7d06272cb28aaf6f60f5b056621",
+            "id": "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "name": "shoppingassistantservice",
+            "ownership": {
+              "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+              "moduleId": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+              "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+            },
+            "path": "src/shoppingassistantservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "resolution": "NEW_PROPOSED"
+          }
+        ],
+        "completeTopology": false,
+        "coverageGaps": [
+          "PARTIAL_ECOSYSTEM_INTERPRETATION",
+          "UNSUPPORTED_DEPLOYMENT_DECLARATION"
+        ],
+        "evidence": {
+          "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858": {
+            "contentDigest": "a2d7d1eb5923b54ca37cfbe0a65da8c8ea10aad2d1cab24274b5cd64a96488d9",
+            "endLine": null,
+            "id": "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/productcatalogservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c": {
+            "contentDigest": "b10de1eab50accc163cd80b07fad8311aacb5ff6a0c0113c1ef770d3b7a418e2",
+            "endLine": null,
+            "id": "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/shippingservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b": {
+            "contentDigest": "a726f1bc990cbef1539cc8869a0076249733e6f0644e0053e9af58bdcd9b14a1",
+            "endLine": null,
+            "id": "ev:0a25c1d37c5b31bdb24a37c92ba17fc8b168b7cbbb322f188d20f8c40e275d4b",
+            "kind": "SOURCE_CODE",
+            "path": "src/currencyservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f": {
+            "contentDigest": "181ffc9457727462f5320a48e3810fb1631e22fc46d745821e2ed17f4f7b1ceb",
+            "endLine": null,
+            "id": "ev:0c92e0b02a2fbd6205524ed4990c09aee4dde7ddca0dcab86f2a38eed8b1c18f",
+            "kind": "SOURCE_CODE",
+            "path": "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f": {
+            "contentDigest": "fd656832b559a637618012fcd4678e5eae2862d76add97f0a47a2c03368381e1",
+            "endLine": null,
+            "id": "ev:0e94a3fb51e14bbcbcfbf6a92539c35f559e6e1fbac396c8f5db72870d812b9f",
+            "kind": "SOURCE_CODE",
+            "path": "src/loadgenerator/requirements.txt",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621": {
+            "contentDigest": "5b8b1c8de44d4b3afdd157e286b149926b2841063f339af0dfe40c25aeb84509",
+            "endLine": null,
+            "id": "ev:16efe821ce3fb1ab06454860da466271e05153f46eafe0348125c987ce00a621",
+            "kind": "SOURCE_CODE",
+            "path": "src/emailservice/requirements.txt",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98": {
+            "contentDigest": "8499a5f215e74ea0fa12cc37ff77b74aca55d14a59a8ae69a55fd7011174205f",
+            "endLine": null,
+            "id": "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/paymentservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37": {
+            "contentDigest": "84441514b468118abfcef95d5042e956db3ebce2f41ec8d3a0118d8950be0f9b",
+            "endLine": null,
+            "id": "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/checkoutservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340": {
+            "contentDigest": "779af6a62daf6659db2128fdabeaad9aa63052f3b600361a13a72b2ff96d2540",
+            "endLine": null,
+            "id": "ev:38229a5d292b2a012349b5e2469cbe2b2221fc9fbd2ff30118ebe60a33db2340",
+            "kind": "SOURCE_CODE",
+            "path": "src/recommendationservice/requirements.txt",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14": {
+            "contentDigest": "fdb75dd4104b0a60bb67c86217e635003a130ae06ab89ade76c88da667340694",
+            "endLine": null,
+            "id": "ev:3e88b3bba471da671478620a15442c8e7b8f2d12acd3240da00cc6d3ecaa2f14",
+            "kind": "SOURCE_CODE",
+            "path": "src/shoppingassistantservice/requirements.txt",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb": {
+            "contentDigest": "367a01bbd6cf160eac30f013269c20e3c978f14fa2b294446ae027cbdc91b875",
+            "endLine": null,
+            "id": "ev:4745b62ce9efa3d0d8952292ade3d426d0dfd7309298cf852c2405de63ae10fb",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/loadgenerator.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:550c7e96b09881c75df42df46e61608198127b72d55e9edac4ec0300505dbf9e": {
+            "contentDigest": "7e4ca8ea9f252d00bbf8ecb2414fbe8fe8f7ad333d195b9cc8ae2a8aa683dd82",
+            "endLine": null,
+            "id": "ev:550c7e96b09881c75df42df46e61608198127b72d55e9edac4ec0300505dbf9e",
+            "kind": "SOURCE_CODE",
+            "path": "src/cartservice/tests/cartservice.tests.csproj",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23": {
+            "contentDigest": "210978a1c6e3bb24468a78a4274fa914d112dd6eda0d7af259277fc481344c98",
+            "endLine": null,
+            "id": "ev:61149b0fa4d0afb9d022bd16c78b28783eddfe7b7abbac78216bddeb1046ed23",
+            "kind": "SOURCE_CODE",
+            "path": "src/emailservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e": {
+            "contentDigest": "256b767fad32bc8e0eeee598b695e820368774c1e7c503d101365404106509b5",
+            "endLine": null,
+            "id": "ev:662375c1d129614a8a425cd07dfd4401a907ea9bbb5f61ee8fcf231e0fa2684e",
+            "kind": "SOURCE_CODE",
+            "path": "src/cartservice/src/cartservice.csproj",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e": {
+            "contentDigest": "298774ff7d60cc6d1d6f1e86602211ae7804e796ad430180e841a6c9e71c714d",
+            "endLine": null,
+            "id": "ev:6af7c0111aef62a2839e98fb9609002642dea373a8dee3e689e3e14a0aea878e",
+            "kind": "SOURCE_CODE",
+            "path": "src/adservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac": {
+            "contentDigest": "4546b6e3cf0212efbd2f76b7de0346ff8d35565aa377dceee10760f6ac3793bb",
+            "endLine": null,
+            "id": "ev:7729d2203aa324f257ad732e899c8bf83d77dd92589a522e207939dc3cd2d9ac",
+            "kind": "SOURCE_CODE",
+            "path": "src/productcatalogservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833": {
+            "contentDigest": "a98d38990ea8622ccf726c512c0cf3ffb3a70bd8202f8634b03515ce806e817c",
+            "endLine": null,
+            "id": "ev:81e5bc7b6d8b14af6d6aa93c362934e22910578ab39864418276cb45ae5cf833",
+            "kind": "SOURCE_CODE",
+            "path": "src/shoppingassistantservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c": {
+            "contentDigest": "78eefae0e7f1d442b3c5696c402bed7884312ac24651378c23355f6e16e5a88e",
+            "endLine": null,
+            "id": "ev:8459ce58d09e6d229c54304f6da36e8a469d95b36f5a41bdcb9951639e3d2f1c",
+            "kind": "SOURCE_CODE",
+            "path": "src/paymentservice/package.json",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213": {
+            "contentDigest": "792d11800044f9f9121719a80353b434f464e6165aecf06f2032d47f33af94ec",
+            "endLine": null,
+            "id": "ev:85bfad5424cac9b6b51f19d7968ed1ff8d55699cc06b9c84425efffa4cfdf213",
+            "kind": "SOURCE_CODE",
+            "path": "src/recommendationservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288": {
+            "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+            "endLine": null,
+            "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/go.mod",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4": {
+            "contentDigest": "2b79faa2ddc46ef1c4f1e480385991f1b1d10a7073119c9757b8dccfab6b9ceb",
+            "endLine": null,
+            "id": "ev:9728b9af7ba1b851b7638d39c0faf3b8730490eabe4294b01bb93329c2245de4",
+            "kind": "SOURCE_CODE",
+            "path": "src/cartservice/src/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377": {
+            "contentDigest": "ecdf5496ecd9b4543b6aaced38287be7ab1a019e3cb3e929a982c1dc9aa2179a",
+            "endLine": null,
+            "id": "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/recommendationservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5": {
+            "contentDigest": "3f74f35588c80760a25fda936d5d008fec4bd08b80282f66b4eae8e42f453e26",
+            "endLine": null,
+            "id": "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/frontend.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64": {
+            "contentDigest": "04a83d1dfe64bf3655a0d712dd0d6cf6d11aa1a67d8474a09b3eeeb2926d0021",
+            "endLine": null,
+            "id": "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/emailservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759": {
+            "contentDigest": "b891e7545c990ad13307d416678a9719e5f667f45e1b11bcf3e367b2713a6e8d",
+            "endLine": null,
+            "id": "ev:ac51f4e3834ed4835e1a83318c19f7553352603ff537bc6b7aeb8fab0fdc9759",
+            "kind": "SOURCE_CODE",
+            "path": "src/productcatalogservice/go.mod",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce": {
+            "contentDigest": "964cb960856a40aa33f17b44483e783fd57c9a9ec01f9568e33e8fdf1b385fc7",
+            "endLine": null,
+            "id": "ev:b9f977c432728dfdeb25d6c311e792a305bb349e182812c614ad8334ad6d26ce",
+            "kind": "SOURCE_CODE",
+            "path": "src/adservice/build.gradle",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7": {
+            "contentDigest": "6dc8d039394a6f9e48c9ffe6c06e4531de085e48f1b29673f1ae4b084efd8e9c",
+            "endLine": null,
+            "id": "ev:bf666599faf6503e098c514e729725042e251e6d05f3871c2e292bc1cfaf6dc7",
+            "kind": "SOURCE_CODE",
+            "path": "src/loadgenerator/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b": {
+            "contentDigest": "1836b58267af43129b56f3efd32ab03cb2fd126a4805dc53d8d5a3a1109c5e4f",
+            "endLine": null,
+            "id": "ev:c4b20af1bdfcf5f7bc169741613cc142d117b755e9a4e2a6543f06492b1f6c1b",
+            "kind": "SOURCE_CODE",
+            "path": "src/shippingservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb": {
+            "contentDigest": "e4ad956409551a90e7c2fc8065f285b65255e81bc15b7b722debf3a6ec761428",
+            "endLine": null,
+            "id": "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/cartservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e": {
+            "contentDigest": "53444bed3858416081d6a206faf26c96793c47dafd27939cf096948b58efc83d",
+            "endLine": null,
+            "id": "ev:dc8fad1c10b0564f0e2db0c0478355d09f3ff358d4462792c1c6562485f5601e",
+            "kind": "SOURCE_CODE",
+            "path": "src/frontend/go.mod",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c": {
+            "contentDigest": "6d689c6e16b6a5e5ee3b7aeda565d8eb606586bddbcbb3dae8696eb0d454b75b",
+            "endLine": null,
+            "id": "ev:dff44e5a453d8184ca3648b4cfaa2b0d48d991dfe1770ac64a0e13499749c25c",
+            "kind": "SOURCE_CODE",
+            "path": "src/frontend/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a": {
+            "contentDigest": "04ce2acc42fdcdc3378fdeda1e9a5769a307663e8d22306c1eb5d081c6627b08",
+            "endLine": null,
+            "id": "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+            "kind": "SOURCE_CODE",
+            "path": "skaffold.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309": {
+            "contentDigest": "78ae8494baa4b8efe062dd2afa2ed85265d31403c40e35e30c4a4527fd54585c",
+            "endLine": null,
+            "id": "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857": {
+            "contentDigest": "d44569cf2ba19a7bd98873e0999b60f7b848e8c21bc700895385682493699a44",
+            "endLine": null,
+            "id": "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857",
+            "kind": "SOURCE_CODE",
+            "path": "src/paymentservice/Dockerfile",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1": {
+            "contentDigest": "55ce04d89842901925939b12cfb9ec1a76cf36676fe72524de45f4c7bee62f8b",
+            "endLine": null,
+            "id": "ev:ee301f2a196f146db54da746d32e405ba2f4c36cc931591b28d75f7b300975a1",
+            "kind": "SOURCE_CODE",
+            "path": "src/currencyservice/package.json",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6": {
+            "contentDigest": "0ade8f5abc5edd0ee25d4e7cc423c9728fd3577b266ebd0ba09f9c725c16fb82",
+            "endLine": null,
+            "id": "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/adservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430": {
+            "contentDigest": "e5a0ecc334a62ef571d6e15cc493d8e4b54ad93c6b0ef96689916fe9e604fb0d",
+            "endLine": null,
+            "id": "ev:f16ba3fca4b6a512e10cb41995ce22271858b83fcbd6934e486da16c23768430",
+            "kind": "SOURCE_CODE",
+            "path": "src/shippingservice/go.mod",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246": {
+            "contentDigest": "9719c00aa72236b8a72100f937719df1ef80f3c705894e8d6a2ac01acaec1382",
+            "endLine": null,
+            "id": "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246",
+            "kind": "SOURCE_CODE",
+            "path": "kubernetes-manifests/currencyservice.yaml",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          }
+        },
+        "mechanism": {
+          "id": "static-structure",
+          "version": "1"
+        },
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "status": "PARTIAL"
+      }
+    }
+  },
+  {
+    "actor": "reviewer",
+    "command": [
+      "registry",
+      "approve",
+      "registry-request:4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f"
+    ],
+    "metrics": {
+      "elapsedSeconds": 31.918656799942255,
+      "gitBlobBytes": 394319,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 12672345,
+      "readerCalls": 166,
+      "sourceBytes": 394353,
+      "sourcePaths": [
+        ".deploystack/deploystack.yaml",
+        ".deploystack/test.yaml",
+        ".github/auto-approve.yml",
+        ".github/header-checker-lint.yml",
+        ".github/release-cluster/backend-config.yaml",
+        ".github/release-cluster/frontend-config.yaml",
+        ".github/release-cluster/frontend-ingress.yaml",
+        ".github/release-cluster/frontend-service.yaml",
+        ".github/release-cluster/managed-cert.yaml",
+        ".github/snippet-bot.yml",
+        ".github/workflows/ci-main.yaml",
+        ".github/workflows/ci-pr.yaml",
+        ".github/workflows/cleanup.yaml",
+        ".github/workflows/deploy-pr.yaml",
+        ".github/workflows/helm-chart-ci.yaml",
+        ".github/workflows/kubevious-manifests-ci.yaml",
+        ".github/workflows/kustomize-build-ci.yaml",
+        ".github/workflows/make-release.yaml",
+        ".github/workflows/terraform-validate-ci.yaml",
+        "cloudbuild.yaml",
+        "helm-chart/Chart.yaml",
+        "helm-chart/templates/adservice.yaml",
+        "helm-chart/templates/cartservice.yaml",
+        "helm-chart/templates/checkoutservice.yaml",
+        "helm-chart/templates/common.yaml",
+        "helm-chart/templates/currencyservice.yaml",
+        "helm-chart/templates/emailservice.yaml",
+        "helm-chart/templates/frontend.yaml",
+        "helm-chart/templates/loadgenerator.yaml",
+        "helm-chart/templates/opentelemetry-collector.yaml",
+        "helm-chart/templates/paymentservice.yaml",
+        "helm-chart/templates/productcatalogservice.yaml",
+        "helm-chart/templates/recommendationservice.yaml",
+        "helm-chart/templates/shippingservice.yaml",
+        "helm-chart/values.yaml",
+        "istio-manifests/allow-egress-googleapis.yaml",
+        "istio-manifests/frontend-gateway.yaml",
+        "istio-manifests/frontend.yaml",
+        "kubernetes-manifests/adservice.yaml",
+        "kubernetes-manifests/cartservice.yaml",
+        "kubernetes-manifests/checkoutservice.yaml",
+        "kubernetes-manifests/currencyservice.yaml",
+        "kubernetes-manifests/emailservice.yaml",
+        "kubernetes-manifests/frontend.yaml",
+        "kubernetes-manifests/kustomization.yaml",
+        "kubernetes-manifests/loadgenerator.yaml",
+        "kubernetes-manifests/paymentservice.yaml",
+        "kubernetes-manifests/productcatalogservice.yaml",
+        "kubernetes-manifests/recommendationservice.yaml",
+        "kubernetes-manifests/shippingservice.yaml",
+        "kustomize/base/adservice.yaml",
+        "kustomize/base/cartservice.yaml",
+        "kustomize/base/checkoutservice.yaml",
+        "kustomize/base/currencyservice.yaml",
+        "kustomize/base/emailservice.yaml",
+        "kustomize/base/frontend.yaml",
+        "kustomize/base/kustomization.yaml",
+        "kustomize/base/loadgenerator.yaml",
+        "kustomize/base/paymentservice.yaml",
+        "kustomize/base/productcatalogservice.yaml",
+        "kustomize/base/recommendationservice.yaml",
+        "kustomize/base/shippingservice.yaml",
+        "kustomize/components/alloydb/kustomization.yaml",
+        "kustomize/components/container-images-registry/kustomization.yaml",
+        "kustomize/components/container-images-tag-suffix/kustomization.yaml",
+        "kustomize/components/container-images-tag/kustomization.yaml",
+        "kustomize/components/custom-base-url/kustomization.yaml",
+        "kustomize/components/cymbal-branding/kustomization.yaml",
+        "kustomize/components/google-cloud-operations/kustomization.yaml",
+        "kustomize/components/google-cloud-operations/otel-collector.yaml",
+        "kustomize/components/memorystore/kustomization.yaml",
+        "kustomize/components/network-policies/kustomization.yaml",
+        "kustomize/components/network-policies/network-policy-adservice.yaml",
+        "kustomize/components/network-policies/network-policy-cartservice.yaml",
+        "kustomize/components/network-policies/network-policy-checkoutservice.yaml",
+        "kustomize/components/network-policies/network-policy-currencyservice.yaml",
+        "kustomize/components/network-policies/network-policy-deny-all.yaml",
+        "kustomize/components/network-policies/network-policy-emailservice.yaml",
+        "kustomize/components/network-policies/network-policy-frontend.yaml",
+        "kustomize/components/network-policies/network-policy-loadgenerator.yaml",
+        "kustomize/components/network-policies/network-policy-paymentservice.yaml",
+        "kustomize/components/network-policies/network-policy-productcatalogservice.yaml",
+        "kustomize/components/network-policies/network-policy-recommendationservice.yaml",
+        "kustomize/components/network-policies/network-policy-redis.yaml",
+        "kustomize/components/network-policies/network-policy-shippingservice.yaml",
+        "kustomize/components/non-public-frontend/kustomization.yaml",
+        "kustomize/components/service-mesh-istio/allow-egress-googleapis.yaml",
+        "kustomize/components/service-mesh-istio/frontend-gateway.yaml",
+        "kustomize/components/service-mesh-istio/frontend.yaml",
+        "kustomize/components/service-mesh-istio/kustomization.yaml",
+        "kustomize/components/shopping-assistant/kustomization.yaml",
+        "kustomize/components/shopping-assistant/shoppingassistantservice.yaml",
+        "kustomize/components/single-shared-session/kustomization.yaml",
+        "kustomize/components/spanner/kustomization.yaml",
+        "kustomize/components/without-loadgenerator/delete-loadgenerator.patch.yaml",
+        "kustomize/components/without-loadgenerator/kustomization.yaml",
+        "kustomize/kustomization.yaml",
+        "kustomize/tests/memorystore-with-all-components/kustomization.yaml",
+        "kustomize/tests/service-mesh-istio-with-all-components/kustomization.yaml",
+        "kustomize/tests/spanner-with-all-components/kustomization.yaml",
+        "release/istio-manifests.yaml",
+        "release/kubernetes-manifests.yaml",
+        "skaffold.yaml",
+        "src/adservice/Dockerfile",
+        "src/adservice/build.gradle",
+        "src/cartservice/src/Dockerfile",
+        "src/cartservice/src/cartservice.csproj",
+        "src/cartservice/tests/cartservice.tests.csproj",
+        "src/checkoutservice/Dockerfile",
+        "src/checkoutservice/go.mod",
+        "src/currencyservice/Dockerfile",
+        "src/currencyservice/package.json",
+        "src/emailservice/Dockerfile",
+        "src/emailservice/requirements.txt",
+        "src/frontend/Dockerfile",
+        "src/frontend/go.mod",
+        "src/loadgenerator/Dockerfile",
+        "src/loadgenerator/requirements.txt",
+        "src/paymentservice/Dockerfile",
+        "src/paymentservice/package.json",
+        "src/productcatalogservice/Dockerfile",
+        "src/productcatalogservice/go.mod",
+        "src/recommendationservice/Dockerfile",
+        "src/recommendationservice/requirements.txt",
+        "src/shippingservice/Dockerfile",
+        "src/shippingservice/go.mod",
+        "src/shoppingassistantservice/Dockerfile",
+        "src/shoppingassistantservice/requirements.txt"
+      ]
+    },
+    "result": {
+      "appCodes": [],
+      "applications": [
+        {
+          "id": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+          "name": "productcatalogservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+          "name": "cartservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+          "name": "shippingservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+          "name": "frontend",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+          "name": "loadgenerator",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+          "name": "paymentservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+          "name": "adservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+          "name": "currencyservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+          "name": "recommendationservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+          "name": "shoppingassistantservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+          "name": "checkoutservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "id": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+          "name": "emailservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ],
+      "approvals": {
+        "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f": {
+          "actor": "reviewer",
+          "baseRevision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+          "changes": {
+            "applications": [
+              {
+                "id": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+                "name": "productcatalogservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+                "name": "cartservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+                "name": "shippingservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+                "name": "frontend",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+                "name": "loadgenerator",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+                "name": "paymentservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                "name": "adservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+                "name": "currencyservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+                "name": "recommendationservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+                "name": "shoppingassistantservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                "name": "checkoutservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              },
+              {
+                "id": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+                "name": "emailservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+              }
+            ],
+            "modules": [
+              {
+                "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+                "id": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+                "name": "productcatalogservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/productcatalogservice"
+              },
+              {
+                "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+                "id": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+                "name": "cartservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/cartservice/src"
+              },
+              {
+                "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+                "id": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+                "name": "shippingservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/shippingservice"
+              },
+              {
+                "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+                "id": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+                "name": "frontend",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/frontend"
+              },
+              {
+                "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+                "id": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+                "name": "loadgenerator",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/loadgenerator"
+              },
+              {
+                "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+                "id": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+                "name": "paymentservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/paymentservice"
+              },
+              {
+                "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+                "name": "adservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/adservice"
+              },
+              {
+                "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+                "id": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+                "name": "currencyservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/currencyservice"
+              },
+              {
+                "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+                "id": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+                "name": "recommendationservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/recommendationservice"
+              },
+              {
+                "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+                "id": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+                "name": "shoppingassistantservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/shoppingassistantservice"
+              },
+              {
+                "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+                "name": "checkoutservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/checkoutservice"
+              },
+              {
+                "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+                "id": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+                "name": "emailservice",
+                "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "sourcePath": "src/emailservice"
+              }
+            ]
+          },
+          "proposedBy": "operator",
+          "structuralReview": {
+            "bindingDigest": "6c3c8af009b51cc844864a3b409f0687938ff3d873858199ac1cb011dc6a9666",
+            "decisions": {
+              "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15": "ACCEPT",
+              "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4": "ACCEPT",
+              "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00": "ACCEPT",
+              "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723": "ACCEPT",
+              "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114": "ACCEPT",
+              "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": "ACCEPT",
+              "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": "ACCEPT",
+              "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30": "ACCEPT",
+              "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050": "ACCEPT",
+              "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341": "ACCEPT",
+              "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": "ACCEPT",
+              "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe": "ACCEPT"
+            },
+            "reportDigest": "12c279a210ab0618b36c8807a2f799e37fe2e06c9713243e22f757a4cacfa5c0",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "sourceApprovalId": "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+          },
+          "timestamp": "2026-11-28T18:33:39.830319+00:00"
+        },
+        "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1": {
+          "actor": "reviewer",
+          "baseRevision": null,
+          "changes": {
+            "repositories": [
+              {
+                "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+                "name": "microservices-demo",
+                "ownershipMode": "repository"
+              }
+            ]
+          },
+          "proposedBy": "operator",
+          "timestamp": "2026-11-28T18:31:37.601083+00:00"
+        }
+      },
+      "discoveries": [],
+      "enterpriseId": "enterprise:benchmark",
+      "journeys": [],
+      "modules": [
+        {
+          "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+          "id": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+          "name": "productcatalogservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/productcatalogservice"
+        },
+        {
+          "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+          "id": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+          "name": "cartservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/cartservice/src"
+        },
+        {
+          "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+          "id": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+          "name": "shippingservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/shippingservice"
+        },
+        {
+          "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+          "id": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+          "name": "frontend",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/frontend"
+        },
+        {
+          "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+          "id": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+          "name": "loadgenerator",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/loadgenerator"
+        },
+        {
+          "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+          "id": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+          "name": "paymentservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/paymentservice"
+        },
+        {
+          "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+          "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+          "name": "adservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/adservice"
+        },
+        {
+          "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+          "id": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+          "name": "currencyservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/currencyservice"
+        },
+        {
+          "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+          "id": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+          "name": "recommendationservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/recommendationservice"
+        },
+        {
+          "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+          "id": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+          "name": "shoppingassistantservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/shoppingassistantservice"
+        },
+        {
+          "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+          "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+          "name": "checkoutservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/checkoutservice"
+        },
+        {
+          "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+          "id": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+          "name": "emailservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "sourcePath": "src/emailservice"
+        }
+      ],
+      "repositories": [
+        {
+          "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "name": "microservices-demo",
+          "ownershipMode": "repository"
+        }
+      ],
+      "revision": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "schemaVersion": "1.1",
+      "structuralProvenance": {
+        "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15": {
+          "fingerprint": "a8d3495ed0f1c55e7ac25e9f4ac2f914d3e5e8ce09af987f1ff76e236c27bea3",
+          "name": "productcatalogservice",
+          "ownership": {
+            "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "moduleId": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/productcatalogservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4": {
+          "fingerprint": "676d310faed4622451c9cc1cb080cf1bd6e81e6386eb88da8f380d4aa89848a1",
+          "name": "cartservice",
+          "ownership": {
+            "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "moduleId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/cartservice/src",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00": {
+          "fingerprint": "638e45af067f5656151de9c0f7d2ff498273611401e67cad1fc675fa05dcdd89",
+          "name": "shippingservice",
+          "ownership": {
+            "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "moduleId": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/shippingservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723": {
+          "fingerprint": "667c3c976fc0854a5ac82488038ceeff1edae6e45abaad8f901e7c9f3e0af9c2",
+          "name": "frontend",
+          "ownership": {
+            "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "moduleId": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/frontend",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114": {
+          "fingerprint": "f207a4daec12921ba26e6e3bbaa2f322988fe0ef812cbbfc40c79f4503c5aa0d",
+          "name": "loadgenerator",
+          "ownership": {
+            "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "moduleId": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/loadgenerator",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": {
+          "fingerprint": "466fbb3e1064c9058d01e9cdca4cf5aecd5c803eeab274ce46eb2b2cca5645ea",
+          "name": "paymentservice",
+          "ownership": {
+            "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "moduleId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/paymentservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": {
+          "fingerprint": "30088da34496d4847ffc4d8bf34a3fe48938b2a7c0410c220e70f8776200ae42",
+          "name": "adservice",
+          "ownership": {
+            "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "moduleId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/adservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30": {
+          "fingerprint": "1ced34e01fd2b319fc8efaa2c72551371b31117153fdb7430ff42b53f2cfd17e",
+          "name": "currencyservice",
+          "ownership": {
+            "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "moduleId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/currencyservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050": {
+          "fingerprint": "41a27adcf8ca43031f445f7a8bb37db779dcb5032e47e8c352ffa01e91f4b6a8",
+          "name": "recommendationservice",
+          "ownership": {
+            "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "moduleId": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/recommendationservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341": {
+          "fingerprint": "43b9198aa5e949e2f724c18e800fc0c64853e7d06272cb28aaf6f60f5b056621",
+          "name": "shoppingassistantservice",
+          "ownership": {
+            "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "moduleId": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/shoppingassistantservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": {
+          "fingerprint": "1668116190c72a833883858684b7eda9d9125558334bb0ab1d1e9686fba2345a",
+          "name": "checkoutservice",
+          "ownership": {
+            "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "moduleId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/checkoutservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe": {
+          "fingerprint": "1a3cafcac9a7a9776dfdcb2309e48a5adceb233706295c108cdeb2c902fa2e83",
+          "name": "emailservice",
+          "ownership": {
+            "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "moduleId": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          "path": "src/emailservice",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      }
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "scope",
+      "propose",
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.049836500082165,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 4778870,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "digest": "0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d",
+      "enterprise": "enterprise:benchmark",
+      "id": "scope-request:0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d",
+      "proposed_by": "operator",
+      "registry_revision": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "repository_id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    }
+  },
+  {
+    "actor": "reviewer",
+    "command": [
+      "scope",
+      "review",
+      "scope-request:0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.0337569999974221,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 4711064,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "digest": "0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d",
+      "enterprise": "enterprise:benchmark",
+      "proposed_by": "operator",
+      "registry_revision": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "repository_id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    }
+  },
+  {
+    "actor": "reviewer",
+    "command": [
+      "scope",
+      "approve",
+      "scope-request:0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d",
+      "0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.02747930004261434,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 5004427,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "approvalId": "source:0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "resume",
+      "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "--manifest",
+      "C:\\Users\\kumar\\AppData\\Local\\Temp\\kge-bench-02-work-24fc230\\combined\\administrative-categories.json",
+      "--profile",
+      "benchmark-unconfigured"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.028904599836096168,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 6191827,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "actor": "operator",
+      "enterpriseId": "enterprise:benchmark",
+      "id": "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "intake": {
+        "knowledgeRequirements": [
+          {
+            "category": "call",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "category": "resolution",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "category": "runtime",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "category": "configuration",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "category": "api",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "category": "structure",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "category": "verification",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "category": "delivery",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "category": "build",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          }
+        ],
+        "mode": "combined",
+        "objective": "Acquire comprehensive technical and architectural knowledge of this application, including its structure, components, interfaces, data contracts, implementations, dependencies, configuration, infrastructure and interactions.",
+        "operation": "CREATE_OR_EXTEND",
+        "profile": "benchmark-unconfigured",
+        "sources": [
+          {
+            "kind": "GIT_URL",
+            "location": "https://github.com/GoogleCloudPlatform/microservices-demo",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          }
+        ]
+      },
+      "objectiveInterpretation": {
+        "id": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "intentDigest": "207587162853ab7ba42c0acdca94fd10d33e8aea0cff75a7bb84ec034c410230",
+        "repositoryIds": [
+          "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        ],
+        "status": "EXPLICIT"
+      },
+      "provenance": [],
+      "questions": [],
+      "state": "INTAKE_READY"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "guide",
+      "preflight",
+      "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5",
+      "source:0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.055147800128906965,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 5585157,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": {
+      "acquisitionObjective": "Acquire comprehensive technical and architectural knowledge of this application, including its structure, components, interfaces, data contracts, implementations, dependencies, configuration, infrastructure and interactions.",
+      "approvalIds": [
+        "source:0b1123bd08f731bdabb807ac7e95345e83c11696df4e65603cca62e8d7f5d89d"
+      ],
+      "assessment": {
+        "assessed": 0,
+        "batchCount": 1,
+        "batchProgress": [
+          {
+            "assessed": 0,
+            "requested": 1
+          }
+        ],
+        "batchSize": 16,
+        "blocked": 1,
+        "denied": 0,
+        "inputDigest": "91002b5ebc3d8a2006db29b62fb9eaa1db71ccac4a9dfab76e9cc66f44f3aff6",
+        "pending": 0,
+        "requested": 1,
+        "unavailable": 0
+      },
+      "baseRevision": null,
+      "checks": [
+        {
+          "check": "source",
+          "reason": "MODEL_ADAPTER_REQUIRED",
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "status": "BLOCKED"
+        }
+      ],
+      "intakeDigest": "631f534720d1958c028c9d7a3d67df3c14b43a0a0ac3c2aab73ff1b4906bdac9",
+      "jobs": [],
+      "limits": {
+        "maxFiles": 500,
+        "timeout": 30
+      },
+      "mode": "combined",
+      "objectiveInterpretation": {
+        "id": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "intentDigest": "207587162853ab7ba42c0acdca94fd10d33e8aea0cff75a7bb84ec034c410230",
+        "repositoryIds": [
+          "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        ],
+        "status": "EXPLICIT"
+      },
+      "objectiveReadiness": {
+        "assessedRequirements": 0,
+        "objectiveId": "objective:fd69fa88245aa4b3780960733e7387fa4a137697a2795c13233371e950d3f113",
+        "reasons": [
+          "OPERATIONAL_CHECKS_PENDING",
+          "REQUIREMENTS_UNASSESSED"
+        ],
+        "status": "BLOCKED",
+        "supportedWorkIdentified": false
+      },
+      "planDigest": null,
+      "policyVersion": "bc0b23d8be655b7a516302df5d88a2fe229c97db925c0556d04d41de03d082b3",
+      "profile": "benchmark-unconfigured",
+      "readyForGeneration": false,
+      "registryRevision": "4e4b220fe85af173d4f2da4cbd9552c836b6c56a62829816a0778f2f1abc831f",
+      "sessionId": "session:7988a38f6fa55a9078101ef8ceb4dc325c63fdb99a70d8fcace079ba3384dda5"
+    }
+  },
+  {
+    "actor": "operator",
+    "command": [
+      "acquisition",
+      "list",
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    ],
+    "metrics": {
+      "elapsedSeconds": 0.033574100118130445,
+      "gitBlobBytes": 0,
+      "phaseCalls": {},
+      "phasesSeconds": {},
+      "pythonPeakBytes": 5581567,
+      "readerCalls": 0,
+      "sourceBytes": 0,
+      "sourcePaths": []
+    },
+    "result": []
+  }
+]
