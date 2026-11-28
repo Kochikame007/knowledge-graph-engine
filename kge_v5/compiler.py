@@ -4,12 +4,12 @@ from copy import deepcopy
 import json
 
 from kge_v5.evidence import Locator
-from kge_v5.ontology import ModelError, VERSION, build_model
+from kge_v5.ontology import ModelError, SEMANTIC_VERSION, VERSION, binding_target, build_model
 from kge_v5.registry import _digest
 
 
-_HIERARCHY = {"CONTAINS", "PARTICIPATES", "EXPOSES", "HANDLED_BY", "USES"}
-_HIERARCHY_VIEWS = {"all": _HIERARCHY, "ownership": {"CONTAINS", "EXPOSES"},
+_HIERARCHY = {"CONTAINS", "PARTICIPATES", "EXPOSES", "HANDLED_BY", "USES", "DECLARES_OPERATION"}
+_HIERARCHY_VIEWS = {"all": _HIERARCHY, "ownership": {"CONTAINS", "EXPOSES", "DECLARES_OPERATION"},
                     "participation": {"PARTICIPATES", "USES"}, "implementation": {"HANDLED_BY"}}
 
 
@@ -20,12 +20,13 @@ def canonical_json(data):
 
 def compile_graph(model):
     """Compile a validated candidate model without publishing it."""
-    if model.get("ontologyVersion") != VERSION:
+    version = model.get("ontologyVersion")
+    if version not in (VERSION, SEMANTIC_VERSION):
         raise ModelError("INVALID_ONTOLOGY_VERSION")
     graph = build_model(
         model["concepts"].values(), model["assertions"].values(),
         aliases=model.get("aliases", {}).values(), bindings=model.get("bindings", {}).values(),
-        tombstones=model.get("tombstones", {}).values(),
+        tombstones=model.get("tombstones", {}).values(), ontology_version=version,
     )
     evidence = dict(sorted(deepcopy(model.get("evidence", {})).items()))
     for record in evidence.values():
@@ -84,17 +85,21 @@ def compile_graph(model):
                 if citation not in evidence:
                     raise ModelError("EVIDENCE_MISSING", item_id)
                 indexes["evidence"][citation].append({"kind": group, "id": item_id})
+    for binding in graph["bindings"].values():
+        if any(key not in evidence for key in binding.get("evidenceIds", ())):
+            raise ModelError("EVIDENCE_MISSING", binding["id"])
     payload = {**graph, "indexes": indexes}
     canonical_json(payload)  # Reject invalid JSON values before revision derivation.
     return {**payload, "revision": "rev:" + _digest(payload)}
 
 
-def _visible_bindings(graph, node_allowed, binding_allowed):
+def _visible_bindings(graph, node_allowed, binding_allowed, evidence_allowed):
     return {
-        binding["referenceId"]: binding["apiId"]
+        binding["referenceId"]: binding_target(binding)
         for binding in graph["bindings"].values()
-        if node_allowed(binding["referenceId"]) and node_allowed(binding["apiId"])
+        if node_allowed(binding["referenceId"]) and node_allowed(binding_target(binding))
         and binding_allowed(binding["id"])
+        and all(evidence_allowed(key) for key in binding.get("evidenceIds", ()))
     }
 
 
@@ -135,7 +140,8 @@ def visible_graph(graph, allowed):
         allowed_evidence.update(ids)
         if "evidenceIds" in item:
             item["evidenceIds"] = ids
-    bindings = _visible_bindings(graph, concepts.__contains__, lambda key: allowed("binding", key) is True)
+    bindings = _visible_bindings(graph, concepts.__contains__, lambda key: allowed("binding", key) is True,
+                                 allowed_evidence.__contains__)
     forward = {item_id: [] for item_id in concepts}
     reverse = {item_id: [] for item_id in concepts}
     for edge_id, edge in assertions.items():

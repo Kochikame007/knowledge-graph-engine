@@ -1,0 +1,38 @@
+{
+  "task": "KGE-AR03-C2 Protocol-Neutral Semantic Foundation",
+  "branch": "feature/kge-v5-ar03-c2",
+  "baselineHead": "5a8532a48117ff13ee90ab8e6d9ba1ea227cbb78",
+  "baselineImplementationCommit": "dddaf8f12a799efcef26e8df195e509337cd238f",
+  "stageZeroCommit": "479bbb0ec60149b17b336aacc6d3b2267febcb87",
+  "stageZeroEvidence": "c2-0-checkpoint.json",
+  "handoffSha256": "6779ec379e06862c035b6bff0694e2dd48c3d76d3c5960608f018c014f427dd9",
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "observationSchema": 1,
+  "ontologies": ["1.0", "1.1"],
+  "digestMethod": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized contents",
+  "baselinePythonDigest": "0de7485701b1b938286e841aa53a38c8890328c0b358016b5a72b0759165a122",
+  "finalPythonDigest": "9d64170e6c76b918262f3849453ea2462c8c3e3b345874e1424ff1077846c8ec",
+  "focusedRegression": {
+    "command": "python -B -m unittest test_semantic_foundation test_ontology test_query test_context -q",
+    "pythonPath": "tests/v5",
+    "tests": 23,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 21.445
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 153,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 349.023
+  },
+  "compatibility": {
+    "controls": 12,
+    "controlResults": "compatibility.json",
+    "scaleMeasurements": "enterprise-scale.json",
+    "legacyGraphOntology": "1.0",
+    "semanticGraphOntology": "1.1"
+  }
+}

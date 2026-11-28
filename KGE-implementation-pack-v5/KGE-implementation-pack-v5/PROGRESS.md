@@ -378,3 +378,9 @@ The Windows x64 baseline passed 143 tests and the final engine passed 148 on Pyt
 ## AR03-C2-0 bounded observation processing
 
 The AR03-C1 baseline passed 148 tests. The 260-observation reproduction showed the audit limit withholding four from correlation. C2-0 separates capture and working-set limits. The qualification exercised 127, 256, 260 and 1,000 declarations, over-budget deferral and a dependent callback using evidence from both source files. All 37 focused tests passed on Windows x64 with Python 3.14.3. [Stage contract](tasks/AR03-C2-0-observation-processing.md) · [Stage checkpoint](reports/adaptive-onboarding/ar03-c2/c2-0-checkpoint.json)
+
+## AR03-C2-1 protocol-neutral semantic foundation
+
+Ontology 1.1 adds independently reviewed named operations, schema associations and separate publish and subscribe relationships. Exact protocol and namespace bindings use approved provider mappings and evidence from both repositories. The synthetic publication fixture preserved HTTP identities and historical ontology 1.0 graphs, rejected ambiguous and unauthorized bindings, and invalidated a binding after its provider changed.
+
+Windows x64 passed all 153 final tests on Python 3.14.3. All 12 compatibility controls and the two 50-repository qualification runs preserved the prior canonical results. C2 is ready for independent review. [Semantic contract and requirements](tasks/AR03-C2-1-semantic-foundation.md) · [Compatibility results](reports/adaptive-onboarding/ar03-c2/compatibility.json) · [Reproducible checkpoint](reports/adaptive-onboarding/ar03-c2/checkpoint.json)
