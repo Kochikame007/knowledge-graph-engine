@@ -1,0 +1,62 @@
+{
+  "baselineControlSha256": "5cf1ee2f3bb69e5fab9e5afd9df74f124fc77ca8788f6f0e76d6968e326a4de3",
+  "controls": {
+    "angular-0": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "angular-1": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "angular-2": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "composition": [],
+    "consumer-static": [
+      "acquisitionObservations",
+      "mechanismFingerprint"
+    ],
+    "fastapi-0": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "fastapi-1": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "openapi-0": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "openapi-1": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "openapi-2": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "openapi-3": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ],
+    "structural": [
+      "acquisitionObservations",
+      "mechanismFingerprint",
+      "receiptId"
+    ]
+  },
+  "currentControlSha256": "5ba992a1bf6b76282a29250c474e99c4b41d259c724741c6b1962aaf8d63b63c",
+  "scaleMatched": true
+}

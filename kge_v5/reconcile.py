@@ -265,7 +265,7 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             "concepts": list(concepts.values()), "assertions": list(assertions.values()), "evidence": evidence,
             "engineeringCandidates": scoped_facts if report is not None else facts,
             "diagnostics": sorted(diagnostics)}
-    for field in ("correlationCoverage", "mechanismFingerprint"):
+    for field in ("correlationCoverage", "mechanismFingerprint", "acquisitionObservations"):
         if field in extraction:
             contribution[field] = extraction[field]
     if report is not None:

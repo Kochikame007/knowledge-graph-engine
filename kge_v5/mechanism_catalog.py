@@ -7,6 +7,7 @@ from kge_v5.build_delivery import _compose, _maven, _workflow
 from kge_v5.java_spring import _java, _properties, _spring_yaml
 from kge_v5.javascript_declarations import _angular_config, _node_metadata, _typescript
 from kge_v5.mechanisms import Adapter, CorrelationResult, Correlator, CoverageGap, MechanismRegistry, local_ranges
+from kge_v5.observations import OBSERVATION_SCHEMA
 from kge_v5.openapi_declarations import _openapi
 from kge_v5.python_declarations import _python_project, _python_source, tomllib
 from kge_v5.registry import _digest
@@ -102,9 +103,10 @@ def mechanism_versions(registry=MECHANISMS):
 def mechanism_fingerprint(registry=MECHANISMS):
     """Bind operational lifecycle contracts separately from canonical F03 metadata."""
     budget = registry.correlation_budget
-    return _digest({"correlationLifecycle": 1, "versions": mechanism_versions(registry),
+    return _digest({"correlationLifecycle": 1, "observationSchema": OBSERVATION_SCHEMA,
+                    "versions": mechanism_versions(registry),
                     "budget": (budget.runs, budget.units),
-                    "declarations": [(item.id, item.categories, item.intermediates, item.outbound_references)
+                    "declarations": [(item.id, item.categories, item.intermediates, item.outbound_references, item.strategy)
                                      for item in registry.declarations],
                     "correlators": [(item.id, item.categories, item.consumes, item.consumes_prefixes,
                                      item.requires, item.inputs, item.produces, item.intermediates)
