@@ -1,5 +1,11 @@
 # BENCH-02R semantic comparator
 
+## Architect disposition · denominator correction
+
+**Changes required on `6eabb5d8bfdcc4f6428f0e5ba4a5e2d5ccac6575`.** QE passed the 12 focused tests, reproduced the 79/376 historical results, and showed that v1 can score the injected canonical schema. With the pinned blob available and no corresponding prediction, a bad reference digest or a range outside the blob still inflated the recall denominator. The Architect independently reproduced both. [Independent QE findings](../reports/adaptive-onboarding/bench-02r/QE.md)
+
+**Ready for Developer.** Validate supported reference proof against the supplied pinned blob reader before the fact can enter the comparable reference denominator, independent of whether a prediction exists. Reject a contradicted anchor with a clear validation error, or exclude it with an explicit reference-proof disposition. Preserve the distinction between invalid reference proof and invalid graph proof. If no blob reader is used, retain the stated verification status and do not claim the reference was rehashed. Test invalid digest, out-of-range lines and valid missing facts with and without predictions as applicable. Keep archived scoring bytes, structural parity and documented semantic scope. Hand a scoped local fix to QE for independent replay, including both findings and the historical controls. Offline tooling only.
+
 **Ready for Developer.** The project owner authorized fixing the benchmark measurement gap while reviewing the live end-to-end test route. Engine baseline `44c844b5eccf74289cd2f4e2e95ee0684da199af`. The approved change is offline benchmark code, tests and evidence. INT-02 source-bearing qualification remains held.
 
 ## Defect and scope

@@ -125,7 +125,7 @@ def scopes_for(reference, archive_result, graph):
     return scopes
 
 
-def reference_fact(row, scopes, archive_repo):
+def reference_fact(row, scopes, archive_repo, proof_integrity):
     kind = row["kind"]
     family = LEGACY.get(kind, kind if kind in FAMILIES else "other")
     fact = {"id": row["id"], "family": family, "referenceKind": kind, "evidence": row.get("evidence", [])}
@@ -156,9 +156,13 @@ def reference_fact(row, scopes, archive_repo):
         if repo not in scopes or not loc or not valid_digest(item.get("sha256")):
             return {**fact, "family": TYPED[key[0]], "excludedKey": key,
                     "reason": "reference evidence is incomplete or out of scope"}
-        anchored.append({**item, "snapshotId": scopes[repo]["snapshotId"]})
+        anchored.append({**item, "snapshotId": scopes[repo]["snapshotId"],
+                         "integrity": proof_integrity(item, item["sha256"])})
     if not anchored:
         return {**fact, "family": TYPED[key[0]], "excludedKey": key, "reason": "reference evidence is missing"}
+    if any(item["integrity"] not in {"not_rehashed", "verified_digest"} for item in anchored):
+        return {**fact, "family": TYPED[key[0]], "excludedKey": key, "evidence": anchored,
+                "reason": "reference evidence failed pinned blob validation"}
     return {**fact, "family": TYPED[key[0]], "key": key, "evidence": anchored}
 
 
@@ -183,26 +187,23 @@ class Publication:
         if (not scope or row.get("snapshotId") != scope["snapshotId"] or not loc
                 or not valid_digest(row.get("contentDigest"))):
             return {**result, "integrity": "invalid_locator_or_snapshot"}
-        if not self.blob:
-            return {**result, "integrity": "not_rehashed"}
-        try:
-            digest = self.source_digest(row)
-        except (OSError, ValueError, subprocess.CalledProcessError):
-            return {**result, "integrity": "source_unavailable"}
-        if digest is None:
-            return {**result, "integrity": "not_rehashed"}
-        return {**result, "integrity": "verified_digest" if digest == row["contentDigest"] else "digest_mismatch"}
+        return {**result, "integrity": self.proof_integrity(row, row["contentDigest"])}
 
-    def source_digest(self, row):
+    def proof_integrity(self, row, expected_digest):
+        if not self.blob:
+            return "not_rehashed"
         path, first, last = location(row)
         repo = row["repositoryId"]
-        text = self.blob(repo, self.scopes[repo]["commit"], path)
+        try:
+            text = self.blob(repo, self.scopes[repo]["commit"], path)
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            return "source_unavailable"
         if text is None:
-            return None
+            return "not_rehashed"
         digest = excerpt_digest(text, first, last)
         if digest is None:
-            raise ValueError("Citation extends beyond pinned source.")
-        return digest
+            return "out_of_range"
+        return "verified_digest" if digest == expected_digest else "digest_mismatch"
 
     def resolve(self, endpoint, allowed):
         target = self.nodes.get(endpoint, {})
@@ -242,13 +243,10 @@ class Publication:
                 if location(item) == location(anchor) and item["contentDigest"] == anchor["sha256"]:
                     break
                 first, last = anchor.get("startLine"), anchor.get("endLine")
-                if (item["integrity"] == "verified_digest" and item["startLine"] is not None and first is not None
+                if (item["integrity"] == anchor["integrity"] == "verified_digest"
+                        and item["startLine"] is not None and first is not None
                         and item["startLine"] <= first <= last <= item["endLine"]):
-                    try:
-                        if self.source_digest(anchor) == anchor["sha256"]:
-                            break
-                    except (OSError, ValueError, subprocess.CalledProcessError):
-                        continue
+                    break
             else:
                 return False
         return True
@@ -322,7 +320,7 @@ def compare(graph, reference, *, archive_result=None, blob=None):
     expected, observed = defaultdict(list), defaultdict(list)
     excluded = set()
     for row in sorted(reference["assertions"], key=lambda row: row["id"]):
-        fact = reference_fact(row, scopes, archive_repo)
+        fact = reference_fact(row, scopes, archive_repo, publication.proof_integrity)
         if "key" in fact:
             expected[fact["key"]].append(fact)
         else:

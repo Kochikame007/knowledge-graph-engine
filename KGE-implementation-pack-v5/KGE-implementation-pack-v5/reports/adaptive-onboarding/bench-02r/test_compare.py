@@ -216,6 +216,34 @@ class ComparatorTests(unittest.TestCase):
         self.assertEqual(report["unscored"][0]["side"], "reference")
         self.assertEqual(report["unresolved"][0]["predictions"][0]["id"], CONTRACT)
 
+    def test_contradicted_reference_proof_is_excluded_with_or_without_a_prediction(self):
+        for change, integrity in (({"sha256": "9" * 64}, "digest_mismatch"),
+                                  ({"startLine": 2, "endLine": 2}, "out_of_range")):
+            for predicted in (False, True):
+                with self.subTest(integrity=integrity, predicted=predicted):
+                    graph, reference = fixture()
+                    reference["assertions"][0]["evidence"][0].update(change)
+                    if not predicted:
+                        del graph["concepts"][CONTRACT]
+                    report = compare(graph, reference, blob=lambda *args: TEXT)["families"]["contract"]
+                    self.assertEqual((report["referenceDenominator"], report["predictionDenominator"]), (0, 0))
+                    self.assertEqual((report["matched"], report["missing"], report["incorrect"]), ([], [], []))
+                    self.assertIsNone(report["recall"])
+                    excluded, = report["unscored"]
+                    self.assertEqual(excluded["side"], "reference")
+                    self.assertEqual(excluded["evidence"][0]["integrity"], integrity)
+                    self.assertEqual(len(report["unresolved"]), int(predicted))
+
+    def test_valid_missing_reference_counts_with_or_without_a_blob_reader(self):
+        del self.graph["concepts"][CONTRACT]
+        for blob, integrity in ((None, "not_rehashed"), (lambda *args: TEXT, "verified_digest")):
+            with self.subTest(integrity=integrity):
+                report = self.families(blob=blob)["contract"]
+                self.assertEqual((report["referenceDenominator"], report["recall"]), (1, 0.0))
+                missing, = report["missing"]
+                self.assertEqual(missing["id"], "service declaration")
+                self.assertEqual(missing["evidence"][0]["integrity"], integrity)
+
     def test_broader_proof_requires_rehashing_both_spans(self):
         text = TEXT + "next line\n"
         self.graph["evidence"][proof(REPO)["id"]].update(
