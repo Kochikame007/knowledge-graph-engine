@@ -14,7 +14,8 @@ from kge_v5.evidence import reject_sensitive_intake
 from kge_v5.explorer import export_explorer
 from kge_v5.freshness import FreshnessOverlay, refresh_proposal
 from kge_v5.inventory import discover_repositories
-from kge_v5.lifecycle import GuidedSessions, _inventory_candidate, _location, inventory_scope, preflight
+from kge_v5.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE
+from kge_v5.lifecycle import GuidedSessions, _inventory_candidate, _location, inventory_scope, preflight, readiness_view
 from kge_v5.onboarding import SourceOnboarding
 from kge_v5.ontology import ModelError
 from kge_v5.publication import RevisionStore, _file, _immutable, _locked, _read
@@ -61,11 +62,13 @@ def parser():
     entry.add_argument("--non-interactive", action="store_true")
     guide = actions("guide", {"start": "", "resume": "id", "status": "id", "assess": "id", "registry": "id",
                               "preflight": "id", "run": "id", "cancel": "id", "discover": "id app_code",
+                              "defer": "id repository", "retry": "id repository",
                               "structure": "id approval", "structure-propose": "id approval"})
     for decision in ("accept", "reject", "defer"):
         guide["structure-propose"].add_argument("--" + decision, action="append", default=[])
     guide["preflight"].add_argument("approvals", nargs="*")
     guide["run"].add_argument("digest")
+    guide["run"].add_argument("--repository")
     guide["resume"].add_argument("--objective-review")
     for item in (guide["start"], guide["resume"]):
         item.add_argument("--manifest")
@@ -157,7 +160,9 @@ class Commands:
                                 for role in profile.values())
         values = [os.environ.get(name, "") for name in credential_names if name]
         self.runtime = IngestionRuntime(self.onboarding, self.queue, self.store, adapter_factory=host.adapter_factory(),
-                                        protected_values=[value for value in values if value])
+                                        protected_values=[value for value in values if value],
+                                        assessment_batch_size=host.config.get("assessmentBatchSize",
+                                                                              DEFAULT_ASSESSMENT_BATCH_SIZE))
         self.guided = GuidedSessions(self.state / "sessions", self.workspace, self.enterprise, self.queue,
                                      protected_values=self.runtime.protected_values)
         cursor_key = hashlib.sha256(os.environ["KGE_ACCESS_TOKEN"].encode("utf-8")).digest()
@@ -282,9 +287,13 @@ class Commands:
                 history = self.store.history(**self.auth)
                 if any(entry["proposalId"] == session["proposalId"] for entry in history):
                     session = {**session, "state": "PUBLISHED"}
-            return self.guided.status(session)
+            readiness = session.get("readiness")
+            details = not readiness or readiness["policyVersion"] == self._guided_policy_version(self.host.actor)
+            return self.guided.status(session, include_details=details)
         if args.action == "cancel":
             return self.guided.status(self.guided.cancel(session, **self.auth))
+        if args.action in {"defer", "retry"}:
+            return self.guided.control_job(session, args.repository, args.action, **self.auth)
         if args.action == "discover":
             self._allow("discover_repositories", (self.enterprise, args.app_code))
             if session["intake"].get("sourceMode") != "PREFIX_DISCOVERY" or session["state"] in {
@@ -301,13 +310,15 @@ class Commands:
         if args.action == "assess":
             return self.guided.assess(session, self.runtime, policy_version=version, **self.auth)
         if args.action == "run":
-            return self.guided.run(session, args.digest, self.runtime, policy_version=version, **self.auth)
+            return self.guided.run(session, args.digest, self.runtime, policy_version=version,
+                                   repository=getattr(args, "repository", None), **self.auth)
         if args.action == "preflight":
-            if session["state"] in {"RUNNING", "FAILED", "CANCELLED", "AWAITING_APPROVAL"}:
+            if session["state"] in {"RUNNING", "CANCELLED", "AWAITING_APPROVAL"}:
                 raise RegistryError("INVALID_TRANSITION")
-            checked = preflight(session, args.approvals, self.runtime, policy_version=version, **self.auth)
+            approvals = args.approvals or session.get("readiness", {}).get("approvalIds", ())
+            checked = preflight(session, approvals, self.runtime, policy_version=version, **self.auth)
             self.guided.save_readiness(session, checked, **self.auth)
-            return checked
+            return readiness_view(checked)
         intake = session["intake"]
         request = intake.get("registry", {})
         if not isinstance(request, dict) or "enterpriseId" in request:
@@ -497,7 +508,8 @@ class Commands:
                 raise RegistryError("PLAN_STALE")
             expected = session["readiness"]
             checked = preflight(session, [job["approvalId"] for job in expected["jobs"]], self.runtime,
-                                actor=actor, policy=policy, policy_version=self._guided_policy_version(actor))
+                                actor=actor, policy=policy, policy_version=self._guided_policy_version(actor),
+                                validate_only=True)
             if report["planDigest"] != expected["planDigest"] or expected != checked:
                 raise RegistryError("PLAN_STALE")
         except RegistryError:

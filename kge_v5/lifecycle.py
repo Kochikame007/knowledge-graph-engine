@@ -1,5 +1,6 @@
 """Guided intake and readiness over the existing registry, runtime and queue."""
 
+from collections import Counter
 from copy import deepcopy
 import hashlib
 import json
@@ -9,18 +10,19 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from kge_v5 import structure
-from kge_v5.agents import RoleBudget, validate_roles
+from kge_v5.agents import RoleBudget, validate_role_declarations
 from kge_v5.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
 from kge_v5.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.ingestion_plan import (
-    acquisition_requirements, assess_acquisition, interpret_objective, objective_readiness, publication_assessment,
-    summarize_assessment,
+    DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT, acquisition_requirements, assess_acquisition,
+    interpret_objective, objective_readiness, publication_assessment, requirement_id, summarize_assessment,
 )
 from kge_v5.ontology import ModelError
 from kge_v5.publication import _atomic, _file, _locked, _read
 from kge_v5.reconcile import reconcile
 from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id, repository_ownership
+from kge_v5.source import _checkout_root, _checked_commit, snapshot_identity
 
 
 _INTAKE = {"schemaVersion", "objective", "operation", "sourceMode", "sources", "mode",
@@ -148,7 +150,8 @@ class GuidedSessions:
         return record
 
     def _persist(self, record):
-        if record.get("queuePlanId") or record.get("readiness", {}).get("readyForGeneration"):
+        readiness = record.get("readiness", {})
+        if record.get("queuePlanId") or readiness.get("readyForGeneration") or readiness.get("assessment", {}).get("assessed"):
             checkpoint = self.queue._save_guided(record)
             reference = {key: checkpoint[key] for key in ("id", "enterpriseId", "actor", "queuePlanId")}
             if _read(self._path(record["id"]), missing=None) != reference:
@@ -188,7 +191,7 @@ class GuidedSessions:
                                     or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", intake[field])):
                 raise RegistryError("INVALID_SCHEMA", (field,))
         sources = intake.get("sources", [])
-        if not isinstance(sources, list) or len(sources) > 100:
+        if not isinstance(sources, list) or len(sources) > GUIDED_REPOSITORY_LIMIT:
             raise RegistryError("INVALID_SCHEMA", ("sources",))
         existing = {item["location"]: item["repositoryId"] for item in previous.get("sources", [])}
         normalized = {}
@@ -292,17 +295,38 @@ class GuidedSessions:
             prior_jobs = {job["repositoryId"]: job for job in previous.get("jobs", [])}
             retained = {job["repositoryId"] for job in checked["jobs"]
                         if prior_jobs.get(job["repositoryId"]) == job}
-        return self.update(current, actor=actor, policy=policy, readiness=checked,
+        plan_repositories = {job["repositoryId"] for job in checked["jobs"]}
+        return self.update(current, actor=actor, policy=policy, readiness=checked, failure=None, invalidated=None,
+                           deferred=[repo for repo in current.get("deferred", ()) if repo in plan_repositories],
+                           jobFailures={repo: code for repo, code in current.get("jobFailures", {}).items()
+                                        if repo in retained},
                            completed={repo: value for repo, value in current.get("completed", {}).items()
                                       if repo in retained},
                            attempts={repo: count for repo, count in current.get("attempts", {}).items()
                                      if repo in retained},
-                           state="PLAN_REVIEW" if checked["readyForGeneration"] else "BLOCKED")
+                           state="PLAN_REVIEW" if checked["readyForGeneration"] else (
+                               "ASSESSING" if checked["assessment"]["pending"] else "BLOCKED"))
 
     def cancel(self, current, *, actor, policy):
         if current["state"] in {"CANCELLED", "AWAITING_APPROVAL"}:
             raise RegistryError("INVALID_TRANSITION")
         return self.update(current, actor=actor, policy=policy, state="CANCELLED")
+
+    def control_job(self, current, repository, action, *, actor, policy):
+        if current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"}:
+            raise RegistryError("INVALID_TRANSITION")
+        _authorize(actor, policy, "control_ingestion",
+                   (self.enterprise, current["queuePlanId"], repository, action))
+        deferred = set(current.get("deferred", ()))
+        if (repository not in {job["repositoryId"] for job in current["readiness"]["jobs"]}
+                or repository in current.get("completed", {})
+                or (repository in deferred) != (action == "retry")):
+            raise RegistryError("JOB_CONFLICT")
+        if action == "defer":
+            deferred.add(repository)
+        else:
+            deferred.remove(repository)
+        return self.status(self.update(current, actor=actor, policy=policy, deferred=sorted(deferred)))
 
     def assess(self, current, runtime, *, actor, policy, policy_version):
         """Assess this session without exposing staged evidence or following unrelated publications."""
@@ -310,7 +334,7 @@ class GuidedSessions:
         ready = current.get("readiness")
         if not ready:
             return {"status": "PLANNED", "objectiveInterpretation": current.get("objectiveInterpretation"),
-                    "requirements": []}
+                    "progress": self._progress(current), "requirements": []}
         if (ready["policyVersion"] != policy_version
                 or _load(self.workspace, self.enterprise)["revision"] != ready["registryRevision"]):
             raise RegistryError("ASSESSMENT_STALE")
@@ -334,15 +358,16 @@ class GuidedSessions:
                 publication = {"id": active["publicationId"], "revision": active["revision"]}
             elif any(row["proposalId"] == proposal_id for row in history):
                 raise RegistryError("ASSESSMENT_STALE")
-        assessments = []
+        assessments, validated_checkouts = [], set()
         for job in ready["jobs"]:
             if not job.get("acquisition"):
                 continue
             repo = job["repositoryId"]
-            scope, binding, reader = structure.preview(runtime, job["approvalId"], actor=actor, policy=policy)
+            scope, binding = runtime.onboarding.resume(job["approvalId"], actor=actor, policy=policy)
             _authorize(actor, policy, "stage_change", (self.enterprise, repo, scope.commit))
-            if (scope.repository_id != repo or reader.snapshot_id != job["snapshotId"]
-                    or _digest((str(binding.root.resolve()), binding.expected_origin)) != job["bindingDigest"]):
+            binding_digest = _revalidate_checkout(scope, binding, validated_checkouts)
+            if (scope.repository_id != repo or snapshot_identity(scope) != job["snapshotId"]
+                    or binding_digest != job["bindingDigest"]):
                 raise RegistryError("ASSESSMENT_STALE")
             contribution = (stored["contributions"].get(repo) if graph else
                             current.get("completed", {}).get(repo, {}).get("contribution"))
@@ -355,12 +380,20 @@ class GuidedSessions:
             assessments.extend(publication_assessment(job, graph, contribution or {}))
         provisional = "INSPECTED" if any(row["status"] == "INSPECTED" for row in assessments) else "PLANNED"
         objective = ready.get("objectiveReadiness")
+        _, requested = interpret_objective(current["intake"], current.get("objectiveReview"))
+        required = {requirement_id(objective["objectiveId"], row) for row in requested if row.get("required", True)}
+        unassessed = required - {row["requirementId"] for row in assessments}
+        summary = summarize_assessment(assessments, objective)
+        open_required = sorted(set(summary["openRequiredRequirementIds"]) | unassessed)
+        progress = self._progress({**current, "state": "PUBLISHED"} if graph else current)
         return {"status": "PUBLISHED" if graph else provisional,
                 "planDigest": ready["planDigest"], "objectiveReadiness": objective,
-                "publication": publication, **summarize_assessment(assessments, objective),
-                "requirements": assessments}
+                "publication": publication, **summary, "progress": progress,
+                "requirementStatuses": dict(sorted(Counter(row["status"] for row in assessments).items())),
+                "requirementsTotal": len(assessments), "requirements": assessments[:256],
+                "openRequiredRequirementCount": len(open_required), "openRequiredRequirementIds": open_required[:256]}
 
-    def run(self, current, digest, runtime, *, actor, policy, policy_version):
+    def run(self, current, digest, runtime, *, actor, policy, policy_version, repository=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         if current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"}:
             raise RegistryError("INVALID_TRANSITION")
@@ -370,7 +403,7 @@ class GuidedSessions:
         with _locked(self.directory, self._path(current["id"]).stem + ".run.lock"):
             approvals = [job["approvalId"] for job in ready["jobs"]]
             checked = preflight(current, approvals, runtime, actor=actor, policy=policy,
-                                policy_version=policy_version)
+                                policy_version=policy_version, validate_only=True)
             if checked != ready:
                 self.update(current, actor=actor, policy=policy, state="BLOCKED", invalidated=checked)
                 raise RegistryError("PLAN_STALE")
@@ -379,7 +412,12 @@ class GuidedSessions:
                 raise RegistryError("PLAN_STALE")
             existing = previous.get("contributions", {})
             completed = current.get("completed", {})
-            next_job = next((job for job in ready["jobs"] if job["repositoryId"] not in completed), None)
+            deferred = set(current.get("deferred", ()))
+            pending = {job["repositoryId"]: job for job in ready["jobs"]
+                       if job["repositoryId"] not in completed and job["repositoryId"] not in deferred}
+            if repository is not None and repository not in pending:
+                raise RegistryError("JOB_CONFLICT")
+            next_job = pending.get(repository) if repository else next(iter(pending.values()), None)
             if next_job is not None:
                 repo = next_job["repositoryId"]
                 attempts = {**current.get("attempts", {})}
@@ -407,12 +445,16 @@ class GuidedSessions:
                         candidate = staged["contributions"][repo]
                 except (ModelError, RegistryError) as error:
                     self.update(current, actor=actor, policy=policy, state="FAILED",
-                                failure={"repositoryId": repo, "reason": error.code})
+                                failure={"repositoryId": repo, "reason": error.code},
+                                jobFailures={**current.get("jobFailures", {}), repo: error.code})
                     raise
                 completed = {**completed, repo: {"contribution": candidate, "checkpoint": checkpoint}}
-                current = self.update(current, actor=actor, policy=policy, completed=completed)
+                failures = {key: code for key, code in current.get("jobFailures", {}).items() if key != repo}
+                current = self.update(current, actor=actor, policy=policy, completed=completed, jobFailures=failures)
                 if len(completed) < len(ready["jobs"]):
                     return self.status(current)
+            if deferred:
+                return self.status(current)
             return self._review_batch(current, ready, runtime, existing, actor=actor, policy=policy)
 
     def _review_batch(self, current, ready, runtime, existing, *, actor, policy):
@@ -424,8 +466,14 @@ class GuidedSessions:
             registry = _load(self.workspace, self.enterprise)
             if registry["revision"] != ready["registryRevision"]:
                 raise RegistryError("PLAN_STALE")
-            contributions = {**existing, **{repo: item["contribution"]
-                                           for repo, item in current["completed"].items()}}
+            staged = {repo: item["contribution"] for repo, item in current["completed"].items()}
+            expected = {job["repositoryId"]: job for job in ready["jobs"]}
+            if staged.keys() != expected.keys() or any(
+                    candidate.get("guidedFingerprint") != expected[repo]["fingerprint"]
+                    or candidate.get("mechanismFingerprint") != expected[repo]["mechanismFingerprint"]
+                    for repo, candidate in staged.items()):
+                raise RegistryError("PLAN_STALE")
+            contributions = {**existing, **staged}
             graph = reconcile(registry, contributions, ledger=runtime.store.verification_ledger)
             proposal = runtime.store.propose(
                 graph, scopes[0], base_revision=ready["baseRevision"], actor=actor, policy=policy,
@@ -434,16 +482,111 @@ class GuidedSessions:
             return self.status(self._persist({**current, "state": "AWAITING_APPROVAL", "proposalId": proposal["id"]}))
 
     @staticmethod
-    def status(current):
-        return {**current, "completed": {repo: item["checkpoint"]
-                                         for repo, item in current.get("completed", {}).items()}}
+    def _progress(current):
+        readiness = current.get("invalidated") or current.get("readiness", {})
+        assessment = readiness.get("assessment", {})
+        deferred = set(current.get("deferred", ()))
+        legacy_failure = current.get("failure")
+        failed = set(current.get("jobFailures", ())) | ({legacy_failure["repositoryId"]} if legacy_failure else set())
+        failed -= deferred
+        objective = readiness.get("objectiveReadiness")
+        if objective and (deferred or failed):
+            reasons = set(objective["reasons"])
+            reasons.update({"REPOSITORY_JOB_DEFERRED"} if deferred else ())
+            reasons.update({"REPOSITORY_JOB_FAILED"} if failed else ())
+            objective = {**objective, "reasons": sorted(reasons),
+                         "status": "PARTIAL" if objective["supportedWorkIdentified"] else "BLOCKED"}
+        requested = len(current["intake"]["sources"])
+        return {**{key: assessment.get(key, 0) for key in ("assessed", "denied", "unavailable", "blocked")},
+                "requested": assessment.get("requested", requested), "pending": assessment.get("pending", requested),
+                "completedJobs": len(current.get("completed", {})), "deferredJobs": len(deferred), "failedJobs": len(failed),
+                "objectiveReadiness": objective,
+                "publicationState": current["state"] if current["state"] in {"AWAITING_APPROVAL", "PUBLISHED"}
+                else "NOT_STAGED"}
+
+    @classmethod
+    def status(cls, current, *, include_details=True):
+        result = {**current, "progress": cls._progress(current),
+                  "completed": {repo: item["checkpoint"] for repo, item in current.get("completed", {}).items()}}
+        for key in ("readiness", "invalidated"):
+            if result.get(key):
+                result[key] = readiness_view(result[key], summary_only=True, include_details=include_details)
+        if not include_details or _large_assessment(current.get("readiness", {})):
+            result["completed"] = {}
+            result.pop("jobFailures", None)
+            result.pop("attempts", None)
+        return result
 
 
-def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=None):
-    """Inspect approved inputs and return a digest-bound plan without starting generation."""
+def _large_assessment(readiness):
+    assessment = readiness.get("assessment", {})
+    return assessment.get("batchCount", 0) > 1 or assessment.get("requested", 0) > DEFAULT_ASSESSMENT_BATCH_SIZE
+
+
+def readiness_view(readiness, *, summary_only=False, include_details=True):
+    """Keep large-scope CLI responses bounded while retaining the full checkpoint."""
+    if include_details and not _large_assessment(readiness):
+        return readiness
+    limit = 0 if summary_only or not include_details else DEFAULT_ASSESSMENT_BATCH_SIZE
+    return {**{key: value for key, value in readiness.items() if key != "approvalIds"},
+            "jobs": [{key: job[key] for key in ("repositoryId", "action", "snapshotId")}
+                     for job in readiness["jobs"][:limit]], "checks": readiness["checks"][:limit],
+            "detailsTruncated": True}
+
+
+def _guided_roles(runtime, scope, intake, actor, policy):
+    if intake.get("mode") != "combined":
+        return []
+    if not runtime.adapter_factory:
+        raise RegistryError("MODEL_ADAPTER_REQUIRED")
+    generator, verifier = runtime.adapter_factory.roles(intake.get("profile"))
+    validate_role_declarations(generator, verifier, "1", runtime.protected_values)
+    for operation in ("generate_candidates", "verify_candidates"):
+        _authorize(actor, policy, operation, (scope.enterprise, scope.repository_id, scope.commit))
+    for role in (generator, verifier):
+        try:
+            _authorize(actor, policy, "model_egress",
+                       (scope.enterprise, scope.repository_id, scope.commit, role.destination))
+        except RegistryError:
+            raise RegistryError("MODEL_EGRESS_DENIED") from None
+    return [[role.identity, role.version, role.destination] for role in (generator, verifier)]
+
+
+def _revalidate_checkout(scope, binding, validated):
+    checkout = (binding.root, scope.commit, binding.expected_origin)
+    if checkout not in validated:
+        _checked_commit(_checkout_root(binding), scope.commit, binding.expected_origin)
+        validated.add(checkout)
+    return _digest((str(binding.root.resolve()), binding.expected_origin))
+
+
+def _assessment_jobs(batches, eligible, prior, *, validate_only):
+    """Select one stable partition and retry failed assessments after untouched work."""
+    cached = {job["repositoryId"]: job for job in prior.get("jobs", ())}
+    failed = {check["repositoryId"]: check for check in prior.get("checks", ())
+              if check.get("assessmentFingerprint") and check["status"] == "BLOCKED"}
+    jobs, checks, pending = {}, {}, set()
+    for repo, (job, *_) in eligible.items():
+        fingerprint = job["assessmentFingerprint"]
+        previous = cached.get(repo, {})
+        if previous and all(previous.get(key) == value for key, value in job.items()):
+            jobs[repo] = previous
+        elif failed.get(repo, {}).get("assessmentFingerprint") == fingerprint:
+            checks[repo] = failed[repo]
+        else:
+            pending.add(repo)
+    selection = set()
+    if not validate_only:
+        candidates = pending or checks.keys()
+        selection = next((selected for batch in batches if (selected := candidates & set(batch))), set())
+    return jobs, checks, selection
+
+
+def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=None, validate_only=False):
+    """Recheck whole-scope authority and advance at most one assessment partition."""
     _authorize(actor, policy, "guide_ingestion", runtime.store.enterprise)
     intake = session["intake"]
-    checks, jobs = [], []
+    checks, source_checks, eligible = [], {}, {}
     registry = _load(runtime.onboarding.workspace, runtime.store.enterprise)
     active, prior = runtime.accepted(actor=actor, policy=policy)
     accepted = prior.get("contributions", {})
@@ -457,6 +600,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
         except RegistryError as error:
             checks.append({"check": "mode", "status": "BLOCKED", "reason": error.code})
     approvals = {}
+    approval_ids = sorted(approval_ids)
     for approval in approval_ids:
         try:
             scope, binding = runtime.onboarding.resume(approval, actor=actor, policy=policy)
@@ -471,7 +615,23 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
         checks.append({"check": "operation", "status": "BLOCKED", "reason": "EXPLORATION_ONLY"})
     intended = {item["repositoryId"]: item for item in intake["sources"]}
     interpretation, requirements = interpret_objective(intake, session.get("objectiveReview"))
+    review_required = interpretation and interpretation["status"] == "PROPOSED"
+    if review_required:
+        checks.append({"check": "objectiveReview", "status": "NEEDS_INPUT", "reason": "OBJECTIVE_REVIEW_REQUIRED"})
+    by_repo = {}
+    for requirement in requirements:
+        by_repo.setdefault(requirement["repositoryId"], []).append(requirement)
     scan = session.get("inventoryScan")
+    intake_digest = _digest((intake, session["provenance"], scan))
+    base_revision = active["revision"] if active else None
+    size = runtime.assessment_batch_size
+    repositories = sorted(intended)
+    batches = [repositories[index:index + size] for index in range(0, len(repositories), size)]
+    assessment_input = _digest((1, intake_digest, interpretation, registry["revision"], base_revision,
+                                policy_version, mechanism_contract, structure.VERSION, size))
+    checkpoint = session.get("readiness", {})
+    if checkpoint.get("assessment", {}).get("inputDigest") != assessment_input:
+        checkpoint = {}
     prefix_scope = intake.get("sourceMode") == "PREFIX_DISCOVERY"
     if prefix_scope:
         try:
@@ -488,7 +648,9 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             checks.append({"check": "prefixInventory", "status": "BLOCKED", "reason": error.code})
     if approvals.keys() - intended.keys():
         checks.append({"check": "sourceApproval", "status": "BLOCKED", "reason": "OUTSIDE_REQUESTED_SCOPE"})
-    for repo, source in sorted(intended.items()):
+    validated_checkouts = set()
+    for repo in repositories:
+        source = intended[repo]
         try:
             if repo not in approvals:
                 raise RegistryError("SOURCE_SCOPE_REQUIRED")
@@ -509,23 +671,9 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             explicit, applications, modules = repository_ownership(registry, repo)
             if not modules and (len(applications) > 1 or not explicit and not applications):
                 raise RegistryError("NEEDS_INPUT")
-            reader = SnapshotReader(runtime.onboarding.workspace, scope, binding, actor=actor, policy=policy,
-                                    protected_values=runtime.protected_values)
-            roles = []
-            if intake.get("mode") == "combined":
-                if not runtime.adapter_factory:
-                    raise RegistryError("MODEL_ADAPTER_REQUIRED")
-                generator, verifier = runtime.adapter_factory.roles(intake.get("profile"))
-                validate_roles(reader, generator, verifier, "1")
-                for operation in ("generate_candidates", "verify_candidates"):
-                    _authorize(actor, policy, operation, (scope.enterprise, repo, scope.commit))
-                for role in (generator, verifier):
-                    try:
-                        _authorize(actor, policy, "model_egress",
-                                   (scope.enterprise, repo, scope.commit, role.destination))
-                    except RegistryError:
-                        raise RegistryError("MODEL_EGRESS_DENIED") from None
-                    roles.append([role.identity, role.version, role.destination])
+            roles = _guided_roles(runtime, scope, intake, actor, policy)
+            binding_digest = _revalidate_checkout(scope, binding, validated_checkouts)
+            snapshot = snapshot_identity(scope)
             before = accepted.get(repo, {})
             structural = {key: item for key, item in registry.get("structuralProvenance", {}).items()
                           if item["repositoryId"] == repo}
@@ -534,9 +682,9 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             inputs = (ownership, versions, mechanism_contract, roles, policy_version,
                       intake.get("mode"), intake.get("profile"), limits)
             configuration = _digest((*inputs, structure.VERSION, structural) if structural else inputs)
-            fingerprint = _digest((reader.snapshot_id, configuration))
+            fingerprint = _digest((snapshot, configuration))
             refresh_from = None
-            if before and before.get("guidedConfiguration") == configuration and before["snapshotId"] != reader.snapshot_id:
+            if before and before.get("guidedConfiguration") == configuration and before["snapshotId"] != snapshot:
                 for receipt_id in before["extractionReceipts"]:
                     receipt = runtime.store.verification_ledger._get("extraction", receipt_id)
                     if receipt.get("snapshotId") == before["snapshotId"]:
@@ -551,40 +699,65 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                           else "RECONCILE_ONLY")
             else:
                 action = "REFRESH" if before else "INITIAL"
-            requested = [item for item in requirements if item["repositoryId"] == repo]
-            acquisition = (assess_acquisition(reader, registry, requested, ownership=ownership,
-                                               coverage=before.get("coverageReport", {})
-                                               if action in {"REUSE", "RECONCILE_ONLY"} else {},
-                                               mechanisms=MECHANISMS, roles=roles,
-                                               objective_id=interpretation["id"]) if requested else None)
-            jobs.append({"repositoryId": repo, "commit": scope.commit, "approvalId": approval,
-                         "snapshotId": reader.snapshot_id, "fingerprint": fingerprint,
-                         "bindingDigest": _digest((str(binding.root.resolve()), binding.expected_origin)),
-                         "configuration": configuration, "refreshFrom": refresh_from,
-                         "action": action, "adapterVersions": versions, "technicalOwnership": ownership,
-                         "mechanismFingerprint": mechanism_contract,
-                         **({"acquisition": acquisition} if acquisition is not None else {}),
-                         "moduleCandidates": reader.inventory["moduleCandidates"],
-                         "structuralReadiness": {"status": "APPROVED_PARTIAL" if structural else "NOT_ASSESSED",
-                                                 "approvedComponents": len(structural),
-                                                 "assessmentCommand": "guide structure",
-                                                 "completeTopology": False},
-                         "inventory": {"files": len(reader.inventory["files"]),
-                                       "truncated": reader.inventory["truncated"],
-                                       **({"excludedDependencyLinks": reader.inventory["excludedDependencyLinks"]}
-                                          if "excludedDependencyLinks" in reader.inventory else {})}})
-            checks.append({"check": "source", "repositoryId": repo, "status": "PASS"})
+            job = {"repositoryId": repo, "commit": scope.commit, "approvalId": approval,
+                   "snapshotId": snapshot, "fingerprint": fingerprint,
+                   "bindingDigest": binding_digest,
+                   "configuration": configuration, "refreshFrom": refresh_from,
+                   "action": action, "adapterVersions": versions, "technicalOwnership": ownership,
+                   "mechanismFingerprint": mechanism_contract,
+                   "structuralReadiness": {"status": "APPROVED_PARTIAL" if structural else "NOT_ASSESSED",
+                                           "approvedComponents": len(structural), "assessmentCommand": "guide structure",
+                                           "completeTopology": False}}
+            job["assessmentFingerprint"] = _digest((assessment_input, job))
+            eligible[repo] = (job, scope, binding, roles)
         except RegistryError as error:
-            checks.append({"check": "source", "repositoryId": repo, "status": "BLOCKED", "reason": error.code})
-    payload = {"sessionId": session["id"], "intakeDigest": _digest((intake, session["provenance"], scan)),
+            source_checks[repo] = {"status": "BLOCKED", "reason": error.code}
+    jobs, failures, selection = _assessment_jobs(batches, eligible, checkpoint,
+                                                 validate_only=validate_only or review_required)
+    source_checks.update(failures)
+    for repo in sorted(selection):
+        job, scope, binding, roles = eligible[repo]
+        try:
+            reader = SnapshotReader(runtime.onboarding.workspace, scope, binding, actor=actor, policy=policy,
+                                    protected_values=runtime.protected_values)
+            if requested := by_repo.get(repo):
+                before = accepted.get(repo, {})
+                job["acquisition"] = assess_acquisition(
+                    reader, registry, requested, ownership=job["technicalOwnership"],
+                    coverage=before.get("coverageReport", {}) if job["action"] in {"REUSE", "RECONCILE_ONLY"} else {},
+                    mechanisms=MECHANISMS, roles=roles, objective_id=interpretation["id"])
+            inventory = reader.inventory
+            jobs[repo] = {**job, "moduleCandidates": inventory["moduleCandidates"],
+                          "inventory": {"files": len(inventory["files"]), "truncated": inventory["truncated"],
+                                        **({"excludedDependencyLinks": inventory["excludedDependencyLinks"]}
+                                           if "excludedDependencyLinks" in inventory else {})}}
+            source_checks.pop(repo, None)
+        except RegistryError as error:
+            source_checks[repo] = {"status": "BLOCKED", "reason": error.code,
+                                  "assessmentFingerprint": job["assessmentFingerprint"]}
+    for repo in repositories:
+        check = {"status": "PASS" if repo in jobs else "PENDING_ASSESSMENT"}
+        checks.append({"check": "source", "repositoryId": repo, **source_checks.get(repo, check)})
+    pending = len(intended) - len(jobs) - len(source_checks)
+    denied = sum(item.get("reason") in {"SOURCE_SCOPE_REQUIRED", "ACCESS_DENIED", "REGISTRY_STALE_BASE",
+                                      "MODEL_EGRESS_DENIED"} for item in source_checks.values())
+    unavailable = sum(item.get("reason") in {"SOURCE_NOT_FOUND", "REVISION_UNAVAILABLE", "CHECKOUT_CHANGED",
+                                           "DIRTY_CHECKOUT"} for item in source_checks.values())
+    assessment = {"inputDigest": assessment_input, "batchSize": size, "batchCount": len(batches),
+                  "batchProgress": [{"requested": len(batch), "assessed": len(jobs.keys() & set(batch))}
+                                    for batch in batches],
+                  "requested": len(intended), "assessed": len(jobs), "pending": pending, "denied": denied,
+                  "unavailable": unavailable, "blocked": len(source_checks) - denied - unavailable}
+    jobs = [jobs[repo] for repo in sorted(jobs)]
+    payload = {"sessionId": session["id"], "intakeDigest": intake_digest,
                **({"acquisitionObjective": intake.get("objective")} if requirements else {}),
                **({"objectiveInterpretation": interpretation,
                    "objectiveReadiness": objective_readiness(interpretation, jobs, checks, requirements)}
                   if interpretation else {}),
                "registryRevision": registry["revision"],
-               "baseRevision": active["revision"] if active else None, "mode": intake.get("mode"),
+               "baseRevision": base_revision, "mode": intake.get("mode"),
                "profile": intake.get("profile"), "policyVersion": policy_version, "limits": limits,
-               "jobs": jobs, "checks": checks}
+               "approvalIds": approval_ids, "assessment": assessment, "jobs": jobs, "checks": checks}
     ready = bool(jobs) and all(check["status"] == "PASS" for check in checks)
     return {**payload, "readyForGeneration": ready,
             "planDigest": _digest(payload) if ready else None}

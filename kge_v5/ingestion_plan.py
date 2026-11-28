@@ -42,12 +42,14 @@ _REQUEST_CATEGORIES = {"api", "call", "resolution", "verification", "runtime",
                        "structure", "build", "configuration", "delivery"}
 _SCOPE_LIMIT = 64
 _ARCHITECTURE_PROFILE = ("structure", "api", "resolution", "build", "configuration", "delivery")
-_PROFILE_REPOSITORY_LIMIT = 16
+DEFAULT_ASSESSMENT_BATCH_SIZE = 16
+GUIDED_REPOSITORY_LIMIT = 100
+_EXPLICIT_REQUIREMENTS_PER_REPOSITORY = 16
 _IRRELEVANT_API_SUFFIXES = {".md", ".rst", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".css"}
 
 
 def interpret_objective(intake, reviewed=None):
-    """Propose a bounded, versioned profile. Only the exact reviewed proposal derives requirements."""
+    """Bind reviewed intent to the complete requested scope."""
     objective = intake.get("objective")
     if not isinstance(objective, str) or not objective.strip() or intake["operation"] == "EXPLORE":
         if reviewed is not None:
@@ -56,33 +58,34 @@ def interpret_objective(intake, reviewed=None):
     normalized = " ".join(objective.casefold().split()) if len(objective) <= 512 else None
     objective_id = "objective:" + _digest(normalized if normalized is not None else objective)
     assessment = {"id": objective_id}
+    repos = sorted(item["repositoryId"] for item in intake.get("sources", ()))
     if "knowledgeRequirements" in intake:
         if reviewed is not None:
             raise RegistryError("OBJECTIVE_REVIEW_MISMATCH")
-        return {**assessment, "status": "EXPLICIT"}, intake["knowledgeRequirements"]
+        rows = intake["knowledgeRequirements"]
+        return {**assessment, "status": "EXPLICIT", "repositoryIds": repos,
+                "intentDigest": _digest((objective_id, repos, rows))}, rows
     if normalized not in {"repository architecture", "describe repository architecture",
                           "document repository architecture"}:
         if reviewed is not None:
             raise RegistryError("OBJECTIVE_REVIEW_MISMATCH")
         return {**assessment, "status": "UNRESOLVED", "reason": "USE_EXPLICIT_REQUIREMENTS"}, ()
-    repos = sorted(item["repositoryId"] for item in intake["sources"])
     proposal = {**assessment, "profile": "repository-architecture", "version": 1,
                 "repositoryIds": repos, "categories": list(_ARCHITECTURE_PROFILE)}
-    if omitted := repos[_PROFILE_REPOSITORY_LIMIT:]:
-        proposal["unassessedRepositoryIds"] = omitted
     digest = _digest(proposal)
     if reviewed is not None and (not repos or reviewed != digest):
         raise RegistryError("OBJECTIVE_REVIEW_MISMATCH")
     requirements = [{"repositoryId": repo, "category": category, "required": True}
-                    for repo in repos[:_PROFILE_REPOSITORY_LIMIT] for category in _ARCHITECTURE_PROFILE] if reviewed else ()
+                    for repo in repos for category in _ARCHITECTURE_PROFILE] if reviewed else ()
     return {**proposal, "reviewDigest": digest, "status": "REVIEWED" if reviewed else "PROPOSED"}, requirements
 
 
 def acquisition_requirements(rows, repositories):
     """Validate bounded intent. A requirement never changes authorized source scope."""
-    if not isinstance(rows, list) or len(rows) > 16:
+    if not isinstance(rows, list) or len(rows) > GUIDED_REPOSITORY_LIMIT * _EXPLICIT_REQUIREMENTS_PER_REPOSITORY:
         raise RegistryError("INVALID_KNOWLEDGE_REQUIREMENTS")
     normalized = {}
+    counts = {}
     for row in rows:
         if (not isinstance(row, dict) or row.keys() - {"category", "repositoryId", "scopeId", "format",
                                                       "required", "deferred"}
@@ -104,6 +107,10 @@ def acquisition_requirements(rows, repositories):
         key = requirement_id(None, row)
         if key in normalized and _disposition(row) != _disposition(normalized[key]):
             raise RegistryError("CONFLICTING_KNOWLEDGE_REQUIREMENTS")
+        if key not in normalized:
+            counts[repo] = counts.get(repo, 0) + 1
+            if counts[repo] > _EXPLICIT_REQUIREMENTS_PER_REPOSITORY:
+                raise RegistryError("INVALID_KNOWLEDGE_REQUIREMENTS")
         normalized[key] = min((row, normalized.get(key, row)), key=_digest)
     return [normalized[key] for key in sorted(normalized)]
 
@@ -310,13 +317,15 @@ def objective_readiness(interpretation, jobs, checks, requirements):
     reasons = set()
     if interpretation["status"] in {"PROPOSED", "UNRESOLVED"}:
         reasons.add("INTERPRETATION_REVIEW_REQUIRED")
-    if interpretation.get("unassessedRepositoryIds"):
-        reasons.add("REPOSITORY_ASSESSMENT_LIMIT")
     if any(check["check"] == "sources" for check in checks):
         reasons.add("REQUIRED_SOURCES_MISSING")
     if any(check.get("reason") in {"SOURCE_SCOPE_REQUIRED", "ACCESS_DENIED", "REGISTRY_STALE_BASE"}
            for check in checks):
         reasons.add("SOURCE_AUTHORIZATION_REQUIRED")
+    if any(check.get("reason") in {"SOURCE_NOT_FOUND", "REVISION_UNAVAILABLE", "CHECKOUT_CHANGED"} for check in checks):
+        reasons.add("REQUIRED_SOURCES_MISSING")
+    if any(check["status"] == "PENDING_ASSESSMENT" for check in checks):
+        reasons.add("REPOSITORY_ASSESSMENT_PENDING")
     if any(check["status"] != "PASS" for check in checks):
         reasons.add("OPERATIONAL_CHECKS_PENDING")
     assessed = [item for job in jobs for item in job.get("acquisition", {}).get("requirements", ())]

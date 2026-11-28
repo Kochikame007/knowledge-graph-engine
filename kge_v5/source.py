@@ -236,6 +236,11 @@ def _tree(root, commit, maximum):
     return data.split(b"\x00")[:-1], False
 
 
+def snapshot_identity(scope):
+    return "snap:" + _digest({"enterprise": scope.enterprise, "repository": scope.repository_id,
+                              "commit": scope.commit})
+
+
 def discover_local_source(workspace, scope, binding, *, actor, policy,
                           max_entries=10000, max_file_bytes=1024 * 1024):
     """Inventory tracked metadata after the host supplies an approved scope and binding."""

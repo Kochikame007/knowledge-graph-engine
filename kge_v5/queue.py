@@ -17,9 +17,7 @@ class IngestionQueue:
 
     def _save_guided(self, record):
         """Persist a batch plan and its checkpoint under the session transaction lock."""
-        digest = record["readiness"].get("planDigest")
-        plan_id = ("guided-plan:" + _digest((self.enterprise, record["id"], digest))
-                   if digest else record["queuePlanId"])
+        plan_id = record.get("queuePlanId") or "guided-plan:" + _digest((self.enterprise, record["id"]))
         checkpoint = {**record, "queuePlanId": plan_id}
         _atomic(_file(self.directory / "guided", plan_id, "guided-plan"), checkpoint)
         return checkpoint

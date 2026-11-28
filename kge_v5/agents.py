@@ -204,10 +204,14 @@ def _supports(candidate, witnesses, documents, evidence):
 
 
 def validate_roles(reader, generator, verifier, policy_version):
+    validate_role_declarations(generator, verifier, policy_version, reader._protected_values)
+
+
+def validate_role_declarations(generator, verifier, policy_version, protected_values):
     if generator.run is verifier.run or generator.identity == verifier.identity:
         raise RegistryError("INDEPENDENT_VERIFICATION_REQUIRED")
     for label in (generator.identity, generator.version, verifier.identity, verifier.version, policy_version):
-        if not isinstance(label, str) or not label.strip() or len(label) > 128 or redact(label, reader._protected_values) != label:
+        if not isinstance(label, str) or not label.strip() or len(label) > 128 or redact(label, protected_values) != label:
             raise RegistryError("INVALID_AGENT_OUTPUT")
 
 
