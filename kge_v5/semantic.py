@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 import re
 from typing import Callable
 
-from kge_v5.evidence import EvidenceRegistry, Locator, reject_sensitive_intake
+from kge_v5.evidence import EvidenceRegistry, reject_sensitive_intake
 from kge_v5.registry import RegistryError, _authorize, _digest
 
 
@@ -129,8 +129,7 @@ def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, 
     documents = []
     size = 0
     for key, record in sorted(evidence.items()):
-        EvidenceRegistry().verify(reader, record)
-        text = reader.read(Locator(record["path"], record["startLine"], record["endLine"]))
+        text = EvidenceRegistry().read_verified(reader, record)
         size += len(text.encode("utf-8"))
         if size > 64 * 1024:
             raise RegistryError("SEMANTIC_EVIDENCE_BUDGET")

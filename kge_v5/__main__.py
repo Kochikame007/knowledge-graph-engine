@@ -74,7 +74,7 @@ def parser():
         item.add_argument("--manifest")
         item.add_argument("--document")
         item.add_argument("--source", action="append", default=[])
-        item.add_argument("--mode", choices=("deterministic", "combined"))
+        item.add_argument("--mode", choices=("deterministic", "combined", "adaptive"))
         item.add_argument("--profile")
         item.add_argument("--objective")
         item.add_argument("--non-interactive", action="store_true")

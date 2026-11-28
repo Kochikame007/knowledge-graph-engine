@@ -1,0 +1,198 @@
+"""Adaptive acquisition inside a reviewed guided repository job."""
+
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import PurePosixPath
+from time import monotonic
+
+from kge_v5.adaptive import AdaptiveBudget, VERSION, acquisition_strategy, run_investigation
+from kge_v5.adaptive_verification import review_adaptive, supported_kinds, verifier_contract
+from kge_v5.evidence import reject_sensitive_intake
+from kge_v5.ingestion_plan import publication_assessment
+from kge_v5.investigation import InvestigationTools, TOOL_VERSION
+from kge_v5.registry import RegistryError, _authorize, _digest
+from kge_v5.semantic import valid_name
+
+
+_JOB_LIMITS = {"modelCalls": 12, "toolCalls": 36, "sourceReads": 96, "sourceBytes": 768 * 1024,
+               "candidates": 24, "reportedTokens": 48000}
+
+
+def adaptive_contract():
+    return {"version": VERSION, "toolVersion": TOOL_VERSION, "verifiers": verifier_contract(),
+            "limits": _JOB_LIMITS.copy()}
+
+
+def adaptive_role(factory, profile, protected_values):
+    if factory is None:
+        raise RegistryError("MODEL_ADAPTER_REQUIRED")
+    role = factory.role(profile, "generation")
+    if (not valid_name(role.identity) or not valid_name(role.version) or role.identity in verifier_contract()
+            or not isinstance(role.destination, str) or not role.destination.strip() or len(role.destination) > 256
+            or not callable(role.run)):
+        raise RegistryError("INVALID_MODEL_ADAPTER")
+    reject_sensitive_intake(role.destination, protected_values)
+    return role
+
+
+def _verified_rows(job, graph, prior, actor, policy, enterprise):
+    if not graph or not prior or not policy(actor, "query_knowledge", enterprise):
+        return {}
+    allowed = lambda kind, key: policy(actor, "query_" + kind, (enterprise, graph["revision"], key)) is True
+    if not allowed("concept", job["repositoryId"]):
+        return {}
+    output = {}
+    for row in publication_assessment(job, graph, prior):
+        citations = row.get("evidenceIds", [])
+        if row["observation"] == "VERIFIED_POSITIVE" and citations and all(allowed("evidence", key) for key in citations):
+            if row["scopeId"] in graph["concepts"] and allowed("concept", row["scopeId"]):
+                output[(row["requirementId"], row["path"])] = row
+    return output
+
+
+def _carry(review, contribution):
+    """Reverify previously supported observations on the same pin when extending a typed contribution."""
+    captures = contribution["acquisitionObservations"]
+    evidence = {**captures["evidence"], **review["evidence"]}
+    candidates, observations = [], {}
+    for item in review["candidates"]:
+        if item["outcome"] != "supported":
+            continue
+        for key in item["observationIds"]:
+            record = captures["records"][key]
+            observations[key] = {"kind": "UNTRUSTED_OBSERVATION", "id": key, "record": record,
+                                 "evidence": [evidence[citation] for citation in record["evidenceIds"]]}
+        anchor = next(key for key in item["observationIds"]
+                      if observations[key]["record"]["anchorEvidenceId"] == item["anchorEvidenceId"]
+                      and observations[key]["record"]["occurrence"] == item["occurrence"])
+        candidates.append({"kind": item["kind"], "attributes": item["attributes"],
+                           "observationIds": item["observationIds"], "anchorObservationId": anchor})
+    return ({"requirementId": "retained-support", "category": "verification", "scope": "."},
+            {"candidates": candidates, "results": [{"result": item} for item in observations.values()]})
+
+
+def _assessment(row, review, verified_ids):
+    selected = review.get("submissions", ())
+    supported = sorted({key for key in selected if key in verified_ids})
+    rejections = review.get("rejections", [])
+    row.update(supported=len(supported), insufficient=len(set(selected) - set(supported)), rejections=rejections)
+    if row["status"] == "AWAITING_VERIFICATION":
+        if supported:
+            row["status"] = "VERIFIED_AWAITING_PUBLICATION"
+        elif rejections and all(item["reason"] == "UNSUPPORTED_SEMANTIC_CANDIDATE" for item in rejections):
+            row["status"] = "UNSUPPORTED_INTERPRETATION"
+        elif rejections and all(item["reason"] == "SEMANTIC_EVIDENCE_BUDGET" for item in rejections):
+            row["status"] = "DEFERRED"
+        else:
+            row["status"] = "INSUFFICIENT_EVIDENCE"
+
+
+def execute_adaptive_job(reader, extraction, job, *, factory, settings, objective, previous, prior, ledger,
+                         actor, policy, resume, checkpoint):
+    """Execute only assessed scopes. Whole-scope preflight and publication remain in GuidedSessions."""
+    role = adaptive_role(factory, settings["profile"], reader._protected_values)
+    if job["adaptiveContract"] != adaptive_contract() or job["adaptivePlanner"] != [role.identity, role.version,
+                                                                                    role.destination]:
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+    reader.authorize(role.destination)
+    binding = _digest((job, objective, extraction["receiptId"], reader._scope.registry_revision,
+                       sorted(set(reader._protected_values))))
+    if resume is not None and resume.get("binding") != binding:
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+    state = deepcopy(resume) if resume is not None else {"binding": binding, "scopes": {}}
+    prior_review = (prior or {}).get("semanticReview") if (prior or {}).get("snapshotId") == reader.snapshot_id else None
+    if prior_review:
+        ledger.check_contribution(prior)
+    reuse = _verified_rows(job, previous.get("graph"), prior, actor, policy, reader._scope.enterprise)
+    requirements = job.get("acquisition", {}).get("requirements", ())
+    boundaries = {path for path, _ in job["technicalOwnership"][1]}
+    boundaries.update(scope["path"] for item in requirements for scope in item["scopes"])
+    limits = settings["limits"]
+    base = AdaptiveBudget(duration_seconds=limits["timeoutSeconds"])
+    time_started = monotonic()
+    used = {**dict.fromkeys(_JOB_LIMITS, 0), "elapsedMs": 0, "measuredCalls": 0, "iterations": 0}
+    summaries, investigations = [], []
+    invoker = None
+    for item in requirements:
+        category = item["requirement"]["category"]
+        for scope in item["scopes"]:
+            path = scope["path"]
+            key = _digest((item["requirementId"], path))
+            established = reuse.get((item["requirementId"], path))
+            strategy = acquisition_strategy(item, scope, existing=bool(
+                established and established["status"] == "VERIFIED_POSITIVE"), adaptive=True)
+            row = {"requirementId": item["requirementId"], "scope": path, "scopeId": scope["scopeId"],
+                   "strategy": strategy, "completeness": "UNKNOWN", "status": strategy}
+            summaries.append(row)
+            if strategy != "MODEL_ASSISTED":
+                row["status"] = {"REUSE_VERIFIED": "ESTABLISHED", "ADDITIONAL_SOURCE": "SOURCE_NOT_OBSERVED",
+                                 "DEFER": "DEFERRED", "DETERMINISTIC": "DETERMINISTIC_INSPECTION"}[strategy]
+                continue
+            remaining = {name: limit - used[name] for name, limit in _JOB_LIMITS.items()}
+            available_seconds = max(0, base.duration_seconds - (used["elapsedMs"] + 999) // 1000)
+            if min(remaining.values()) <= 0 or not available_seconds:
+                row.update(status="DEFERRED", reason="REPOSITORY_BUDGET_LIMIT")
+                continue
+            budget = replace(base, model_calls=min(base.model_calls, remaining["modelCalls"]),
+                             tool_calls=min(base.tool_calls, remaining["toolCalls"]),
+                             candidates=min(base.candidates, remaining["candidates"]),
+                             reported_tokens=min(base.reported_tokens, remaining["reportedTokens"]),
+                             duration_seconds=available_seconds)
+            excluded = sorted(other for other in boundaries if other != path and other != "." and (
+                path == "." or PurePosixPath(path) in PurePosixPath(other).parents))
+            tools = InvestigationTools(reader, destination=role.destination, root=path, excluded_roots=excluded,
+                                       max_reads=min(32, remaining["sourceReads"]),
+                                       max_bytes=min(256 * 1024, remaining["sourceBytes"]), extraction=extraction,
+                                       ledger=ledger, verified=[known for (_, root), known in reuse.items() if root == path])
+            request = {"requirementId": item["requirementId"], "scope": path, "category": category,
+                       "objective": objective, "required": item["required"], "scopeId": scope["scopeId"],
+                       "samplePaths": [sample for sample in scope["samplePaths"] if tools._visible(sample)],
+                       "capabilityReasons": scope["reasons"], "format": item["requirement"].get("format")}
+
+            def persist(record):
+                state["scopes"][key] = record
+                checkpoint(state)
+
+            if invoker is None:
+                timeout = max(0.01, base.duration_seconds - sum(
+                    value["metrics"]["elapsedMs"] for value in state["scopes"].values()) / 1000
+                    - (monotonic() - time_started))
+                invoker = factory.invocation(timeout, limits["maxCalls"])
+            result = run_investigation(request, tools, lambda data: invoker(role, data), budget=budget,
+                                       configuration=binding, resume=state["scopes"].get(key), checkpoint=persist)
+            row.update(status=result["status"], reason=result.get("reason"), metrics=result["metrics"])
+            if result["status"] in {"SOURCE_SCOPE_REQUIRED", "SOURCE_NOT_OBSERVED"}:
+                row["requestedSource"] = result["results"][-1]["result"]["path"]
+            for name, value in result["metrics"].items():
+                used[name] += value
+            used["candidates"] += len(result["candidates"])
+            if result["status"] == "AWAITING_VERIFICATION":
+                investigations.append((request, result))
+    preserve = prior_review is not None
+    verified = None
+    verification_metrics = {"sourceReads": 0, "sourceBytes": 0}
+    if investigations:
+        can_carry = prior_review is None or prior_review["verifierVersion"] == verifier_contract().get(
+            prior_review["verifier"], {}).get("version")
+        if can_carry:
+            batches = ([_carry(prior_review, prior)] if prior_review else []) + investigations
+            reviewed_input, candidate_review, outcomes, verification_metrics = review_adaptive(
+                reader, extraction, batches, producer=role.identity, ledger=ledger, actor=actor, policy=policy)
+            verified_ids = {item["id"] for item in (candidate_review or {}).get("candidates", ())
+                            if item["outcome"] == "supported"}
+            old_ids = {item["id"] for item in (prior_review or {}).get("candidates", ())
+                       if item["outcome"] == "supported"}
+            if old_ids <= verified_ids:
+                extraction, verified, preserve = reviewed_input, candidate_review, False
+                by_scope = {(item["requirementId"], item["scope"]): item for item in outcomes}
+                for row in summaries:
+                    if review := by_scope.get((row["requirementId"], row["scope"])):
+                        _assessment(row, review, verified_ids)
+        if preserve:
+            for row in summaries:
+                if row["status"] == "AWAITING_VERIFICATION":
+                    row.update(status="DEFERRED", reason="EXISTING_REVIEW_REQUIRES_COMPATIBLE_EXTENSION")
+    return extraction, verified, preserve, {"planner": {"identity": role.identity, "version": role.version},
+            "requirements": summaries, "metrics": used, "verificationMetrics": verification_metrics,
+            "tokenMeasurement": "COMPLETE" if used["modelCalls"] == used["measuredCalls"] else "UNAVAILABLE_OR_PARTIAL",
+            "boundedRequirements": len(summaries), "completeness": "UNKNOWN"}

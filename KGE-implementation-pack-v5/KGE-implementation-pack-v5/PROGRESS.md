@@ -390,3 +390,21 @@ Windows x64 passed all 153 final tests on Python 3.14.3. All 12 compatibility co
 The registry and structural review can approve repository-owned modules without an application. Ontology 1.2 supports approved shared interface, schema and channel bindings. Each participating repository retains its own source evidence, and a verified symbol equivalence can reuse an existing legacy identifier.
 
 All 154 final Windows x64 tests passed on Python 3.14.3. The shared-ownership fixture passed with different guided assessment batch sizes and opposite staging orders. All 12 archived controls were byte-identical to C2, the 50-repository runs preserved canonical results, and archived 1.0 and 1.1 fixture graphs recompiled identically. C3 is ready for independent review. [Ownership contract and traceability](tasks/AR03-C3-shared-ownership.md) · [Historical checks](reports/adaptive-onboarding/ar03-c3/historical-revisions.json) · [Reproducible checkpoint](reports/adaptive-onboarding/ar03-c3/checkpoint.json)
+
+## AR04-V1-A trusted investigation
+
+All 154 tests passed on the merged C3 baseline. V1-A adds bounded investigation through the authorized snapshot reader and exact replay beyond audit retention. The focused Windows suite passed 22 tests. Tests confirmed recovery of observation 260 and rejection of incompatible pins, changed observations, invalid arguments and revoked access. [Architecture extension points, tool contracts and test evidence](tasks/AR04-V1-adaptive-acquisition.md)
+
+## AR04-V1-B bounded dynamic planning
+
+The executor now resolves requirement-scoped strategies, validates full declarative plans before dispatch and checkpoints bounded investigation feedback. A scripted planner discovered an unfamiliar declaration and located its registration on a subsequent round. Sixteen focused Windows tests passed. [Strategy, limits and restart evidence](tasks/AR04-V1-adaptive-acquisition.md#v1-b-declarative-planning)
+
+## AR04-V1-C independent semantic verification
+
+Tool observations now feed the typed semantic review. The registered verifier reads pinned declarations and registration evidence independently and checks exact implementation locations. A lookalike with identical text at a different line remains insufficient. Twenty-one focused Windows tests passed. [Verification contract and evidence](tasks/AR04-V1-adaptive-acquisition.md#v1-c-independent-semantic-verification)
+
+## AR04-V1-D guided adaptive acquisition
+
+The adaptive mode uses reviewed intent, whole-batch preflight, the existing durable queue and separate publication approval. A two-repository scripted fixture completed recovery and publication, preserving both sides of its resolved binding. The ambiguous reference remained unresolved and the false implementation match stayed out of the graph. Sixteen focused Windows tests passed. Real-model qualification is open because no approved live provider was available. [Lifecycle and limitations](tasks/AR04-V1-adaptive-acquisition.md#v1-d-guided-execution-and-qualification) · [Measured fixture results](reports/adaptive-onboarding/ar04-v1/aster-benchmark.json)
+
+All 170 final V5 tests passed on Windows x64. The 12 control captures and both 50-repository runs matched the C3 baseline. Both archived ontology revisions loaded and recompiled identically. [Final checkpoint](reports/adaptive-onboarding/ar04-v1/checkpoint.json) · [Compatibility results](reports/adaptive-onboarding/ar04-v1/compatibility.json)

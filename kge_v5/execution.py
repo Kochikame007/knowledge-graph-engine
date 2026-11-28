@@ -18,19 +18,19 @@ class AdapterFactory:
         self._slot = BoundedSemaphore(1)
 
     def roles(self, profile):
+        return tuple(self.role(profile, name) for name in ("generation", "verification"))
+
+    def role(self, profile, name):
         roles = self._profiles.get(profile, {})
-        result = []
-        for name in ("generation", "verification"):
-            if name not in roles:
-                raise RegistryError("MODEL_ADAPTER_REQUIRED", (name,))
-            try:
-                adapter = roles[name]()
-            except Exception:
-                raise RegistryError("MODEL_ADAPTER_UNAVAILABLE", (name,)) from None
-            if not isinstance(adapter, RoleAdapter):
-                raise RegistryError("MODEL_ADAPTER_REQUIRED", (name,))
-            result.append(adapter)
-        return tuple(result)
+        if name not in roles:
+            raise RegistryError("MODEL_ADAPTER_REQUIRED", (name,))
+        try:
+            adapter = roles[name]()
+        except Exception:
+            raise RegistryError("MODEL_ADAPTER_UNAVAILABLE", (name,)) from None
+        if not isinstance(adapter, RoleAdapter):
+            raise RegistryError("MODEL_ADAPTER_REQUIRED", (name,))
+        return adapter
 
     def invocation(self, timeout, max_calls):
         deadline = monotonic() + timeout
@@ -75,14 +75,14 @@ class AdapterFactory:
 
 
 def ingestion_settings(mode, profile, budget, max_files, timeout, refresh_from):
-    if mode not in {"deterministic", "combined"}:
+    if mode not in {"deterministic", "combined", "adaptive"}:
         raise RegistryError("INVALID_INGESTION_MODE")
     _budget(budget)
     if (type(max_files) is not int or not 1 <= max_files <= 10000
             or type(timeout) is not int or not 1 <= timeout <= 600):
         raise RegistryError("INVALID_BUDGET")
-    if mode == "combined" and (not isinstance(profile, str) or not profile.isascii()
-                               or len(profile) > 64 or not profile.replace("-", "").isalnum()):
+    if mode in {"combined", "adaptive"} and (not isinstance(profile, str) or not profile.isascii()
+                                             or len(profile) > 64 or not profile.replace("-", "").isalnum()):
         raise RegistryError("MODEL_PROFILE_REQUIRED")
     if mode == "deterministic" and profile is not None:
         raise RegistryError("INVALID_INGESTION_MODE")
@@ -91,7 +91,7 @@ def ingestion_settings(mode, profile, budget, max_files, timeout, refresh_from):
             for commit in refresh_from.values())):
         raise RegistryError("INVALID_SCOPE")
     return {"mode": mode, "profile": profile, "limits": {
-        "maxFiles": max_files, "timeoutSeconds": timeout, "maxCalls": 2 if mode == "combined" else 0,
+        "maxFiles": max_files, "timeoutSeconds": timeout, "maxCalls": {"combined": 2, "adaptive": 12}.get(mode, 0),
         "max_documents": budget.max_documents, "max_input_bytes": budget.max_input_bytes,
         "max_output_bytes": budget.max_output_bytes, "max_candidates": budget.max_candidates,
     }, "refreshFrom": dict(refresh_from or {})}

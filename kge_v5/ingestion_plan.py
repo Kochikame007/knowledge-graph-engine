@@ -387,11 +387,15 @@ def _published_records(category, repo, graph, contribution, scope):
         for binding in graph["bindings"].values():
             reference = graph["concepts"][binding["referenceId"]]
             target = graph["concepts"][binding_target(binding)]
-            if reference.get("contributionId") == target.get("contributionId") == repo:
+            if reference.get("contributionId") == repo:
                 target_citations = target.get("evidenceIds", ())
                 reference_citations = reference.get("evidenceIds", ())
                 if reference_citations and target_citations:
-                    yield [*reference_citations, *target_citations]
+                    if target.get("contributionId") == repo:
+                        yield [*reference_citations, *target_citations]
+                    elif contribution.get("adaptiveAssessment") and reference.get("semanticSchema"):
+                        # Reconciliation checked both sides. A scoped assessment exposes local evidence.
+                        yield reference_citations
     elif category == "verification":
         typed = contribution.get("semanticReview", {})
         if typed.get("snapshotId") == contribution["snapshotId"]:
@@ -437,6 +441,8 @@ def publication_assessment(job, graph, contribution):
     requirements = job.get("acquisition", {}).get("requirements", ())
     boundaries = {scope["path"] for item in requirements for scope in item["scopes"]}
     report = contribution.get("coverageReport", {})
+    adaptive = {(row["requirementId"], row["scope"]): row
+                for row in contribution.get("adaptiveAssessment", {}).get("requirements", ())}
     evidence = graph["evidence"] if graph else {}
     rows = []
     for item in requirements:
@@ -467,11 +473,33 @@ def publication_assessment(job, graph, contribution):
                 status = "UNRESOLVED"
             else:
                 status = observed_state
+            investigation = adaptive.get((item["requirementId"], scope["path"]))
+            unresolved_references = {}
+            if investigation:
+                outcome = investigation["status"]
+                unresolved = investigation.get("insufficient") or investigation.get("rejections")
+                if graph and category == "resolution":
+                    for reference in graph.get("unresolvedReferences", ()):
+                        concept = graph["concepts"][reference["referenceId"]]
+                        if concept.get("contributionId") == repo and _scope_citations(
+                                [concept.get("evidenceIds", ())], evidence, job, scope, source_format, boundaries):
+                            state = reference["state"]
+                            unresolved_references[state] = unresolved_references.get(state, 0) + 1
+                    unresolved = unresolved or unresolved_references
+                if witnesses:
+                    limited = limited or bool(unresolved) or outcome not in {
+                        "ESTABLISHED", "VERIFIED_AWAITING_PUBLICATION", "DETERMINISTIC_INSPECTION"}
+                    status = "PARTIAL" if limited else "VERIFIED_POSITIVE"
+                elif outcome not in {"ESTABLISHED", "DETERMINISTIC_INSPECTION"}:
+                    status = ("INSUFFICIENT_EVIDENCE" if graph and outcome == "VERIFIED_AWAITING_PUBLICATION"
+                              else outcome)
             rows.append({"requirementId": item["requirementId"], "objectiveId": item["objectiveId"],
                          "required": item["required"], "scopeId": scope["scopeId"], "path": scope["path"],
                          "category": category, "snapshotId": job["snapshotId"], "status": status,
                          "observation": "NOT_EVALUATED" if item["deferred"] else observed_state,
                          "completeness": "PARTIAL" if limited else "UNKNOWN",
+                         **({"adaptive": investigation} if investigation else {}),
+                         **({"unresolvedReferences": unresolved_references} if unresolved_references else {}),
                          **({"coverageReference": {"repositoryId": repo, "path": scope["path"],
                                                    "category": category, "metrics": metrics}} if metrics else {}),
                          **({"evidenceIds": witnesses} if witnesses else {})})

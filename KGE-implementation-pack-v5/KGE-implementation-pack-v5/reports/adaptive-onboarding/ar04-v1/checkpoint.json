@@ -1,0 +1,80 @@
+{
+  "task": "KGE-AR04-V1 Adaptive Knowledge Acquisition Vertical Slice",
+  "branch": "feature/kge-v5-ar04-v1",
+  "baseBranch": "main",
+  "baselineHead": "48f550bcb7709d18829447b3f6ec704441f8d86d",
+  "baselineC3Implementation": "4e4963cd502e5b6f98df31b31932e9f643be2326",
+  "handoffSha256": "e988963af4188b708e65615ac36acdb77ca7f02fd65fc630f107991167c52d56",
+  "baselineWorkingTree": {
+    "trackedChanges": [],
+    "preservedUntracked": [
+      "KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+      "architecture.svg",
+      "composability.png"
+    ]
+  },
+  "checkpointCommits": {
+    "V1-A": "354068e",
+    "V1-B": "2e65985",
+    "V1-C": "c85a052",
+    "V1-D": "Git commit containing this report"
+  },
+  "specifications": {
+    "observationSchema": 1,
+    "typedSemanticContract": "1.1",
+    "sharedOwnershipContract": "1.2",
+    "ontologies": ["1.0", "1.1", "1.2"],
+    "adaptivePlanner": 1,
+    "investigationTools": 2,
+    "staticRegistrationVerifier": "1"
+  },
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "git": "2.45.1.windows.1",
+  "digestMethod": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized contents",
+  "baselinePythonDigest": "977ca8083acea88846800984de771d1388081294f8993c4ace68edacc23945a0",
+  "finalPythonDigest": "3462caa78659f097087d864d64018e991f32d8a899d869990cd07ad4d3bb691c",
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 154,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 418.978
+  },
+  "adaptiveRegression": {
+    "command": "python -B -m unittest test_adaptive_guided test_adaptive_planning test_adaptive_tools test_adaptive_verification -q",
+    "pythonPath": "tests/v5",
+    "tests": 16,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 40.844
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 170,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 417.810
+  },
+  "scaleRegression": {
+    "command": "python -B -m unittest test_large_acquisition.LargeAcquisitionTests.test_fifty_repositories_recover_and_publish_identical_cross_batch_knowledge -q",
+    "pythonPath": "tests/v5",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 113.648
+  },
+  "reproduction": {
+    "compatibilityControls": "compatibility.json",
+    "fiftyRepositoryQualification": "enterprise-scale.json",
+    "historicalRevisionChecks": "historical-revisions.json",
+    "benchmarkPinsRevisionsTranscriptAndMetrics": "aster-benchmark.json"
+  },
+  "realModelQualification": "OPEN: no approved live profile with authorized source egress was provided",
+  "reviewerAcceptance": "OPEN",
+  "githubSmokeWorkflow": "disabled_manually"
+}

@@ -103,14 +103,24 @@ class SnapshotReader:
         self._policy = policy
         self.snapshot_id = snapshot_identity(scope)
 
-    def _read(self, locator):
-        if not isinstance(locator, Locator):
-            raise RegistryError("INVALID_LOCATOR")
+    def authorize(self, destination=None):
+        """Recheck authority for metadata as well as content in this snapshot."""
         scope = self._scope
         _authorize(self._actor, self._policy, "read_local_source",
                    (scope.enterprise, scope.repository_id, scope.commit, self._binding.root))
         if _load(self._workspace, scope.enterprise)["revision"] != scope.registry_revision:
             raise RegistryError("REGISTRY_STALE_BASE")
+        if destination is not None:
+            if not isinstance(destination, str) or not destination.strip():
+                raise RegistryError("INVALID_SCOPE", ("modelDestination",))
+            _authorize(self._actor, self._policy, "model_egress",
+                       (scope.enterprise, scope.repository_id, scope.commit, destination))
+
+    def _read(self, locator):
+        if not isinstance(locator, Locator):
+            raise RegistryError("INVALID_LOCATOR")
+        self.authorize()
+        scope = self._scope
         if locator.path not in self._files:
             raise RegistryError("EVIDENCE_MISSING")
         root = _checkout_root(self._binding)
@@ -143,9 +153,7 @@ class SnapshotReader:
         """Return an untrusted source block after independent model egress authorization."""
         if not isinstance(destination, str) or not destination.strip():
             raise RegistryError("INVALID_SCOPE", ("modelDestination",))
-        scope = self._scope
-        _authorize(self._actor, self._policy, "model_egress",
-                   (scope.enterprise, scope.repository_id, scope.commit, destination))
+        self.authorize(destination)
         return {"kind": "UNTRUSTED_SOURCE", "text": self._read(locator)}
 
 
@@ -156,11 +164,15 @@ class EvidenceRegistry:
                "endLine", "symbol", "contentDigest", "verification"}
 
     def record(self, reader, locator, *, symbol=None):
+        return self._record_text(reader, locator, reader.read(locator), symbol=symbol)
+
+    @staticmethod
+    def _record_text(reader, locator, text, *, symbol=None):
+        """Issue a citation from text already read by a trusted source operation."""
         if symbol is not None and (
                 not isinstance(symbol, str) or not symbol.strip()
                 or redact(symbol, reader._protected_values) != symbol):
             raise RegistryError("INVALID_LOCATOR")
-        text = reader.read(locator)
         scope = reader._scope
         payload = {
             "kind": "SOURCE_CODE",
@@ -176,12 +188,18 @@ class EvidenceRegistry:
         return {"id": "ev:" + _digest(payload), **payload}
 
     def verify(self, reader, record):
+        self.read_verified(reader, record)
+        return True
+
+    def read_verified(self, reader, record):
+        """Return the same authorized source text used to validate the citation."""
         if (not isinstance(record, dict) or record.keys() != self._FIELDS
                 or record["snapshotId"] != reader.snapshot_id
                 or record["repositoryId"] != reader._scope.repository_id
                 or record["kind"] != "SOURCE_CODE" or record["verification"] != "EVIDENCE_CHECKED"):
             raise RegistryError("EVIDENCE_CHANGED")
         locator = Locator(record["path"], record["startLine"], record["endLine"])
-        if self.record(reader, locator, symbol=record["symbol"]) != record:
+        text = reader.read(locator)
+        if self._record_text(reader, locator, text, symbol=record["symbol"]) != record:
             raise RegistryError("EVIDENCE_CHANGED")
-        return True
+        return text
