@@ -14,6 +14,17 @@ class ModelProviderError(RegistryError):
     """A sanitized failure from a trusted provider transport."""
 
 
+def diagnostic_request(role):
+    from kge_v5.adaptive import VERSION
+
+    requirement = "diagnostic:no-source"
+    kind, claims = ("adaptive-planner", "candidates") if role == "generation" else ("adaptive-verifier", "witnesses")
+    return {"role": kind, "version": VERSION, "requirement": {"requirementId": requirement},
+            "tools": [], "semanticKinds": [], "feedback": [], "remaining": {"modelCalls": 1, "toolCalls": 0},
+            "instructions": "This is a source-free diagnostic. Return exactly the object under planFields.",
+            "planFields": {"requirementId": requirement, "actions": [], "status": "DEFER", claims: []}}
+
+
 class AdapterFactory:
     """Host registers adapter constructors by profile and role once."""
 
@@ -62,7 +73,8 @@ class AdapterFactory:
 
             def execute():
                 try:
-                    outcome = (True, adapter.run(request))
+                    run_until = adapter.run_until
+                    outcome = (True, run_until(request, deadline) if run_until else adapter.run(request))
                 except ModelProviderError as error:
                     outcome = (False, error)
                 except Exception:

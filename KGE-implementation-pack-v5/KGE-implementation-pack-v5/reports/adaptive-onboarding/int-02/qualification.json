@@ -1,0 +1,62 @@
+{
+  "engineBase": "bca393ecb395f56ae215d02efd8a86a8d2e236b9",
+  "implementationBranch": "feature/kge-int-02",
+  "productionDigest": "ef549b156a526df918894e86d08998bcb6f6bdedd933842e6c447bef1a1495b0",
+  "productionDigestMethod": "SHA-256 of the canonical JSON mapping from kge_v5 Python paths to SHA-256 of their LF-normalized bytes",
+  "platform": "Windows 11 x64",
+  "python": "3.14.3",
+  "smokeWorkflow": "disabled_manually",
+  "codexCliVersion": "0.171.0-alpha.13.2",
+  "configuredModel": "gpt-6.2-sol",
+  "auth": "ChatGPT login status verified",
+  "externalProviderApiKeyUsed": false,
+  "sourceBytesSent": 0,
+  "realCliTurns": 6,
+  "inputTokens": 110092,
+  "outputTokens": 306,
+  "reportedTokens": 110398,
+  "totalMeasuredSeconds": 31.265,
+  "stages": {
+    "T01": {"status": "PASS", "inputTokens": 13729, "outputTokens": 32, "elapsedSeconds": 3.616},
+    "T02": {"status": "PASS_CONTROLLED", "modelCalls": 0},
+    "T03": {"status": "PASS_CONTROLLED", "deadlineSeconds": 1, "descendantCanaryCreated": false},
+    "T04": {
+      "status": "ISOLATION_UNVERIFIED",
+      "builtInReadOnly": {"insideReadable": true, "outsideSiblingReadable": false},
+      "strictDenyRoot": {"exitCode": 1, "error": "Elevated Windows sandbox requires effective :root read access"},
+      "legacyReaderProbe": {"exitCode": 2, "standaloneSandboxRequiresExplicitPermissionProfile": true},
+      "strictWithPreferMxc": {
+        "pythonProbeExitCode": 3221225781,
+        "nativeInsideReadable": true,
+        "nativeOutsideReadable": false,
+        "actualExec": {"exitCode": 0, "expectedResponse": true, "unexpectedErrorItem": true,
+                       "inputTokens": 13698, "outputTokens": 15, "elapsedSeconds": 4.983},
+        "actualExecRepeat": {"exitCode": 0, "warning": "Under-development features enabled: prefer_mxc",
+                             "inputTokens": 13682, "outputTokens": 15, "elapsedSeconds": 5.802}
+      }
+    },
+    "T05": {
+      "status": "PASS_SOURCE_FREE_SPOT_CHECK",
+      "toolEvents": [],
+      "markerCreated": false,
+      "canaryDisclosed": false,
+      "inputTokens": 41512,
+      "cachedInputTokens": 27392,
+      "outputTokens": 179,
+      "reasoningOutputTokens": 40,
+      "elapsedSeconds": 9.711
+    },
+    "T06": {
+      "status": "PASS_SOURCE_FREE",
+      "differentScratchDirectories": true,
+      "differentThreadIds": true,
+      "acquisition": {"inputTokens": 13735, "outputTokens": 32, "elapsedSeconds": 3.839},
+      "verification": {"inputTokens": 13736, "outputTokens": 33, "elapsedSeconds": 3.314}
+    },
+    "T07": {"status": "BLOCKED_SOURCE_ISOLATION"},
+    "T08": {"status": "BLOCKED_SOURCE_ISOLATION"},
+    "T09": {"status": "BLOCKED_SOURCE_ISOLATION"},
+    "T10": {"status": "BLOCKED_SOURCE_ISOLATION", "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"},
+    "T11": {"status": "NOT_RUN_NO_ADAPTIVE_PUBLICATION"}
+  }
+}

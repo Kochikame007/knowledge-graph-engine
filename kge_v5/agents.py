@@ -21,6 +21,8 @@ class RoleAdapter:
     run: Callable
     version: str = "1"
     adaptive_only: bool = False
+    diagnostics_only: bool = False
+    run_until: Callable | None = None
 
 
 @dataclass(frozen=True)

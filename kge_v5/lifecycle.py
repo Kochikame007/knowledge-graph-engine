@@ -577,6 +577,8 @@ def _guided_roles(runtime, scope, intake, actor, policy):
         except RegistryError:
             reason = "VERIFICATION_EGRESS_DENIED" if mode == "adaptive" and index == 1 else "MODEL_EGRESS_DENIED"
             raise RegistryError(reason) from None
+    if any(role.diagnostics_only for role in roles):
+        raise RegistryError("MODEL_SOURCE_ISOLATION_UNVERIFIED")
     return [[role.identity, role.version, role.destination] for role in roles]
 
 

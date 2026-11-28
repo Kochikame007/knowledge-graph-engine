@@ -11,12 +11,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from kge_v5.adaptive import AdaptiveReply, VERSION
+from kge_v5.adaptive import AdaptiveReply
 from kge_v5.adaptive_execution import adaptive_role, adaptive_verifier_role
 from kge_v5.agents import RoleAdapter
-from kge_v5.execution import AdapterFactory
+from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.inventory import FixtureInventory, GitHubInventory
 from kge_v5.model_ollama import OllamaProvider
+from kge_v5.model_codex import CodexProvider
 from kge_v5.registry import RegistryError, _authorize, _valid_id
 
 
@@ -121,10 +122,12 @@ class LocalHost:
     def adapter_factory(self):
         profiles = {}
 
-        def constructor(settings):
+        def constructor(settings, role):
             kind = settings.get("type", "https")
             if kind == "ollama":
                 return OllamaProvider(settings).adapter()
+            if kind == "codex-cli":
+                return CodexProvider(settings, role).adapter()
             if kind != "https":
                 raise RegistryError("INVALID_HOST_CONFIG")
             url = settings["url"]
@@ -152,7 +155,7 @@ class LocalHost:
             return RoleAdapter(settings["identity"], settings["destination"], invoke, settings["version"])
 
         for profile, roles in self.config.get("models", {}).items():
-            profiles[profile] = {name: lambda settings=settings: constructor(settings)
+            profiles[profile] = {name: lambda settings=settings, role=name: constructor(settings, role)
                                  for name, settings in roles.items()}
         return AdapterFactory(profiles)
 
@@ -165,18 +168,11 @@ class LocalHost:
         if verifier is None:
             raise RegistryError("INDEPENDENT_VERIFICATION_REQUIRED")
         results = {}
-        for name, role, kind, claims in (("generation", planner, "adaptive-planner", "candidates"),
-                                         ("verification", verifier, "adaptive-verifier", "witnesses")):
-            requirement = "diagnostic:no-source"
-            expected = {"requirementId": requirement, "actions": [], "status": "DEFER", claims: []}
+        for name, role in (("generation", planner), ("verification", verifier)):
+            request = diagnostic_request(name)
+            expected = request["planFields"]
             started = monotonic()
-            response = factory.invocation(30, 1)(role, {
-                "role": kind, "version": VERSION, "requirement": {"requirementId": requirement},
-                "tools": [], "semanticKinds": [], "feedback": [],
-                "remaining": {"modelCalls": 1, "toolCalls": 0},
-                "instructions": "This is a source-free diagnostic. Return exactly the object under planFields.",
-                "planFields": expected,
-            })
+            response = factory.invocation(30, 1)(role, request)
             elapsed = round((monotonic() - started) * 1000)
             plan = response.plan if isinstance(response, AdaptiveReply) else response
             if plan != expected:
