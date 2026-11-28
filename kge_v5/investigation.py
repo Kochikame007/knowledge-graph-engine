@@ -72,7 +72,8 @@ class InvestigationTools:
     """Host-bound operations. Textual results carry no semantic or execution authority."""
 
     def __init__(self, reader, *, destination=None, root=".", max_reads=32, max_bytes=256 * 1024,
-                 extraction=None, ledger=None, mechanisms=MECHANISMS, verified=(), excluded_roots=(), allowed_tools=None):
+                 extraction=None, ledger=None, mechanisms=MECHANISMS, verified=(), excluded_roots=(), allowed_tools=None,
+                 allowed_paths=None):
         if (type(max_reads) is not int or not 1 <= max_reads <= 1000
                 or type(max_bytes) is not int or not 1 <= max_bytes <= 8 * 1024 * 1024):
             raise RegistryError("INVALID_BUDGET")
@@ -81,6 +82,7 @@ class InvestigationTools:
         self.root = root if root == "." else _path(root)
         self.excluded_roots = tuple(sorted(_path(path) for path in excluded_roots))
         self.allowed_tools = None if allowed_tools is None else tuple(sorted(allowed_tools))
+        self.allowed_paths = None if allowed_paths is None else frozenset(allowed_paths)
         self.max_reads = max_reads
         self.max_bytes = max_bytes
         self.source_reads = self.source_bytes = 0
@@ -95,7 +97,8 @@ class InvestigationTools:
         return path in self.inventory and self._in_scope(path)
 
     def _in_scope(self, path):
-        return (self.root == "." or path.startswith(self.root + "/")) and not any(
+        return (self.allowed_paths is None or path in self.allowed_paths) and (
+            self.root == "." or path.startswith(self.root + "/")) and not any(
             path.startswith(root + "/") for root in self.excluded_roots)
 
     def validate(self, name, arguments):

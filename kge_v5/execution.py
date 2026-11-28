@@ -7,11 +7,16 @@ from time import monotonic
 
 from kge_v5.agents import RoleAdapter, RoleBudget, _budget, run_roles, validate_roles
 from kge_v5.evidence import Locator
+from kge_v5.fixture_qualification import FixtureQualification, ROLES
 from kge_v5.registry import RegistryError, _authorize
 
 
 class ModelProviderError(RegistryError):
     """A sanitized failure from a trusted provider transport."""
+
+    def __init__(self, code, fields=(), *, usage=None):
+        super().__init__(code, fields)
+        self.usage = usage
 
 
 def diagnostic_request(role):
@@ -28,13 +33,20 @@ def diagnostic_request(role):
 class AdapterFactory:
     """Host registers adapter constructors by profile and role once."""
 
-    def __init__(self, profiles):
+    def __init__(self, profiles, *, fixture_profiles=None):
         self._profiles = {name: dict(roles) for name, roles in profiles.items()}
+        self._fixtures = dict(fixture_profiles or {})
+        if any(not isinstance(profile, FixtureQualification) or set(self._profiles.get(name, ())) != set(ROLES)
+               for name, profile in self._fixtures.items()):
+            raise RegistryError("INVALID_FIXTURE_PROFILE")
         self._slot = BoundedSemaphore(1)
+
+    def fixture_profile(self, name):
+        return self._fixtures.get(name) if isinstance(name, str) else None
 
     def roles(self, profile):
         roles = tuple(self.role(profile, name) for name in ("generation", "verification"))
-        if any(role.adaptive_only for role in roles):
+        if any(role.adaptive_only or role.fixture_only for role in roles):
             raise RegistryError("MODEL_ROLE_UNSUPPORTED")
         return roles
 
@@ -53,6 +65,11 @@ class AdapterFactory:
             raise RegistryError("MODEL_ADAPTER_UNAVAILABLE", (name,)) from None
         if not isinstance(adapter, RoleAdapter):
             raise RegistryError("MODEL_ADAPTER_REQUIRED", (name,))
+        fixture = self.fixture_profile(profile)
+        if adapter.fixture_only is not (fixture is not None) or fixture and (
+                adapter.diagnostics_only or not callable(adapter.run_until)
+                or (adapter.identity, adapter.version, adapter.destination) != fixture.roles[ROLES.index(name)]):
+            raise RegistryError("INVALID_FIXTURE_PROFILE")
         return adapter
 
     def invocation(self, timeout, max_calls):
@@ -73,6 +90,8 @@ class AdapterFactory:
 
             def execute():
                 try:
+                    if adapter.fixture_only and monotonic() >= deadline:
+                        raise ModelProviderError("MODEL_TIMEOUT")
                     run_until = adapter.run_until
                     outcome = (True, run_until(request, deadline) if run_until else adapter.run(request))
                 except ModelProviderError as error:

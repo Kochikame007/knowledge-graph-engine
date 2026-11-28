@@ -23,6 +23,7 @@ class RoleAdapter:
     adaptive_only: bool = False
     diagnostics_only: bool = False
     run_until: Callable | None = None
+    fixture_only: bool = False
 
 
 @dataclass(frozen=True)

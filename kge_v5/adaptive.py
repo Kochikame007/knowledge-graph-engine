@@ -36,6 +36,8 @@ class AdaptiveReply:
     total_tokens: int
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    cached_input_tokens: int | None = None
+    reasoning_output_tokens: int | None = None
 
 
 def acquisition_strategy(assessment, scope, *, existing=False, adaptive=False):
@@ -81,7 +83,7 @@ def _plan(response, requirement_id, tools, budget, claim_field):
 
 
 def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), configuration=None,
-                      resume=None, checkpoint=lambda state: None, verification=False):
+                      resume=None, checkpoint=lambda state: None, verification=False, on_plan=None):
     """Run bounded replans with results, counters and pending actions checkpointed by the host."""
     limits = asdict(budget)
     if (any(type(value) is not int or not 1 <= value <= 1024 * 1024 for value in limits.values())
@@ -194,23 +196,35 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             metrics["measuredCalls"] += 1
             response = response.plan
         if metrics["reportedTokens"] >= budget.reported_tokens:
+            if on_plan:
+                on_plan("REPORTED_TOKEN_LIMIT")
             return stop("DEFERRED", "REPORTED_TOKEN_LIMIT")
         if prior_ms + (monotonic() - started) * 1000 >= budget.duration_seconds * 1000:
+            if on_plan:
+                on_plan("DURATION_LIMIT")
             return stop("DEFERRED", "DURATION_LIMIT")
         try:
             actions, status, candidates = _plan(response, requirement_id, tools, budget, claim_field)
         except RegistryError as error:
+            if on_plan:
+                on_plan(error.code)
             return stop("DEFERRED" if error.code == "BUDGET_EXCEEDED" else "FAILED", error.code)
+        pending = []
+        if status == "CONTINUE":
+            seen = {item["id"] for item in state["results"]}
+            pending = [{"id": key, "action": action} for key, action in actions.items() if key not in seen]
+            if len(pending) + metrics["toolCalls"] > budget.tool_calls:
+                if on_plan:
+                    on_plan("TOOL_LIMIT")
+                return stop("DEFERRED", "TOOL_LIMIT")
+        if on_plan:
+            on_plan(None)
         if status == "SUBMIT":
             state["candidates"] = candidates
             return stop("AWAITING_VERIFICATION" if candidates else "INSUFFICIENT_EVIDENCE", "PLANNER_SUBMISSION")
         if status in {"DEFER", "UNSUPPORTED"}:
             return stop("DEFERRED" if status == "DEFER" else "UNSUPPORTED_INTERPRETATION", "PLANNER_STOP")
-        seen = {item["id"] for item in state["results"]}
-        pending = [{"id": key, "action": action} for key, action in actions.items() if key not in seen]
         if not pending:
             return stop("DEFERRED", "NO_PROGRESS")
-        if len(pending) + metrics["toolCalls"] > budget.tool_calls:
-            return stop("DEFERRED", "TOOL_LIMIT")
         state["pending"] = pending
         save()

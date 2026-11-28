@@ -15,6 +15,7 @@ from kge_v5.agents import RoleBudget, validate_role_declarations
 from kge_v5.declarative import ACQUISITION_CATEGORIES, available_capabilities, capability_refs
 from kge_v5.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
+from kge_v5.fixture_qualification import fixture_usage_report
 from kge_v5.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.ingestion_plan import (
     DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT, acquisition_requirements, assess_acquisition,
@@ -249,6 +250,8 @@ class GuidedSessions:
             previous = self._read(session, actor, policy) if session else {}
             if previous.get("state") in {"RUNNING", "AWAITING_APPROVAL", "CANCELLED", "FAILED"}:
                 raise RegistryError("INVALID_TRANSITION")
+            if any("fixtureUsage" in state for state in previous.get("adaptiveCheckpoints", {}).values()):
+                raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
             scan = previous.get("inventoryScan")
             intake = self._intake(changes, previous.get("intake", {}), scan)
             proposed, _ = interpret_objective(intake)
@@ -298,6 +301,9 @@ class GuidedSessions:
             retained = {job["repositoryId"] for job in checked["jobs"]
                         if prior_jobs.get(job["repositoryId"]) == job}
         plan_repositories = {job["repositoryId"] for job in checked["jobs"]}
+        if any("fixtureUsage" in state and repo not in retained
+               for repo, state in current.get("adaptiveCheckpoints", {}).items()):
+            raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
         adaptive = ({"adaptiveCheckpoints": {repo: state for repo, state in current.get("adaptiveCheckpoints", {}).items()
                                              if repo in retained}} if "adaptiveCheckpoints" in current else {})
         return self.update(current, actor=actor, policy=policy, readiness=checked, failure=None, invalidated=None,
@@ -466,7 +472,8 @@ class GuidedSessions:
                 completed = {**completed, repo: {"contribution": candidate, "checkpoint": checkpoint}}
                 failures = {key: code for key, code in current.get("jobFailures", {}).items() if key != repo}
                 adaptive = ({"adaptiveCheckpoints": {key: value for key, value in current["adaptiveCheckpoints"].items()
-                                                     if key != repo}} if "adaptiveCheckpoints" in current else {})
+                                                     if key != repo or "fixtureUsage" in value}}
+                            if "adaptiveCheckpoints" in current else {})
                 current = self.update(current, actor=actor, policy=policy, completed=completed, jobFailures=failures,
                                       **adaptive)
                 if len(completed) < len(ready["jobs"]):
@@ -527,6 +534,10 @@ class GuidedSessions:
         result = {**current, "progress": cls._progress(current),
                   "completed": {repo: item["checkpoint"] for repo, item in current.get("completed", {}).items()}}
         result.pop("adaptiveCheckpoints", None)
+        fixture = next((record["fixtureUsage"] for record in current.get("adaptiveCheckpoints", {}).values()
+                        if "fixtureUsage" in record), None)
+        if fixture:
+            result["fixtureUsage"] = fixture_usage_report(fixture)
         for key in ("readiness", "invalidated"):
             if result.get(key):
                 result[key] = readiness_view(result[key], summary_only=True, include_details=include_details)
@@ -579,6 +590,10 @@ def _guided_roles(runtime, scope, intake, actor, policy):
             raise RegistryError(reason) from None
     if any(role.diagnostics_only for role in roles):
         raise RegistryError("MODEL_SOURCE_ISOLATION_UNVERIFIED")
+    if mode == "adaptive" and (fixture := runtime.adapter_factory.fixture_profile(intake.get("profile"))):
+        if len(intake.get("sources", ())) != 1:
+            raise RegistryError("FIXTURE_PROFILE_SCOPE_MISMATCH")
+        fixture.authorize(scope, actor, policy)
     return [[role.identity, role.version, role.destination] for role in roles]
 
 
@@ -649,6 +664,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
     if review_required:
         checks.append({"check": "objectiveReview", "status": "NEEDS_INPUT", "reason": "OBJECTIVE_REVIEW_REQUIRED"})
     adaptive = adaptive_contract() if intake.get("mode") == "adaptive" else None
+    fixture = runtime.adapter_factory.fixture_profile(intake.get("profile")) if adaptive and runtime.adapter_factory else None
     declarative = intake.get("mode") == "declarative"
     if (adaptive or declarative) and not requirements and not review_required:
         checks.append({"check": "knowledgeRequirements", "status": "NEEDS_INPUT",
@@ -664,6 +680,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
     batches = [repositories[index:index + size] for index in range(0, len(repositories), size)]
     assessment_inputs = (1, intake_digest, interpretation, registry["revision"], base_revision,
                          policy_version, mechanism_contract, structure.VERSION, size)
+    if fixture:
+        assessment_inputs = (*assessment_inputs, fixture.digest)
     assessment_input = _digest((*assessment_inputs, adaptive) if adaptive else assessment_inputs)
     checkpoint = session.get("readiness", {})
     if checkpoint.get("assessment", {}).get("inputDigest") != assessment_input:
@@ -728,6 +746,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                       intake.get("mode"), intake.get("profile"), limits)
             if adaptive:
                 inputs = (*inputs, adaptive, interpretation, by_repo.get(repo, []))
+            if fixture:
+                inputs = (*inputs, fixture.digest)
             if declarative:
                 inputs = (*inputs, "declarative", ontology, references, interpretation, by_repo.get(repo, []))
             configuration = _digest((*inputs, structure.VERSION, structural) if structural else inputs)
@@ -766,6 +786,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             if adaptive:
                 job.update(adaptiveContract=adaptive, adaptivePlanner=roles[0],
                            adaptiveVerifier=roles[1] if len(roles) > 1 else None)
+            if fixture:
+                job["fixtureQualification"] = fixture.digest
             if declarative:
                 job.update(declarativeCapabilities=references, declarativeOntology=ontology)
             job["assessmentFingerprint"] = _digest((assessment_input, job))
