@@ -1,0 +1,102 @@
+{
+  "adaptive": {
+    "budgetExhausted": false,
+    "newIterations": 0,
+    "newModelCalls": 0,
+    "newSourceBytes": 0,
+    "newSourceReads": 0,
+    "newTokens": 0,
+    "publishedRevision": null,
+    "scoring": null,
+    "status": "BLOCKED_BEFORE_INVESTIGATION"
+  },
+  "baseline": "24fc23056620b48def4b6c24736365298d8a4d57",
+  "checkoutHead": "1ba095a704e82464d763037289b9798d8438ebd4",
+  "gate": {
+    "adaptive": "NOT_RUN_NO_PUBLICATION",
+    "deterministic": "INSUFFICIENT_SEMANTIC_KNOWLEDGE",
+    "publishedRevision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+    "queryTraceSha256": "cb20d989f82bc15be169194beb7557ff8bff58234472364463c6c81483607250"
+  },
+  "historicalRegression": {
+    "rerun": false,
+    "testCount": 191
+  },
+  "model": {
+    "adaptiveContract": {
+      "limits": {
+        "candidates": 24,
+        "modelCalls": 12,
+        "reportedTokens": 48000,
+        "sourceBytes": 786432,
+        "sourceReads": 96,
+        "toolCalls": 36
+      },
+      "toolVersion": 2,
+      "verificationLimits": {
+        "candidates": 24,
+        "modelCalls": 12,
+        "reportedTokens": 48000,
+        "sourceBytes": 786432,
+        "sourceReads": 96,
+        "toolCalls": 36
+      },
+      "verificationTools": [
+        "list",
+        "metadata",
+        "read",
+        "require-source",
+        "search"
+      ],
+      "verifiers": {
+        "independent-source": {
+          "assertionMode": "INDEPENDENT_SOURCE_WITH_STATIC_PROOF",
+          "kinds": [
+            "implementation",
+            "interface",
+            "operation",
+            "schema"
+          ],
+          "version": "1"
+        },
+        "static-registration": {
+          "assertionMode": "STATIC_DECLARATION",
+          "kinds": [
+            "channel",
+            "implementation",
+            "interface",
+            "invoke",
+            "operation",
+            "publish",
+            "reference",
+            "schema",
+            "subscribe"
+          ],
+          "sourceFormat": "kge-static-registration/1",
+          "version": "1"
+        }
+      },
+      "version": 1
+    },
+    "approvedProfileFound": false,
+    "candidateProvider": "Ollama",
+    "effectiveContextWindow": null,
+    "installedManifestTags": [
+      "registry.ollama.ai/library/gemma3/270m",
+      "registry.ollama.ai/library/qwen3.5/9b",
+      "registry.ollama.ai/library/qwen3.5/9b-q8_0",
+      "registry.ollama.ai/library/qwen3.5/latest"
+    ],
+    "loopback": {
+      "errorCode": null,
+      "errorType": "TimeoutError",
+      "reachable": false
+    },
+    "plainHttpConstructorProbe": "MODEL_ADAPTER_UNAVAILABLE",
+    "profileLookup": "MODEL_ADAPTER_REQUIRED",
+    "selectedModel": null
+  },
+  "productionSourceDigest": "b5a3398525a840fb9d4b1fe4853b91e6b1500a5e6a033edf3b2ca63ac2cc3107",
+  "python": "3.14.3",
+  "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
+}
