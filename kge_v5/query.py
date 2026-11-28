@@ -151,7 +151,7 @@ class GraphQuery:
         """Follow visible membership and technical ownership from a selected root."""
         _budgets(budget)
         root = self._id(root)
-        children = {"CONTAINS", "PARTICIPATES", "USES", "EXPOSES", "HANDLED_BY"}
+        children = {"CONTAINS", "PARTICIPATES", "USES", "EXPOSES", "HANDLED_BY", "DECLARES_OPERATION"}
         seen, pending = {root}, deque([root])
         work = 0
         while pending:
@@ -180,7 +180,7 @@ class GraphQuery:
                                       properties.get("path", ""), properties.get("symbol", ""))))
             matches = terms & _objective_terms(text)
             if matches:
-                score = (len(matches), item["kind"] in {"APIOperation", "EntryPoint"})
+                score = (len(matches), item["kind"] in {"APIOperation", "InterfaceOperation", "EntryPoint"})
                 entries.append((score, key, {"id": key, "kind": item["kind"], "name": label}))
         ordered = sorted(entries, key=lambda row: (-row[0][0], -row[0][1], row[1]))
         best = ordered[0][0] if ordered else None

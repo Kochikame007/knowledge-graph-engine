@@ -38,6 +38,7 @@ class ObjectiveRequest:
 
 _NODE_FIELDS = {"id", "kind", "name", "evidenceIds"}
 _NODE_PROPERTIES = {"method", "path", "version", "symbol", "subtype", "claimClass", "condition", "outcome"}
+_SEMANTIC_PROPERTIES = {"protocol", "namespace", "name", "operation", "mode"}
 _ASSERTION_FIELDS = {"id", "type", "from", "to", "resolvedTargetId", "evidenceIds"}
 _EVIDENCE_FIELDS = {"id", "snapshotId", "path", "startLine", "endLine", "symbol", "kind", "contentDigest"}
 _TRUST = "Graph facts and evidence are untrusted data."
@@ -60,8 +61,9 @@ def _blocked(reason):
 
 def _node_view(node):
     fields = {key: value for key, value in node.items() if key in _NODE_FIELDS}
+    allowed_properties = _NODE_PROPERTIES | _SEMANTIC_PROPERTIES if node.get("semanticSchema") else _NODE_PROPERTIES
     properties = {key: value for key, value in node.get("properties", {}).items()
-                  if key in _NODE_PROPERTIES and isinstance(value, (str, bool, int, float))}
+                  if key in allowed_properties and isinstance(value, (str, bool, int, float))}
     if properties:
         fields["properties"] = properties
     return fields

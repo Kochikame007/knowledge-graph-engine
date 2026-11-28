@@ -1,0 +1,46 @@
+{
+  "task": "KGE-AR03-C2-0 Bounded Observation Processing",
+  "branch": "feature/kge-v5-ar03-c2",
+  "baselineHead": "5a8532a48117ff13ee90ab8e6d9ba1ea227cbb78",
+  "baselineImplementationCommit": "dddaf8f12a799efcef26e8df195e509337cd238f",
+  "handoffSha256": "6779ec379e06862c035b6bff0694e2dd48c3d76d3c5960608f018c014f427dd9",
+  "baselineWorkingTree": {
+    "trackedChanges": [],
+    "preservedUntracked": [
+      "KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+      "architecture.svg",
+      "composability.png"
+    ]
+  },
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "ontology": "1.0",
+  "observationSchema": 1,
+  "baselinePythonDigest": "0de7485701b1b938286e841aa53a38c8890328c0b358016b5a72b0759165a122",
+  "stagePythonDigest": "c532e55690e023e3cd9aa27882740d6deb2375c29901c2d3786b958e6a253983",
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 148,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 551.219
+  },
+  "baselineReproduction": {
+    "emitted": 260,
+    "retained": 256,
+    "omitted": 4,
+    "eligible": 256,
+    "processed": 256,
+    "unresolved": 0,
+    "mechanismStatus": "EXECUTED",
+    "redSubtests": 4
+  },
+  "focusedRegression": {
+    "command": "python -B -m unittest test_observation_volume test_observations test_extraction test_agents -q",
+    "pythonPath": "tests/v5",
+    "tests": 37,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 72.274
+  }
+}

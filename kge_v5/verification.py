@@ -85,6 +85,23 @@ class VerificationLedger:
         payload["attestation"] = self._record("contribution", {"payloadDigest": _digest(payload)})
         return payload
 
+    def check_semantic_review(self, reviewed, repository, snapshot):
+        """Ensure a semantic interpretation came from the scoped independent review."""
+        if (not isinstance(reviewed, dict) or reviewed.get("semanticSchema") != 1
+                or reviewed.get("repositoryId") != repository
+                or reviewed.get("snapshotId") != snapshot or reviewed.get("producer") == reviewed.get("verifier")):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        receipt = self._get("semantic-review", reviewed.get("receiptId"))
+        extraction_id = reviewed.get("extractionReceiptId")
+        extraction = self._get("extraction", extraction_id)
+        if (receipt.get("repositoryId") != repository or receipt.get("snapshotId") != snapshot
+                or extraction.get("repositoryId") != repository or extraction.get("snapshotId") != snapshot
+                or receipt.get("extractionReceiptId") != extraction_id
+                or receipt.get("reviewDigest") != _digest({key: value for key, value in reviewed.items()
+                                                            if key != "receiptId"})):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        return receipt
+
     def check_contribution(self, contribution):
         record = self._get("contribution", contribution.get("attestation"))
         if record.get("payloadDigest") != _digest({
@@ -93,6 +110,10 @@ class VerificationLedger:
             raise RegistryError("VERIFICATION_MISMATCH")
         for review in contribution.get("verificationAudit", []):
             self.check_review(review, contribution["repositoryId"], review["snapshotId"])
+        if review := contribution.get("semanticReview"):
+            self.check_semantic_review(review, contribution["repositoryId"], contribution["snapshotId"])
+            if review["extractionReceiptId"] not in contribution["extractionReceipts"]:
+                raise RegistryError("VERIFICATION_MISMATCH")
         for key in contribution["extractionReceipts"]:
             if self._get("extraction", key).get("repositoryId") != contribution["repositoryId"]:
                 raise RegistryError("VERIFICATION_MISMATCH")

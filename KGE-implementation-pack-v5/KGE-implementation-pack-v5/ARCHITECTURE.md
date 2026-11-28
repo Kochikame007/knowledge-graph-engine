@@ -103,3 +103,9 @@ The queue retains one completion for each repository. Deferred or failed jobs le
 Extraction and model review can attach a bounded observation record to their existing receipts. A neutral observation identifies a source occurrence at an approved snapshot using its kind, subject and locator. The mechanism registry supplies producer provenance. Compatible observations can be shared across producers, conflicting content is withheld, and unresolved records retain addressable evidence and correlation gaps.
 
 Legacy adapter payloads continue through their established projection. Neutral observations stay with the authorized operational contribution and verification audit. Interpreted candidates can refer to them, while evidence validation, the existing witness checks and independent approval retain their authority. See the [AR03-C1 contract](tasks/AR03-C1-unified-observations.md).
+
+## 16. Named semantic interfaces and asynchronous interactions
+
+Neutral observation processing has a working-set limit separate from operational retention. Deferred input is accounted for before a correlator can claim completion. Authorized source replay uses the existing acquisition path.
+
+The typed interpretation contract binds candidate attributes and source occurrence to an independently decoded scoped witness. The existing ledger and repository contribution own the result. Ontology 1.1 adds named interface operations, schema roles and distinct asynchronous interactions. Global bindings require a currently approved provider and exact protocol, namespace and semantic coordinates. Legacy HTTP graphs retain ontology 1.0 and their existing identities. See the [C2-0 processing contract](tasks/AR03-C2-0-observation-processing.md) and [C2-1 semantic contract](tasks/AR03-C2-1-semantic-foundation.md).

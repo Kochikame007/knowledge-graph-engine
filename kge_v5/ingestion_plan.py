@@ -4,6 +4,7 @@ from pathlib import PurePosixPath
 import re
 
 from kge_v5 import structure
+from kge_v5.ontology import binding_target
 from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id
 from kge_v5.source import SourceScope
 
@@ -373,7 +374,7 @@ def _published_records(category, repo, graph, contribution, scope):
             yield citations
     elif category == "api":
         for concept in contribution["concepts"]:
-            if concept["kind"] == "APIOperation" and concept["id"] in graph["concepts"]:
+            if concept["kind"] in {"APIOperation", "InterfaceOperation"} and concept["id"] in graph["concepts"]:
                 yield concept["evidenceIds"]
     elif category == "call":
         for assertion in contribution["assertions"]:
@@ -382,13 +383,18 @@ def _published_records(category, repo, graph, contribution, scope):
     elif category == "resolution":
         for binding in graph["bindings"].values():
             reference = graph["concepts"][binding["referenceId"]]
-            target = graph["concepts"][binding["apiId"]]
+            target = graph["concepts"][binding_target(binding)]
             if reference.get("contributionId") == target.get("contributionId") == repo:
                 target_citations = target.get("evidenceIds", ())
                 reference_citations = reference.get("evidenceIds", ())
                 if reference_citations and target_citations:
                     yield [*reference_citations, *target_citations]
     elif category == "verification":
+        typed = contribution.get("semanticReview", {})
+        if typed.get("snapshotId") == contribution["snapshotId"]:
+            for record in typed["candidates"]:
+                if record["outcome"] == "supported":
+                    yield record["evidenceIds"]
         for audit in contribution.get("verificationAudit", ()):
             if audit["snapshotId"] != contribution["snapshotId"]:
                 continue

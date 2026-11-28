@@ -355,23 +355,33 @@ def _merge(current, request):
         if not isinstance(incoming, list):
             raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
         owner_types = {"applicationId": "applications", "repositoryId": "repositories"}
-        known = {(item["serviceKey"], field, item[field]) for item in current.get("providerMappings", [])
+        known = {(item["serviceKey"], field, item[field], item.get("protocol", ""), item.get("namespace", ""))
+                 for item in current.get("providerMappings", [])
                  for field in item.keys() & owner_types.keys()}
         reviewed = set()
         for item in incoming:
-            if not isinstance(item, dict) or len(item) != 2 or "serviceKey" not in item:
+            if not isinstance(item, dict) or "serviceKey" not in item:
                 raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
-            field, = item.keys() - {"serviceKey"}
-            if field not in owner_types:
+            fields = item.keys() & owner_types.keys()
+            typed = "protocol" in item or "namespace" in item
+            if len(fields) != 1 or item.keys() != {"serviceKey"} | fields | (
+                    {"protocol", "namespace"} if typed else set()):
                 raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
+            field, = fields
             key, owner = item["serviceKey"], item[field]
+            protocol, namespace = item.get("protocol", ""), item.get("namespace", "")
             if (not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", key)
-                    or not isinstance(owner, str) or owner not in records[owner_types[field]]):
+                    or not isinstance(owner, str) or owner not in records[owner_types[field]]
+                    or typed and (field != "repositoryId" or protocol not in ("rpc", "message")
+                                  or not isinstance(namespace, str)
+                                  or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", namespace))):
                 raise RegistryError("INVALID_SCOPE", ("providerMappings",))
-            reviewed.add((key, field, owner))
+            reviewed.add((key, field, owner, protocol, namespace))
         if additions := reviewed - known:
             changes["providerMappings"] = [
-                {"serviceKey": key, field: owner} for key, field, owner in sorted(additions)
+                {"serviceKey": key, field: owner,
+                 **({"protocol": protocol, "namespace": namespace} if protocol else {})}
+                for key, field, owner, protocol, namespace in sorted(additions)
             ]
     return records, changes, sorted(reused)
 
