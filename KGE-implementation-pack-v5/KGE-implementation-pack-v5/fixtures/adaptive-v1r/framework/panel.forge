@@ -1,0 +1,11 @@
+namespace addons.panel;
+
+record Input { value: text; }
+record Output { value: text; }
+
+interface Panel {
+  operation Open(Input) -> Output;
+  operation Close(Input) -> Output;
+}
+
+// interface Spoof { operation Open(Input) -> Output; }

@@ -20,6 +20,9 @@ class AdapterFactory:
     def roles(self, profile):
         return tuple(self.role(profile, name) for name in ("generation", "verification"))
 
+    def has_role(self, profile, name):
+        return name in self._profiles.get(profile, {})
+
     def role(self, profile, name):
         roles = self._profiles.get(profile, {})
         if name not in roles:

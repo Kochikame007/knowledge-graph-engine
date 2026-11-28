@@ -4,11 +4,13 @@ import hashlib
 import hmac
 import json
 import os
+import re
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from kge_v5.adaptive import AdaptiveReply
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory
 from kge_v5.inventory import FixtureInventory, GitHubInventory
@@ -34,13 +36,13 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _transport(request, timeout):
+def _transport(request, timeout, *, response_header="Link"):
     try:
         with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
             raw = response.read(1024 * 1024 + 1)
             if len(raw) > 1024 * 1024:
                 raise RegistryError("BUDGET_EXCEEDED")
-            return response.status, json.loads(raw), response.headers.get("Link")
+            return response.status, json.loads(raw), response.headers.get(response_header)
     except HTTPError as error:
         return error.code, None, None
     except (URLError, OSError, ValueError):
@@ -130,9 +132,13 @@ class LocalHost:
                         raise RegistryError("MODEL_ADAPTER_UNAVAILABLE")
                     headers["Authorization"] = "Bearer " + token
                 data = json.dumps(payload, ensure_ascii=True).encode("ascii")
-                status, response, _ = _transport(Request(url, data=data, headers=headers), 30)
+                adaptive = payload.get("role") in {"adaptive-planner", "adaptive-verifier"}
+                status, response, usage = _transport(Request(url, data=data, headers=headers), 30,
+                                                     response_header="X-KGE-Total-Tokens" if adaptive else "Link")
                 if status != 200:
                     raise RegistryError("MODEL_ADAPTER_FAILED")
+                if adaptive and isinstance(usage, str) and re.fullmatch(r"[0-9]{1,12}", usage):
+                    return AdaptiveReply(response, int(usage))
                 return response
 
             return RoleAdapter(settings["identity"], settings["destination"], invoke, settings["version"])

@@ -24,12 +24,12 @@ _SCHEMAS = {
 }
 
 
-def tool_contracts():
+def tool_contracts(allowed=None):
     return [{"id": name, "version": TOOL_VERSION, "required": dict(required), "optional": dict(optional),
              "authorization": ["read_local_source", "model_egress when delivered to a model"],
              "limits": {"pathCharacters": 512, "pageRecords": 32, "rangeLines": 64, "literalCharacters": 128},
              "output": output, "failure": "UNAVAILABLE, UNSUPPORTED_FORMAT or explicit policy/budget error"}
-            for name, (required, optional, output) in _SCHEMAS.items()]
+            for name, (required, optional, output) in _SCHEMAS.items() if allowed is None or name in allowed]
 
 
 def _path(value):
@@ -72,7 +72,7 @@ class InvestigationTools:
     """Host-bound operations. Textual results carry no semantic or execution authority."""
 
     def __init__(self, reader, *, destination=None, root=".", max_reads=32, max_bytes=256 * 1024,
-                 extraction=None, ledger=None, mechanisms=MECHANISMS, verified=(), excluded_roots=()):
+                 extraction=None, ledger=None, mechanisms=MECHANISMS, verified=(), excluded_roots=(), allowed_tools=None):
         if (type(max_reads) is not int or not 1 <= max_reads <= 1000
                 or type(max_bytes) is not int or not 1 <= max_bytes <= 8 * 1024 * 1024):
             raise RegistryError("INVALID_BUDGET")
@@ -80,6 +80,7 @@ class InvestigationTools:
         self.destination = destination
         self.root = root if root == "." else _path(root)
         self.excluded_roots = tuple(sorted(_path(path) for path in excluded_roots))
+        self.allowed_tools = None if allowed_tools is None else tuple(sorted(allowed_tools))
         self.max_reads = max_reads
         self.max_bytes = max_bytes
         self.source_reads = self.source_bytes = 0
@@ -99,6 +100,8 @@ class InvestigationTools:
 
     def validate(self, name, arguments):
         validate_action(name, arguments)
+        if self.allowed_tools is not None and name not in self.allowed_tools:
+            raise RegistryError("UNKNOWN_INVESTIGATION_TOOL")
         reject_sensitive_intake(arguments, self.reader._protected_values)
         path = arguments.get("path", arguments.get("after"))
         if path and name != "require-source" and not self._in_scope(path):

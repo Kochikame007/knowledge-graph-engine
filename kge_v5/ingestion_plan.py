@@ -326,6 +326,8 @@ def objective_readiness(interpretation, jobs, checks, requirements):
     if any(check.get("reason") in {"SOURCE_SCOPE_REQUIRED", "ACCESS_DENIED", "REGISTRY_STALE_BASE"}
            for check in checks):
         reasons.add("SOURCE_AUTHORIZATION_REQUIRED")
+    if any(check.get("reason") == "VERIFICATION_EGRESS_DENIED" for check in checks):
+        reasons.add("VERIFICATION_AUTHORIZATION_REQUIRED")
     if any(check.get("reason") in {"SOURCE_NOT_FOUND", "REVISION_UNAVAILABLE", "CHECKOUT_CHANGED"} for check in checks):
         reasons.add("REQUIRED_SOURCES_MISSING")
     if any(check["status"] == "PENDING_ASSESSMENT" for check in checks):

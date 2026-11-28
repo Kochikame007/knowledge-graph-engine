@@ -1,0 +1,20 @@
+syntax = "proto3";
+package inventory.catalog;
+
+import "types.proto";
+import "missing.proto";
+
+service Inventory {
+  rpc Lookup(StockRequest) returns (StockResult);
+  rpc Missing(MissingRequest) returns (StockResult);
+}
+
+service Health {
+  rpc Check(StockRequest) returns (StockResult);
+}
+
+// service Ghost { rpc Replay(StockRequest) returns (StockResult); }
+/* message SpoofedRequest {} */
+
+service Colliding {}
+service Colliding {}

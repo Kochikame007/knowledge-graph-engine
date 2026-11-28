@@ -1,0 +1,13 @@
+namespace addons.panel;
+
+class Native implements addons.panel.Panel {
+  method Open(Input) -> Output { return input; }
+}
+
+class Lookalike {
+  method Open(Input) -> Output { return input; }
+}
+
+class Incomplete implements addons.panel.Panel {
+  // method Close(Input) -> Output { return input; }
+}

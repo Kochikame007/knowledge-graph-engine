@@ -1,0 +1,592 @@
+{
+  "framework": {
+    "actions": [
+      {
+        "actions": [
+          {
+            "args": {},
+            "tool": "list"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-planner",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "path": "boot.forge"
+            },
+            "tool": "read"
+          },
+          {
+            "args": {
+              "path": "components.forge"
+            },
+            "tool": "read"
+          },
+          {
+            "args": {
+              "path": "panel.forge"
+            },
+            "tool": "read"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-planner",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "endLine": 4,
+              "path": "components.forge",
+              "startLine": 4
+            },
+            "tool": "read"
+          },
+          {
+            "args": {
+              "endLine": 8,
+              "path": "components.forge",
+              "startLine": 8
+            },
+            "tool": "read"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-planner",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [],
+        "reportedTokens": 17,
+        "role": "adaptive-planner",
+        "status": "SUBMIT"
+      },
+      {
+        "actions": [
+          {
+            "args": {},
+            "tool": "list"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-verifier",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "path": "boot.forge"
+            },
+            "tool": "read"
+          },
+          {
+            "args": {
+              "path": "components.forge"
+            },
+            "tool": "read"
+          },
+          {
+            "args": {
+              "path": "panel.forge"
+            },
+            "tool": "read"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-verifier",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "endLine": 4,
+              "path": "components.forge",
+              "startLine": 4
+            },
+            "tool": "read"
+          },
+          {
+            "args": {
+              "endLine": 8,
+              "path": "components.forge",
+              "startLine": 8
+            },
+            "tool": "read"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-verifier",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [],
+        "reportedTokens": 17,
+        "role": "adaptive-verifier",
+        "status": "SUBMIT"
+      }
+    ],
+    "assessment": {
+      "boundedRequirements": 1,
+      "completeness": "UNKNOWN",
+      "independentVerification": {
+        "identity": [
+          "fixture-verifier",
+          "1",
+          "verification"
+        ],
+        "metrics": {
+          "elapsedMs": 1231,
+          "iterations": 4,
+          "measuredCalls": 4,
+          "modelCalls": 4,
+          "reportedTokens": 68,
+          "sourceBytes": 1339,
+          "sourceReads": 5,
+          "toolCalls": 6,
+          "witnesses": 8
+        },
+        "tokenMeasurement": "COMPLETE"
+      },
+      "metrics": {
+        "candidates": 8,
+        "elapsedMs": 1086,
+        "iterations": 4,
+        "measuredCalls": 4,
+        "modelCalls": 4,
+        "reportedTokens": 68,
+        "sourceBytes": 1339,
+        "sourceReads": 5,
+        "toolCalls": 6
+      },
+      "planner": {
+        "identity": "fixture-acquirer",
+        "version": "1"
+      },
+      "requirements": [
+        {
+          "completeness": "UNKNOWN",
+          "independentWitnesses": {
+            "passedSourceProof": 6,
+            "rejections": [
+              {
+                "index": 1,
+                "reason": "DECLARATION_NOT_OBSERVED",
+                "witnessDigest": "36c1a21e282e10dce3a89ab3a6ea49ffbe0056c2fffa1a7f2ac3277e3ca46469"
+              },
+              {
+                "index": 7,
+                "reason": "IMPLEMENTATION_BINDING_UNESTABLISHED",
+                "witnessDigest": "6f1a9c07dd233899e827f993a135064fb4ef6d8def57bac5c3e36f1cba199e53"
+              }
+            ],
+            "submitted": 8
+          },
+          "insufficient": 2,
+          "metrics": {
+            "elapsedMs": 1086,
+            "iterations": 4,
+            "measuredCalls": 4,
+            "modelCalls": 4,
+            "reportedTokens": 68,
+            "sourceBytes": 1339,
+            "sourceReads": 5,
+            "toolCalls": 6
+          },
+          "reason": "PLANNER_SUBMISSION",
+          "rejections": [],
+          "requirementId": "requirement:44400a9405a39ba58a6f72066cdaaea661442f2763155bbedd4b3150e138b053",
+          "scope": ".",
+          "scopeId": "repo:v1r-source",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "MODEL_ASSISTED",
+          "supported": 6,
+          "unverified": [
+            {
+              "candidateId": "semantic-candidate:a7706b87e85b496f546d00be1b5cd5430b7f53753ff1345b41e73add13876a6f",
+              "reason": "DECLARATION_NOT_OBSERVED"
+            },
+            {
+              "candidateId": "semantic-candidate:58f76a1d61146e0f764171e7d28dfac52f9c82f149c79957192758895609cc84",
+              "reason": "IMPLEMENTATION_BINDING_UNESTABLISHED"
+            }
+          ],
+          "verificationInvestigation": {
+            "reason": "PLANNER_SUBMISSION",
+            "status": "AWAITING_VERIFICATION"
+          }
+        }
+      ],
+      "tokenMeasurement": "COMPLETE",
+      "verificationMetrics": {
+        "sourceBytes": 1123,
+        "sourceReads": 4
+      }
+    },
+    "elapsedMs": 4157.8,
+    "expected": [
+      [
+        "implementation",
+        "Native.Open:Panel.Open"
+      ],
+      [
+        "interface",
+        "Panel"
+      ],
+      [
+        "operation",
+        "Panel.Close"
+      ],
+      [
+        "operation",
+        "Panel.Open"
+      ],
+      [
+        "request",
+        "Panel.Close:Input"
+      ],
+      [
+        "request",
+        "Panel.Open:Input"
+      ],
+      [
+        "response",
+        "Panel.Close:Output"
+      ],
+      [
+        "response",
+        "Panel.Open:Output"
+      ],
+      [
+        "schema",
+        "Input"
+      ],
+      [
+        "schema",
+        "Output"
+      ]
+    ],
+    "observed": [
+      [
+        "implementation",
+        "Native.Open:Panel.Open"
+      ],
+      [
+        "interface",
+        "Panel"
+      ],
+      [
+        "operation",
+        "Panel.Close"
+      ],
+      [
+        "operation",
+        "Panel.Open"
+      ],
+      [
+        "request",
+        "Panel.Close:Input"
+      ],
+      [
+        "request",
+        "Panel.Open:Input"
+      ],
+      [
+        "response",
+        "Panel.Close:Output"
+      ],
+      [
+        "response",
+        "Panel.Open:Output"
+      ],
+      [
+        "schema",
+        "Input"
+      ],
+      [
+        "schema",
+        "Output"
+      ]
+    ],
+    "outcomes": {
+      "insufficient": 2,
+      "supported": 6
+    },
+    "pin": "ed3de69b22659a57d92bd5e916b0e5d2d7328f56",
+    "precision": 1.0,
+    "publishedRevision": "rev:5818873817ca7062c169bc40c2047fe68eeaaa8b2fbb8f029e887acf352cc203",
+    "recall": 1.0
+  },
+  "protobuf": {
+    "actions": [
+      {
+        "actions": [
+          {
+            "args": {},
+            "tool": "list"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-planner",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "path": "catalog.proto"
+            },
+            "tool": "read"
+          },
+          {
+            "args": {
+              "path": "types.proto"
+            },
+            "tool": "read"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-planner",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [],
+        "reportedTokens": 17,
+        "role": "adaptive-planner",
+        "status": "SUBMIT"
+      },
+      {
+        "actions": [
+          {
+            "args": {},
+            "tool": "list"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-verifier",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [
+          {
+            "args": {
+              "path": "catalog.proto"
+            },
+            "tool": "read"
+          },
+          {
+            "args": {
+              "path": "types.proto"
+            },
+            "tool": "read"
+          }
+        ],
+        "reportedTokens": 17,
+        "role": "adaptive-verifier",
+        "status": "CONTINUE"
+      },
+      {
+        "actions": [],
+        "reportedTokens": 17,
+        "role": "adaptive-verifier",
+        "status": "SUBMIT"
+      }
+    ],
+    "assessment": {
+      "boundedRequirements": 1,
+      "completeness": "UNKNOWN",
+      "independentVerification": {
+        "identity": [
+          "fixture-verifier",
+          "1",
+          "verification"
+        ],
+        "metrics": {
+          "elapsedMs": 548,
+          "iterations": 3,
+          "measuredCalls": 3,
+          "modelCalls": 3,
+          "reportedTokens": 51,
+          "sourceBytes": 575,
+          "sourceReads": 2,
+          "toolCalls": 3,
+          "witnesses": 8
+        },
+        "tokenMeasurement": "COMPLETE"
+      },
+      "metrics": {
+        "candidates": 8,
+        "elapsedMs": 559,
+        "iterations": 3,
+        "measuredCalls": 3,
+        "modelCalls": 3,
+        "reportedTokens": 51,
+        "sourceBytes": 575,
+        "sourceReads": 2,
+        "toolCalls": 3
+      },
+      "planner": {
+        "identity": "fixture-acquirer",
+        "version": "1"
+      },
+      "requirements": [
+        {
+          "completeness": "UNKNOWN",
+          "independentWitnesses": {
+            "passedSourceProof": 6,
+            "rejections": [
+              {
+                "index": 2,
+                "reason": "AMBIGUOUS_DECLARATION",
+                "witnessDigest": "1197303339ffa9c2f3aa3eb09f0092a24ac32f722c943ceaf0f7e90d39773021"
+              },
+              {
+                "index": 7,
+                "reason": "MISSING_TYPE_DEFINITION",
+                "witnessDigest": "ddb462c78844ef9ca0b3318dd20130ebcc6d668d0f01509f577d3acc128b6963"
+              }
+            ],
+            "submitted": 8
+          },
+          "insufficient": 2,
+          "metrics": {
+            "elapsedMs": 559,
+            "iterations": 3,
+            "measuredCalls": 3,
+            "modelCalls": 3,
+            "reportedTokens": 51,
+            "sourceBytes": 575,
+            "sourceReads": 2,
+            "toolCalls": 3
+          },
+          "reason": "PLANNER_SUBMISSION",
+          "rejections": [],
+          "requirementId": "requirement:44400a9405a39ba58a6f72066cdaaea661442f2763155bbedd4b3150e138b053",
+          "scope": ".",
+          "scopeId": "repo:v1r-source",
+          "status": "VERIFIED_AWAITING_PUBLICATION",
+          "strategy": "MODEL_ASSISTED",
+          "supported": 6,
+          "unverified": [
+            {
+              "candidateId": "semantic-candidate:50825f6c08a2c676422b2e21ac6aadf7e56b6706b057d19232c01c99a2677ee2",
+              "reason": "AMBIGUOUS_DECLARATION"
+            },
+            {
+              "candidateId": "semantic-candidate:d443ee149606e43f55e73d099846e18336d5cb52456225b8b89c90874d063472",
+              "reason": "MISSING_TYPE_DEFINITION"
+            }
+          ],
+          "verificationInvestigation": {
+            "reason": "PLANNER_SUBMISSION",
+            "status": "AWAITING_VERIFICATION"
+          }
+        }
+      ],
+      "tokenMeasurement": "COMPLETE",
+      "verificationMetrics": {
+        "sourceBytes": 575,
+        "sourceReads": 2
+      }
+    },
+    "elapsedMs": 2791.09,
+    "expected": [
+      [
+        "interface",
+        "Health"
+      ],
+      [
+        "interface",
+        "Inventory"
+      ],
+      [
+        "operation",
+        "Health.Check"
+      ],
+      [
+        "operation",
+        "Inventory.Lookup"
+      ],
+      [
+        "request",
+        "Health.Check:StockRequest"
+      ],
+      [
+        "request",
+        "Inventory.Lookup:StockRequest"
+      ],
+      [
+        "response",
+        "Health.Check:StockResult"
+      ],
+      [
+        "response",
+        "Inventory.Lookup:StockResult"
+      ],
+      [
+        "schema",
+        "StockRequest"
+      ],
+      [
+        "schema",
+        "StockResult"
+      ]
+    ],
+    "observed": [
+      [
+        "interface",
+        "Health"
+      ],
+      [
+        "interface",
+        "Inventory"
+      ],
+      [
+        "operation",
+        "Health.Check"
+      ],
+      [
+        "operation",
+        "Inventory.Lookup"
+      ],
+      [
+        "request",
+        "Health.Check:StockRequest"
+      ],
+      [
+        "request",
+        "Inventory.Lookup:StockRequest"
+      ],
+      [
+        "response",
+        "Health.Check:StockResult"
+      ],
+      [
+        "response",
+        "Inventory.Lookup:StockResult"
+      ],
+      [
+        "schema",
+        "StockRequest"
+      ],
+      [
+        "schema",
+        "StockResult"
+      ]
+    ],
+    "outcomes": {
+      "insufficient": 2,
+      "supported": 6
+    },
+    "pin": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+    "precision": 1.0,
+    "publishedRevision": "rev:62828a0825b464e099951171f13543d4ab09c6a6343791b7f1399bfa026af387",
+    "recall": 1.0
+  }
+}

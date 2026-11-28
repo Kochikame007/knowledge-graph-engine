@@ -1,0 +1,74 @@
+{
+  "task": "KGE-AR04-V1R Adaptive Semantic Verification and Unfamiliar Technology Qualification",
+  "branch": "feature/kge-v5-ar04-v1r",
+  "baseBranch": "main",
+  "baselineHead": "f4bc73d27809df7fdaa5b4c71327f0da2b98f2f0",
+  "baselineCheckpoints": ["354068e", "2e65985", "c85a052", "bb70bca"],
+  "implementationHead": "Git commit containing this report",
+  "handoffSha256": "d37dd4413dbedc558f749d74744ce444e2e79a3cc93fd79ec945c01a810c87c5",
+  "baselineWorkingTree": {
+    "trackedChanges": [],
+    "preservedUntracked": [
+      "KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+      "architecture.svg",
+      "composability.png"
+    ]
+  },
+  "specifications": {
+    "observationSchema": 1,
+    "semanticReviewSchema": 1,
+    "ontologies": ["1.0", "1.1", "1.2"],
+    "investigationTools": 2,
+    "staticRegistrationVerifier": "1",
+    "independentSourceVerifier": "1"
+  },
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "git": "2.45.1.windows.1",
+  "digestMethod": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized contents",
+  "baselinePythonDigest": "3462caa78659f097087d864d64018e991f32d8a899d869990cd07ad4d3bb691c",
+  "finalPythonDigest": "547fa833b3fe0a8402b09531feedcb2a7009344bb63fb7cceaff2f721db3a889",
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 170,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 431.456
+  },
+  "focusedRegression": {
+    "command": "python -B -m unittest test_adaptive_v1r test_adaptive_source_witness test_adaptive_tools test_adaptive_planning test_adaptive_verification test_adaptive_guided test_semantic_foundation test_shared_ownership test_observation_volume -q",
+    "pythonPath": "tests/v5",
+    "qualificationOutputEnvironmentVariable": "KGE_AR04_V1R_EVIDENCE",
+    "tests": 32,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 142.221
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 180,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 478.614
+  },
+  "scaleRegression": {
+    "command": "python -B -m unittest test_large_acquisition.LargeAcquisitionTests.test_fifty_repositories_recover_and_publish_identical_cross_batch_knowledge -q",
+    "pythonPath": "tests/v5",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 145.457
+  },
+  "evidence": {
+    "scriptedQualification": "qualification.json",
+    "historicalAndScaleComparison": "compatibility.json",
+    "enterpriseScale": "enterprise-scale.json"
+  },
+  "realModelQualification": "OPEN: approved live role configuration and source egress unavailable",
+  "reviewerAcceptance": "OPEN",
+  "githubSmokeWorkflow": "disabled_manually"
+}
