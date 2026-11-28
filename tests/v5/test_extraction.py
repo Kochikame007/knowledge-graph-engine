@@ -7,8 +7,8 @@ from kge_v5.compiler import canonical_json, compile_graph
 from kge_v5.evidence import EvidenceRegistry, Locator, SnapshotReader
 from kge_v5.extraction import Adapter, _java, extract_snapshot
 from kge_v5.ingestion_plan import assess_acquisition, plan_ingestion
-from kge_v5.mechanism_catalog import mechanism_versions
-from kge_v5.mechanisms import CorrelationResult, Correlator, CoverageGap, MechanismRegistry
+from kge_v5.mechanism_catalog import mechanism_fingerprint, mechanism_versions
+from kge_v5.mechanisms import CorrelationBudget, CorrelationResult, Correlator, CoverageGap, MechanismRegistry
 from kge_v5.reconcile import prepare_contribution, reconcile
 from kge_v5.query import GraphQuery
 from kge_v5.registry import RegistryError, _load, approve_registry, setup
@@ -19,6 +19,109 @@ from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture
 class PolyglotExtractionTests(SourceFixture, unittest.TestCase):
     def reader(self):
         return SnapshotReader(self.known, self.scope, self.binding, actor="operator", policy=self.policy)
+
+    def test_disabled_and_unsupported_observations_never_become_verified_facts(self):
+        declaration = Adapter("fixture-api", "1", lambda path: path.name == "main.py",
+                              lambda *_: [{"kind": "api.operation", "method": "GET", "path": "/unprocessed",
+                                           "handler": "example"}, {"kind": "fixture.unknown"}], ("api",),
+                              intermediates=("fixture.unknown",))
+        disabled = Correlator("fixture-disabled", "1", 1, lambda *_: self.fail("disabled correlator ran"),
+                              ("api",), consumes=("api.operation",), available=False, recognizes=declaration.matches)
+        registration = MechanismRegistry((declaration,), (disabled,))
+        ledger = VerificationLedger(self.workspace / "verification", ENTERPRISE)
+        reader = self.reader()
+        result = extract_snapshot(reader, mechanisms=registration, ledger=ledger)
+        self.assertEqual(result["candidates"], [])
+        coverage = result["correlationCoverage"]
+        self.assertEqual(coverage["unresolvedObservations"], {"api.operation": 1, "fixture.unknown": 1})
+        self.assertEqual(coverage["outcomes"], [
+            {"id": disabled.id, "status": "UNAVAILABLE", "eligible": 1, "processed": 0, "unresolved": 1}])
+        registry = _load(self.known, ENTERPRISE)
+        sealed = prepare_contribution(REPO, None, result, ledger=ledger, repository_scope=True)
+        ledger.check_contribution(sealed)
+        compiled = compile_graph(reconcile(registry, {REPO: sealed}, ledger=ledger))
+        self.assertFalse(any(fact["kind"] == "APIOperation" for fact in compiled["concepts"].values()))
+        plan = assess_acquisition(reader, registry, [{"repositoryId": REPO, "category": "api", "format": ".py"}],
+                                  ownership=[[], []], coverage={}, mechanisms=registration, roles=[])
+        scoped = next(row for row in plan["requirements"][0]["scopes"] if row["supportingUnits"])
+        self.assertNotIn("repositoryCorrelators", scoped)
+        self.assertEqual(scoped["correlationGaps"], [{"id": disabled.id, "reason": "CORRELATOR_UNAVAILABLE"}])
+
+    def test_dependent_correlators_see_only_declared_upstream_outputs_in_stable_order(self):
+        adapter = Adapter("fixture-route", "1", lambda path: path.name == "main.py",
+                          lambda *_: [{"kind": "fixture.route"}], ("api",))
+        calls = []
+
+        def transform(source_kind, target_kind, label):
+            def invoke(facts, evidence):
+                calls.append(label)
+                index, fact = next((index, fact) for index, fact in enumerate(facts) if fact["kind"] == source_kind)
+                self.assertIn(fact["evidenceIds"][0], evidence)
+                return CorrelationResult(({**fact, "kind": target_kind, "method": "GET", "path": "/composed",
+                                           "handler": "fixture"},), processed=(index,))
+            return invoke
+
+        producer = Correlator("fixture-normalize", "1", 30, transform("fixture.route", "fixture.normalized", "first"),
+                              ("api",), consumes=("fixture.route",), produces=("fixture.normalized",),
+                              intermediates=("fixture.normalized",))
+        dependent = Correlator("fixture-final", "1", 1, transform("fixture.normalized", "api.operation", "second"),
+                               ("api",), consumes=("fixture.normalized",), inputs=("fixture.normalized",),
+                               requires=(producer.id,), produces=("api.operation",), recognizes=adapter.matches)
+        observer = Correlator("fixture-independent", "1", 40, transform("fixture.route", "fixture.other", "other"),
+                              ("api",), consumes=("fixture.route",), produces=("fixture.other",))
+        registry = MechanismRegistry((adapter,), (observer, dependent, producer))
+        result = extract_snapshot(self.reader(), mechanisms=registry)
+        self.assertEqual(calls, ["first", "second", "other"])
+        self.assertEqual([row["kind"] for row in result["candidates"]], ["api.operation", "fixture.other"])
+        self.assertEqual(result["correlationCoverage"]["unresolvedObservations"], {})
+        self.assertEqual([row["processed"] for row in result["correlationCoverage"]["outcomes"]], [1, 1, 1])
+        with self.assertRaisesRegex(RegistryError, "CYCLIC_MECHANISM_DEPENDENCY"):
+            MechanismRegistry((adapter,), (replace(producer, requires=(dependent.id,)), dependent))
+        with self.assertRaisesRegex(RegistryError, "INVALID_MECHANISM_PREREQUISITE"):
+            MechanismRegistry((adapter,), (dependent,))
+        self.assertNotEqual(mechanism_fingerprint(registry), mechanism_fingerprint(
+            MechanismRegistry((adapter,), (observer, replace(dependent, inputs=("fixture.other",)), producer))))
+        self.assertNotEqual(mechanism_fingerprint(registry), mechanism_fingerprint(
+            MechanismRegistry((adapter,), (observer, dependent, producer), CorrelationBudget(runs=1))))
+        plan = assess_acquisition(self.reader(), _load(self.known, ENTERPRISE),
+                                  [{"repositoryId": REPO, "category": "api", "format": ".py"}],
+                                  ownership=[[], []], coverage={}, mechanisms=registry, roles=[])
+        scoped = next(row for row in plan["requirements"][0]["scopes"] if row["supportingUnits"])
+        self.assertEqual(scoped["repositoryCorrelators"][0]["status"], "PREREQUISITES_UNVERIFIED")
+
+    def test_failures_missing_inputs_and_budget_keep_unresolved_observations(self):
+        adapter = Adapter("fixture-declaration", "1", lambda path: path.name == "main.py",
+                          lambda *_: [{"kind": "fixture.raw"}], ("api",))
+
+        def fail(*_):
+            raise ValueError("private callback text")
+
+        failed = Correlator("fixture-failed", "1", 1, fail, ("api",),
+                            consumes=("fixture.raw",), produces=("fixture.normalized",))
+        dependent = Correlator("fixture-dependent", "1", 2, lambda *_: self.fail("dependency was missing"), ("api",),
+                               requires=(failed.id,), inputs=("fixture.normalized",), consumes=("fixture.normalized",))
+        no_match = Correlator("fixture-absent", "1", 3, lambda *_: self.fail("absent input"), ("api",),
+                              consumes=("fixture.absent",))
+        no_input = replace(no_match, id="fixture-no-input", inputs=("fixture.needed",), consumes=("fixture.raw",))
+        reader = self.reader()
+        result = extract_snapshot(reader, mechanisms=MechanismRegistry((adapter,),
+                                                                      (failed, dependent, no_match, no_input)))
+        audit = result["correlationCoverage"]
+        self.assertEqual([row["status"] for row in audit["outcomes"]],
+                         ["FAILED", "MISSING_PREREQUISITE", "NOT_APPLICABLE", "MISSING_PREREQUISITE"])
+        self.assertEqual(audit["unresolvedObservations"], {"fixture.raw": 1})
+        self.assertNotIn("private callback text", str(audit))
+        bounded = extract_snapshot(reader, mechanisms=MechanismRegistry(
+            (adapter,), (failed, dependent), CorrelationBudget(runs=0)))
+        self.assertEqual([row["status"] for row in bounded["correlationCoverage"]["outcomes"]],
+                         ["DEFERRED_BUDGET", "MISSING_PREREQUISITE"])
+        self.assertEqual(bounded["candidates"], [])
+        oversized = replace(failed, correlate=lambda facts, evidence: CorrelationResult((
+            {**facts[0], "kind": "fixture.normalized"},
+        ), processed=(0,)))
+        limited = extract_snapshot(reader, mechanisms=MechanismRegistry(
+            (adapter,), (oversized,), CorrelationBudget(units=1)))
+        self.assertEqual(limited["correlationCoverage"]["outcomes"][0]["status"], "DEFERRED_BUDGET")
 
     def test_registered_mechanisms_integrate_acquisition_order_coverage_and_verification(self):
         reader = self.reader()

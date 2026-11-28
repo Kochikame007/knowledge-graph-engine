@@ -19,6 +19,7 @@ class Adapter:
     available: bool = True
     evidence_requests: Callable | None = None
     limitations: tuple[str, ...] = ()
+    intermediates: tuple[str, ...] = ()
 
 
 class PartialInspection(ValueError):
@@ -41,6 +42,13 @@ class CoverageGap:
 class CorrelationResult:
     candidates: tuple = ()
     gaps: tuple[CoverageGap, ...] = ()
+    processed: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class CorrelationBudget:
+    runs: int = 32
+    units: int = 20000
 
 
 @dataclass(frozen=True)
@@ -57,6 +65,10 @@ class Correlator:
     available: bool = True
     limitations: tuple[str, ...] = ()
     recognizes: Callable | None = None
+    requires: tuple[str, ...] = ()
+    inputs: tuple[str, ...] = ()
+    produces: tuple[str, ...] = ()
+    intermediates: tuple[str, ...] = ()
 
     def consumes_kind(self, kind):
         return kind in self.consumes or kind.startswith(self.consumes_prefixes)
@@ -79,9 +91,16 @@ def _labels(values):
 class MechanismRegistry:
     declarations: tuple[Adapter, ...]
     correlators: tuple[Correlator, ...] = ()
+    correlation_budget: CorrelationBudget = CorrelationBudget()
 
     def __post_init__(self):
+        budget = self.correlation_budget
+        if (not isinstance(budget, CorrelationBudget) or type(budget.runs) is not int
+                or type(budget.units) is not int or not 0 <= budget.runs <= 128
+                or not 0 <= budget.units <= 100000):
+            raise RegistryError("INVALID_BUDGET")
         if (not isinstance(self.declarations, tuple) or not isinstance(self.correlators, tuple)
+                or len(self.correlators) > 128
                 or any(not isinstance(item, Adapter) for item in self.declarations) or any(
                     not isinstance(item, Correlator) for item in self.correlators)):
             raise RegistryError("INVALID_MECHANISM")
@@ -97,22 +116,55 @@ class MechanismRegistry:
             ids.add(item.id)
         for item in self.declarations:
             if (not callable(item.matches) or not callable(item.parse) or type(item.outbound_references) is not bool
+                    or not _labels(item.intermediates)
                     or item.evidence_requests is not None and not callable(item.evidence_requests)):
                 raise RegistryError("INVALID_MECHANISM")
         for item in self.correlators:
             if (type(item.order) is not int or not callable(item.correlate) or not _labels(item.consumes)
-                    or not _labels(item.consumes_prefixes) or any(
+                    or not _labels(item.consumes_prefixes)
+                    or not all(_labels(values) for values in (item.requires, item.inputs, item.produces, item.intermediates))
+                    or len(set(item.requires)) != len(item.requires)
+                    or not set(item.intermediates) <= set(item.produces) or any(
                         callback is not None and not callable(callback)
                         for callback in (item.refresh_matches, item.output_matches, item.recognizes))):
                 raise RegistryError("INVALID_MECHANISM")
         object.__setattr__(self, "declarations", tuple(sorted(self.declarations, key=lambda item: item.id)))
-        object.__setattr__(self, "correlators", tuple(sorted(self.correlators, key=lambda item: (item.order, item.id))))
+        ordered = sorted(self.correlators, key=lambda item: (item.order, item.id))
+        by_id = {item.id: item for item in ordered}
+        if any(dep not in by_id or not by_id[dep].produces for item in ordered for dep in item.requires):
+            raise RegistryError("INVALID_MECHANISM_PREREQUISITE")
+        finished, established = [], set()
+        while ordered:
+            candidate = next((item for item in ordered if established.issuperset(item.requires)), None)
+            if candidate is None:
+                raise RegistryError("CYCLIC_MECHANISM_DEPENDENCY")
+            ordered.remove(candidate)
+            finished.append(candidate)
+            established.add(candidate.id)
+        object.__setattr__(self, "correlators", tuple(finished))
 
     def declarations_for(self, path, *, executable=False):
         return [item for item in self.declarations if (item.available or not executable) and item.matches(path)]
 
     def correlation_signature(self):
         return tuple((item.id, item.version, item.order, item.available) for item in self.correlators)
+
+    def intermediate(self, kind):
+        return (any(kind in adapter.intermediates for adapter in self.declarations)
+                or any(kind in item.intermediates or item.consumes_kind(kind) for item in self.correlators))
+
+    def prerequisites_available(self, mechanism):
+        by_id = {item.id: item for item in self.correlators}
+        pending = list(mechanism.requires)
+        seen = set()
+        while pending:
+            dep = pending.pop()
+            if dep not in seen:
+                if not by_id[dep].available:
+                    return False
+                seen.add(dep)
+                pending.extend(by_id[dep].requires)
+        return True
 
     def has_correlated_output(self, fact):
         return any(item.output_matches and item.output_matches(fact) for item in self.correlators)

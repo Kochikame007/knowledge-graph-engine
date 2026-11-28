@@ -16,6 +16,7 @@ from kge_v5.__main__ import Commands
 from kge_v5.agents import RoleAdapter
 from kge_v5.cli_host import LocalHost
 from kge_v5.execution import AdapterFactory
+from kge_v5.extraction import extract_snapshot
 from kge_v5.registry import RegistryError
 from test_end_to_end import PROVIDER, _fixture_git
 from test_source import git
@@ -77,6 +78,27 @@ class CliTests(unittest.TestCase):
         self.assertIn(rows["delivery"]["requirementId"], assessment["openRequiredRequirementIds"])
         self.assertNotIn(rows["runtime"]["requirementId"], assessment["openRequiredRequirementIds"])
         self.cli("reader", "guide", "assess", session, error="ACCESS_DENIED")
+        self.write(manifest, {"sources": sources, "mode": "deterministic"})
+        followup = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+        reusable = self.cli("operator", "guide", "preflight", followup, approval)
+        self.assertEqual(reusable["jobs"][0]["action"], "REUSE")
+        with patch.dict(os.environ, {"KGE_ACCESS_TOKEN": self.tokens["operator"]}):
+            commands = Commands(LocalHost(json.loads(self.host.read_text()), self.workspace))
+        def partial_extraction(reader, **options):
+            return extract_snapshot(reader, **{**options, "paths": ()})
+
+        with (patch("kge_v5.lifecycle.mechanism_fingerprint", return_value="changed-contract"),
+              patch("kge_v5.runtime.mechanism_fingerprint", return_value="changed-contract"),
+              patch("kge_v5.extraction.mechanism_fingerprint", return_value="changed-contract"),
+              patch("kge_v5.runtime.extract_snapshot", side_effect=partial_extraction)):
+            changed = commands._guide(SimpleNamespace(action="preflight", id=followup, approvals=[approval]))
+            commands._guide(SimpleNamespace(action="run", id=followup, digest=changed["planDigest"]))
+        self.assertEqual(changed["jobs"][0]["action"], "REFRESH")
+        self.assertNotEqual(changed["jobs"][0]["fingerprint"], reusable["jobs"][0]["fingerprint"])
+        refreshed = commands.guided.read(followup, **commands.auth)["completed"][repo]["contribution"]
+        self.assertFalse(refreshed["complete"])
+        self.assertEqual(refreshed["engineeringCandidates"], [])
+        self.assertEqual(refreshed["mechanismFingerprint"], "changed-contract")
         if target := os.environ.get("KGE_AR02_R_SYNTHETIC_EVIDENCE"):
             self.write(Path(target), {"sourcePin": commit, "objectiveProposal": objective, "profilePlan": profile,
                                       "preflight": plan, "planned": planned, "inspected": inspected,

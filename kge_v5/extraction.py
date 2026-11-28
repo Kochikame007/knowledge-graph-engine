@@ -1,13 +1,13 @@
 """Deterministic extraction of declared engineering facts from redacted snapshots."""
 
-from copy import deepcopy
 from pathlib import PurePosixPath
 from xml.etree.ElementTree import ParseError
 
+from kge_v5.correlation import correlate as _correlate
 from kge_v5.evidence import EvidenceRegistry, Locator
 from kge_v5.java_spring import _java  # Compatibility for existing callers.
-from kge_v5.mechanism_catalog import BUILTINS, MECHANISMS, mechanism_versions
-from kge_v5.mechanisms import Adapter, CorrelationResult, CoverageGap, MechanismRegistry, PartialInspection
+from kge_v5.mechanism_catalog import BUILTINS, MECHANISMS, mechanism_fingerprint, mechanism_versions
+from kge_v5.mechanisms import Adapter, MechanismRegistry, PartialInspection
 from kge_v5.observations import conflicts
 from kge_v5.registry import RegistryError, _digest
 
@@ -105,38 +105,6 @@ def _requests(path, candidate, contributors):
     if not requests or any(not isinstance(locator, Locator) or locator.path != path for locator in requests):
         raise RegistryError("INVALID_LOCATOR")
     return requests
-
-
-def _correlate(registration, candidates, evidence, coverage):
-    joined = []
-    coverage_by_source = {(row.get("adapter"), row["path"]): row for row in coverage if row.get("adapter")}
-    for mechanism in registration.correlators:
-        if not mechanism.available:
-            continue
-        result = mechanism.correlate(deepcopy(candidates), deepcopy(evidence))
-        if (not isinstance(result, CorrelationResult) or not isinstance(result.candidates, tuple)
-                or not isinstance(result.gaps, tuple)):
-            raise RegistryError("INVALID_CORRELATION")
-        for fact in result.candidates:
-            if (not isinstance(fact, dict) or not isinstance(fact.get("kind"), str)
-                    or not fact.get("evidenceIds")
-                    or any(not isinstance(citations, (list, tuple))
-                           or any(not isinstance(key, str) or key not in evidence for key in citations)
-                           for field, citations in fact.items()
-                           if field == "evidenceIds" or field.endswith("EvidenceIds"))):
-                raise RegistryError("INVALID_CORRELATION_EVIDENCE")
-            joined.append(fact)
-        for gap in result.gaps:
-            if (not isinstance(gap, CoverageGap) or type(gap.unresolved) is not int or gap.unresolved < 1
-                    or not isinstance(gap.reason, str) or not gap.reason):
-                raise RegistryError("INVALID_CORRELATION")
-            row = coverage_by_source.get((gap.adapter_id, gap.path))
-            if row is None or row["state"] not in {"INSPECTED", "PARTIAL"}:
-                raise RegistryError("INVALID_CORRELATION")
-            row.update(state="PARTIAL", reason=gap.reason)
-            row["unresolved"] += gap.unresolved
-    return [fact for fact in candidates if not any(mechanism.consumes_kind(fact["kind"])
-                                                   for mechanism in registration.correlators)] + joined
 
 
 def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, paths=None, module_paths=(), ledger=None):
@@ -240,7 +208,7 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
                     citations.append(records[request])
                 candidates.append({**{key: value for key, value in candidate.items() if key != "sourceSpans"},
                                    "adapter": contributors[0], "adapters": contributors, "evidenceIds": citations})
-    candidates = _correlate(registration, candidates, evidence, coverage)
+    candidates, correlation_coverage = _correlate(registration, candidates, evidence, coverage)
     report = _coverage_report(reader.inventory, coverage, selected, missing, adapters, max_files, module_paths)
     version_map = mechanism_versions(registration)
     if version_map != report["adapterVersions"]:
@@ -254,6 +222,8 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
         "coverage": coverage,
         "truncated": selected is not None or reader.inventory["truncated"] or len(files) > max_files,
         "coverageReport": report,
+        "correlationCoverage": correlation_coverage,
+        "mechanismFingerprint": mechanism_fingerprint(registration),
         "adapterVersions": report["adapterVersions"],
         "unsupportedCapabilities": ["helios"] if "helios" not in adapter_ids else [],
     }

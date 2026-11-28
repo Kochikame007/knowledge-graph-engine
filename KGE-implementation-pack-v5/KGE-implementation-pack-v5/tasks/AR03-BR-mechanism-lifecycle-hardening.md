@@ -1,0 +1,33 @@
+# AR03-BR mechanism lifecycle and extensibility hardening
+
+The implementation starts at the merged AR03-B checkpoint on `feature/kge-v5-ar03-br`, based on `ac448fceabda929dccadf1f040674d03ad722a00`. Its engine digest matches the handoff's pre-merge baseline `183d39cf6a187e8dc998e012ffe2bf20c63240a4b1e05b7ad6b2cc6523b3d858`. Ontology 1.0 remains the applicable contract.
+
+## Reproduction
+
+At the baseline, pass one eligible synthetic `api.operation` with a fixture citation to `extraction._correlate`. Register a correlator with `consumes=("api.operation",)` and `available=False`. Use a spy for its callback. The baseline returned zero candidates, recorded zero callback invocations and exposed no disposition for the declaration. The loop skipped the correlator while the final filter still removed its consumed kind.
+
+## Requirement evidence
+
+- **BR-R01 and BR-R02.** `kge_v5/correlation.py` now records per-mechanism eligible, processed and unresolved counts. It distinguishes `EXECUTED`, `UNAVAILABLE`, `NOT_APPLICABLE`, `MISSING_PREREQUISITE`, `PARTIAL`, `FAILED` and `DEFERRED_BUDGET`. The authorized extraction test `test_disabled_and_unsupported_observations_never_become_verified_facts` checks the original defect through a sealed contribution and graph compilation. Both intermediates are counted as unresolved and no API operation is compiled.
+- **BR-R03.** `kge_v5/mechanisms.py` validates prerequisite IDs, typed producer outputs and acyclicity. The runner gives each mechanism the original declarations plus outputs from its direct prerequisites. Dependencies take precedence over order, then priority and ID break ties. `test_dependent_correlators_see_only_declared_upstream_outputs_in_stable_order` exercises normalization, evidence-backed candidate production, two consumers of the same declaration, ordering, missing registration and cycles. `test_failures_missing_inputs_and_budget_keep_unresolved_observations` covers missing observations, failures and run and unit limits.
+- **BR-R04.** `kge_v5/extraction.py` binds the audit to its extraction receipt. `kge_v5/reconcile.py` retains the audit in the sealed contribution. `kge_v5/runtime.py` and `kge_v5/lifecycle.py` surface it at existing queue checkpoints. Existing `CoverageGap` records update the matching inspected F03 units. The 12 archived compatibility controls match for F03 coverage. An eligible count measures observations considered by a single mechanism. One observation may be eligible for several mechanisms, and the unresolved-by-kind totals count each intermediate only once.
+- **BR-R05.** `correlation._validate` checks all citation lists against evidence already available to the authorized extraction and limits gap reports to its inspected units. The callbacks receive observation and evidence data. Existing snapshot authorization, conflict detection, verification ledger and publication approval apply after extraction. `test_registration_prevents_unavailable_execution_and_invalid_proof` exercises rejection of foreign evidence. `test_disabled_and_unsupported_observations_never_become_verified_facts` exercises the canonical boundary.
+- **BR-R06.** `ingestion_plan._correlation_options` assesses registered mechanisms against the existing scope and supporting units. The acquisition tests exercise omission of a disabled mechanism from executable options and display of unverified prerequisites. Objective readiness records `CORRELATION_CAPABILITY_UNCONFIRMED` for affected required rows. `mechanism_catalog.mechanism_fingerprint` changes when declared inputs or the budget change. `test_acquisition_objective_review_and_governed_publication_assessment` exercises guided reuse with a matching fingerprint and refresh with a changed fingerprint through the CLI.
+
+## Verification and migration boundaries
+
+The model-assisted verification path in `agents._source_facts` reuses executable declaration adapters. `agents._route_witness`, `agents._call_evidence` and `agents._supports` still verify HTTP-style method, path, service key, handler or symbol and call-site evidence. A future protocol needs typed observation and assertion records, kind-specific witness validators and explicit identity and provider-binding rules. The mechanism registration alone grants no verification authority.
+
+The registered built-in correlators use shared citation IDs to acknowledge inputs that participate in their output. That accounting describes participation in the correlation. The evidence and review still determine whether a specific assertion is supported. `PARTIAL` outputs can satisfy a dependent mechanism only when the required observation types are actually present. Processing one eligible observation can leave another unresolved. The audit uses counts and status codes, including on callback failure.
+
+The default budget permits 32 callback runs and 20,000 observation units. It charges input observations and returned candidates, gaps and acknowledgments. The limits apply to orchestration and accepted output. Callback CPU, peak memory and isolation depend on the trusted host implementation. Maintainers must bump a mechanism version when they change callback semantics.
+
+Legacy sealed contributions remain readable. An explicit refresh or guided reuse check re-extracts a contribution lacking the current fingerprint. A partial refresh with a changed fingerprint retires the older extraction evidence paths for staging purposes so incompatible technical facts do not carry into the proposed contribution. The approved revision remains available until the existing publication workflow approves a successor. Stable configuration permits reuse.
+
+## Validation
+
+Run `python -B -m unittest discover -s tests/v5 -q` on Windows x64, Python 3.14.3. The frozen 138-test baseline passed in 312.160 seconds. Final regression results and digest are recorded in the implementation checkpoint.
+
+From the repository root, run `python -B <reports>/ar03-b/capture_equivalence.py <new-output-path>` with the repo root and `tests/v5` on `PYTHONPATH`, where `<reports>` is `reports/adaptive-onboarding` under the implementation pack. Then run `python -B <reports>/ar03-br/check_equivalence.py <new-output-path>`. Omit the output path when checking the archived capture. The comparison checks all captured values except the new audit and fingerprint fields and the receipt IDs that bind them. Canonical identifiers, assertions, evidence digests, graph revisions, F03 coverage and authorized context match across all 12 controls.
+
+[Implementation checkpoint](../reports/adaptive-onboarding/ar03-br/checkpoint.json) · [Compatibility capture](../reports/adaptive-onboarding/ar03-br/final-equivalence.json)

@@ -8,7 +8,7 @@ from kge_v5.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
 from kge_v5.extraction import extract_snapshot
 from kge_v5.freshness import refresh_inputs, refresh_proposal
-from kge_v5.mechanism_catalog import MECHANISMS, mechanism_versions
+from kge_v5.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.reconcile import prepare_contribution, stage_contribution
 from kge_v5.registry import RegistryError, _digest, _load, repository_ownership
 
@@ -91,9 +91,7 @@ class IngestionRuntime:
         incomplete_changes = False
         source_base = settings["refreshFrom"].get(repository_id) if settings is not None else None
         prior = existing.get(repository_id)
-        previous_coverage = prior.get("coverageReport", {}) if prior else {}
-        prior_versions = previous_coverage.get("mechanismVersions", previous_coverage.get("adapterVersions"))
-        same_mechanisms = prior_versions == mechanism_versions()
+        same_mechanisms = bool(prior and prior.get("mechanismFingerprint") == mechanism_fingerprint())
         reusable = (settings is not None and settings["mode"] == "deterministic" and source_base is None
                     and prior is not None and prior["snapshotId"] == reader.snapshot_id
                     and fingerprint is None and "coverageReport" in prior and previous.get("registry")
@@ -114,7 +112,6 @@ class IngestionRuntime:
             cross_file_change = any(MECHANISMS.has_correlation_input(path) for path in manifests)
             if not same_mechanisms:
                 paths = None
-                retired.update(record["path"] for record in prior["evidence"].values())
             if change["changes"] and (cross_file_facts or cross_file_change):
                 # A source addition or rename can change an existing cross-file join.
                 paths = None
@@ -129,10 +126,13 @@ class IngestionRuntime:
                 paths -= retired - modified
             retired.update(modified)
             incomplete_changes = change["truncated"]
+        if prior and not same_mechanisms:
+            retired = (retired or set()) | {record["path"] for record in prior["evidence"].values()}
         if reusable:
             contribution = prior
             report = contribution["coverageReport"]
             checkpoint({"coverage": {key: report[key] for key in ("state", "inventory", "totals", "reasons")},
+                        "correlationCoverage": contribution["correlationCoverage"],
                         "extractorVersions": report["adapterVersions"], "operation": "reuse"})
         else:
             extracted = extract_snapshot(reader, module_paths=modules, paths=paths, ledger=ledger,
@@ -141,6 +141,7 @@ class IngestionRuntime:
             if settings is not None:
                 report = extracted["coverageReport"]
                 checkpoint({"coverage": {key: report[key] for key in ("state", "inventory", "totals", "reasons")},
+                            "correlationCoverage": extracted["correlationCoverage"],
                             "extractorVersions": extracted["adapterVersions"], "operation": "refresh"
                             if source_base is not None else "ingest"})
                 if settings["mode"] == "combined":
