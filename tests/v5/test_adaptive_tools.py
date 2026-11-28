@@ -57,7 +57,7 @@ class AdaptiveToolTests(SourceFixture, unittest.TestCase):
                 tools.execute(name, args)
         self.assertEqual(tools.execute("metadata", {"path": ".env.private"})["status"], "UNAVAILABLE")
         self.assertEqual(tools.execute("require-source", {"path": "other.rule"})["status"],
-                         "SOURCE_SCOPE_REQUIRED")
+                         "SOURCE_NOT_OBSERVED")
         self.egress = False
         with self.assertRaisesRegex(RegistryError, "ACCESS_DENIED"):
             tools.execute("list", {})
@@ -74,7 +74,8 @@ class AdaptiveToolTests(SourceFixture, unittest.TestCase):
         tools = InvestigationTools(self.reader, root="python")
         self.assertTrue(tools.execute("list", {})["paths"])
         self.assertTrue(all(item["path"].startswith("python/") for item in tools.execute("list", {})["paths"]))
-        self.assertEqual(tools.execute("metadata", {"path": "framework.rule"})["status"], "UNAVAILABLE")
+        with self.assertRaisesRegex(RegistryError, "OUTSIDE_REQUESTED_SCOPE"):
+            tools.execute("metadata", {"path": "framework.rule"})
         self.assertEqual(tools.execute("require-source", {"path": "framework.rule"})["status"],
                          "SOURCE_SCOPE_REQUIRED")
 

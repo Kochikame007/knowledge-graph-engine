@@ -79,6 +79,7 @@ class InvestigationTools:
         self.max_reads = max_reads
         self.max_bytes = max_bytes
         self.source_reads = self.source_bytes = 0
+        self.on_read = None
         self.extraction = extraction
         self.ledger = ledger
         self.mechanisms = mechanisms
@@ -86,7 +87,17 @@ class InvestigationTools:
         self.inventory = {item["path"]: item["bytes"] for item in reader.inventory["files"]}
 
     def _visible(self, path):
-        return path in self.inventory and (self.root == "." or path.startswith(self.root + "/"))
+        return path in self.inventory and self._in_scope(path)
+
+    def _in_scope(self, path):
+        return self.root == "." or path.startswith(self.root + "/")
+
+    def validate(self, name, arguments):
+        validate_action(name, arguments)
+        reject_sensitive_intake(arguments, self.reader._protected_values)
+        path = arguments.get("path", arguments.get("after"))
+        if path and name != "require-source" and not self._in_scope(path):
+            raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
 
     def _read(self, locator):
         # Git reads the whole pinned blob even when a locator selects a line range.
@@ -95,6 +106,8 @@ class InvestigationTools:
             raise RegistryError("INVESTIGATION_BUDGET_EXCEEDED")
         self.source_reads += 1
         self.source_bytes += size
+        if self.on_read is not None:
+            self.on_read()
         text = self.reader.read(locator)
         if len(text.encode("utf-8")) > self.max_bytes:
             raise RegistryError("INVESTIGATION_BUDGET_EXCEEDED")
@@ -105,9 +118,8 @@ class InvestigationTools:
         return {"kind": "UNTRUSTED_SOURCE", "text": text, "evidence": evidence}
 
     def execute(self, name, arguments):
-        validate_action(name, arguments)
+        self.validate(name, arguments)
         self.reader.authorize(self.destination)
-        reject_sensitive_intake(arguments, self.reader._protected_values)
         path = arguments.get("path")
         if name == "list":
             limit = arguments.get("limit", 16)
@@ -120,7 +132,9 @@ class InvestigationTools:
         if name == "observation":
             return self._observation(arguments["id"])
         if name == "require-source":
-            return {"status": "AVAILABLE" if self._visible(path) else "SOURCE_SCOPE_REQUIRED", "path": path}
+            status = ("AVAILABLE" if self._visible(path) else "SOURCE_NOT_OBSERVED"
+                      if self._in_scope(path) and not self.reader.inventory["truncated"] else "SOURCE_SCOPE_REQUIRED")
+            return {"status": status, "path": path}
         if not self._visible(path):
             return {"status": "UNAVAILABLE"}
         if name == "metadata":

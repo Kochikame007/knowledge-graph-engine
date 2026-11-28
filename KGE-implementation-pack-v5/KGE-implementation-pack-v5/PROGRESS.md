@@ -394,3 +394,7 @@ All 154 final Windows x64 tests passed on Python 3.14.3. The shared-ownership fi
 ## AR04-V1-A trusted investigation
 
 All 154 tests passed on the merged C3 baseline. V1-A adds bounded investigation through the authorized snapshot reader and exact replay beyond audit retention. The focused Windows suite passed 22 tests. Tests confirmed recovery of observation 260 and rejection of incompatible pins, changed observations, invalid arguments and revoked access. [Architecture extension points, tool contracts and test evidence](tasks/AR04-V1-adaptive-acquisition.md)
+
+## AR04-V1-B bounded dynamic planning
+
+The executor now resolves requirement-scoped strategies, validates full declarative plans before dispatch and checkpoints bounded investigation feedback. A scripted planner discovered an unfamiliar declaration and located its registration on a subsequent round. Sixteen focused Windows tests passed. [Strategy, limits and restart evidence](tasks/AR04-V1-adaptive-acquisition.md#v1-b-declarative-planning)
