@@ -42,8 +42,11 @@ def _json(data):
             raise ValueError
         return result
 
+    def reject_constant(_literal):
+        raise ValueError
+
     try:
-        value = json.loads(data, object_pairs_hook=unique)
+        value = json.loads(data, object_pairs_hook=unique, parse_constant=reject_constant)
     except (UnicodeError, ValueError, RecursionError):
         raise ModelProviderError("MODEL_RESPONSE_INVALID") from None
     if not isinstance(value, dict):

@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.lifecycle import _guided_roles
-from kge_v5.model_codex import CodexProvider, _parse_response, _run
+from kge_v5.model_codex import CodexProvider, _json, _parse_response, _run
 from kge_v5.registry import RegistryError
 
 
@@ -48,6 +48,33 @@ class CodexProviderTests(TestCase):
         self.assertEqual((result.prompt_tokens, result.completion_tokens, result.total_tokens), (14100, 30, 14130))
         with self.assertRaisesRegex(RegistryError, "REPORTED_TOKEN_LIMIT"):
             _parse_response(events(self.plan, usage), body, self.plan, 14130)
+
+    def test_non_json_numeric_literals_are_rejected(self):
+        body = json.dumps(self.plan).encode()
+        usage = {"input_tokens": 17, "output_tokens": 4, "cached_input_tokens": 73}
+        reasoning = {"type": "item.completed",
+                     "item": {"type": "reasoning", "text": "Quoted NaN, Infinity, and -Infinity"}}
+        stream = events(self.plan, usage, [reasoning])
+        reply = _parse_response(stream, body, self.plan, 24000)
+        self.assertEqual((reply.prompt_tokens, reply.completion_tokens, reply.total_tokens), (17, 4, 21))
+
+        for literal in (b"NaN", b"Infinity", b"-Infinity"):
+            invalid_body = body.replace(b'"DEFER"', literal)
+            rows = [json.loads(line) for line in stream.splitlines()]
+            rows[-2]["item"]["text"] = invalid_body.decode("ascii")
+            cases = {
+                "event usage": (stream.replace(b'"cached_input_tokens": 73', b'"cached_input_tokens": ' + literal),
+                                body),
+                "completed message": (encode_events(rows), body),
+                "final response": (stream, invalid_body),
+            }
+            with self.subTest(literal=literal, boundary="shared decoder"), self.assertRaisesRegex(
+                    RegistryError, "^MODEL_RESPONSE_INVALID$"):
+                _json(b'{"ignored":{"value":' + literal + b"}}")
+            for boundary, (transcript, final) in cases.items():
+                with self.subTest(literal=literal, boundary=boundary), self.assertRaisesRegex(
+                        RegistryError, "^MODEL_RESPONSE_INVALID$"):
+                    _parse_response(transcript, final, self.plan, 24000)
 
     def test_supported_items_inside_turn_for_both_roles(self):
         reasoning = {"id": "item_0", "type": "reasoning", "text": "Synthetic reasoning"}

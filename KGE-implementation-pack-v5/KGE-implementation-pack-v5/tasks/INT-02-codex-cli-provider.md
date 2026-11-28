@@ -2,6 +2,26 @@
 
 ## Architect disposition and Developer handoff
 
+### QE follow-up on `ec614ac`
+
+**Changes required before diagnostics-only acceptance.** Independent QE passed all 205 offline tests and confirmed both original lifecycle fixes. Its separate probe found that an otherwise valid event containing `NaN` in optional usage data passed validation. The Architect independently confirmed that `NaN`, `Infinity` and `-Infinity` also passed in ignored event fields. These literals are outside JSON syntax. [Pinned QE report](../reports/adaptive-onboarding/int-02/QE.md)
+
+**Ready for Developer.** Reject all three non-JSON literals anywhere the diagnostic transport decodes JSON, including JSONL event records, nested completed-message text and the final response. Return `MODEL_RESPONSE_INVALID` without returning a plan or usage. Keep valid optional usage fields, required token accounting and existing error dispositions. Add focused valid and negative controls, then hand QE a scoped local commit on top of `ec614ac`. QE reruns the existing independent probe and focused regression on the new pin and checks the diff against the 205-test baseline. Run no live inference and keep source-bearing qualification blocked.
+
+**Developer result.** The shared decoder now rejects the three literals before accepting any plan or usage. Tests cover all three decode boundaries and retain valid cached-token metadata, required token accounting and quoted text containing the same words. The new regression reproduced six failures before the fix. All 21 focused offline tests passed on Windows x64 with Python 3.14.3. A Developer rerun of the unchanged QE probe matched all 17 transcript outcomes and six host controls, with zero negative dispatches. The 205-test independent baseline remains on `ec614ac`. No live inference or source-bearing qualification ran for this change.
+
+Reproduce from the pinned checkout with the existing QE probe from the shared workspace.
+
+```powershell
+$env:GIT_CONFIG_COUNT = '0'
+$env:PYTHONPATH = 'tests/v5'
+python -B -m unittest test_model_codex test_model_provider test_adaptive_planning -q
+$env:PYTHONPATH = (Get-Location).Path
+python -B <path-to-qe_probe.py>
+```
+
+### Original lifecycle handoff
+
 **Ready for diagnostics-only hardening and independent QE. Source-bearing qualification stays blocked.** Review baseline is the INT-02 working-tree candidate on `feature/kge-int-02` over `bca393e`. The six recorded live source-free turns establish feasibility. They leave exact-invocation isolation, the approved source-bearing resource envelope and end-to-end acquisition open.
 
 **Reproduced defect.** The diagnostic JSONL parser accepts a valid-looking plan and token total from a stream with no start events. It also accepts the completed agent message after `turn.completed`. A synthetic probe with ten input and five output tokens reproduced both. See `kge_v5/model_codex.py` and the existing event fixtures in `tests/v5/test_model_codex.py`.
