@@ -1,0 +1,220 @@
+{
+  "branch": "benchmark/kge-bench-02",
+  "budgets": {
+    "adaptive": {
+      "maxCalls": 12,
+      "maxFiles": 500,
+      "max_candidates": 64,
+      "max_documents": 12,
+      "max_input_bytes": 65536,
+      "max_output_bytes": 32768,
+      "timeoutSeconds": 30
+    },
+    "combined": {
+      "maxCalls": 2,
+      "maxFiles": 500,
+      "max_candidates": 64,
+      "max_documents": 12,
+      "max_input_bytes": 65536,
+      "max_output_bytes": 32768,
+      "timeoutSeconds": 30
+    },
+    "declarative": {
+      "maxCalls": 0,
+      "maxFiles": 500,
+      "max_candidates": 64,
+      "max_documents": 12,
+      "max_input_bytes": 65536,
+      "max_output_bytes": 32768,
+      "timeoutSeconds": 30
+    },
+    "deterministic": {
+      "maxCalls": 0,
+      "maxFiles": 500,
+      "max_candidates": 64,
+      "max_documents": 12,
+      "max_input_bytes": 65536,
+      "max_output_bytes": 32768,
+      "timeoutSeconds": 30
+    }
+  },
+  "declarativeProof": "approved-declarative-proof/1",
+  "head": "24fc23056620b48def4b6c24736365298d8a4d57",
+  "mechanismDeclarations": [
+    {
+      "categories": [
+        "build"
+      ],
+      "id": "angular-config",
+      "version": "1"
+    },
+    {
+      "categories": [
+        "delivery"
+      ],
+      "id": "compose",
+      "version": "1"
+    },
+    {
+      "categories": [
+        "delivery"
+      ],
+      "id": "github-actions",
+      "version": "2"
+    },
+    {
+      "categories": [
+        "api",
+        "configuration"
+      ],
+      "id": "java-spring",
+      "version": "5"
+    },
+    {
+      "categories": [
+        "build"
+      ],
+      "id": "maven",
+      "version": "3"
+    },
+    {
+      "categories": [
+        "build"
+      ],
+      "id": "node",
+      "version": "2"
+    },
+    {
+      "categories": [
+        "api"
+      ],
+      "id": "openapi",
+      "version": "1"
+    },
+    {
+      "categories": [
+        "build"
+      ],
+      "id": "python-project",
+      "version": "1"
+    },
+    {
+      "categories": [
+        "api"
+      ],
+      "id": "python-source",
+      "version": "4"
+    },
+    {
+      "categories": [
+        "configuration"
+      ],
+      "id": "spring-properties",
+      "version": "2"
+    },
+    {
+      "categories": [
+        "configuration"
+      ],
+      "id": "spring-yaml",
+      "version": "2"
+    },
+    {
+      "categories": [
+        "api"
+      ],
+      "id": "typescript-express",
+      "version": "4"
+    }
+  ],
+  "mechanismFingerprint": "c30ed377b2c129f18eb365b21d03181230d070c6385a20f9010574756d5cf34f",
+  "mechanisms": {
+    "angular-config": "1",
+    "compose": "1",
+    "github-actions": "2",
+    "java-spring": "5",
+    "maven": "3",
+    "node": "2",
+    "openapi": "1",
+    "python-project": "1",
+    "python-source": "4",
+    "spring-properties": "2",
+    "spring-yaml": "2",
+    "typescript-express": "4"
+  },
+  "modelAuthorization": "No approved live profile or model egress supplied",
+  "modelProviders": [],
+  "ontologyVersions": [
+    "1.0",
+    "1.1",
+    "1.2"
+  ],
+  "origin": "https://github.com/GoogleCloudPlatform/microservices-demo",
+  "pin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "productionDigest": "b5a3398525a840fb9d4b1fe4853b91e6b1500a5e6a033edf3b2ca63ac2cc3107",
+  "python": "3.14.3",
+  "sourceTree": "a74a104f4f41aad8d50bbb479c1313f4b08dfbbc",
+  "trackedFiles": 364,
+  "verification": {
+    "limits": {
+      "candidates": 24,
+      "modelCalls": 12,
+      "reportedTokens": 48000,
+      "sourceBytes": 786432,
+      "sourceReads": 96,
+      "toolCalls": 36
+    },
+    "toolVersion": 2,
+    "verificationLimits": {
+      "candidates": 24,
+      "modelCalls": 12,
+      "reportedTokens": 48000,
+      "sourceBytes": 786432,
+      "sourceReads": 96,
+      "toolCalls": 36
+    },
+    "verificationTools": [
+      "list",
+      "metadata",
+      "read",
+      "require-source",
+      "search"
+    ],
+    "verifiers": {
+      "independent-source": {
+        "assertionMode": "INDEPENDENT_SOURCE_WITH_STATIC_PROOF",
+        "kinds": [
+          "implementation",
+          "interface",
+          "operation",
+          "schema"
+        ],
+        "version": "1"
+      },
+      "static-registration": {
+        "assertionMode": "STATIC_DECLARATION",
+        "kinds": [
+          "channel",
+          "implementation",
+          "interface",
+          "invoke",
+          "operation",
+          "publish",
+          "reference",
+          "schema",
+          "subscribe"
+        ],
+        "sourceFormat": "kge-static-registration/1",
+        "version": "1"
+      }
+    },
+    "version": 1
+  },
+  "workingTree": [
+    "?? KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+    "?? KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports/adaptive-onboarding/bench-02/",
+    "?? architecture.svg",
+    "?? composability.png"
+  ]
+}
