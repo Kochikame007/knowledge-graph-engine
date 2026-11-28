@@ -72,6 +72,15 @@ def producer(identity, version, strategy):
     return {"id": identity, "version": version, "strategy": strategy}
 
 
+def captured_fragment(reader, citation, origin):
+    """Create a neutral, engine-issued observation for one exact source range."""
+    batch = ObservationBatch(reader._scope, reader.snapshot_id, reader._protected_values)
+    key = citation["id"]
+    identity = batch.add({"kind": "source.fragment", "subject": key, "attributes": {}, "evidenceIds": [key]},
+                         {key: citation}, [origin])
+    return identity, batch.records[identity]
+
+
 class ObservationBatch:
     """Bounded acquisition records within one host-authorized source snapshot."""
 

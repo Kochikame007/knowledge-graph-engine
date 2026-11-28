@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from time import monotonic
 
 from kge_v5.agents import _check_size
+from kge_v5.adaptive_verification import supported_kinds
 from kge_v5.evidence import reject_sensitive_intake
 from kge_v5.investigation import TOOL_VERSION, tool_contracts
 from kge_v5.registry import RegistryError, _digest
@@ -145,6 +146,7 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         feedback = [{"action": item["action"], "result": item["result"]} for item in state["results"]]
         request = {
             "role": "adaptive-planner", "version": VERSION, "requirement": requirement, "tools": tool_contracts(),
+            "semanticKinds": supported_kinds(requirement["category"]),
             "planFields": {"requirementId": requirement_id, "status": ["CONTINUE", "SUBMIT", "DEFER", "UNSUPPORTED"],
                            "actions": [{"tool": "tool name", "args": {}}],
                            "candidates": [{"kind": "supported semantic kind", "attributes": {},

@@ -164,15 +164,15 @@ class EvidenceRegistry:
                "endLine", "symbol", "contentDigest", "verification"}
 
     def record(self, reader, locator, *, symbol=None):
-        if symbol is not None and (
-                not isinstance(symbol, str) or not symbol.strip()
-                or redact(symbol, reader._protected_values) != symbol):
-            raise RegistryError("INVALID_LOCATOR")
         return self._record_text(reader, locator, reader.read(locator), symbol=symbol)
 
     @staticmethod
     def _record_text(reader, locator, text, *, symbol=None):
         """Issue a citation from text already read by a trusted source operation."""
+        if symbol is not None and (
+                not isinstance(symbol, str) or not symbol.strip()
+                or redact(symbol, reader._protected_values) != symbol):
+            raise RegistryError("INVALID_LOCATOR")
         scope = reader._scope
         payload = {
             "kind": "SOURCE_CODE",
@@ -188,12 +188,18 @@ class EvidenceRegistry:
         return {"id": "ev:" + _digest(payload), **payload}
 
     def verify(self, reader, record):
+        self.read_verified(reader, record)
+        return True
+
+    def read_verified(self, reader, record):
+        """Return the same authorized source text used to validate the citation."""
         if (not isinstance(record, dict) or record.keys() != self._FIELDS
                 or record["snapshotId"] != reader.snapshot_id
                 or record["repositoryId"] != reader._scope.repository_id
                 or record["kind"] != "SOURCE_CODE" or record["verification"] != "EVIDENCE_CHECKED"):
             raise RegistryError("EVIDENCE_CHANGED")
         locator = Locator(record["path"], record["startLine"], record["endLine"])
-        if self.record(reader, locator, symbol=record["symbol"]) != record:
+        text = reader.read(locator)
+        if self._record_text(reader, locator, text, symbol=record["symbol"]) != record:
             raise RegistryError("EVIDENCE_CHANGED")
-        return True
+        return text

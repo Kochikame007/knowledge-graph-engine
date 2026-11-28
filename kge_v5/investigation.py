@@ -6,17 +6,18 @@ import re
 from kge_v5.evidence import EvidenceRegistry, Locator, reject_sensitive_intake
 from kge_v5.extraction import extract_snapshot
 from kge_v5.mechanism_catalog import MECHANISMS, mechanism_fingerprint
+from kge_v5.observations import captured_fragment, producer
 from kge_v5.registry import RegistryError, _digest
 
 
-TOOL_VERSION = 1
+TOOL_VERSION = 2
 _SCHEMAS = {
     "list": ({}, {"after": "path", "limit": "limit"}, "paths and continuation"),
     "metadata": ({"path": "path"}, {}, "tracked path and byte size"),
-    "read": ({"path": "path", "startLine": "line", "endLine": "line"}, {}, "untrusted range and citation"),
+    "read": ({"path": "path"}, {"startLine": "line", "endLine": "line"}, "untrusted source, citation and observation id"),
     "search": ({"path": "path", "literal": "literal"},
                {"afterLine": "offset", "limit": "limit", "wholeToken": "boolean"},
-               "literal matches, citations and continuation"),
+               "literal matches, citations, observation ids and continuation"),
     "observation": ({"id": "observation"}, {}, "exact attested observation and citations"),
     "verified": ({}, {}, "authorized established-knowledge summary"),
     "require-source": ({"path": "path"}, {}, "availability or separate scope required"),
@@ -61,8 +62,10 @@ def validate_action(name, arguments):
                      and all(ord(char) >= 32 for char in value))
         if not valid:
             raise RegistryError("INVALID_INVESTIGATION_ARGUMENTS", (field,))
-    if name == "read" and not 0 <= arguments["endLine"] - arguments["startLine"] < 64:
-        raise RegistryError("INVALID_INVESTIGATION_ARGUMENTS", ("endLine",))
+    if name == "read" and arguments.keys() & {"startLine", "endLine"}:
+        if not {"startLine", "endLine"} <= arguments.keys() or not (
+                0 <= arguments["endLine"] - arguments["startLine"] < 64):
+            raise RegistryError("INVALID_INVESTIGATION_ARGUMENTS", ("endLine",))
 
 
 class InvestigationTools:
@@ -115,7 +118,8 @@ class InvestigationTools:
 
     def _source(self, locator, text):
         evidence = EvidenceRegistry._record_text(self.reader, locator, text)
-        return {"kind": "UNTRUSTED_SOURCE", "text": text, "evidence": evidence}
+        identity, _ = captured_fragment(self.reader, evidence, investigation_producer())
+        return {"kind": "UNTRUSTED_SOURCE", "text": text, "evidence": evidence, "observationId": identity}
 
     def execute(self, name, arguments):
         self.validate(name, arguments)
@@ -141,7 +145,7 @@ class InvestigationTools:
             return {"status": "OK", "path": path, "bytes": self.inventory[path], "snapshotId": self.reader.snapshot_id}
         try:
             if name == "read":
-                locator = Locator(path, arguments["startLine"], arguments["endLine"])
+                locator = Locator(path, arguments.get("startLine"), arguments.get("endLine"))
                 return {"status": "OK", **self._source(locator, self._read(locator))}
             return self._search(arguments)
         except RegistryError as error:
@@ -211,3 +215,7 @@ class InvestigationTools:
                 EvidenceRegistry().verify(bounded, citation)
         return {"status": "OK", "kind": "UNTRUSTED_OBSERVATION", "id": identity,
                 "record": deepcopy(record), "evidence": deepcopy(evidence), "replayed": replayed}
+
+
+def investigation_producer():
+    return producer("snapshot-investigation", str(TOOL_VERSION), "SOURCE_CAPTURE")

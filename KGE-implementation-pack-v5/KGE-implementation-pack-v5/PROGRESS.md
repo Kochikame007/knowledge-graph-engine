@@ -398,3 +398,7 @@ All 154 tests passed on the merged C3 baseline. V1-A adds bounded investigation 
 ## AR04-V1-B bounded dynamic planning
 
 The executor now resolves requirement-scoped strategies, validates full declarative plans before dispatch and checkpoints bounded investigation feedback. A scripted planner discovered an unfamiliar declaration and located its registration on a subsequent round. Sixteen focused Windows tests passed. [Strategy, limits and restart evidence](tasks/AR04-V1-adaptive-acquisition.md#v1-b-declarative-planning)
+
+## AR04-V1-C independent semantic verification
+
+Tool observations now feed the typed semantic review. The registered verifier reads pinned declarations and registration evidence independently and checks exact implementation locations. A lookalike with identical text at a different line remains insufficient. Twenty-one focused Windows tests passed. [Verification contract and evidence](tasks/AR04-V1-adaptive-acquisition.md#v1-c-independent-semantic-verification)
