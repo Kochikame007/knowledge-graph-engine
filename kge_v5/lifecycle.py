@@ -21,7 +21,7 @@ from kge_v5.ingestion_plan import (
 from kge_v5.ontology import ModelError
 from kge_v5.publication import _atomic, _file, _locked, _read
 from kge_v5.reconcile import reconcile
-from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id, repository_ownership
+from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id, independent_modules, repository_ownership
 from kge_v5.source import _checkout_root, _checked_commit, snapshot_identity
 
 
@@ -669,6 +669,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                 raise RegistryError("SOURCE_IDENTITY_MISMATCH")
             _authorize(actor, policy, "stage_change", (scope.enterprise, repo, scope.commit))
             explicit, applications, modules = repository_ownership(registry, repo)
+            independent = independent_modules(registry, repo)
+            explicit = explicit or bool(independent)
             if not modules and (len(applications) > 1 or not explicit and not applications):
                 raise RegistryError("NEEDS_INPUT")
             roles = _guided_roles(runtime, scope, intake, actor, policy)
@@ -678,7 +680,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             structural = {key: item for key, item in registry.get("structuralProvenance", {}).items()
                           if item["repositoryId"] == repo}
             ownership = [sorted(applications) if not modules else [],
-                         [[path, owner] for path, owner in sorted(modules.items())]]
+                         [[path, owner] for path, owner in sorted((modules | independent).items())]]
             inputs = (ownership, versions, mechanism_contract, roles, policy_version,
                       intake.get("mode"), intake.get("profile"), limits)
             configuration = _digest((*inputs, structure.VERSION, structural) if structural else inputs)

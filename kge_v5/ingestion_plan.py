@@ -147,12 +147,14 @@ def _acquisition_scopes(reader, registry, ownership):
         scope = {"scopeId": module or candidate, "candidateId": candidate, "path": path,
                  "structureStatus": status, "evidenceStatus": row["evidenceStatus"],
                  "currentStructuralProof": bool(module and row["evidenceStatus"] == "CURRENT"
-                                                and row.get("deployableDeclaration"))}
+                                                and (row.get("deployableDeclaration")
+                                                     or row.get("independentDeclaration")))}
         scopes[path] = scope
         targets[candidate] = {path}
         if module:
             targets[module] = {path}
-            targets.setdefault(row["ownership"]["applicationId"], set()).add(path)
+            if app := row["ownership"].get("applicationId"):
+                targets.setdefault(app, set()).add(path)
     for row in registry["modules"]:
         if row["repositoryId"] != repo or "sourcePath" not in row:
             continue
@@ -160,7 +162,8 @@ def _acquisition_scopes(reader, registry, ownership):
         existing = scopes.get(path, {})
         scopes[path] = {**existing, "scopeId": row["id"], "path": path, "structureStatus": "APPROVED"}
         targets[row["id"]] = {path}
-        targets.setdefault(row["applicationId"], set()).add(path)
+        if app := row.get("applicationId"):
+            targets.setdefault(app, set()).add(path)
     for app in ownership[0]:
         targets.setdefault(app, {"."})
     targets[repo] = set(scopes)

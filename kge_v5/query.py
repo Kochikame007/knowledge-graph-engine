@@ -246,6 +246,8 @@ class GraphQuery:
         edge = deepcopy(self._view["assertions"][assertion_id])
         if resolved := self._view["resolvedReferences"].get(edge["to"]):
             edge["resolvedTargetId"] = resolved
+            if proof := self._view.get("resolvedEvidence", {}).get(edge["to"]):
+                edge["evidenceIds"] = sorted(set(edge.get("evidenceIds", ())) | set(proof))
         return edge
 
     def connections(self, item_id, *, direction="both", limit=20, cursor=None, exclude=()):

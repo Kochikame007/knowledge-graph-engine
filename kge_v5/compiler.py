@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 
 from kge_v5.evidence import Locator
-from kge_v5.ontology import ModelError, SEMANTIC_VERSION, VERSION, binding_target, build_model
+from kge_v5.ontology import ModelError, SEMANTIC_VERSION, SHARED_VERSION, VERSION, binding_target, build_model
 from kge_v5.registry import _digest
 
 
@@ -21,7 +21,7 @@ def canonical_json(data):
 def compile_graph(model):
     """Compile a validated candidate model without publishing it."""
     version = model.get("ontologyVersion")
-    if version not in (VERSION, SEMANTIC_VERSION):
+    if version not in (VERSION, SEMANTIC_VERSION, SHARED_VERSION):
         raise ModelError("INVALID_ONTOLOGY_VERSION")
     graph = build_model(
         model["concepts"].values(), model["assertions"].values(),
@@ -140,8 +140,15 @@ def visible_graph(graph, allowed):
         allowed_evidence.update(ids)
         if "evidenceIds" in item:
             item["evidenceIds"] = ids
+    if graph["ontologyVersion"] == SHARED_VERSION:
+        assertions = {key: edge for key, edge in assertions.items()
+                      if not edge.get("semanticSchema") or concepts[edge["to"]]["kind"] != "ExternalReference"
+                      or edge["evidenceIds"] == graph["assertions"][key]["evidenceIds"]}
     bindings = _visible_bindings(graph, concepts.__contains__, lambda key: allowed("binding", key) is True,
                                  allowed_evidence.__contains__)
+    shared_proof = {binding["referenceId"]: binding["evidenceIds"] for binding in graph["bindings"].values()
+                    if graph["ontologyVersion"] == SHARED_VERSION and "targetId" in binding
+                    and binding["referenceId"] in bindings}
     forward = {item_id: [] for item_id in concepts}
     reverse = {item_id: [] for item_id in concepts}
     for edge_id, edge in assertions.items():
@@ -151,6 +158,7 @@ def visible_graph(graph, allowed):
         "concepts": concepts, "assertions": assertions,
         "evidence": {item_id: deepcopy(graph["evidence"][item_id]) for item_id in sorted(allowed_evidence)},
         "forward": forward, "reverse": reverse, "resolvedReferences": bindings,
+        **({"resolvedEvidence": shared_proof} if shared_proof else {}),
         "aliases": {name: record["conceptId"] for name, record in graph["aliases"].items()
                     if record["conceptId"] in concepts and allowed("alias", name) is True},
     }

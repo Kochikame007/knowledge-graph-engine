@@ -1,6 +1,7 @@
 """Typed local interpretation and canonical projection for named interactions."""
 
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 import re
 from typing import Callable
 
@@ -9,6 +10,7 @@ from kge_v5.registry import RegistryError, _authorize, _digest
 
 
 SEMANTIC_VERSION = "1.1"
+SHARED_VERSION = "1.2"
 ASSETS = {"interface": "InterfaceContract", "operation": "InterfaceOperation",
           "schema": "DataContract", "channel": "MessageChannel", "reference": "ExternalReference"}
 NEW_KINDS = frozenset({"InterfaceContract", "InterfaceOperation", "DataContract", "MessageChannel",
@@ -19,8 +21,10 @@ _REFERENCE = _KEY | {"protocol", "serviceKey"}
 _FIELDS = {
     "interface": (_KEY, frozenset()), "schema": (_KEY, frozenset()), "channel": (_KEY, frozenset()),
     "operation": (_KEY | {"operation"}, {"request", "response"}),
-    "implementation": (_KEY | {"operation", "symbol"}, frozenset()),
+    "implementation": (_KEY | {"operation", "symbol"}, {"serviceKey"}),
     "reference": (_REFERENCE, {"operation"}),
+    "representation": (_REFERENCE | {"symbol", "form"}, {"operation"}),
+    "symbol-equivalence": ({"symbol", "legacySymbolId"}, frozenset()),
     "invoke": (_REFERENCE | {"symbol"}, {"operation"}),
     "publish": (_REFERENCE | {"symbol"}, frozenset()),
     "subscribe": (_REFERENCE | {"symbol"}, frozenset()),
@@ -39,16 +43,19 @@ def _attributes(kind, values):
         raise RegistryError("INVALID_SEMANTIC_ATTRIBUTES")
     for field, value in values.items():
         if field in {"request", "response"}:
-            if (not isinstance(value, dict) or value.keys() != {"name", "version"}
-                    or not valid_name(value["name"]) or (value["version"] != "" and not valid_name(value["version"]))):
+            if (not isinstance(value, dict) or set(value) not in ({"name", "version"}, _KEY | {"serviceKey"})
+                    or any(not valid_name(item) and not (key == "version" and item == "")
+                           for key, item in value.items())):
                 raise RegistryError("INVALID_SEMANTIC_ATTRIBUTES")
         elif not (field == "version" and value == "") and not valid_name(value):
             raise RegistryError("INVALID_SEMANTIC_ATTRIBUTES")
     if "protocol" in required:
-        protocols = {"rpc", "message"} if kind == "reference" else (
+        protocols = {"rpc", "message", "schema"} if kind in {"reference", "representation"} else (
             {"rpc"} if kind == "invoke" else {"message"})
         if values["protocol"] not in protocols or ("operation" in values) != (values["protocol"] == "rpc"):
             raise RegistryError("INVALID_SEMANTIC_ATTRIBUTES")
+    if kind == "representation" and values["form"] not in {"imported", "generated"}:
+        raise RegistryError("INVALID_SEMANTIC_ATTRIBUTES")
     return values
 
 
@@ -110,7 +117,8 @@ def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, 
         for key in citations:
             evidence[key] = proof[key]
         anchor = records[anchor_id]["anchorEvidenceId"]
-        if kind in {"implementation", "invoke", "publish", "subscribe"} and evidence[anchor]["startLine"] is None:
+        if kind in {"implementation", "invoke", "publish", "subscribe", "representation", "symbol-equivalence"
+                    } and evidence[anchor]["startLine"] is None:
             raise RegistryError("INVALID_SEMANTIC_ANCHOR")
         content = {"kind": kind, "attributes": attributes, "observationIds": observation_ids,
                    "anchorEvidenceId": anchor,
@@ -181,7 +189,7 @@ def reference_key(values):
 
 def target_key(concept):
     attrs = concept["properties"]
-    proto = "rpc" if concept["kind"] == "InterfaceOperation" else "message"
+    proto = {"InterfaceOperation": "rpc", "MessageChannel": "message", "DataContract": "schema"}[concept["kind"]]
     return reference_key({**attrs, "protocol": proto})
 
 
@@ -189,12 +197,61 @@ def _select(attributes, fields):
     return {key: attributes[key] for key in fields if key in attributes}
 
 
-def project_review(review, make_assertion):
-    """Project verified local declarations and optionally linked local occurrences."""
+def _shared_candidate(row):
+    kind, attrs = row["kind"], row["attributes"]
+    return (kind in {"representation", "symbol-equivalence"} or attrs.get("protocol") == "schema"
+            or kind == "implementation" and "serviceKey" in attrs
+            or any("serviceKey" in attrs.get(role, {}) for role in ("request", "response")))
+
+
+def _position(record):
+    return record["path"], record["startLine"], record["endLine"]
+
+
+def project_review(review, make_assertion, *, module_owners=None, legacy_symbols=None, legacy_evidence=None):
+    """Project verified ownership and local assertions, with references for approved global binding."""
     repository = review["repositoryId"]
     candidates = [row for row in review["candidates"] if row["outcome"] == "supported"]
+    schema_version = 2 if module_owners or any(_shared_candidate(row) for row in candidates) else 1
+    modules = sorted((module_owners or {}).items(), key=lambda row: (-len(PurePosixPath(row[0]).parts), row[0]))
+    legacy_symbols, legacy_evidence = legacy_symbols or {}, legacy_evidence or {}
     nodes, edges = {}, {}
     gaps = {"SEMANTIC_WITNESS_INSUFFICIENT"} if len(candidates) != len(review["candidates"]) else set()
+
+    def anchor(row):
+        return review["evidence"][row["anchorEvidenceId"]]
+
+    def top_owner(row):
+        path = PurePosixPath(anchor(row)["path"])
+        return next((module for scope, module in modules if scope == "." or PurePosixPath(scope) in path.parents),
+                    repository)
+
+    equivalences = {}
+    for row in candidates:
+        if row["kind"] == "symbol-equivalence":
+            key = (*_position(anchor(row)), row["occurrence"], row["attributes"]["symbol"])
+            equivalences.setdefault(key, {}).setdefault(row["attributes"]["legacySymbolId"], set()).update(
+                row["evidenceIds"])
+
+    def existing_symbol(row):
+        record, label = anchor(row), row["attributes"]["symbol"]
+        choices = equivalences.get((*_position(record), row["occurrence"], label), {})
+        if len(choices) == 1:
+            identity, = choices
+            previous = legacy_symbols.get(identity, {})
+            locations = [legacy_evidence.get(key, {}) for key in previous.get("evidenceIds", ())]
+            if (previous.get("kind") == "CodeSymbol" and previous.get("ownerId") == top_owner(row)
+                    and previous.get("properties", {}).get("symbol") == label
+                    and locations and all(item.get("repositoryId") == repository
+                                          and item.get("snapshotId") == review["snapshotId"]
+                                          and item.get("path") == record["path"] for item in locations)
+                    and any(item["startLine"] is None or
+                            item["startLine"] <= record["startLine"] <= record["endLine"] <= item["endLine"]
+                            for item in locations)):
+                return identity, choices[identity]
+        if choices:
+            gaps.add("SYMBOL_EQUIVALENCE_UNRESOLVED")
+        return None, ()
 
     def node(identity, kind, owner, props, proof):
         previous = nodes.get(identity)
@@ -203,10 +260,10 @@ def project_review(review, make_assertion):
         citations = sorted(set(proof) | set(previous["evidenceIds"] if previous else ()))
         nodes[identity] = {"id": identity, "kind": kind, "ownerId": owner, "contributionId": repository,
                            "name": props.get("operation", props.get("name", props.get("symbol", kind))),
-                           "properties": props, "semanticSchema": 1, "evidenceIds": citations}
+                           "properties": props, "semanticSchema": schema_version, "evidenceIds": citations}
 
     def edge(left, relation, right, proof, **extra):
-        item = make_assertion(left, relation, right, contributionId=repository, semanticSchema=1,
+        item = make_assertion(left, relation, right, contributionId=repository, semanticSchema=schema_version,
                               evidenceIds=proof, **extra)
         item["evidenceIds"] = sorted(set(proof) | set(edges.get(item["id"], {}).get("evidenceIds", ())))
         edges[item["id"]] = item
@@ -214,43 +271,56 @@ def project_review(review, make_assertion):
     for row in candidates:
         kind, attrs = row["kind"], row["attributes"]
         if kind in {"interface", "schema", "channel", "reference"}:
-            identifier = asset_id(kind, repository, attrs)
-            node(identifier, ASSETS[kind], repository, attrs, row["evidenceIds"])
+            owner = repository if kind == "reference" else top_owner(row)
+            identifier = asset_id(kind, owner, attrs)
+            node(identifier, ASSETS[kind], owner, attrs, row["evidenceIds"])
             if kind != "reference":
-                edge(repository, "CONTAINS", identifier, row["evidenceIds"])
+                edge(owner, "CONTAINS", identifier, row["evidenceIds"])
     for row in candidates:
         if row["kind"] != "operation":
             continue
         attrs, proof = row["attributes"], row["evidenceIds"]
-        owner = asset_id("interface", repository, attrs)
+        technical_owner = top_owner(row)
+        owner = asset_id("interface", technical_owner, attrs)
         if owner not in nodes:
             gaps.add("INTERFACE_DECLARATION_REQUIRED")
             continue
-        identity = asset_id("operation", repository, attrs)
+        identity = asset_id("operation", technical_owner, attrs)
         node(identity, "InterfaceOperation", owner, _select(attrs, _KEY | {"operation"}), proof)
         edge(owner, "DECLARES_OPERATION", identity, proof)
         for field, relation in (("request", "REQUEST_SCHEMA"), ("response", "RESPONSE_SCHEMA")):
             if schema := attrs.get(field):
-                target = asset_id("schema", repository, {**schema, "namespace": attrs["namespace"]})
+                target = (asset_id("reference", repository, {**schema, "protocol": "schema"}) if "serviceKey" in schema
+                          else asset_id("schema", technical_owner, {**schema, "namespace": attrs["namespace"]}))
                 if target in nodes:
                     edge(identity, relation, target, proof)
                 else:
                     gaps.add("DATA_CONTRACT_DECLARATION_REQUIRED")
     for row in candidates:
         kind, attrs, proof = row["kind"], row["attributes"], row["evidenceIds"]
-        if kind not in {"implementation", "invoke", "publish", "subscribe"}:
+        if kind not in {"implementation", "invoke", "publish", "subscribe", "representation"}:
             continue
-        target_kind = "operation" if kind == "implementation" else "reference"
-        target = asset_id(target_kind, repository, attrs)
+        owner = top_owner(row)
+        if kind == "implementation":
+            target = (asset_id("reference", repository, {**attrs, "protocol": "rpc"}) if "serviceKey" in attrs
+                      else asset_id("operation", owner, attrs))
+        else:
+            target = asset_id("reference", repository, attrs)
         if target not in nodes:
             gaps.add("SEMANTIC_TARGET_DECLARATION_REQUIRED")
             continue
-        position = review["evidence"][row["anchorEvidenceId"]]
-        symbol = _id("semantic-symbol", repository, position["path"], attrs["symbol"])
-        node(symbol, "CodeSymbol", repository, {"symbol": attrs["symbol"]}, proof)
-        edge(repository, "CONTAINS", symbol, proof)
+        position = anchor(row)
+        symbol, equivalence_proof = existing_symbol(row)
+        proof = sorted(set(proof) | set(equivalence_proof))
+        if symbol is None:
+            symbol = _id("semantic-symbol", owner, position["path"], attrs["symbol"])
+            node(symbol, "CodeSymbol", owner, {"symbol": attrs["symbol"]}, proof)
+            edge(owner, "CONTAINS", symbol, proof)
         if kind == "implementation":
             edge(symbol, "IMPLEMENTS_OPERATION", target, proof)
+            continue
+        if kind == "representation":
+            edge(symbol, "IMPORTS_CONTRACT" if attrs["form"] == "imported" else "GENERATED_FROM_CONTRACT", target, proof)
             continue
         occurrence = _id("semantic-site", repository, position["path"], position["startLine"],
                          position["endLine"], row["occurrence"], kind, symbol, target)

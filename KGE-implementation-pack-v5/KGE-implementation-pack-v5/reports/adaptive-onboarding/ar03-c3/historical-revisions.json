@@ -1,0 +1,15 @@
+{
+  "baselineCaptureSha256": "b59e6f1fca38a1576ca784f6d54f639470e6b6c810e7255b9e7b6899e023e9c2",
+  "baselineCommit": "05e73a5e9a8cf27b6bcca04562691e96d2a51858",
+  "captureFile": "historical-fixture-graphs.json",
+  "versions": {
+    "1.0": {
+      "readAndRecompileIdentical": true,
+      "revision": "rev:914a6c52bc86154d7ac101460cf6b76e09c2353b3bd41b1b57c546757cd95061"
+    },
+    "1.1": {
+      "readAndRecompileIdentical": true,
+      "revision": "rev:d4fc0de2e33702234dfca25cdd76d14164b90ce564aa2be439685983d002ee40"
+    }
+  }
+}

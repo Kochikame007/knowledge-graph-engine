@@ -25,8 +25,9 @@ FIELDS = {
     "discoveries": {"name", "purpose", "appCodeRefs"},
     "appCodes": {"code", "name", "parentId"},
     "applications": {"name", "appCodeId", "repositoryId"},
-    "repositories": {"name", "appCodeId", "ownershipMode", "providerHost", "providerId", "technicalApplicationId"},
-    "modules": {"name", "applicationId", "repositoryId", "sourcePath"},
+    "repositories": {"name", "appCodeId", "ownershipMode", "providerHost", "providerId", "technicalApplicationId",
+                     "moduleDiscovery"},
+    "modules": {"name", "applicationId", "repositoryId", "sourcePath", "ownershipMode"},
 }
 LINKS = {
     ("journeys", "discoveryRefs"): "discoveries",
@@ -104,8 +105,13 @@ def repository_ownership(registry, repository_id):
     if pinned := repository.get("technicalApplicationId"):
         apps.add(pinned)
     modules = {item["sourcePath"]: item["applicationId"] for item in registry.get("modules", [])
-               if item["repositoryId"] == repository_id and "sourcePath" in item}
+               if item["repositoryId"] == repository_id and "sourcePath" in item and "applicationId" in item}
     return explicit, apps, modules
+
+
+def independent_modules(registry, repository_id):
+    return {item["sourcePath"]: item["id"] for item in registry.get("modules", ())
+            if item["repositoryId"] == repository_id and item.get("ownershipMode") == "independent"}
 
 
 def _freeze_legacy_ownership(records, repository):
@@ -149,7 +155,9 @@ def _validate_records(records):
                     raise RegistryError("NEEDS_INPUT", (f"{collection}.name",))
                 for parent_collection, field in OWNERS:
                     if (parent_collection == collection and field not in entry
-                            and (collection, field) not in OPTIONAL_OWNERS):
+                            and (collection, field) not in OPTIONAL_OWNERS
+                            and not (collection == "modules" and field == "applicationId"
+                                     and entry.get("ownershipMode") == "independent")):
                         raise RegistryError("NEEDS_INPUT", (f"{collection}.{field}",))
 
     applications = records["applications"]
@@ -158,6 +166,8 @@ def _validate_records(records):
     for repository in repositories.values():
         if repository.get("ownershipMode", "repository") != "repository":
             raise RegistryError("INVALID_SCHEMA", ("repositories.ownershipMode",))
+        if "moduleDiscovery" in repository and repository["moduleDiscovery"] != "independent":
+            raise RegistryError("INVALID_SCHEMA", ("repositories.moduleDiscovery",))
         host, provider = repository.get("providerHost"), repository.get("providerId")
         if host is not None or provider is not None:
             if (not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9.-]+", host)
@@ -169,7 +179,10 @@ def _validate_records(records):
             identities.add(identity)
     module_paths = set()
     for module in records["modules"].values():
-        app_code = applications[module["applicationId"]].get("appCodeId")
+        mode = module.get("ownershipMode")
+        if mode is not None and (mode != "independent" or "applicationId" in module or "sourcePath" not in module):
+            raise RegistryError("INVALID_SCOPE", ("modules.ownershipMode",))
+        app_code = applications[module["applicationId"]].get("appCodeId") if "applicationId" in module else None
         repo_code = repositories[module["repositoryId"]].get("appCodeId")
         if app_code is not None and repo_code is not None and app_code != repo_code:
             raise RegistryError("INVALID_SCOPE", ("modules.repositoryId",))
@@ -241,7 +254,9 @@ def _collect_input(current, request, prompt):
             collect(entry, "id", f"{prefix}.id")
             item_id = entry.get("id")
             previous = known.get(item_id, {}) if isinstance(item_id, str) else {}
-            for field in required:
+            fields = (("name", "repositoryId", "sourcePath") if collection == "modules" and
+                      entry.get("ownershipMode", previous.get("ownershipMode")) == "independent" else required)
+            for field in fields:
                 if field not in previous or field in entry:
                     collect(entry, field, f"{prefix}.{field}")
     if "repositoryDiscovery" in request:
@@ -290,6 +305,12 @@ def _merge(current, request):
                     value = sorted(set(merged.get(field, [])) | set(value))
                 if field == "appCodeId" and previous and field not in previous:
                     raise RegistryError("OWNERSHIP_CONFLICT", (f"{collection}.{field}",))
+                if (collection == "modules" and previous and field in {"ownershipMode", "applicationId"}
+                        and field not in previous):
+                    raise RegistryError("OWNERSHIP_CONFLICT", (f"{collection}.{field}",))
+                if (collection == "modules" and previous.get("ownershipMode") == "independent" and
+                        field == "sourcePath" and previous[field] != value):
+                    raise RegistryError("OWNERSHIP_CONFLICT", ("modules.sourcePath",))
                 if field in previous and field in {"code", "appCodeId", "parentId", "applicationId", "repositoryId",
                                                   "ownershipMode", "providerHost", "providerId", "technicalApplicationId"}:
                     if previous[field] != value:
@@ -354,7 +375,7 @@ def _merge(current, request):
         incoming = request["providerMappings"]
         if not isinstance(incoming, list):
             raise RegistryError("INVALID_SCHEMA", ("providerMappings",))
-        owner_types = {"applicationId": "applications", "repositoryId": "repositories"}
+        owner_types = {"applicationId": "applications", "repositoryId": "repositories", "moduleId": "modules"}
         known = {(item["serviceKey"], field, item[field], item.get("protocol", ""), item.get("namespace", ""))
                  for item in current.get("providerMappings", [])
                  for field in item.keys() & owner_types.keys()}
@@ -372,9 +393,11 @@ def _merge(current, request):
             protocol, namespace = item.get("protocol", ""), item.get("namespace", "")
             if (not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", key)
                     or not isinstance(owner, str) or owner not in records[owner_types[field]]
-                    or typed and (field != "repositoryId" or protocol not in ("rpc", "message")
+                    or not typed and field == "moduleId"
+                    or typed and (field not in {"repositoryId", "moduleId"} or protocol not in ("rpc", "message", "schema")
                                   or not isinstance(namespace, str)
-                                  or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", namespace))):
+                                  or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", namespace)
+                                  or field == "moduleId" and records["modules"][owner].get("ownershipMode") != "independent")):
                 raise RegistryError("INVALID_SCOPE", ("providerMappings",))
             reviewed.add((key, field, owner, protocol, namespace))
         if additions := reviewed - known:

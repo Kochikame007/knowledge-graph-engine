@@ -5,7 +5,7 @@ import re
 
 from kge_v5.registry import RegistryError
 from kge_v5.semantic import (
-    ASSETS, NEW_KINDS, SEMANTIC_VERSION, _attributes, asset_id, reference_key, target_key, valid_name,
+    ASSETS, NEW_KINDS, SEMANTIC_VERSION, SHARED_VERSION, _attributes, asset_id, reference_key, target_key, valid_name,
 )
 
 
@@ -65,6 +65,14 @@ SEMANTIC_RELATIONSHIPS = {
     "SUBSCRIBES_TO": ({"MessageInteraction"}, {"ExternalReference"}),
 }
 _ASSET_TYPES = {value: name for name, value in ASSETS.items()}
+_SHARED_RELATIONSHIPS = {
+    "CONTAINS": ({"Repository", "Module"}, SEMANTIC_RELATIONSHIPS["CONTAINS"][1]),
+    "REQUEST_SCHEMA": ({"InterfaceOperation"}, {"DataContract", "ExternalReference"}),
+    "RESPONSE_SCHEMA": ({"InterfaceOperation"}, {"DataContract", "ExternalReference"}),
+    "IMPLEMENTS_OPERATION": ({"CodeSymbol"}, {"InterfaceOperation", "ExternalReference"}),
+    "IMPORTS_CONTRACT": ({"CodeSymbol"}, {"ExternalReference"}),
+    "GENERATED_FROM_CONTRACT": ({"CodeSymbol"}, {"ExternalReference"}),
+}
 
 
 class ModelError(ValueError):
@@ -120,26 +128,37 @@ def _check_semantic_concept(item, concepts):
     identity, kind, owner = item["id"], item["kind"], item.get("ownerId")
     properties, repo = item.get("properties", {}), item.get("contributionId")
     parent = concepts.get(owner, {})
+    shared = item["semanticSchema"] == 2
+    def valid_owner(key):
+        scope = concepts.get(key, {})
+        return key == repo or shared and scope.get("kind") == "Module" and scope.get("ownerId") == repo
+
     if not repo or not item.get("evidenceIds"):
         raise ModelError("INVALID_SEMANTIC_CONCEPT", identity)
     if kind in _ASSET_TYPES:
         semantic = _ASSET_TYPES[kind]
+        technical_owner = parent.get("ownerId") if semantic == "operation" else owner
+        if not valid_owner(technical_owner):
+            raise ModelError("INVALID_SEMANTIC_OWNER", identity)
         try:
             _attributes(semantic, properties)
-            if identity != asset_id(semantic, repo, properties):
+            if identity != asset_id(semantic, technical_owner, properties):
                 raise ModelError("INVALID_SEMANTIC_ID", identity)
         except RegistryError:
             raise ModelError("INVALID_SEMANTIC_CONCEPT", identity) from None
-        expected = asset_id("interface", repo, properties) if semantic == "operation" else repo
+        expected = asset_id("interface", technical_owner, properties) if semantic == "operation" else owner
+        if semantic == "reference" and (owner != repo or properties["protocol"] == "schema" and not shared):
+            raise ModelError("INVALID_SEMANTIC_OWNER", identity)
         if (owner != expected or semantic == "operation" and
                 (parent.get("kind") != "InterfaceContract" or parent.get("contributionId") != repo
                  or set(properties) != {"namespace", "name", "version", "operation"})):
             raise ModelError("INVALID_SEMANTIC_OWNER", identity)
         return
-    if kind == "CodeSymbol" and owner == repo and set(properties) == {"symbol"} and valid_name(properties["symbol"]):
+    if kind == "CodeSymbol" and valid_owner(owner) and set(properties) == {"symbol"} and valid_name(properties["symbol"]):
         return
     if (kind in {"Invocation", "MessageInteraction"} and parent.get("kind") == "CodeSymbol"
-            and parent.get("semanticSchema") == 1 and parent.get("contributionId") == repo):
+            and (parent.get("semanticSchema") == item["semanticSchema"]
+                 or shared and parent.get("semanticSchema") is None) and parent.get("contributionId") == repo):
         if (kind == "Invocation" and properties == {"protocol": "rpc"}
                 or kind == "MessageInteraction" and set(properties) == {"protocol", "mode"}
                 and properties["protocol"] == "message" and properties["mode"] in {"publish", "subscribe"}):
@@ -155,7 +174,9 @@ def _check_concepts(concepts, version):
         typed = item.get("semanticSchema")
         if (not isinstance(kind, str) or kind not in KINDS | NEW_KINDS
                 or not isinstance(item.get("properties", {}), dict)
-                or (typed is not None or kind in NEW_KINDS) and (version != SEMANTIC_VERSION or typed != 1)):
+                or (typed is not None or kind in NEW_KINDS)
+                and (type(typed) is not int or typed not in ((1, 2) if version == SHARED_VERSION else
+                                                          (1,) if version == SEMANTIC_VERSION else ()))):
             raise ModelError("INVALID_CONCEPT", item_id)
         if owner_id is not None:
             owner_kind = concepts.get(owner_id, {}).get("kind") if _identifier(owner_id) else None
@@ -204,18 +225,29 @@ def _check_owner_cycles(adjacency):
 
 def _check_semantic_assertion(assertion, source, target, version):
     relation = assertion["type"]
-    starts, ends = SEMANTIC_RELATIONSHIPS.get(relation, ((), ()))
+    if not isinstance(relation, str):
+        raise ModelError("INVALID_SEMANTIC_RELATIONSHIP", assertion["id"])
+    schema = assertion.get("semanticSchema")
+    shared = schema == 2 and version == SHARED_VERSION
+    rules = SEMANTIC_RELATIONSHIPS.get(relation, ((), ()))
+    starts, ends = _SHARED_RELATIONSHIPS.get(relation, rules) if shared else rules
     repo = assertion.get("contributionId")
-    if (version != SEMANTIC_VERSION or assertion.get("semanticSchema") != 1 or source["kind"] not in starts
+    scoped_source = (source["id"] == repo or shared and source["kind"] == "Module" and source.get("ownerId") == repo
+                     if relation == "CONTAINS" else
+                     source.get("contributionId") == repo and (source.get("semanticSchema") == schema
+                     or shared and source["kind"] == "CodeSymbol" and source.get("semanticSchema") is None))
+    if (not (shared or schema == 1 and version in (SEMANTIC_VERSION, SHARED_VERSION))
+            or source["kind"] not in starts
             or target["kind"] not in ends or not repo or not assertion.get("evidenceIds")
-            or target.get("semanticSchema") != 1 or target.get("contributionId") != repo
-            or (source["id"] != repo if relation == "CONTAINS" else
-                source.get("semanticSchema") != 1 or source.get("contributionId") != repo)):
+            or target.get("semanticSchema") != schema or target.get("contributionId") != repo or not scoped_source):
         raise ModelError("INVALID_SEMANTIC_RELATIONSHIP", assertion["id"])
     if relation in {"CONTAINS", "DECLARES_OPERATION", "HAS_INVOCATION", "HAS_MESSAGE_INTERACTION"}:
         valid = target["ownerId"] == source["id"]
     elif relation in {"REQUEST_SCHEMA", "RESPONSE_SCHEMA"}:
-        valid = source["properties"]["namespace"] == target["properties"]["namespace"]
+        valid = (target["properties"]["protocol"] == "schema" if target["kind"] == "ExternalReference"
+                 else source["properties"]["namespace"] == target["properties"]["namespace"])
+    elif relation == "IMPLEMENTS_OPERATION" and target["kind"] == "ExternalReference":
+        valid = target["properties"]["protocol"] == "rpc"
     elif relation == "INVOKES":
         valid = target["properties"]["protocol"] == "rpc"
     elif relation in {"PUBLISHES_TO", "SUBSCRIBES_TO"}:
@@ -282,8 +314,10 @@ def _check_bindings(concepts, bindings, version):
         if reference.get("semanticSchema"):
             target_id = binding.get("targetId")
             target = concepts.get(target_id, {}) if _identifier(target_id) else {}
-            if (version != SEMANTIC_VERSION or "apiId" in binding or target.get("semanticSchema") != 1
-                    or target["kind"] not in {"InterfaceOperation", "MessageChannel"}
+            kinds = {"InterfaceOperation", "MessageChannel", "DataContract"} if version == SHARED_VERSION else {
+                "InterfaceOperation", "MessageChannel"}
+            if (version not in (SEMANTIC_VERSION, SHARED_VERSION) or "apiId" in binding or not target.get("semanticSchema")
+                    or target["kind"] not in kinds
                     or target_key(target) != reference_key(reference["properties"])
                     or not _identifier(binding.get("approvalId")) or ref_id in reviewed
                     or binding.get("evidenceIds") != sorted(set(reference["evidenceIds"]) | set(target["evidenceIds"]))):
@@ -300,7 +334,7 @@ def _check_bindings(concepts, bindings, version):
 
 def build_model(concepts, assertions, *, aliases=(), bindings=(), tombstones=(), ontology_version=VERSION):
     """Validate and copy canonical records. Unbound references remain explicit."""
-    if ontology_version not in (VERSION, SEMANTIC_VERSION):
+    if ontology_version not in (VERSION, SEMANTIC_VERSION, SHARED_VERSION):
         raise ModelError("INVALID_ONTOLOGY_VERSION")
     by_id, by_assertion, by_binding = _indexed(concepts), _indexed(assertions), _indexed(bindings)
     retired = _indexed(tombstones)
