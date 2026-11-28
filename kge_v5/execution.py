@@ -10,6 +10,10 @@ from kge_v5.evidence import Locator
 from kge_v5.registry import RegistryError, _authorize
 
 
+class ModelProviderError(RegistryError):
+    """A sanitized failure from a trusted provider transport."""
+
+
 class AdapterFactory:
     """Host registers adapter constructors by profile and role once."""
 
@@ -18,7 +22,10 @@ class AdapterFactory:
         self._slot = BoundedSemaphore(1)
 
     def roles(self, profile):
-        return tuple(self.role(profile, name) for name in ("generation", "verification"))
+        roles = tuple(self.role(profile, name) for name in ("generation", "verification"))
+        if any(role.adaptive_only for role in roles):
+            raise RegistryError("MODEL_ROLE_UNSUPPORTED")
+        return roles
 
     def has_role(self, profile, name):
         return name in self._profiles.get(profile, {})
@@ -29,6 +36,8 @@ class AdapterFactory:
             raise RegistryError("MODEL_ADAPTER_REQUIRED", (name,))
         try:
             adapter = roles[name]()
+        except ModelProviderError:
+            raise
         except Exception:
             raise RegistryError("MODEL_ADAPTER_UNAVAILABLE", (name,)) from None
         if not isinstance(adapter, RoleAdapter):
@@ -54,6 +63,8 @@ class AdapterFactory:
             def execute():
                 try:
                     outcome = (True, adapter.run(request))
+                except ModelProviderError as error:
+                    outcome = (False, error)
                 except Exception:
                     outcome = (False, None)
                 finally:
@@ -71,6 +82,8 @@ class AdapterFactory:
             except Empty:
                 raise RegistryError("MODEL_TIMEOUT") from None
             if not succeeded:
+                if response is not None:
+                    raise response
                 raise RegistryError("MODEL_ADAPTER_FAILED")
             return response
 

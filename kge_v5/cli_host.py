@@ -6,15 +6,18 @@ import json
 import os
 import re
 from pathlib import Path
+from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from kge_v5.adaptive import AdaptiveReply
+from kge_v5.adaptive import AdaptiveReply, VERSION
+from kge_v5.adaptive_execution import adaptive_role, adaptive_verifier_role
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory
 from kge_v5.inventory import FixtureInventory, GitHubInventory
-from kge_v5.registry import RegistryError, _valid_id
+from kge_v5.model_ollama import OllamaProvider
+from kge_v5.registry import RegistryError, _authorize, _valid_id
 
 
 def read_json(path):
@@ -119,6 +122,11 @@ class LocalHost:
         profiles = {}
 
         def constructor(settings):
+            kind = settings.get("type", "https")
+            if kind == "ollama":
+                return OllamaProvider(settings).adapter()
+            if kind != "https":
+                raise RegistryError("INVALID_HOST_CONFIG")
             url = settings["url"]
             address = urlsplit(url)
             if (address.scheme != "https" or not address.hostname or address.username is not None
@@ -147,3 +155,38 @@ class LocalHost:
             profiles[profile] = {name: lambda settings=settings: constructor(settings)
                                  for name, settings in roles.items()}
         return AdapterFactory(profiles)
+
+    def diagnose_model(self, profile, *, protected_values=()):
+        """Probe both configured roles with a fixed, source-free adaptive request."""
+        _authorize(self.actor, self.policy, "diagnose_model", (self.enterprise, profile))
+        factory = self.adapter_factory()
+        planner = adaptive_role(factory, profile, protected_values)
+        verifier = adaptive_verifier_role(factory, profile, planner, protected_values)
+        if verifier is None:
+            raise RegistryError("INDEPENDENT_VERIFICATION_REQUIRED")
+        results = {}
+        for name, role, kind, claims in (("generation", planner, "adaptive-planner", "candidates"),
+                                         ("verification", verifier, "adaptive-verifier", "witnesses")):
+            requirement = "diagnostic:no-source"
+            expected = {"requirementId": requirement, "actions": [], "status": "DEFER", claims: []}
+            started = monotonic()
+            response = factory.invocation(30, 1)(role, {
+                "role": kind, "version": VERSION, "requirement": {"requirementId": requirement},
+                "tools": [], "semanticKinds": [], "feedback": [],
+                "remaining": {"modelCalls": 1, "toolCalls": 0},
+                "instructions": "This is a source-free diagnostic. Return exactly the object under planFields.",
+                "planFields": expected,
+            })
+            elapsed = round((monotonic() - started) * 1000)
+            plan = response.plan if isinstance(response, AdaptiveReply) else response
+            if plan != expected:
+                raise RegistryError("MODEL_RESPONSE_INVALID", (name,))
+            settings = self.config["models"][profile][name]
+            results[name] = {"identity": role.identity, "version": role.version, "destination": role.destination,
+                             "provider": settings.get("type", "https"), "model": settings.get("model"),
+                             "requestedContextTokens": settings.get("contextTokens"),
+                             "structuredResponseValid": True, "calls": 1, "elapsedMs": elapsed,
+                             "reportedTokens": response.total_tokens if isinstance(response, AdaptiveReply) else None,
+                             "promptTokens": response.prompt_tokens if isinstance(response, AdaptiveReply) else None,
+                             "completionTokens": response.completion_tokens if isinstance(response, AdaptiveReply) else None}
+        return {"profile": profile, "roles": results, "sourceIncluded": False}

@@ -20,6 +20,11 @@ _JOB_LIMITS = {"modelCalls": 12, "toolCalls": 36, "sourceReads": 96, "sourceByte
 _VERIFIER_TOOLS = frozenset({"list", "read", "search", "metadata", "require-source"})
 
 
+def _job_metrics():
+    return dict.fromkeys((*_JOB_LIMITS, "elapsedMs", "measuredCalls", "iterations", "promptTokens",
+                         "completionTokens", "splitMeasuredCalls"), 0)
+
+
 def adaptive_contract():
     return {"version": VERSION, "toolVersion": TOOL_VERSION, "verifiers": verifier_contract(),
             "limits": _JOB_LIMITS.copy(), "verificationLimits": _JOB_LIMITS.copy(),
@@ -116,7 +121,7 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
     """Run a second bounded investigation with only reviewed scope and its own tool feedback."""
     saved = state.setdefault("verificationScopes", {})
     results = {}
-    used = {**dict.fromkeys(_JOB_LIMITS, 0), "elapsedMs": 0, "measuredCalls": 0, "iterations": 0}
+    used = _job_metrics()
     invoker = factory.invocation(max(0.01, remaining_seconds - sum(
         value["metrics"]["elapsedMs"] for value in saved.values()) / 1000), _JOB_LIMITS["modelCalls"])
     for request, _ in investigations:
@@ -188,7 +193,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     limits = settings["limits"]
     base = AdaptiveBudget(duration_seconds=limits["timeoutSeconds"])
     time_started = monotonic()
-    used = {**dict.fromkeys(_JOB_LIMITS, 0), "elapsedMs": 0, "measuredCalls": 0, "iterations": 0}
+    used = _job_metrics()
     summaries, investigations = [], []
     invoker = None
     for item in requirements:

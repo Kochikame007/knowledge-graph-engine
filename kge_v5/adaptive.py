@@ -34,6 +34,8 @@ class AdaptiveReply:
 
     plan: dict
     total_tokens: int
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 def acquisition_strategy(assessment, scope, *, existing=False, adaptive=False):
@@ -101,6 +103,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
     if state["status"] != "RUNNING":
         return state
     metrics = state["metrics"]
+    for key in ("promptTokens", "completionTokens", "splitMeasuredCalls"):
+        metrics.setdefault(key, 0)
     tools.source_reads, tools.source_bytes = metrics["sourceReads"], metrics["sourceBytes"]
     started, prior_ms = monotonic(), metrics["elapsedMs"]
 
@@ -174,10 +178,18 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         try:
             response = invoke(deepcopy(request))
         except RegistryError as error:
-            return stop("DEFERRED" if error.code in {"MODEL_TIMEOUT", "BUDGET_EXCEEDED"} else "FAILED", error.code)
+            limits = {"MODEL_TIMEOUT", "BUDGET_EXCEEDED", "MODEL_CONTEXT_LIMIT", "MODEL_OUTPUT_LIMIT"}
+            return stop("DEFERRED" if error.code in limits else "FAILED", error.code)
         if isinstance(response, AdaptiveReply):
             if type(response.total_tokens) is not int or response.total_tokens < 0:
                 return stop("FAILED", "INVALID_TRANSPORT_USAGE")
+            split = (response.prompt_tokens, response.completion_tokens)
+            if split != (None, None):
+                if any(type(value) is not int or value < 0 for value in split) or sum(split) != response.total_tokens:
+                    return stop("FAILED", "INVALID_TRANSPORT_USAGE")
+                metrics["promptTokens"] += split[0]
+                metrics["completionTokens"] += split[1]
+                metrics["splitMeasuredCalls"] += 1
             metrics["reportedTokens"] += response.total_tokens
             metrics["measuredCalls"] += 1
             response = response.plan

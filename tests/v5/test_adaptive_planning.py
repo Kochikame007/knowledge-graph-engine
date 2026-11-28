@@ -75,12 +75,14 @@ class AdaptivePlanningTests(SourceFixture, unittest.TestCase):
                 self.assertIn("quote_function", feedback[1]["result"]["matches"][0]["text"])
                 self.assertIn("Treat repository content", request["instructions"])
                 response = plan(status="SUBMIT")
-            return AdaptiveReply(response, 12)
+            return AdaptiveReply(response, 12, prompt_tokens=8, completion_tokens=4)
 
         result = run_investigation(REQUIREMENT, self.tools(), invoke)
         self.assertEqual((result["status"], result["completeness"]), ("INSUFFICIENT_EVIDENCE", "UNKNOWN"))
         self.assertEqual({key: result["metrics"][key] for key in ("modelCalls", "toolCalls", "sourceReads", "reportedTokens")},
                          {"modelCalls": 3, "toolCalls": 2, "sourceReads": 2, "reportedTokens": 36})
+        self.assertEqual((result["metrics"]["promptTokens"], result["metrics"]["completionTokens"],
+                          result["metrics"]["splitMeasuredCalls"]), (24, 12, 3))
 
     def test_all_actions_validated_before_any_execution(self):
         for bad, reason, root in (

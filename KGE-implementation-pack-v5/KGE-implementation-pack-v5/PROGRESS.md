@@ -436,3 +436,7 @@ All 191 V5 regression tests passed on Windows x64. Both offline Chrome checks an
 ## BENCH-02R and GATE-01 · Payment contract impact
 
 Real-model adaptive acquisition remains blocked before investigation. The installed Ollama service was unreachable from the benchmark environment, and the production HTTPS adapter does not accept Ollama’s native HTTP transport and chat payload. The deterministic graph-only control retrieved payment structure and citations but returned no operation, schema, binding or semantic impact path. No source was read by the consuming agent. [Gate and integration report](reports/adaptive-onboarding/bench-02/gate-01/REPORT.md) · [Authorized query trace](reports/adaptive-onboarding/bench-02/gate-01/query-trace.json)
+
+## INT-01 · Governed model provider integration
+
+The existing HTTPS gateway remains the path for frontier-model qualification. The optional native Ollama adapter uses explicitly approved loopback transport, digest-pinned local models and the existing separate role and egress controls. Source-free role diagnostics passed against a controlled loopback fixture, and all 198 V5 regression tests passed on Windows. Real-model qualification remains blocked by the absence of an approved live profile. BENCH-02R and adaptive GATE-01 remain open. [Implementation and configuration](tasks/INT-01-governed-model-provider-integration.md) · [Checkpoint](reports/adaptive-onboarding/int-01/checkpoint.json)
