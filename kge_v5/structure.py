@@ -167,6 +167,7 @@ def discover(reader, registry):
     _, legacy_apps, known_paths = repository_ownership(registry, repo)
     known = {row["sourcePath"]: row for row in registry["modules"]
              if row["repositoryId"] == repo and "sourcePath" in row}
+    registered = next(row for row in registry["repositories"] if row["id"] == repo)
     candidates = []
     for path, manifests in sorted(groups.items()):
         key = "structure-candidate:" + _digest((repo, path))
@@ -180,8 +181,13 @@ def discover(reader, registry):
         existing = known.get(path)
         duplicate = len(observed) > 1 or bool(observed and observed[0][-1] != 1)
         deployable = bool(observed and not duplicate and all(file in evidence for file in observed[0][1:4]))
-        conflict = bool(existing and apps[existing["applicationId"]].get("repositoryId") not in (None, repo))
-        overlaps = any(path != other and _overlap(path, other) for other in known_paths)
+        independent = bool(existing and existing.get("ownershipMode") == "independent" or
+                           not existing and registered.get("moduleDiscovery") == "independent" and not deployable)
+        independent_proof = independent and any(file in evidence and kind != "docker"
+                                                for file, kind in manifests.items())
+        conflict = bool(existing and "applicationId" in existing
+                        and apps[existing["applicationId"]].get("repositoryId") not in (None, repo))
+        overlaps = any(path != other and _overlap(path, other) for other in known)
         renamed = any(item["repositoryId"] == repo and item["name"] == name and item["path"] not in groups
                       for item in approved.values())
         rules = {
@@ -198,20 +204,24 @@ def discover(reader, registry):
             rules.update(resolution="AMBIGUOUS_IDENTITY", diagnostics=["POSSIBLE_PATH_RENAME"])
         elif deployable:
             rules.update(resolution="NEW_PROPOSED")
+        elif independent_proof:
+            rules.update(classification="POTENTIAL_INDEPENDENT_MODULE", resolution="NEW_PROPOSED")
         elif not refs or set(manifests.values()) <= _MANIFEST_ONLY | {"docker"}:
             rules.update(classification="UNSUPPORTED_COMPONENT", resolution="UNSUPPORTED_CLASSIFICATION")
         else:
             rules["diagnostics"].append("DEPLOYMENT_OR_PARENT_NOT_ESTABLISHED")
         if _MANIFEST_ONLY.intersection(manifests.values()):
             gaps.add("PARTIAL_ECOSYSTEM_INTERPRETATION")
-        canon = ({"applicationId": existing["applicationId"], "moduleId": existing["id"]} if existing else
+        canon = ({"moduleId": existing["id"], **({"applicationId": existing["applicationId"]}
+                                                if "applicationId" in existing else {})} if existing else
                  {"applicationId": "app:" + _digest((repo, path)), "moduleId": "module:" + _digest((repo, path))}
-                 if deployable else {})
+                 if deployable else {"moduleId": "module:" + _digest((repo, path))} if independent_proof else {})
         previous = approved.get(key)
         candidates.append({"id": key, "repositoryId": repo, "path": path,
                            "name": name if _SLUG.fullmatch(name) else "Repository module", **rules,
                            "ownership": {"repositoryId": repo, **canon}, "evidenceIds": refs,
                            "fingerprint": fingerprint, "deployableDeclaration": deployable,
+                           **({"independentDeclaration": independent_proof} if independent else {}),
                            "evidenceStatus": ("CURRENT" if previous["fingerprint"] == fingerprint else "CHANGED")
                            if previous else "UNREVIEWED"})
     for key, record in sorted(approved.items()):
@@ -246,9 +256,10 @@ def selection(report, decisions):
         if decision != "ACCEPT":
             continue
         item = candidates[key]
+        independent = item.get("independentDeclaration")
         if (item["resolution"] not in {"NEW_PROPOSED", "EXISTING_MATCH"}
-                or item["resolution"] == "EXISTING_MATCH" and item["evidenceStatus"] == "UNREVIEWED"
-                or not item["deployableDeclaration"] or not item["evidenceIds"]):
+                or item["resolution"] == "EXISTING_MATCH" and item["evidenceStatus"] == "UNREVIEWED" and not independent
+                or not (item["deployableDeclaration"] or independent) or not item["evidenceIds"]):
             raise RegistryError("STRUCTURE_NOT_APPROVABLE")
         ownership = item["ownership"]
         accepted[key] = {field: item[field] for field in ("repositoryId", "path", "name", "fingerprint", "ownership")}
@@ -256,10 +267,13 @@ def selection(report, decisions):
             if any(_overlap(item["path"], scope) for scope in new_scopes):
                 raise RegistryError("CONFLICTING_OWNERSHIP")
             new_scopes.append(item["path"])
-            changes["applications"].append({"id": ownership["applicationId"], "name": item["name"],
-                                            "repositoryId": item["repositoryId"]})
+            if "applicationId" in ownership:
+                changes["applications"].append({"id": ownership["applicationId"], "name": item["name"],
+                                                "repositoryId": item["repositoryId"]})
             changes["modules"].append({"id": ownership["moduleId"], "name": item["name"],
-                                       "applicationId": ownership["applicationId"], "repositoryId": item["repositoryId"],
+                                       **({"applicationId": ownership["applicationId"]} if "applicationId" in ownership
+                                          else {"ownershipMode": "independent"}),
+                                       "repositoryId": item["repositoryId"],
                                        "sourcePath": item["path"]})
     return changes, accepted
 
@@ -275,11 +289,11 @@ def contribution_evidence(reader, registry):
     for key, record in approved.items():
         item = found.get(key, {})
         current = (item.get("evidenceStatus") == "CURRENT" and item.get("resolution") == "EXISTING_MATCH"
-                   and item.get("deployableDeclaration"))
+                   and (item.get("deployableDeclaration") or item.get("independentDeclaration")))
         citations = item["evidenceIds"] if current else []
         if not current:
             diagnostics.add("STRUCTURAL_EVIDENCE_REVIEW_REQUIRED")
-        for field in ("applicationId", "moduleId"):
+        for field in record["ownership"].keys() & {"applicationId", "moduleId"}:
             by_entity[record["ownership"][field]] = citations
         evidence.update({citation: report["evidence"][citation] for citation in citations})
     return by_entity, evidence, sorted(diagnostics)

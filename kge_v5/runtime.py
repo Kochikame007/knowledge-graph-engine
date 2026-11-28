@@ -11,7 +11,7 @@ from kge_v5.freshness import refresh_inputs, refresh_proposal
 from kge_v5.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.reconcile import prepare_contribution, stage_contribution
-from kge_v5.registry import RegistryError, _digest, _load, repository_ownership
+from kge_v5.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
 
 
 def _ownership(registry, repository_id):
@@ -19,7 +19,7 @@ def _ownership(registry, repository_id):
     if repository is None:
         return None
     _, apps, modules = repository_ownership(registry, repository_id)
-    return (sorted(apps) if not modules else [], sorted(modules.items()))
+    return (sorted(apps) if not modules else [], sorted((modules | independent_modules(registry, repository_id)).items()))
 
 
 class IngestionRuntime:
@@ -83,6 +83,8 @@ class IngestionRuntime:
         repository_id = scope.repository_id
         registry = _load(self.onboarding.workspace, scope.enterprise)
         explicit, apps, modules = repository_ownership(registry, repository_id)
+        independent = independent_modules(registry, repository_id)
+        explicit = explicit or bool(independent)
         if not modules and (len(apps) > 1 or not explicit and not apps):
             raise RegistryError("NEEDS_INPUT", ("moduleApplications",))
         if settings is not None and review_source is not None:
@@ -140,7 +142,7 @@ class IngestionRuntime:
                         "correlationCoverage": contribution["correlationCoverage"],
                         "extractorVersions": report["adapterVersions"], "operation": "reuse"})
         else:
-            extracted = extract_snapshot(reader, module_paths=modules, paths=paths, ledger=ledger,
+            extracted = extract_snapshot(reader, module_paths=modules.keys() | independent.keys(), paths=paths, ledger=ledger,
                                          max_files=settings["limits"]["maxFiles"] if settings else 500)
             reviewed = None
             if settings is not None:

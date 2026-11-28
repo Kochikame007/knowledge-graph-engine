@@ -384,3 +384,9 @@ The AR03-C1 baseline passed 148 tests. The 260-observation reproduction showed t
 Ontology 1.1 adds independently reviewed named operations, schema associations and separate publish and subscribe relationships. Exact protocol and namespace bindings use approved provider mappings and evidence from both repositories. The synthetic publication fixture preserved HTTP identities and historical ontology 1.0 graphs, rejected ambiguous and unauthorized bindings, and invalidated a binding after its provider changed.
 
 Windows x64 passed all 153 final tests on Python 3.14.3. All 12 compatibility controls and the two 50-repository qualification runs preserved the prior canonical results. C2 is ready for independent review. [Semantic contract and requirements](tasks/AR03-C2-1-semantic-foundation.md) · [Compatibility results](reports/adaptive-onboarding/ar03-c2/compatibility.json) · [Reproducible checkpoint](reports/adaptive-onboarding/ar03-c2/checkpoint.json)
+
+## AR03-C3 independent technical and shared contract ownership
+
+The registry and structural review can approve repository-owned modules without an application. Ontology 1.2 supports approved shared interface, schema and channel bindings. Each participating repository retains its own source evidence, and a verified symbol equivalence can reuse an existing legacy identifier.
+
+All 154 final Windows x64 tests passed on Python 3.14.3. The shared-ownership fixture passed with different guided assessment batch sizes and opposite staging orders. All 12 archived controls were byte-identical to C2, the 50-repository runs preserved canonical results, and archived 1.0 and 1.1 fixture graphs recompiled identically. C3 is ready for independent review. [Ownership contract and traceability](tasks/AR03-C3-shared-ownership.md) · [Historical checks](reports/adaptive-onboarding/ar03-c3/historical-revisions.json) · [Reproducible checkpoint](reports/adaptive-onboarding/ar03-c3/checkpoint.json)

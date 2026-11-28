@@ -1,0 +1,51 @@
+{
+  "task": "KGE-AR03-C3 Independent Technical and Shared Contract Ownership",
+  "branch": "feature/kge-v5-ar03-c3",
+  "baselineHead": "05e73a5e9a8cf27b6bcca04562691e96d2a51858",
+  "baselineC2Zero": "479bbb0ec60149b17b336aacc6d3b2267febcb87",
+  "baselineC2One": "e90a777cab90d78b6e3ad3578508722f7049ff8a",
+  "handoffSha256": "3524205dc0e4c3d1c05007c969943d7aaaded5e44615f1425e8fa991307fcebe4",
+  "baselineWorkingTree": {
+    "trackedChanges": [],
+    "preservedUntracked": [
+      "KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports.zip",
+      "architecture.svg",
+      "composability.png"
+    ]
+  },
+  "platform": "Windows x64",
+  "python": "3.14.3",
+  "observationSchema": 1,
+  "ontologies": ["1.0", "1.1", "1.2"],
+  "digestMethod": "SHA-256 of sorted JSON mapping normalized relative Python paths under kge_v5 to SHA-256 of CRLF-to-LF normalized contents",
+  "baselinePythonDigest": "9d64170e6c76b918262f3849453ea2462c8c3e3b345874e1424ff1077846c8ec",
+  "finalPythonDigest": "977ca8083acea88846800984de771d1388081294f8993c4ace68edacc23945a0",
+  "baselineRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 153,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 376.777
+  },
+  "focusedRegression": {
+    "command": "python -B -m unittest test_shared_ownership test_ontology test_structure test_semantic_foundation test_query test_context test_ingestion_plan -q",
+    "pythonPath": "tests/v5",
+    "tests": 34,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 44.088
+  },
+  "finalRegression": {
+    "command": "python -B -m unittest discover -s tests/v5 -q",
+    "tests": 154,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 366.972
+  },
+  "compatibility": {
+    "archivedControls": 12,
+    "controlResults": "compatibility.json",
+    "scaleMeasurements": "enterprise-scale.json",
+    "historicalReads": "historical-revisions.json"
+  }
+}

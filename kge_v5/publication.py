@@ -111,9 +111,9 @@ class RevisionStore:
 
     def _check_verified_graph(self, graph, contributions, registry, source, *, rollback=False, additional_sources=()):
         if contributions is None:
-            from kge_v5.ontology import SEMANTIC_VERSION
+            from kge_v5.ontology import SEMANTIC_VERSION, SHARED_VERSION
 
-            if registry is not None or graph.get("ontologyVersion") == SEMANTIC_VERSION:
+            if registry is not None or graph.get("ontologyVersion") in (SEMANTIC_VERSION, SHARED_VERSION):
                 raise RegistryError("VERIFICATION_REQUIRED")
             return
         from kge_v5.reconcile import reconcile

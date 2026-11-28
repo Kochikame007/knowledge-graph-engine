@@ -109,3 +109,9 @@ Legacy adapter payloads continue through their established projection. Neutral o
 Neutral observation processing has a working-set limit separate from operational retention. Deferred input is accounted for before a correlator can claim completion. Authorized source replay uses the existing acquisition path.
 
 The typed interpretation contract binds candidate attributes and source occurrence to an independently decoded scoped witness. The existing ledger and repository contribution own the result. Ontology 1.1 adds named interface operations, schema roles and distinct asynchronous interactions. Global bindings require a currently approved provider and exact protocol, namespace and semantic coordinates. Legacy HTTP graphs retain ontology 1.0 and their existing identities. See the [C2-0 processing contract](tasks/AR03-C2-0-observation-processing.md) and [C2-1 semantic contract](tasks/AR03-C2-1-semantic-foundation.md).
+
+## 17. Independent and shared technical ownership
+
+The registry can approve a repository-owned technical module. Its scope is an immutable source path. Optional manifest-backed discovery uses the same structural review and leaves application ownership to independently established deployment evidence.
+
+Ontology 1.2 supports typed module ownership and shared interface, schema and channel bindings. Canonical ownership determines the target identity. Repository contributions retain their own snapshots, evidence and independently verified relationships. Queries traverse exact approved bindings and enforce authorization over the local relationship and both sides of the binding. An explicit same-snapshot symbol-equivalence witness can preserve a legacy identifier across acquisition strategies. See the [AR03-C3 ownership contract](tasks/AR03-C3-shared-ownership.md).

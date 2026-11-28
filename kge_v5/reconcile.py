@@ -7,8 +7,8 @@ import re
 from kge_v5.engineering import engineering_projection
 from kge_v5.evidence import Locator
 from kge_v5.ontology import ModelError, build_model
-from kge_v5.registry import COLLECTIONS, OPTIONAL_SCOPE_VERSION, _digest, repository_ownership
-from kge_v5.semantic import SEMANTIC_VERSION, project_review, reference_key, target_key
+from kge_v5.registry import COLLECTIONS, OPTIONAL_SCOPE_VERSION, _digest, independent_modules, repository_ownership
+from kge_v5.semantic import SEMANTIC_VERSION, SHARED_VERSION, project_review, reference_key, target_key
 
 
 def _id(prefix, *parts):
@@ -23,7 +23,7 @@ def _assertion(source, relation, target, **fields):
 def _registry_graph(registry, structural=None):
     structural = structural or {}
     pending = {record["ownership"][field] for record in registry.get("structuralProvenance", {}).values()
-               for field in ("applicationId", "moduleId")} - structural.keys()
+               for field in record["ownership"].keys() & {"applicationId", "moduleId"}} - structural.keys()
     concepts = []
     assertions = []
     kinds = {
@@ -40,6 +40,8 @@ def _registry_graph(registry, structural=None):
                           if name in record}
             concepts.append({"id": item_id, "kind": kinds[collection],
                              "name": record.get("name", record.get("code", item_id)), "properties": attributes,
+                             **({"ownerId": record["repositoryId"]} if collection == "modules"
+                                and record.get("ownershipMode") == "independent" else {}),
                              **provenance})
             for field in ("parentId", "appCodeId", "repositoryId", "applicationId"):
                 if field in record:
@@ -55,7 +57,8 @@ def _registry_graph(registry, structural=None):
 
 
 def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None,
-                         module_applications=None, ledger=None, repository_scope=False, semantic_review=None):
+                         module_applications=None, ledger=None, repository_scope=False, semantic_review=None,
+                         registry=None):
     """Convert a supported subset of extracted and reviewed candidate facts to graph records."""
     evidence = dict(extraction["evidence"])
     snapshot_id = extraction["snapshotId"]
@@ -259,11 +262,15 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                              properties={"claimClass": "declared"})
     coverage = extraction["coverage"]
     report = extraction.get("coverageReport")
+    semantic_modules = {}
     if semantic_review is not None:
         ledger.check_semantic_review(semantic_review, repository_id, snapshot_id)
         if semantic_review["extractionReceiptId"] != extraction["receiptId"]:
             raise ModelError("VERIFICATION_MISMATCH")
-        typed_nodes, typed_edges, typed_evidence, gaps = project_review(semantic_review, _assertion)
+        semantic_modules = independent_modules(registry or {}, repository_id)
+        typed_nodes, typed_edges, typed_evidence, gaps = project_review(
+            semantic_review, _assertion, module_owners=semantic_modules,
+            legacy_symbols=concepts, legacy_evidence=evidence)
         if concepts.keys() & typed_nodes.keys() or assertions.keys() & typed_edges.keys():
             raise ModelError("CONTRIBUTION_CONFLICT")
         concepts.update(typed_nodes)
@@ -291,6 +298,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
         contribution["verificationAudit"] = [deepcopy(reviewed)] if reviewed is not None else []
         if semantic_review is not None:
             contribution["semanticReview"] = deepcopy(semantic_review)
+        if semantic_modules:
+            contribution["semanticModuleOwners"] = semantic_modules
         return ledger._seal_contribution(contribution)
     return contribution
 
@@ -298,8 +307,12 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
 def _binding_candidates(concepts, mappings):
     by_route = {}
     for concept in concepts.values():
-        if concept.get("semanticSchema") and concept["kind"] in {"InterfaceOperation", "MessageChannel"}:
-            by_route.setdefault((concept["contributionId"], *target_key(concept)), []).append(concept["id"])
+        if concept.get("semanticSchema") and concept["kind"] in {"InterfaceOperation", "MessageChannel", "DataContract"}:
+            owner = concept["ownerId"]
+            if concept["kind"] == "InterfaceOperation":
+                owner = concepts.get(owner, {}).get("ownerId")
+            for scope in {concept["contributionId"], owner} - {None}:
+                by_route.setdefault((scope, *target_key(concept)), []).append(concept["id"])
         elif concept["kind"] == "APIOperation":
             properties = concept["properties"]
             provider = properties.get("providerId", concept.get("ownerId"))
@@ -310,14 +323,14 @@ def _binding_candidates(concepts, mappings):
         if not mapping.get("approvalId"):
             raise ModelError("MAPPING_APPROVAL_REQUIRED")
         selection = (mapping["serviceKey"], mapping.get("protocol"), mapping.get("namespace"))
-        by_service.setdefault(selection, {}).setdefault(
-            mapping.get("applicationId", mapping.get("repositoryId")), set()).add(mapping["approvalId"])
+        owner = mapping.get("applicationId", mapping.get("repositoryId", mapping.get("moduleId")))
+        by_service.setdefault(selection, {}).setdefault(owner, set()).add(mapping["approvalId"])
     bindings, unresolved = [], []
     for reference in concepts.values():
         if reference["kind"] != "ExternalReference":
             continue
         properties = reference.get("properties", {})
-        typed = reference.get("semanticSchema") == 1
+        typed = bool(reference.get("semanticSchema"))
         selection = (properties.get("serviceKey"), properties["protocol"] if typed else None,
                      properties["namespace"] if typed else None)
         providers = by_service.get(selection, {})
@@ -338,7 +351,7 @@ def _binding_candidates(concepts, mappings):
     return bindings, sorted(unresolved, key=lambda item: item["referenceId"])
 
 
-def _check_attestation(contribution, ledger):
+def _check_attestation(contribution, ledger, registry):
     if ledger is not None:
         ledger.check_contribution(contribution)
     elif "attestation" in contribution or "verificationAudit" in contribution:
@@ -349,7 +362,13 @@ def _check_attestation(contribution, ledger):
     if any(typed) or review is not None:
         if ledger is None or not review:
             raise ModelError("VERIFICATION_REQUIRED")
-        nodes, edges, proof, _ = project_review(review, _assertion)
+        approved = independent_modules(registry, contribution["repositoryId"])
+        modules = contribution.get("semanticModuleOwners", {})
+        if any(approved.get(path) != owner for path, owner in modules.items()):
+            raise ModelError("UNAPPROVED_SEMANTIC_OWNER")
+        legacy = {item["id"]: item for item in contribution["concepts"] if not item.get("semanticSchema")}
+        nodes, edges, proof, _ = project_review(review, _assertion, module_owners=modules,
+                                               legacy_symbols=legacy, legacy_evidence=contribution["evidence"])
         if typed != [nodes, edges] or any(contribution["evidence"].get(key) != value for key, value in proof.items()):
             raise ModelError("VERIFICATION_MISMATCH")
 
@@ -359,9 +378,9 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
     structural = {}
     approved = {record["ownership"][field]: record["repositoryId"]
                 for record in registry.get("structuralProvenance", {}).values()
-                for field in ("applicationId", "moduleId")}
+                for field in record["ownership"].keys() & {"applicationId", "moduleId"}}
     for repo, contribution in contributions.items():
-        _check_attestation(contribution, ledger)
+        _check_attestation(contribution, ledger, registry)
         for entity, citations in contribution.get("structuralEvidence", {}).items():
             if ledger is None or approved.get(entity) != repo or any(
                     contribution["evidence"].get(key, {}).get("repositoryId") != repo
@@ -426,8 +445,9 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
         raise ModelError("MAPPING_APPROVAL_REQUIRED")
     bindings, unresolved = _binding_candidates(concepts, scoped)
     engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
-    version = ({"ontology_version": SEMANTIC_VERSION} if any(item.get("semanticSchema") for item in concepts.values())
-               else {})
+    schemas = {item.get("semanticSchema") for item in (*concepts.values(), *assertions.values())}
+    version = ({"ontology_version": SHARED_VERSION} if 2 in schemas else
+               {"ontology_version": SEMANTIC_VERSION} if 1 in schemas else {})
     model = build_model(concepts.values(), assertions.values(), aliases=aliases,
                         bindings=bindings, tombstones=tombstones, **version)
     reports = {repo: item["coverageReport"] for repo, item in contributions.items() if "coverageReport" in item}
@@ -438,6 +458,7 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
             **({"coverageReports": reports, "coverageModules": {
                 module["id"]: {"repositoryId": module["repositoryId"], "sourcePath": module["sourcePath"]}
                 for module in registry.get("modules", []) if "sourcePath" in module
+                and module["id"] in model["concepts"]
                 and module["repositoryId"] in reports
                 and module["sourcePath"] in reports[module["repositoryId"]]["modules"]
             }} if reports else {})}
@@ -447,7 +468,7 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
                        incomplete_changes=False):
     """Stage a single repository update and retain older facts on partial coverage."""
     repository = candidate["repositoryId"]
-    _check_attestation(candidate, ledger)
+    _check_attestation(candidate, ledger, registry)
     before = reconcile(registry, existing, provider_mappings=provider_mappings, ledger=ledger)
     updated = deepcopy(candidate)
     if previous := existing.get(repository):

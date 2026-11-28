@@ -29,7 +29,7 @@ def engineering_projection(registry, contributions, concepts, assertions, identi
             result[repo] = records
             continue
         modules = sorted((item for item in registry.get("modules", [])
-                          if item["repositoryId"] == repo and "sourcePath" in item),
+                          if item["repositoryId"] == repo and "sourcePath" in item and item["id"] in concepts),
                          key=lambda item: (-len(PurePosixPath(item["sourcePath"]).parts), item["id"]))
         sources = contribution["evidence"]
         scoped = defaultdict(list)
@@ -38,7 +38,8 @@ def engineering_projection(registry, contributions, concepts, assertions, identi
             path = next(iter(paths)) if len(paths) == 1 else None
             module = next((item for item in modules if path is not None and (
                 item["sourcePath"] == "." or PurePosixPath(item["sourcePath"]) in PurePosixPath(path).parents)), None)
-            app = fact.get("applicationId", module["applicationId"] if module else contribution["applicationId"])
+            app = (None if module and module.get("ownershipMode") == "independent" else
+                   fact.get("applicationId", module.get("applicationId") if module else contribution["applicationId"]))
             owner = module["id"] if module else app or repo
             if owner is None or path is None:
                 continue
