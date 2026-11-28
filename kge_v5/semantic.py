@@ -68,7 +68,8 @@ class SemanticVerifier:
     inspect: Callable
 
 
-def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, actor, policy, provenance=None):
+def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, actor, policy, provenance=None,
+                     context_evidence=()):
     """Bind typed candidates to independent witnesses and the existing extraction receipt."""
     scope = reader._scope
     target = (scope.enterprise, scope.repository_id, scope.commit)
@@ -91,6 +92,12 @@ def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, 
     proof = {**captured["evidence"], **extraction["evidence"]}
     credentials = reader._protected_values
     requested, evidence = {}, {}
+    if not isinstance(context_evidence, (list, tuple)) or len(context_evidence) > 64:
+        raise RegistryError("SEMANTIC_EVIDENCE_BUDGET")
+    for key in context_evidence:
+        if not isinstance(key, str) or key not in proof:
+            raise RegistryError("SEMANTIC_OBSERVATION_UNAVAILABLE")
+        evidence[key] = proof[key]
     for draft in drafts:
         if (not isinstance(draft, dict) or set(draft) not in ({"kind", "attributes", "observationIds"},
                 {"kind", "attributes", "observationIds", "anchorObservationId"})):

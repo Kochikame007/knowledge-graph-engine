@@ -1,0 +1,9 @@
+anvil format1;
+realm greenhouse.climate;
+
+facet Climate {
+  slot Read(Sensor) -> Sample;
+}
+
+parcel Sensor { id: text; }
+parcel Sample { value: number; }

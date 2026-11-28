@@ -418,3 +418,11 @@ All 170 baseline and 180 final tests passed on Windows x64. The 12 historical co
 ## AR05-V2-A governed acquisition library
 
 The V1R baseline passed all 180 tests. Capability and rule manifests now have immutable versions, scoped visibility and independent lifecycle decisions in host state. Approval and rule digests bind selection, and an inactive rule makes its capability ineligible to execute. Fifteen focused tests passed, including authority, tamper and compatibility checks. [Library contracts and checkpoint](tasks/AR05-V2-AB-acquisition-library.md#v2-a-library-contract)
+
+## AR05-V2-B trusted declarative execution
+
+Guided declarative acquisition selects approved capabilities against actual pinned source. Extraction and independently approved proof run through bounded source forms and the existing semantic ledger. The Protobuf unary and Anvil fixtures each published their independently specified static items through ordinary approval. A separate-process restart reused the same Anvil capability to publish an unrelated repository with isolated source evidence. The fixtures used zero model calls. [Interpreter, limitations and traceability](tasks/AR05-V2-AB-acquisition-library.md#v2-b-trusted-declarative-execution) · [Separate-process qualification](reports/adaptive-onboarding/ar05-v2-ab/process-restart.json)
+
+The 46-test focused suite passed. The 12 historical captures, both 50-repository runs, the Aster V1 and V1R benchmark revisions and the archived ontology checks matched earlier results. Live-model qualification remains open. [Compatibility evidence](reports/adaptive-onboarding/ar05-v2-ab/compatibility.json)
+
+All 191 final V5 tests passed on Windows x64 with Python 3.14.3. [Final checkpoint and reproduction commands](reports/adaptive-onboarding/ar05-v2-ab/checkpoint.json)

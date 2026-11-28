@@ -9,7 +9,7 @@ from types import MappingProxyType
 
 from kge_v5.evidence import Locator, reject_sensitive_intake
 from kge_v5.investigation import investigation_producer
-from kge_v5.observations import captured_fragment
+from kge_v5.observations import attach_review_observations, captured_fragment
 from kge_v5.registry import RegistryError, _digest
 from kge_v5.semantic import SemanticVerifier, _FIELDS, _attributes, review_semantics
 from kge_v5.source_witness import KINDS as NATIVE_KINDS, SourceProof
@@ -334,21 +334,7 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
         return reader.read(locator)
 
     bounded.read = read
-    audit = extraction["acquisitionObservations"]
-    remaining = dict([(key, value) for key, value in audit["records"].items()
-                      if key not in records][:256 - len(records)])
-    retained = {**remaining, **records}
-    all_evidence = {**audit["evidence"], **evidence}
-    used = {key for item in retained.values() for key in item["evidenceIds"]}
-    links = {key: item for key, item in audit["candidateLinks"].items()
-             if all(ref in retained for ref in item["observationIds"])}
-    enriched = {key: value for key, value in extraction.items() if key not in {"receiptId", "observationReplay"}}
-    enriched["acquisitionObservations"] = {
-        **audit, "records": retained, "evidence": {key: all_evidence[key] for key in sorted(used & all_evidence.keys())},
-        "candidateLinks": links, "omittedRecords": audit["omittedRecords"] + len(audit["records"].keys() - retained.keys()),
-        "omittedCandidateLinks": audit["omittedCandidateLinks"] + len(audit["candidateLinks"]) - len(links),
-    }
-    enriched["receiptId"] = ledger._attest_extraction(enriched, scope)
+    enriched = attach_review_observations(extraction, records, evidence, ledger, scope)
     verifier = registration.verifier
     provenance = None
     if model_role:

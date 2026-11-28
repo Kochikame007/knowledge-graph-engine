@@ -5,6 +5,7 @@ from pathlib import PurePosixPath
 from kge_v5 import structure
 from kge_v5.adaptive_execution import execute_adaptive_job
 from kge_v5.agents import RoleBudget
+from kge_v5.declarative import execute_declarative_job
 from kge_v5.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
 from kge_v5.extraction import extract_snapshot
@@ -24,7 +25,7 @@ def _ownership(registry, repository_id):
 
 
 class IngestionRuntime:
-    def __init__(self, onboarding, queue, store, *, adapter_factory=None, protected_values=(),
+    def __init__(self, onboarding, queue, store, *, adapter_factory=None, acquisition=None, protected_values=(),
                  assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE):
         if type(assessment_batch_size) is not int or not 1 <= assessment_batch_size <= GUIDED_REPOSITORY_LIMIT:
             raise RegistryError("INVALID_BUDGET", ("assessmentBatchSize",))
@@ -32,12 +33,13 @@ class IngestionRuntime:
         self.queue = queue
         self.store = store
         self.adapter_factory = adapter_factory
+        self.acquisition = acquisition
         self.protected_values = tuple(protected_values)
         self.assessment_batch_size = assessment_batch_size
 
     def create(self, approvals, *, actor, policy, mode=None, profile=None, budget=RoleBudget(),
                max_files=500, timeout=30, refresh_from=None):
-        if mode == "adaptive":
+        if mode in {"adaptive", "declarative"}:
             raise RegistryError("GUIDED_LIFECYCLE_REQUIRED")
         scopes = [self.onboarding.resume(item, actor=actor, policy=policy)[0] for item in approvals]
         settings = (ingestion_settings(mode, profile, budget, max_files, timeout, refresh_from)
@@ -82,7 +84,7 @@ class IngestionRuntime:
         return active, previous
 
     def stage(self, scope, binding, settings, previous, existing, checkpoint, *,
-              actor, policy, review_source=None, fingerprint=None, configuration=None, adaptive=None):
+              actor, policy, review_source=None, fingerprint=None, configuration=None, adaptive=None, declarative=None):
         repository_id = scope.repository_id
         registry = _load(self.onboarding.workspace, scope.enterprise)
         explicit, apps, modules = repository_ownership(registry, repository_id)
@@ -93,7 +95,8 @@ class IngestionRuntime:
         if settings is not None and review_source is not None:
             raise RegistryError("INVALID_INGESTION_MODE")
         adaptive_mode = bool(settings and settings["mode"] == "adaptive")
-        if adaptive_mode != (adaptive is not None):
+        declarative_mode = bool(settings and settings["mode"] == "declarative")
+        if adaptive_mode != (adaptive is not None) or declarative_mode != (declarative is not None):
             raise RegistryError("GUIDED_LIFECYCLE_REQUIRED")
         reader = SnapshotReader(self.onboarding.workspace, scope, binding, actor=actor, policy=policy,
                                 protected_values=self.protected_values)
@@ -125,7 +128,7 @@ class IngestionRuntime:
             cross_file_change = any(MECHANISMS.has_correlation_input(path) for path in manifests)
             if not same_mechanisms:
                 paths = None
-            if change["changes"] and (cross_file_facts or cross_file_change or adaptive_mode):
+            if change["changes"] and (cross_file_facts or cross_file_change or adaptive_mode or declarative_mode):
                 # A source addition or rename can change an existing cross-file join.
                 paths = None
                 retired.update(prior["evidence"][key]["path"]
@@ -151,7 +154,7 @@ class IngestionRuntime:
             extracted = extract_snapshot(reader, module_paths=modules.keys() | independent.keys(), paths=paths, ledger=ledger,
                                          max_files=settings["limits"]["maxFiles"] if settings else 500,
                                          replayable=adaptive_mode)
-            reviewed = semantic_review = adaptive_report = None
+            reviewed = semantic_review = adaptive_report = declarative_report = None
             preserve = False
             if settings is not None:
                 report = extracted["coverageReport"]
@@ -167,6 +170,23 @@ class IngestionRuntime:
                         reader, extracted, factory=self.adapter_factory, settings=settings, previous=previous,
                         prior=prior, ledger=ledger, actor=actor, policy=policy, **adaptive)
                     checkpoint({"adaptive": adaptive_report})
+                elif declarative_mode:
+                    extracted, semantic_review, declarative_report = execute_declarative_job(
+                        reader, extracted, declarative, settings, self.acquisition, ledger=ledger, actor=actor, policy=policy)
+                    if prior and prior["snapshotId"] == reader.snapshot_id and prior.get("semanticReview"):
+                        supported = {item["id"] for item in (semantic_review or {}).get("candidates", ())
+                                     if item["outcome"] == "supported"}
+                        established = {item["id"] for item in prior["semanticReview"]["candidates"]
+                                       if item["outcome"] == "supported"}
+                        if established - supported:
+                            preserve = True
+                            reason = "EXISTING_REVIEW_REQUIRES_COMPATIBLE_EXTENSION"
+                            declarative_report["status"] = "DEFERRED"
+                            declarative_report["diagnostics"][reason] = 1
+                            for row in declarative_report["requirements"]:
+                                row.update(status="DEFERRED", supported=0,
+                                           rejections=[*row["rejections"], {"reason": reason}])
+                    checkpoint({"declarative": declarative_report})
             elif review_source is not None:
                 reviewed = review_source(reader)
             contribution = prior if preserve else prepare_contribution(
@@ -175,6 +195,8 @@ class IngestionRuntime:
                 semantic_review=semantic_review, registry=registry if semantic_review else None)
             if adaptive_report:
                 contribution = ledger._seal_contribution({**contribution, "adaptiveAssessment": adaptive_report})
+            if declarative_report:
+                contribution = ledger._seal_contribution({**contribution, "declarativeAssessment": declarative_report})
         structural, witnesses, diagnostics = structure.contribution_evidence(reader, registry)
         if structural:
             report = contribution.get("coverageReport", {})

@@ -96,7 +96,7 @@ def validate_manifest(manifest):
     if (not _valid_id(manifest["identity"], "capability") or len(manifest["identity"]) > 96
             or type(manifest["release"]) is not int or not 1 <= manifest["release"] <= 999999
             or not _list(manifest["ontologyVersions"], lambda value: value in ("1.0", "1.1", "1.2"), 3)
-            or not _list(manifest["requiredTools"], lambda value: value in ("read", "list"), 2)
+            or not _list(manifest["requiredTools"], lambda value: value in ("read", "list"), 2, minimum=2)
             or not _list(manifest["limitations"], lambda value: _string(value, r"[A-Z][A-Z0-9_]{1,63}"), 12)
             or any(not _string(manifest[key], r"acq-rule:[0-9a-f]{64}")
                    for key in ("extractionRule", "verificationRule"))):
@@ -277,7 +277,8 @@ class AcquisitionLibrary:
         return bundles
 
     def select(self, repository, kind, suffix, tokens, *, interpreter_version, ontology_version, actor, policy):
-        if not isinstance(tokens, (list, tuple)) or len(tokens) > 8192 or not all(isinstance(item, str) for item in tokens):
+        if (not isinstance(suffix, str) or not isinstance(tokens, (list, tuple)) or len(tokens) > 8192
+                or not all(isinstance(item, str) for item in tokens)):
             raise RegistryError("INVALID_ACQUISITION_APPLICABILITY")
         bundles = self.available(repository, {kind}, interpreter_version=interpreter_version,
                                  ontology_version=ontology_version, actor=actor, policy=policy)

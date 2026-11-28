@@ -1,0 +1,7 @@
+{
+  "namespace": {"shape": "statement", "match": ["package", {"capture": "namespace"}]},
+  "import": {"shape": "statement", "match": ["import", {"capture": "path"}]},
+  "interface": {"shape": "block", "match": ["service", {"capture": "name"}]},
+  "schema": {"shape": "block", "match": ["message", {"capture": "name"}]},
+  "operation": {"shape": "either", "match": ["rpc", {"capture": "name"}, "(", {"capture": "request"}, ")", "returns", "(", {"capture": "response"}, ")"]}
+}
