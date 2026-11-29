@@ -11,7 +11,7 @@ from uuid import uuid4
 from kge_v5.evidence import EvidenceRegistry, Locator, redact, reject_sensitive_intake
 from kge_v5.observations import ObservationBatch, producer
 from kge_v5.registry import COLLECTIONS, RegistryError, _authorize, _digest, setup
-from kge_v5.verification import candidate_digest, evidence_digest
+from kge_v5.proof.verification import candidate_digest, evidence_digest
 
 
 @dataclass(frozen=True)

@@ -8,15 +8,19 @@ from time import monotonic
 from kge_v5.acquisition.adaptive import (
     AdaptiveBudget, AdaptiveReply, VERSION, acquisition_strategy, run_investigation,
 )
-from kge_v5.adaptive_verification import NATIVE_VERIFIER, needs_independent_review, review_adaptive, verifier_contract
+from kge_v5.proof.adaptive_verification import (
+    NATIVE_VERIFIER, needs_independent_review, review_adaptive, verifier_contract,
+)
 from kge_v5.agents import validate_role_declarations
 from kge_v5.evidence import reject_sensitive_intake
-from kge_v5.fixture_qualification import FixtureAttempts, ReportedUsage, fixture_usage_report
+from kge_v5.providers.fixture_qualification import FixtureAttempts, ReportedUsage, fixture_usage_report
 from kge_v5.acquisition.ingestion_plan import publication_assessment
 from kge_v5.acquisition.investigation import InvestigationTools, TOOL_VERSION
 from kge_v5.registry import RegistryError, _authorize, _digest
 from kge_v5.semantic import valid_name
-from kge_v5.supervised_exchange import ROLE_CALLS, RESERVED_TOKENS, TOOLS, SupervisedExchange, profile_digest, roles_for
+from kge_v5.providers.supervised_exchange import (
+    ROLE_CALLS, RESERVED_TOKENS, TOOLS, SupervisedExchange, profile_digest, roles_for,
+)
 
 
 _JOB_LIMITS = {"modelCalls": 12, "toolCalls": 36, "sourceReads": 96, "sourceBytes": 768 * 1024,

@@ -80,7 +80,7 @@ class RevisionStore:
     """File store for a trusted runtime and one enterprise namespace."""
 
     def __init__(self, directory, enterprise):
-        from kge_v5.verification import VerificationLedger
+        from kge_v5.proof.verification import VerificationLedger
 
         self.directory = Path(directory)
         self.enterprise = enterprise

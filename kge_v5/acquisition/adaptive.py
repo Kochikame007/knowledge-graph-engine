@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from time import monotonic
 
 from kge_v5.agents import _check_size
-from kge_v5.adaptive_verification import supported_kinds
+from kge_v5.proof.adaptive_verification import supported_kinds
 from kge_v5.evidence import reject_sensitive_intake
 from kge_v5.acquisition.investigation import TOOL_VERSION, tool_contracts
 from kge_v5.registry import RegistryError, _digest

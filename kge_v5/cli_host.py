@@ -16,8 +16,8 @@ from kge_v5.acquisition.adaptive_execution import adaptive_role, adaptive_verifi
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.inventory import FixtureInventory, GitHubInventory
-from kge_v5.model_ollama import OllamaProvider
-from kge_v5.model_codex import CodexProvider
+from kge_v5.providers.model_ollama import OllamaProvider
+from kge_v5.providers.model_codex import CodexProvider
 from kge_v5.registry import RegistryError, _authorize, _valid_id
 
 

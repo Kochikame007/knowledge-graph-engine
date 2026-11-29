@@ -18,6 +18,10 @@ MODULES = {
         "java_spring", "javascript_declarations", "mechanism_catalog",
         "mechanisms", "openapi", "openapi_declarations", "python_declarations",
     ),
+    "proof": (
+        "adaptive_verification", "go_grpc_proof", "node_grpc_proof", "source_witness", "verification",
+    ),
+    "providers": ("fixture_qualification", "model_codex", "model_ollama", "supervised_exchange"),
 }
 
 
@@ -66,6 +70,35 @@ import kge_v5.__main__
 
 assert not any(name.startswith("kge_v5.benchmark") for name in sys.modules)
 assert not any(name.startswith(("test_", "tests.")) for name in sys.modules)
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_proof_and_provider_legacy_patches_and_class_lookup(self):
+        from kge_v5.execution import ModelProviderError
+        from kge_v5.proof import verification
+        from kge_v5.providers import fixture_qualification, model_codex, model_ollama, supervised_exchange
+
+        with patch("kge_v5.model_codex._run") as transport:
+            self.assertIs(model_codex._run, transport)
+        with patch("kge_v5.providers.supervised_exchange.time", return_value=123):
+            self.assertEqual(importlib.import_module("kge_v5.supervised_exchange").time(), 123)
+        self.assertIs(model_codex.ModelProviderError, ModelProviderError)
+        self.assertIs(model_ollama.ModelProviderError, ModelProviderError)
+        self.assertIs(pickle.loads(b"ckge_v5.verification\nVerificationLedger\n."), verification.VerificationLedger)
+        self.assertIs(pickle.loads(b"ckge_v5.fixture_qualification\nReportedUsage\n."),
+                      fixture_qualification.ReportedUsage)
+        self.assertIs(supervised_exchange.ReportedUsage, fixture_qualification.ReportedUsage)
+
+    def test_standalone_proof_and_provider_imports_keep_publication_lazy(self):
+        script = """
+import sys
+from kge_v5.proof import verification
+from kge_v5.providers import model_codex, model_ollama, supervised_exchange
+
+assert "kge_v5.publication" not in sys.modules
+assert "kge_v5.orchestration.runtime" not in sys.modules
+assert "kge_v5.cli_host" not in sys.modules
 """
         result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -11,7 +11,7 @@ from kge_v5.evidence import EvidenceRegistry, Locator
 from kge_v5.observations import ObservationBatch, attach_review_observations, producer
 from kge_v5.registry import RegistryError, _authorize
 from kge_v5.semantic import SemanticVerifier, review_semantics, valid_name
-from kge_v5.source_witness import _statements, _tokens
+from kge_v5.proof.source_witness import _statements, _tokens
 
 
 ACQUISITION_CATEGORIES = frozenset({"api", "verification"})

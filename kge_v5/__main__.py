@@ -27,7 +27,7 @@ from kge_v5.orchestration.queue import IngestionQueue
 from kge_v5.registry import RegistryError, _authorize, _digest, _load, approve_registry, setup
 from kge_v5.orchestration.runtime import IngestionRuntime
 from kge_v5.source import LocalBinding, propose_source_scope
-from kge_v5.supervised_exchange import read_response
+from kge_v5.providers.supervised_exchange import read_response
 
 
 class Parser(argparse.ArgumentParser):
