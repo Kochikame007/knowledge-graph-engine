@@ -98,17 +98,18 @@ def _plan(response, requirement_id, tools, budget, claim_field):
 
 
 def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), configuration=None,
-                      resume=None, checkpoint=lambda state: None, verification=False, on_plan=None, exchange=None):
+                      resume=None, checkpoint=lambda state: None, verification=False, on_plan=None, exchange=None,
+                      prefer_sample_reads=False):
     """Run bounded replans with results, counters and pending actions checkpointed by the host."""
     limits = asdict(budget)
     if (any(type(value) is not int or not 1 <= value <= 1024 * 1024 for value in limits.values())
             or max(budget.iterations, budget.model_calls, budget.tool_calls, budget.candidates) > 64):
         raise RegistryError("INVALID_BUDGET")
     scope = tools.reader._scope
-    binding = _digest((VERSION, TOOL_VERSION, requirement, configuration, scope.enterprise,
-                       tools.reader.snapshot_id, scope.registry_revision, tools.destination, tools.root,
-                       tools.excluded_roots, tools.allowed_tools, limits, verification,
-                       tools.max_reads, tools.max_bytes))
+    inputs = (VERSION, TOOL_VERSION, requirement, configuration, scope.enterprise,
+              tools.reader.snapshot_id, scope.registry_revision, tools.destination, tools.root,
+              tools.excluded_roots, tools.allowed_tools, limits, verification, tools.max_reads, tools.max_bytes)
+    binding = _digest((*inputs, "read-samples-first") if prefer_sample_reads else inputs)
     if resume is not None and resume.get("binding") != binding:
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     state = deepcopy(resume) if resume is not None else {
@@ -208,6 +209,19 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                 "feedback": feedback, "remaining": {"toolCalls": budget.tool_calls - metrics["toolCalls"],
                                                       "modelCalls": budget.model_calls - metrics["modelCalls"]},
             }
+            if prefer_sample_reads and requirement.get("samplePaths"):
+                remaining = request["remaining"]["modelCalls"]
+                if remaining == 2 and metrics["modelCalls"] == 0:
+                    request["instructions"] += (
+                        " Two model calls are available. Return CONTINUE now with read actions for the already"
+                        " offered paths in requirement.samplePaths. Skip inventory and search. Reserve the final"
+                        " call for a tool-free submission based on your read feedback."
+                    )
+                elif remaining == 1:
+                    request["instructions"] += (
+                        " This is the final model call. Return a tool-free SUBMIT if your evidence is sufficient."
+                        " Otherwise report deferred or unsupported work without requesting more tools."
+                    )
             try:
                 _check_size(request, budget.input_bytes)
             except RegistryError:

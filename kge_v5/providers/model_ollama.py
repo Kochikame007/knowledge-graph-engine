@@ -101,6 +101,7 @@ class OllamaProvider:
         model_digest = _digest_value(settings.get("modelDigest"))
         context = settings.get("contextTokens")
         timeout = settings.get("timeoutSeconds", 30)
+        adaptive_calls = settings.get("adaptiveRoleCalls")
         identity, version, destination = (settings.get(key) for key in ("identity", "version", "destination"))
         if (not endpoint or not 1 <= int(endpoint[2]) <= 65535 or settings.get("allowLoopbackHttp") is not True
                 or settings.get("localOnly") is not True or "tokenEnv" in settings
@@ -109,7 +110,8 @@ class OllamaProvider:
                 or not valid_name(identity) or not valid_name(version)
                 or not isinstance(destination, str) or not destination.strip() or len(destination) > 256
                 or context is not None and (type(context) is not int or not 1 <= context <= 1024 * 1024)
-                or type(timeout) is not int or not 1 <= timeout <= 600):
+                or type(timeout) is not int or not 1 <= timeout <= 600
+                or "adaptiveRoleCalls" in settings and (type(adaptive_calls) is not int or adaptive_calls != 2)):
             raise ModelProviderError("INVALID_HOST_CONFIG")
         self.host = endpoint[1].strip("[]")
         self.port = int(endpoint[2])
@@ -119,12 +121,16 @@ class OllamaProvider:
         self.timeout = timeout
         self.identity = identity
         self.destination = destination
-        self.version = "ollama:" + _digest((version, self.host, self.port, model, model_digest, context, timeout))
+        self.adaptive_calls = adaptive_calls
+        identity = (version, self.host, self.port, model, model_digest, context, timeout)
+        if adaptive_calls is not None:
+            identity = (*identity, {"adaptiveRoleCalls": adaptive_calls})
+        self.version = "ollama:" + _digest(identity)
 
     def adapter(self):
         # Bind a fresh callable to each role so their execution provenance stays independent.
         return RoleAdapter(self.identity, self.destination, self.invoke, self.version, adaptive_only=True,
-                           run_until=self.invoke)
+                           run_until=self.invoke, adaptive_model_calls=self.adaptive_calls)
 
     def _request(self, path, deadline, payload=None):
         if payload is None:

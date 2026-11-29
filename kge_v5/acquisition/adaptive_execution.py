@@ -33,12 +33,15 @@ def _job_metrics():
                          "completionTokens", "splitMeasuredCalls"), 0)
 
 
-def _role_job_limits(fixture, exchange):
+def _role_job_limits(fixture, exchange, adapter, max_calls):
     if exchange:
         return {**_JOB_LIMITS, "modelCalls": exchange.role_calls,
                 "reportedTokens": exchange.role_calls * RESERVED_TOKENS}
     if not fixture:
-        return _JOB_LIMITS
+        calls = min(_JOB_LIMITS["modelCalls"], max_calls)
+        if adapter.adaptive_model_calls is not None:
+            calls = min(calls, adapter.adaptive_model_calls)
+        return {**_JOB_LIMITS, "modelCalls": calls}
     limits = fixture.profile.limits
     return {**_JOB_LIMITS, "modelCalls": limits.role_calls, "toolCalls": limits.role_tools,
             "sourceReads": limits.role_reads, "candidates": limits.role_candidates,
@@ -78,7 +81,9 @@ def adaptive_role(factory, profile, protected_values, name="generation"):
     role = factory.role(profile, name)
     if (not valid_name(role.identity) or not valid_name(role.version) or role.identity in verifier_contract()
             or not isinstance(role.destination, str) or not role.destination.strip() or len(role.destination) > 256
-            or not callable(role.run)):
+            or not callable(role.run)
+            or role.adaptive_model_calls is not None and (
+                type(role.adaptive_model_calls) is not int or role.adaptive_model_calls != 2)):
         raise RegistryError("INVALID_MODEL_ADAPTER")
     reject_sensitive_intake(role.destination, protected_values)
     return role
@@ -159,18 +164,19 @@ def _assessment(row, review, verified_ids):
 
 
 def _verify_scopes(reader, investigations, verification_role, factory, base, remaining_seconds,
-                   state, checkpoint, binding, boundaries, fixture, exchange):
+                   state, checkpoint, binding, boundaries, fixture, exchange, max_calls):
     """Run a second bounded investigation with only reviewed scope and its own tool feedback."""
     saved = state.setdefault("verificationScopes", {})
     results = {}
     used = _job_metrics()
-    limits = _role_job_limits(fixture, exchange)
+    limits = _role_job_limits(fixture, exchange, verification_role, max_calls)
+    first_read = not (fixture or exchange) and verification_role.adaptive_model_calls == 2
     invoke = None
     if fixture:
         invoke = lambda data: _fixture_invoke(fixture, factory, "verification", verification_role, data)
     elif not exchange:
         invoker = factory.invocation(max(0.01, remaining_seconds - sum(
-            value["metrics"]["elapsedMs"] for value in saved.values()) / 1000), _JOB_LIMITS["modelCalls"])
+            value["metrics"]["elapsedMs"] for value in saved.values()) / 1000), limits["modelCalls"])
         invoke = lambda data: invoker(verification_role, data)
     for request, _ in investigations:
         path = request["scope"]
@@ -198,6 +204,8 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
             scope["samplePaths"] = sorted(path for path in tools.allowed_paths if tools._visible(path))
             if exchange.routes:
                 scope["readExtents"] = exchange.read_extents(request["scopeId"])
+        elif first_read:
+            scope["samplePaths"] = [path for path in request["samplePaths"] if tools._visible(path)]
 
         def persist(record):
             saved[key] = record
@@ -205,7 +213,8 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
 
         result = run_investigation(scope, tools, invoke, budget=budget,
                                    configuration=binding, resume=saved.get(key), checkpoint=persist, verification=True,
-                                   on_plan=fixture.finish_plan if fixture else None, exchange=exchange)
+                                   on_plan=fixture.finish_plan if fixture else None, exchange=exchange,
+                                   prefer_sample_reads=first_read)
         if fixture:
             fixture.require_open()
         if exchange:
@@ -293,7 +302,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     used = _job_metrics()
     summaries, investigations = [], []
     invoker = None
-    job_limits = _role_job_limits(fixture, exchange)
+    job_limits = _role_job_limits(fixture, exchange, role, limits["maxCalls"])
+    first_read = not (fixture or exchange) and role.adaptive_model_calls == 2
     for item in requirements:
         category = item["requirement"]["category"]
         for scope in item["scopes"]:
@@ -343,7 +353,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                 timeout = max(0.01, base.duration_seconds - sum(
                     value["metrics"]["elapsedMs"] for value in state["scopes"].values()) / 1000
                     - (monotonic() - time_started))
-                invoker = factory.invocation(timeout, limits["maxCalls"])
+                invoker = factory.invocation(timeout, job_limits["modelCalls"])
             invoke = None
             if fixture:
                 invoke = lambda data: _fixture_invoke(fixture, factory, "generation", role, data)
@@ -351,7 +361,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                 invoke = lambda data: invoker(role, data)
             result = run_investigation(request, tools, invoke, budget=budget,
                                        configuration=binding, resume=state["scopes"].get(key), checkpoint=persist,
-                                       on_plan=fixture.finish_plan if fixture else None, exchange=exchange)
+                                       on_plan=fixture.finish_plan if fixture else None, exchange=exchange,
+                                       prefer_sample_reads=first_read)
             if fixture:
                 fixture.require_open()
             if exchange:
@@ -376,7 +387,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     if fallback and verifier_role:
         seconds = base.duration_seconds - (used["elapsedMs"] + 999) // 1000
         independent, independent_metrics = _verify_scopes(reader, fallback, verifier_role, factory, base, seconds,
-                                                         state, checkpoint, binding, boundaries, fixture, exchange)
+                                                         state, checkpoint, binding, boundaries, fixture, exchange,
+                                                         limits["maxCalls"])
     if exchange:
         exchange.require_finished()
     if investigations:
