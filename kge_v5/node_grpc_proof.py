@@ -25,6 +25,9 @@ _GROUP_SHAPE = {"(": r"()", "[": "[]", "{": "{}"}
 _VALUE_SHAPE = rf"(?:(?:new )?(?!(?:const|new)(?: |$)){_NAME}(?: \. {_NAME}| \(\)| \[\])*|<literal>|[0-9]+|\{{\}}|\[\])"
 _SIMPLE_STATEMENT = re.compile(rf"(?:(?:const (?:{_NAME}|\{{\}})|{_QUALIFIED}) = )?{_VALUE_SHAPE}")
 _PARAMETERS = re.compile(rf"(?:{_NAME}(?: , {_NAME})*)?")
+_CONSTRUCTOR_IMPORT = re.compile(
+    rf"const ({_NAME}|\{{ {_NAME}(?: , {_NAME})* \}}) = require \( ({_LITERAL}) \)(?: ;)?"
+)
 _CONTROL = frozenset(("return", "throw", "break", "continue", "if", "else", "for", "while", "do", "switch",
                       "try", "catch", "finally", "with", "function", "class", "yield", "await", "import", "export",
                       "let", "var"))
@@ -141,32 +144,49 @@ def _simple_statement_end(code, start, stop):
     return stop if _SIMPLE_STATEMENT.fullmatch(" ".join(shape)) else None
 
 
-def _if_end(code, start, stop, depth):
+def _constructors_supported(code, start, stop, imports):
+    for index in range(start, stop):
+        if code.tokens[index] != "new":
+            continue
+        operand = index + 1
+        if operand >= stop or code.tokens[operand] not in imports or code.uses(re.escape(code.tokens[operand])) != 2:
+            return False
+        opening = operand + 1
+        while opening + 1 < stop and code.tokens[opening] == "." and re.fullmatch(_NAME, code.tokens[opening + 1]):
+            opening += 2
+        if opening >= stop or code.tokens[opening] != "(":
+            return False
+    return True
+
+
+def _if_end(code, start, stop, depth, imports, startup_module):
     tokens = code.tokens
     if start + 1 >= stop or tokens[start + 1] != "(":
         return None
     condition_end = code.ends[start + 1]
     branch = condition_end + 1
-    if branch >= stop or tokens[branch] != "{" or not _linear_expression(code, start + 2, condition_end):
+    if (branch >= stop or tokens[branch] != "{" or not _linear_expression(code, start + 2, condition_end)
+            or not _constructors_supported(code, start + 2, condition_end, imports)):
         return None
     end = code.ends[branch] + 1
-    if not _module_statements(code, branch + 1, end - 1, depth + 1)[1]:
+    if not _module_statements(code, branch + 1, end - 1, depth + 1, imports, startup_module)[1]:
         return None
     if end < stop and tokens[end] == "else":
         branch = end + 1
         if branch >= stop or tokens[branch] != "{":
             return None
         end = code.ends[branch] + 1
-        if not _module_statements(code, branch + 1, end - 1, depth + 1)[1]:
+        if not _module_statements(code, branch + 1, end - 1, depth + 1, imports, startup_module)[1]:
             return None
     return end
 
 
-def _module_statements(code, start, stop, depth=0):
+def _module_statements(code, start, stop, depth=0, imports=(), startup_module=None):
     """Read ordered direct statements through fallthrough or a bare module return."""
     if depth >= 8:
         return {}, False
     statements = {}
+    imports = set(imports)
     tokens = code.tokens
     while start < stop:
         token = tokens[start]
@@ -178,7 +198,7 @@ def _module_statements(code, start, stop, depth=0):
         if token == ";":
             end = start + 1
         elif token == "if":
-            end = _if_end(code, start, stop, depth)
+            end = _if_end(code, start, stop, depth, imports, startup_module)
         elif token in {"class", "function"}:
             if start + 2 < stop and re.fullmatch(_NAME, tokens[start + 1]):
                 body = start + 2
@@ -192,6 +212,15 @@ def _module_statements(code, start, stop, depth=0):
                         end = code.ends[body] + 1
         elif token not in _CONTROL:
             end = _simple_statement_end(code, start, stop)
+            if end is not None and not _constructors_supported(code, start, end, imports):
+                end = None
+            if end is not None and (binding := _CONSTRUCTOR_IMPORT.fullmatch(code.text(start, end))):
+                module = binding[2][1:-1]
+                # External imports retain the dependency assumption. The only
+                # relative constructor is the server verified by startup below.
+                if not module.startswith((".", "/")) or (
+                        startup_module and module in {startup_module, startup_module + ".js"}):
+                    imports.update(re.findall(_NAME, binding[1]))
         if end is None:
             return statements, False
         statements[start] = end
@@ -257,7 +286,7 @@ def _relative(literal):
 def _startup(code, module):
     if not _static_requires(code) or code.uses("__dirname") != 1 or code.uses("module"):
         return None
-    statements, complete = _module_statements(code, 0, len(code.tokens))
+    statements, complete = _module_statements(code, 0, len(code.tokens), startup_module=module)
     if not complete:
         return None
     path_import = _require(code, statements, "path")

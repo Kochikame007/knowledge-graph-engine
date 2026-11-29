@@ -249,6 +249,35 @@ const description = `dollar $ sign and ${quoted}`;
         self.assertIsNone(SourceProof(documents).check(impl))
         self.assertIn("0", bind(documents, impl, operation)[0])
 
+    def test_module_proof_rejects_unproved_constructor_calls(self):
+        guard = "class Guard { constructor() { throw new Error('stop'); } }\n"
+        preludes = (
+            guard + "const guard = new Guard();\n",
+            guard + "const Alias = Guard;\nconst guard = new Alias();\n",
+            guard + "note([new Guard()]);\n",
+            guard + "if (new Guard()) { note(); }\n",
+            "const Other = require('./other');\nconst other = new Other();\n",
+            "const part = new Part();\nconst Part = require('package');\n",
+            "const library = require('package');\nlibrary.Part = replacement;\nconst part = new library.Part();\n",
+        )
+        for prelude in preludes:
+            for options in ({"entry": prelude + ENTRY},
+                            {"server": SERVER.replace("module.exports", prelude + "module.exports")}):
+                with self.subTest(prelude=prelude, options=options):
+                    documents, impl, operation = fixture(**options)
+                    self.assertIsNotNone(SourceProof(documents).check(impl))
+                    self.assertEqual(bind(documents, impl, operation), ({}, {}))
+
+    def test_proven_imports_support_external_prelude_and_exact_startup_constructor(self):
+        prelude = ("if (process.env.LOG) {\n"
+                   "  const library = require('package');\n"
+                   "  const { Part } = require('parts');\n"
+                   "  const adapter = new library.Adapter([new Part()]);\n"
+                   "}\n")
+        documents, impl, operation = fixture(entry=prelude + ENTRY)
+        self.assertIsNone(SourceProof(documents).check(impl))
+        self.assertIn("0", bind(documents, impl, operation)[0])
+
     def test_shared_signature_mismatch_and_ambiguous_occurrences_supply_no_binding(self):
         for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other("),
                        PROTO.replace("string value", "uint32 value"),
