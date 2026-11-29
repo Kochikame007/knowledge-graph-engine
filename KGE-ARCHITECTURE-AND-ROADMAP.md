@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R bounded offline qualification profile.** The readiness rehearsal confirmed that the existing guided profile stops after root API and that checkout separately exceeds the excerpt cap. Developer will implement an opt-in profile for the exact three-route offline replay, then QE will verify scope, restart, usage accounting and publication. A broader live run remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--bounded-offline-qualification-profile)
+**BENCH-02R bounded offline qualification profile · held on reservation integrity.** The exact three-route offline profile reproduced the approved graph with zero source reads. Developer is correcting inconsistent pending checkpoint handling before independent acceptance. A broader live run remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--pending-reservation-integrity)
 
 #### Prerequisites and prior dispositions
 
