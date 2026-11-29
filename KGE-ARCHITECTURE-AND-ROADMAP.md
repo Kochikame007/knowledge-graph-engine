@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R supervised multi-scope candidate · offline implementation authorized.** Developer will build the distinct candidate and QE will independently verify it with dummy transport. Live dispatch remains held for separate Owner approval. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--supervised-candidate-offline-build)
+**BENCH-02R supervised multi-scope candidate · offline hold on reply acceptance timing.** QE reproduced both intact profiles and identified a state change after approval expiry or revocation during trusted reply lookup. Developer is correcting that acceptance boundary. Live dispatch remains held for separate Owner approval. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--reply-acceptance-timing)
 
 #### Prerequisites and prior dispositions
 
