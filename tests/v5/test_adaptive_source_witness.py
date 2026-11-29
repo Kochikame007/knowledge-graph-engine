@@ -38,6 +38,11 @@ class SourceWitnessTests(unittest.TestCase):
         self.assertEqual(proof.check(witness("operation", bad, contract, types)), "MISSING_TYPE_DEFINITION")
         self.assertEqual(proof.check(witness("operation", {**operation, "version": "1"}, contract, types)),
                          "UNSUPPORTED_SEMANTIC_ATTRIBUTES")
+        for field in ("request", "response"):
+            with self.subTest(field=field):
+                mismatched = {**operation, field: {**operation[field], "version": "1"}}
+                self.assertEqual(proof.check(witness("operation", mismatched, contract, types)),
+                                 "SEMANTIC_SIGNATURE_MISMATCH")
 
     def test_comments_strings_and_ambiguous_names_are_not_declarations(self):
         files = documents("protobuf")
