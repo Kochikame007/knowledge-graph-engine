@@ -482,3 +482,7 @@ Frozen correction `c5e41482603c68494a4f562a9513b4310926d027` denies retrieval an
 ### Guided session identity correction
 
 Frozen correction `d40de4ceca509d31228fb61a03c147ab1b33950b` binds the offline packet and reservation ledger to the owning guided session. The real guided transplant and synthetic retrieval and consumption controls denied the foreign checkpoint before disclosure or mutation. The same-session restart, earlier reservation controls and 12-exchange governed replay passed. All 68 focused engine and 20 comparator tests passed. Independent QE is pending and live readiness remains held. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-GUIDED-SESSION-IDENTITY.md)
+
+### Supervised three-route run proposal
+
+The offline proposal preserves the accepted `offline:` boundary and specifies the separate live approval contract, ten pinned read extents, two independent role destinations, fixed accounting limits, stop conditions and graph-only benchmark checks. Developer rehashed all ten extents against the clean pinned source and cross-checked the reported wire maxima against the accepted replay. The live engine pin, actual destination IDs and exact UTC window remain open. The proposal is ready for independent QE review. [Developer proposal](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-SUPERVISED-THREE-ROUTE-PROPOSAL.md)
