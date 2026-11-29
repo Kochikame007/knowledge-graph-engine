@@ -462,3 +462,7 @@ Seventeen graph and source modules were grouped at `7836d9d21754038ba68b4ad357d4
 ## GATE-01 · declared deployment impact
 
 Frozen Developer candidate `3abc3d7e7c2c91df3b490e71fb0ca6f366375dc7` published the two declared Online Boutique build and image paths and the checkout-to-payment Kubernetes Service path through ordinary approval. The graph-only Charge and ChargeRequest traces used zero source reads. All 20 new-path citations rehashed and all six existing comparator facts matched. The exact candidate passed 62 focused engine and 20 comparator tests. Independent QE is pending. [Developer reproduction and results](reports/adaptive-onboarding/online-boutique/DEPLOYMENT-IMPACT.md)
+
+### GATE-01 namespace correction
+
+Developer pin `8a55af9bfea84254762d557edbc63c9bdad4a3f3` accounts for potential overlap between omitted and explicit namespaces. Both directions of the competing Service and pod cases passed, including preservation of valid partial facts. The frozen run passed 64 focused engine tests and 20 comparator tests. The governed deployment graph, graph-only result and rollback bytes reproduced the prior pin. Independent retest is pending. [Namespace correction evidence](reports/adaptive-onboarding/online-boutique/DEPLOYMENT-IMPACT-NAMESPACE.md)
