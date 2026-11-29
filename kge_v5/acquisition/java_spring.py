@@ -127,6 +127,75 @@ _FEIGN = re.compile(r'@FeignClient\(\s*name\s*=\s*"([\w.-]+)"')
 _CONFIG_BINDING = re.compile(r'\$\{([\w.-]+)(?::[^}"\r\n]*)?\}')
 _JAVA_STRING = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')""")
 _JAVA_BRACE = re.compile(r"[{}]")
+_COMMENTS_OR_LITERALS = re.compile(
+    r'''"""[\s\S]*?"""|/(?:/[^\n]*|\*[\s\S]*?\*/)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''', re.VERBOSE)
+_TYPE_DECLARATION = re.compile(r"(?m)^[ \t]*(?:public\s+)?(?:final\s+)?(?:class|interface)\s+(\w+)")
+
+
+def _pathless_json_posts(source, prefix):
+    """Recognize an explicit Spring JSON POST with no method-level path."""
+    if not prefix or "\\u" in source or '"""' in source:
+        return []
+    text = _COMMENTS_OR_LITERALS.sub(
+        lambda match: re.sub(r"[^\n]", " ", match[0]) if match[0].startswith("/") else match[0], source)
+    class_start = _TYPE_DECLARATION.search(text)
+    if not class_start or not re.search(r"\bclass\s+\w+$", class_start[0]):
+        return []
+    header = text[:class_start.start()]
+    annotation_package = "org.springframework.web.bind.annotation"
+    imports = re.findall(r"(?m)^[ \t]*import[ \t]+([\w.*]+)[ \t]*;", header)
+    annotation_names = {"RestController", "RequestMapping", "RequestMethod", "PathVariable", "RequestBody"}
+    wildcard = f"{annotation_package}.*"
+    required_imports = {f"{annotation_package}.{name}" for name in annotation_names}
+    if wildcard not in imports and not required_imports <= set(imports):
+        return []
+    protected_names = annotation_names | {"HttpStatus", "MediaType", "ResponseStatus"}
+    http_status = "org.springframework.http.HttpStatus"
+    media_type = "org.springframework.http.MediaType"
+    response_status = f"{annotation_package}.ResponseStatus"
+    allowed_imports = required_imports | {http_status, media_type, response_status}
+    if (media_type not in imports
+            or any(path != wildcard and path.endswith(".*") for path in imports)
+            or any(path.rpartition(".")[2] in protected_names
+                   and path not in allowed_imports for path in imports)):
+        return []
+    class_annotations = header[header.rfind(";") + 1:]
+    class_mapping = re.fullmatch(r"\s*@RestController\s*" + _CLASS_MAPPING.pattern + r"\s*", class_annotations)
+    if not class_mapping or class_mapping[1] != prefix:
+        return []
+    customer = re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*\{([A-Za-z_]\w*):\.\*\}/[A-Za-z0-9_-]+", prefix)
+    if not customer:
+        return []
+    code = _JAVA_STRING.sub(lambda match: " " * len(match[0]), text)
+    if protected_names.intersection(re.findall(r"\b(?:class|interface|enum|record)\s+(\w+)", code)):
+        return []
+    if not (opening := re.match(r"\s*\{", text[class_start.end():])):
+        return []
+    start = class_start.end() + opening.end()
+    depth, head = 1, start
+    result = []
+    status = (r"(?:@ResponseStatus\(HttpStatus\.[A-Z_]+\)\s*)?"
+              if http_status in imports and (wildcard in imports or response_status in imports) else "")
+    mapping = (r"\s*" + status +
+               r"@RequestMapping\(\s*consumes\s*=\s*MediaType\.APPLICATION_JSON_VALUE\s*,\s*"
+               r"method\s*=\s*RequestMethod\.POST\s*\)\s*"
+               r"public\s+[A-Za-z_]\w*\s+([A-Za-z_]\w*)\(\s*"
+               rf"@PathVariable\s+String\s+{re.escape(customer[1])}\s*,\s*"
+               r"@RequestBody\s+[A-Za-z_]\w*\s+[A-Za-z_]\w*\s*\)\s*")
+    # At class depth, only a complete method head can authorize a bound declaration.
+    for boundary in re.finditer(r"[{};]", code[start:]):
+        position = start + boundary.start()
+        if boundary[0] == "{":
+            if depth == 1 and (handler := re.fullmatch(mapping, text[head:position])):
+                result.append(("POST", None, handler[1]))
+            depth += 1
+        elif boundary[0] == "}":
+            depth -= 1
+            if depth == 0:
+                return result if not text[position + 1:].strip() and len(result) == 1 else []
+        if depth == 1 and boundary[0] in "};":
+            head = position + 1
+    return []
 
 
 def _java_contract_facts(text, start, package, prefix, controller):
@@ -206,15 +275,13 @@ def _java_contract_facts(text, start, package, prefix, controller):
 def _java(path, text):
     facts = []
     # Strip ordinary comments without treating quoted URL text as a comment.
-    comments_or_literals = re.compile(r'''"""[\s\S]*?"""|/(?:/[^\n]*|\*[\s\S]*?\*/)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''',
-                                      re.VERBOSE)
-    text = comments_or_literals.sub(
+    source = text
+    text = _COMMENTS_OR_LITERALS.sub(
         lambda match: match[0] if match[0][0] in "\"'" and not match[0].startswith('"""')
         else "\n" * match[0].count("\n"), text,
     )
     service = _FEIGN.search(text)
-    declarations = list(re.finditer(
-        r"(?m)^[ \t]*(?:public\s+)?(?:final\s+)?(?:class|interface)\s+(\w+)", text))
+    declarations = list(_TYPE_DECLARATION.finditer(text))
     class_start = declarations[0] if declarations else None
     header = text[:class_start.start()] if class_start else ""
     controller = re.search(r"(?m)^\s*@(RestController|Controller)\b", header)
@@ -230,6 +297,9 @@ def _java(path, text):
     qualified = package[1] + "." + controller_name if package and controller_name else controller_name
     routes = [(match[1].upper(), match[2], match[3]) for match in _ROUTE.finditer(tail)]
     routes.extend((match[2], match[1], match[3]) for match in _REQUEST_MAPPING.finditer(tail))
+    if (controller and not service and package
+            and not any(method == "POST" and not route for method, route, _ in routes)):
+        routes.extend(_pathless_json_posts(source, prefix))
     routes = [(method, route, symbol) for method, route, symbol in routes
               if not route or not route.startswith("//")
               and not any(character.isspace() or character in "?#" for character in route)]

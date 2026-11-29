@@ -286,6 +286,53 @@ class ConsumerExtractionTests(SourceFixture, unittest.TestCase):
 
 
 class JavaRouteTests(unittest.TestCase):
+    PATHLESS_POST = """
+package sample.carts;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping(value = "/carts/{customerId:.*}/items")
+public class Items {
+  @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE, method = RequestMethod.GET)
+  public Item list(@PathVariable String customerId) { return null; }
+
+  @RequestMapping(consumes = MediaType.APPLICATION_JSON_VALUE, method = RequestMethod.POST)
+  public Item add(@PathVariable String customerId, @RequestBody Item item) { return item; }
+}
+"""
+
+    def test_pathless_json_post_preserves_the_class_constraint_and_whole_file_evidence(self):
+        result = CoverageTests().extract({"Items.java": self.PATHLESS_POST})
+        route, = result["candidates"]
+        self.assertEqual((route["method"], route["path"], route["handler"]),
+                         ("POST", "/carts/{customerId:.*}/items", "add"))
+        evidence, = [result["evidence"][key] for key in route["evidenceIds"]]
+        self.assertEqual((evidence["path"], evidence["startLine"], evidence["endLine"]),
+                         ("Items.java", None, None))
+        self.assertEqual(result["coverage"][0]["reason"], "UNSUPPORTED_ROUTE_DECLARATION")
+
+    def test_pathless_json_post_withholds_unproved_declarations(self):
+        original = self.PATHLESS_POST
+        controls = {
+            "wrong method": original.replace("RequestMethod.POST", "RequestMethod.PATCH"),
+            "different constraint": original.replace("customerId:.*", "customerId:[0-9]+"),
+            "different variable": original.replace("String customerId, @RequestBody", "String other, @RequestBody"),
+            "wrong import": original.replace("org.springframework.web.bind.annotation.*", "example.bind.*"),
+            "shadowed method enum": original.replace("public class Items {", "public class Items {\n"
+                                                      "  enum RequestMethod { POST, GET }\n"),
+            "foreign overload": original.replace("  public Item add", "  private Item add"),
+            "opaque literal": original.replace("method = RequestMethod.POST", 'method = "fake" RequestMethod.POST'),
+            "lexical split": original.replace("@RequestMapping(consumes", "@Request/* split */Mapping(consumes"),
+            "nested handler": original.replace("  @RequestMapping(consumes", "  class Nested {\n"
+                                                "  @RequestMapping(consumes").rstrip() + "\n}\n",
+            "unknown trailing separator": original.replace(":.*}/items", ":.*}/items/"),
+        }
+        for name, source in controls.items():
+            with self.subTest(name=name):
+                result = CoverageTests().extract({"Items.java": source})
+                self.assertFalse([fact for fact in result["candidates"] if fact.get("method") == "POST"])
+
     def test_dynamic_route_marks_partial_without_discarding_static_route(self):
         result = CoverageTests().extract({"Example.java": '@RestController\npublic class Example {\n'
                                           '@GetMapping("/static") public String known() { return ""; }\n'

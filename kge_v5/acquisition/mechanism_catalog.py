@@ -29,7 +29,7 @@ BUILTINS = (
     Adapter("compose", "1", lambda path: bool(
         re.fullmatch(r"(?:docker-)?compose(?:\.[\w.-]+)?\.ya?ml", path.name)), _compose, ("delivery",),
             evidence_requests=local_ranges, limitations=_STATIC),
-    Adapter("java-spring", "5", lambda path: path.suffix == ".java", _java, ("api", "configuration"),
+    Adapter("java-spring", "6", lambda path: path.suffix == ".java", _java, ("api", "configuration"),
             outbound_references=True, limitations=_STATIC),
     Adapter("openapi", "1", openapi.matches, _openapi, ("api",), evidence_requests=local_ranges, limitations=_STATIC),
     Adapter("typescript-express", "4", lambda path: path.suffix == ".ts", _typescript, ("api",),
