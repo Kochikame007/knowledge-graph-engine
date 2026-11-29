@@ -486,3 +486,7 @@ Frozen correction `d40de4ceca509d31228fb61a03c147ab1b33950b` binds the offline p
 ### Supervised three-route run proposal
 
 The offline proposal preserves the accepted `offline:` boundary and specifies the separate live approval contract, ten pinned read extents, two independent role destinations, fixed accounting limits, stop conditions and graph-only benchmark checks. Developer rehashed all ten extents against the clean pinned source and cross-checked the reported wire maxima against the accepted replay. The live engine pin, actual destination IDs and exact UTC window remain open. The proposal is ready for independent QE review. [Developer proposal](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-SUPERVISED-THREE-ROUTE-PROPOSAL.md)
+
+### Supervised candidate offline build
+
+Frozen candidate `1cf083c51ebab855be2231a2c0e537317b325c88` exercised the exact approved run binding, 12 send-once claims and 12 trusted dummy reply receipts through the guided exchange. The candidate and accepted offline profile reproduced the same governed payment graph and six facts with zero graph source reads and zero provider dispatches. All 71 focused engine tests and 20 comparator tests passed. Independent QE is pending and live setup and dispatch remain held. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-SUPERVISED-CANDIDATE.md)
