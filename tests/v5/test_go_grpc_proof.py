@@ -184,7 +184,8 @@ class GoGrpcProofTests(unittest.TestCase):
                     self.assert_no_consumer(docs, witnesses, full)
 
     def test_build_directives_remain_outside_ordinary_source_proof(self):
-        for directive in ("//go:build integration", "// +build integration"):
+        for directive in ("//go:build integration", "// +build integration", "//+build integration",
+                          "\t//\t+build\tintegration", "//\u00a0+build\u00a0integration"):
             with self.subTest(directive=directive, placement="caller"):
                 docs, witnesses, full = fixture(caller=directive + "\n\n" + CALLER)
                 anchor = docs[1]
@@ -195,6 +196,28 @@ class GoGrpcProofTests(unittest.TestCase):
             with self.subTest(directive=directive, placement="stub"):
                 docs, witnesses, full = fixture(header=directive + "\n\n" + HEADER)
                 self.assert_no_consumer(docs, witnesses, full)
+
+    def test_compact_marker_outside_stub_excerpts_is_withheld_on_full_read(self):
+        docs, witnesses, _ = fixture()
+        region = docs[4]
+        region["startLine"] += 1
+        region["endLine"] += 1
+        for witness in witnesses[:2]:
+            self.assertIsNone(SourceProof(docs).check(witness))
+        self.assert_no_consumer(docs, witnesses, HEADER + "//+build integration\n" + STUB)
+
+    def test_marker_prefix_in_prose_is_not_a_build_directive(self):
+        comment = "//+build-notes\n//go:build-notes\n"
+        docs, witnesses, full = fixture(caller=comment + CALLER, header=comment + HEADER)
+        anchor = docs[1]
+        anchor["startLine"] += 2
+        anchor["endLine"] += 2
+        anchor["text"] = docs[0]["text"].splitlines()[anchor["startLine"] - 1]
+        for witness in witnesses[:2]:
+            self.assertIsNone(SourceProof(docs, read_source=lambda _: full).check(witness))
+        matches, gaps = bind(docs, witnesses, read_source=lambda _: full)
+        self.assertEqual(set(matches), {"0", "1"})
+        self.assertEqual(gaps, {})
 
     def assert_no_consumer(self, docs, witnesses, full):
         source = SourceProof(docs, read_source=lambda _: full)

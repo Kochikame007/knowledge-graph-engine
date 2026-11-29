@@ -12,7 +12,7 @@ _LEX = re.compile(r"""(?P<trivia>\s+|//[^\n]*|/\*[\s\S]*?\*/)|
     [A-Za-z_][A-Za-z0-9_]*|\.\.\.|:=|!=|[0-9]+|[^\s]""", re.VERBOSE)
 _CLOSE = {"(": ")", "[": "]", "{": "}"}
 _PARAM = rf"{_NAME} \*? ?(?:{_NAME} \. )?{_NAME}"
-_BUILD_DIRECTIVE = re.compile(r"(?m)^[ \t]*//(?:go:build|[ \t]+\+build)\b")
+_BUILD_DIRECTIVE = re.compile(r"(?m)^[ \t]*//(?:go:build|[^\S\r\n]*\+build)(?=\s|$)")
 
 
 @dataclass(frozen=True)
