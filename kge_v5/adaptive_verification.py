@@ -11,7 +11,10 @@ from kge_v5.evidence import Locator, reject_sensitive_intake
 from kge_v5.investigation import investigation_producer
 from kge_v5.observations import attach_review_observations, captured_fragment
 from kge_v5.registry import RegistryError, _digest
-from kge_v5.semantic import SemanticVerifier, _FIELDS, _attributes, review_semantics
+from kge_v5.semantic import (
+    SemanticVerifier, _FIELDS, _LOCAL_SCHEMA_REFERENCE, _QUALIFIED_SCHEMA_REFERENCE, _SCHEMA_REFERENCE_SLOTS,
+    _attributes, review_semantics,
+)
 from kge_v5.source_witness import KINDS as NATIVE_KINDS, SourceProof
 
 
@@ -141,11 +144,32 @@ def verifier_contract():
             for name, item in _VERIFIERS.items()}
 
 
-def supported_kinds(category, *, native=False):
+def supported_kinds(category, *, native=False, results=()):
+    """Describe role attributes and expose qualified references only from observed static proof."""
     available = _REQUIREMENT_KINDS.get(category, set())
-    return {kind: {"required": sorted(required), "optional": sorted(optional)}
-            for kind in sorted(available & NATIVE_KINDS if native else available)
-            for required, optional in [_FIELDS[kind]]}
+    kinds = {kind: {"required": sorted(required), "optional": sorted(optional)}
+             for kind in sorted(available & NATIVE_KINDS if native else available)
+             for required, optional in [_FIELDS[kind]]}
+    if "operation" not in kinds:
+        return kinds
+
+    qualified = set()
+    if not native:
+        documents = _documents({"results": results})
+        for witness in _static_witnesses(documents.values()):
+            if witness["kind"] == "operation":
+                attrs = witness["attributes"]
+                qualified.update(slot for slot in _SCHEMA_REFERENCE_SLOTS
+                                 if attrs.get(slot, {}).keys() == _QUALIFIED_SCHEMA_REFERENCE)
+
+    references = {}
+    for slot in _SCHEMA_REFERENCE_SLOTS:
+        references[slot] = [{"keys": sorted(_LOCAL_SCHEMA_REFERENCE), "namespaceFrom": "operation"}]
+        if slot in qualified:
+            references[slot].append({"keys": sorted(_QUALIFIED_SCHEMA_REFERENCE),
+                                     "proof": _STATIC.verifier.identity, "sourceFormat": STATIC_REGISTRATION})
+    kinds["operation"]["references"] = references
+    return kinds
 
 
 def _tool_evidence(result):

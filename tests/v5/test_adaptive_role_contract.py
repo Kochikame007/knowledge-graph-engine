@@ -5,6 +5,7 @@ import re
 import unittest
 from unittest.mock import patch
 
+from kge_v5.adaptive_verification import supported_kinds
 from kge_v5.evidence import SnapshotReader
 from kge_v5.query import GraphQuery
 from kge_v5.registry import RegistryError
@@ -14,7 +15,7 @@ import test_adaptive_v1r as v1r
 import test_supervised_exchange as supervised
 
 
-def fixture_claims(feedback):
+def fixture_claims(feedback, reference_shapes):
     """Interpret the synthetic test grammar from the current role's read results."""
     declarations = []
     for item in feedback:
@@ -46,8 +47,11 @@ def fixture_claims(feedback):
             if request_version or response_version:
                 gaps.add((name + "." + operation, request_version or response_version))
                 continue
-            operation_attrs = {**attrs, "operation": operation, "request": {"name": request, "version": ""},
-                               "response": {"name": response, "version": ""}}
+            operation_attrs = {**attrs, "operation": operation}
+            for slot, schema in (("request", request), ("response", response)):
+                values = {"name": schema, "version": ""}
+                form, = reference_shapes[slot]
+                operation_attrs[slot] = {key: values[key] for key in form["keys"]}
             claims.append(candidate("operation", operation_attrs, evidence, request_evidence, response_evidence,
                                     anchor=evidence))
     return claims, gaps
@@ -89,13 +93,21 @@ class AdaptiveRoleContractTests(unittest.TestCase):
         self.assertIn("empty string only when there is no declared semantic version", instructions)
         self.assertIn("explicit versions unsupported by the applicable proof as gaps", instructions)
         self.assertNotIn("proto3", instructions)
+        self.assertIn("Local references inherit the operation namespace", instructions)
+        forms = request["semanticKinds"]["operation"]["references"]
+        self.assertEqual(set(forms), {"request", "response"})
+        for options in forms.values():
+            option, = options
+            self.assertEqual(option["keys"], ["name", "version"])
+            self.assertEqual(option["namespaceFrom"], "operation")
         received = case.run_step(case.response(packet, actions=[
             action("read", path=path) for path in request["requirement"]["samplePaths"]]))
         request = received["supervisedRequest"]
         self.assertEqual(request["instructions"], instructions)
         self.assertTrue(all('syntax = "proto3"' in item["result"]["text"] for item in request["feedback"]))
         field = "witnesses" if role == "adaptive-verifier" else "candidates"
-        claims, gaps = fixture_claims(request["feedback"])
+        self.assertEqual(request["semanticKinds"]["operation"]["references"], forms)
+        claims, gaps = fixture_claims(request["feedback"], forms)
         plan = {"requirementId": request["requirement"]["requirementId"], "status": "SUBMIT",
                 "actions": [], field: claims}
         return case.run_step({"exchange": received["exchange"], "plan": plan}), gaps
@@ -131,3 +143,20 @@ class AdaptiveRoleContractTests(unittest.TestCase):
         self.assertEqual((generation_gaps, verification_gaps), (gaps, gaps))
         graph = self.governed_graph(case, staged)
         self.assertEqual(v1r.observed_knowledge(graph), {("interface", "Health"), ("schema", "StockRequest")})
+
+    def test_older_waiting_request_restarts_with_its_original_contract(self):
+        case = self.case()
+
+        def previous_kinds(*args, **kwargs):
+            kinds = supported_kinds(*args, **kwargs)
+            kinds["operation"].pop("references")
+            return kinds
+
+        with (patch("kge_v5.adaptive.supported_kinds", new=previous_kinds),
+              patch("kge_v5.adaptive._SCHEMA_REFERENCE_GUIDANCE", "")):
+            original = case.run_step()
+        case.reopen()
+        self.assertEqual(case.run_step(), original)
+        following = case.run_step(case.reads(original))
+        self.assertIn("references", following["supervisedRequest"]["semanticKinds"]["operation"])
+        self.assertEqual(following["supervisedUsage"]["session"]["attempts"], 2)

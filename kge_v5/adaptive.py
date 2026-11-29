@@ -23,6 +23,12 @@ _VERSION_GUIDANCE = (
     "and schema references. Leave ambiguous versions and explicit versions unsupported by the applicable proof as "
     "gaps. Never guess, copy another contract's version, or erase an explicit version to obtain a match."
 )
+_SCHEMA_REFERENCE_GUIDANCE = (
+    " For operation request and response references, use exactly the keys of one option listed for that field in "
+    "semanticKinds.operation.references. Local references inherit the operation namespace. A proof-specific option "
+    "requires the exact reference declared for that operation by the cited proof source. Treat unsupported references "
+    "as gaps and defer or report unsupported when the operation's evidenced signature cannot be represented."
+)
 
 
 @dataclass(frozen=True)
@@ -177,10 +183,11 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             if metrics["iterations"] >= budget.iterations or metrics["modelCalls"] >= budget.model_calls:
                 return stop("DEFERRED", "MODEL_LIMIT")
             feedback = [{"action": item["action"], "result": item["result"]} for item in state["results"]]
+            kinds = supported_kinds(requirement["category"], native=verification, results=state["results"])
             request = {
                 "role": "adaptive-verifier" if verification else "adaptive-planner", "version": VERSION,
                 "requirement": requirement, "tools": tool_contracts(tools.allowed_tools),
-                "semanticKinds": supported_kinds(requirement["category"], native=verification),
+                "semanticKinds": kinds,
                 "planFields": {"requirementId": requirement_id, "status": ["CONTINUE", "SUBMIT", "DEFER", "UNSUPPORTED"],
                                "actions": [{"tool": "tool name", "args": {}}],
                                claim_field: [{"kind": "supported semantic kind", "attributes": {},
@@ -189,6 +196,7 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                                  "tools and return a declarative plan. Submit your own source-backed " + claim_field +
                                  " in a separate tool-free round. Report unsupported or deferred work when evidence "
                                  "cannot establish an interpretation." + _VERSION_GUIDANCE
+                                 + (_SCHEMA_REFERENCE_GUIDANCE if "operation" in kinds else "")
                                  + (" Read complete declaration files, local imports and exact implementing method "
                                     "header ranges. Report only static native declarations." if verification else "")),
                 "feedback": feedback, "remaining": {"toolCalls": budget.tool_calls - metrics["toolCalls"],

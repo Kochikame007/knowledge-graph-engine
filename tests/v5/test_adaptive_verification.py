@@ -4,11 +4,13 @@ from hashlib import sha256
 import json
 import unittest
 
-from kge_v5.adaptive_verification import STATIC_REGISTRATION, review_adaptive, verifier_contract
+from kge_v5.adaptive import run_investigation
+from kge_v5.adaptive_verification import STATIC_REGISTRATION, review_adaptive, supported_kinds, verifier_contract
 from kge_v5.evidence import SnapshotReader
 from kge_v5.extraction import extract_snapshot
 from kge_v5.investigation import InvestigationTools
 from kge_v5.registry import RegistryError
+from kge_v5.semantic import _attributes
 from kge_v5.verification import VerificationLedger
 from test_source import ENTERPRISE, REPO, SourceFixture, git
 
@@ -93,6 +95,49 @@ class AdaptiveVerificationTests(SourceFixture, unittest.TestCase):
         self.assertIsNone(review)
         self.assertEqual([item["reason"] for item in reports[0]["rejections"]],
                          ["SEMANTIC_OBSERVATION_UNAVAILABLE", "UNSUPPORTED_SEMANTIC_CANDIDATE"])
+
+    def test_reference_options_follow_observed_static_proof_and_keep_qualified_callers(self):
+        qualified = {"namespace": "contracts", "name": "Input", "version": "2", "serviceKey": "service-input"}
+        operation = {**self.operation, "request": qualified, "response": {"name": "Output", "version": "1"}}
+        (self.root / "registrations.json").write_text(manifest(
+            [declaration("interface", self.service), declaration("operation", operation)]), encoding="utf-8")
+        git(self.root, "add", "registrations.json")
+        git(self.root, "commit", "-m", "Pin static qualified schema reference")
+        self.commit = git(self.root, "rev-parse", "HEAD")
+        reader = self.new_reader()
+        extraction = extract_snapshot(reader, paths=[], ledger=self.ledger, replayable=True)
+        requirement = {"requirementId": "requirement:quote", "category": "api", "scope": "."}
+        options = []
+
+        def respond(packet):
+            options.append(packet["semanticKinds"]["operation"]["references"])
+            if not packet["feedback"]:
+                return {"requirementId": requirement["requirementId"], "status": "CONTINUE",
+                        "actions": [{"tool": "read", "args": {"path": "registrations.json"}}]}
+            source = packet["feedback"][0]["result"]
+            return {"requirementId": requirement["requirementId"], "status": "SUBMIT", "actions": [],
+                    "candidates": [candidate("interface", self.service, source), candidate("operation", operation, source)]}
+
+        result = run_investigation(requirement, InvestigationTools(reader), respond)
+        initial, observed = options
+        self.assertEqual([entry["keys"] for entry in initial["request"]], [["name", "version"]])
+        self.assertEqual(observed["request"][1], {"keys": ["name", "namespace", "serviceKey", "version"],
+                                                   "proof": "static-registration", "sourceFormat": STATIC_REGISTRATION})
+        self.assertEqual(observed["response"], initial["response"])
+        self.assertEqual(supported_kinds("api", native=True, results=result["results"])["operation"]["references"],
+                         initial)
+        _, review, _, _ = review_adaptive(reader, extraction, [(requirement, result)], producer="planner",
+                                         ledger=self.ledger, actor="operator", policy=self.policy)
+        verified, = [row for row in review["candidates"] if row["kind"] == "operation"]
+        self.assertEqual((verified["outcome"], verified["attributes"]), ("supported", operation))
+
+    def test_partial_and_malformed_nested_references_still_fail_validation(self):
+        for slot in ("request", "response"):
+            for reference in ({"namespace": "other", "name": "Schema", "version": ""}, {"name": "Schema"},
+                              {"name": "Schema", "version": 2}, {"name": "Schema", "version": "", "extra": "x"}):
+                with (self.subTest(slot=slot, reference=reference),
+                      self.assertRaisesRegex(RegistryError, "^INVALID_SEMANTIC_ATTRIBUTES$")):
+                    _attributes("operation", {**self.operation, slot: reference})
 
     def test_unregistered_same_source_and_stale_pin_are_rejected(self):
         expected = candidate("interface", self.service, self.decl)

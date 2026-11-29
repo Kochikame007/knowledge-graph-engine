@@ -18,9 +18,12 @@ NEW_KINDS = frozenset({"InterfaceContract", "InterfaceOperation", "DataContract"
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}")
 _KEY = frozenset({"namespace", "name", "version"})
 _REFERENCE = _KEY | {"protocol", "serviceKey"}
+_SCHEMA_REFERENCE_SLOTS = ("request", "response")
+_LOCAL_SCHEMA_REFERENCE = frozenset({"name", "version"})
+_QUALIFIED_SCHEMA_REFERENCE = _KEY | {"serviceKey"}
 _FIELDS = {
     "interface": (_KEY, frozenset()), "schema": (_KEY, frozenset()), "channel": (_KEY, frozenset()),
-    "operation": (_KEY | {"operation"}, {"request", "response"}),
+    "operation": (_KEY | {"operation"}, frozenset(_SCHEMA_REFERENCE_SLOTS)),
     "implementation": (_KEY | {"operation", "symbol"}, {"serviceKey"}),
     "reference": (_REFERENCE, {"operation"}),
     "representation": (_REFERENCE | {"symbol", "form"}, {"operation"}),
@@ -42,8 +45,8 @@ def _attributes(kind, values):
     if not required <= values.keys() <= required | optional:
         raise RegistryError("INVALID_SEMANTIC_ATTRIBUTES")
     for field, value in values.items():
-        if field in {"request", "response"}:
-            if (not isinstance(value, dict) or set(value) not in ({"name", "version"}, _KEY | {"serviceKey"})
+        if field in _SCHEMA_REFERENCE_SLOTS:
+            if (not isinstance(value, dict) or value.keys() not in (_LOCAL_SCHEMA_REFERENCE, _QUALIFIED_SCHEMA_REFERENCE)
                     or any(not valid_name(item) and not (key == "version" and item == "")
                            for key, item in value.items())):
                 raise RegistryError("INVALID_SEMANTIC_ATTRIBUTES")
