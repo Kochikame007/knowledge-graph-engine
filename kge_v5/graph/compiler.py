@@ -147,6 +147,23 @@ def _conditional_bindings(graph, concepts, assertions, evidence, allowed):
     return selected
 
 
+def _hidden_http_calls(graph, assertions, evidence):
+    # Apply this in opt-in mode even to unbound calls. Hiding an edge must not
+    # imply a conditional binding exists or reveal its target or approval.
+    hidden = []
+    for key, edge in assertions.items():
+        if edge["type"] != "INVOKES" or edge.get("semanticSchema"):
+            continue
+        reference = graph["concepts"][edge["to"]]
+        if reference["kind"] != "ExternalReference" or not {"method", "path"} <= reference.get("properties", {}).keys():
+            continue
+        caller = graph["concepts"][edge["from"]]
+        proof = set(graph["assertions"][key].get("evidenceIds", ())) | set(caller.get("evidenceIds", ()))
+        if not proof or not proof <= evidence:
+            hidden.append(key)
+    return hidden
+
+
 def _deployment_claim(item):
     return (item.get("kind") in DEPLOYMENT_KINDS or item.get("type") in DEPLOYMENT_RELATIONSHIPS
             or item.get("deploymentBuild") == 1)
@@ -207,6 +224,7 @@ def visible_graph(graph, allowed, *, include_conditional=False):
                     and binding["referenceId"] in bindings}
     conditional = (_conditional_bindings(graph, concepts, assertions, allowed_evidence, allowed)
                    if include_conditional else {})
+    hidden_http_calls = _hidden_http_calls(graph, assertions, allowed_evidence) if include_conditional else []
     forward = {item_id: [] for item_id in concepts}
     reverse = {item_id: [] for item_id in concepts}
     for edge_id, edge in assertions.items():
@@ -218,6 +236,7 @@ def visible_graph(graph, allowed, *, include_conditional=False):
         "forward": forward, "reverse": reverse, "resolvedReferences": bindings,
         **({"resolvedEvidence": shared_proof} if shared_proof else {}),
         **({"conditionalBindings": conditional} if conditional else {}),
+        **({"hiddenHttpCalls": hidden_http_calls} if hidden_http_calls else {}),
         "aliases": {name: record["conceptId"] for name, record in graph["aliases"].items()
                     if record["conceptId"] in concepts and allowed("alias", name) is True},
     }

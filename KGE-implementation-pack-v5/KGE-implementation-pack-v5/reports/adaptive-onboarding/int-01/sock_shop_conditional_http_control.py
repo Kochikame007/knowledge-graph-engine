@@ -197,6 +197,15 @@ def run(sources, root):
             assert not denied.paths(start, handler, edge_types=TYPES, include_conditional=True)["paths"]
             assert not denied.paths(handler, start, direction="incoming", edge_types=TYPES,
                                     include_conditional=True)["paths"]
+            items = denied.connections(start, direction="outgoing", limit=1, include_conditional=True)
+            if graph["evidence"][citation]["repositoryId"] == "repo:front-end":
+                assert items["items"] == [] and items["nextCursor"] is None
+                assert denied.connections(start, direction="outgoing")["items"]
+                assert not denied.paths(binding["referenceId"], start, direction="incoming",
+                                        include_conditional=True)["paths"]
+            else:
+                fallback, = items["items"]
+                assert fallback["neighborId"] == binding["referenceId"] and "resolution" not in fallback["assertion"]
         assert read.call_count == raw.call_count == 0
     print(json.dumps({"revision": graph["revision"], "conditionalBinding": binding["id"],
                       "handler": handler, "citationCount": len(binding["evidenceIds"]),

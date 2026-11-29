@@ -51,9 +51,11 @@ class ConditionalHttpTests(unittest.TestCase):
         # represents a successful native CommonJS mount or provider inventory proof.
         snapshot = snapshot_identity(scope)
         reader = SimpleNamespace(_scope=scope, snapshot_id=snapshot)
-        evidence = EvidenceRegistry._record_text(reader, Locator("control.txt"), str(facts))
-        extraction = {"snapshotId": snapshot, "evidence": {evidence["id"]: evidence},
-                      "candidates": [{**fact, "evidenceIds": [evidence["id"]]} for fact in facts],
+        evidence = [EvidenceRegistry._record_text(reader, Locator(f"control-{index}.txt"), str(fact))
+                    for index, fact in enumerate(facts)]
+        extraction = {"snapshotId": snapshot, "evidence": {row["id"]: row for row in evidence},
+                      "candidates": [{**fact, "evidenceIds": [row["id"]]}
+                                     for fact, row in zip(facts, evidence, strict=True)],
                       "coverage": [{"state": "INSPECTED"}], "truncated": False}
         extraction["receiptId"] = self.ledger._attest_extraction(extraction, scope)
         fact = prepare_contribution(scope.repository_id, None, extraction, repository_scope=True, ledger=self.ledger)
@@ -140,6 +142,36 @@ class ConditionalHttpTests(unittest.TestCase):
         commands.host.policy = lambda actor, action, scope: action != "query_binding"
         self.assertEqual(commands._query(commands_parser.parse_args([*args, "--include-conditional"]))
                          ["items"][0]["neighborId"], ref)
+
+    def test_denied_caller_proof_withholds_raw_hop_before_pagination(self):
+        graph = compile_graph(self.model())
+        binding, = graph["bindings"].values()
+        call = graph["assertions"][binding["assertionId"]]
+        evidence, = call["evidenceIds"]
+        ref = binding["referenceId"]
+        other = next(row for row in graph["assertions"].values()
+                     if row["type"] == "INVOKES" and row["id"] != call["id"])
+        query = GraphQuery(graph, allowed=lambda kind, key: (kind, key) != ("evidence", evidence))
+        self.assertEqual(query.connections(call["from"], direction="outgoing")["items"][0]["neighborId"], ref)
+        self.assertEqual(query.connections(call["from"], direction="outgoing", include_conditional=True)["items"], [])
+        self.assertFalse(query.paths(call["from"], ref, include_conditional=True)["paths"])
+        self.assertFalse(query.paths(ref, call["from"], direction="incoming", include_conditional=True)["paths"])
+        previous = query.connections(ref, direction="incoming", limit=1)
+        self.assertTrue(previous["nextCursor"])
+        restricted = query.connections(ref, direction="incoming", limit=1, include_conditional=True)
+        self.assertEqual([row["assertion"]["id"] for row in restricted["items"]], [other["id"]])
+        self.assertIsNone(restricted["nextCursor"])
+
+        # The same result applies when the graph never had an approved binding.
+        unbound = self.model(registry={**REGISTRY, "providerMappings": []})
+        disconnected = GraphQuery(compile_graph(unbound), allowed=lambda kind, key: (kind, key) != ("evidence", evidence))
+        self.assertEqual(disconnected.connections(ref, direction="incoming", limit=1, include_conditional=True)["items"],
+                         restricted["items"])
+        provider_only = next(key for key in binding["evidenceIds"] if graph["evidence"][key]["repositoryId"] == PROVIDER)
+        fallback = GraphQuery(graph, allowed=lambda kind, key: (kind, key) != ("evidence", provider_only))
+        raw, = fallback.connections(call["from"], direction="outgoing", include_conditional=True)["items"]
+        self.assertEqual(raw["neighborId"], ref)
+        self.assertNotIn("resolution", raw["assertion"])
 
     def test_mapping_proof_and_route_competition_controls(self):
         self.assertFalse(self.model({CALLER: self.caller})["bindings"])

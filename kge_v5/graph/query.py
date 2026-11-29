@@ -50,6 +50,7 @@ class GraphQuery:
         for source, target in self._view["resolvedReferences"].items():
             self._bound_incoming.setdefault(target, []).extend(self._view["reverse"][source])
         self._conditional = self._view.get("conditionalBindings", {})
+        self._hidden_http_calls = set(self._view.get("hiddenHttpCalls", ()))
         self._conditional_incoming = {}
         for edge, binding in self._conditional.items():
             self._conditional_incoming.setdefault(binding["targetId"], []).append(edge)
@@ -245,6 +246,8 @@ class GraphQuery:
     def _steps(self, item_id, direction, include_conditional=False):
         if direction in {"outgoing", "both"}:
             for assertion_id in self._view["forward"][item_id]:
+                if include_conditional and assertion_id in self._hidden_http_calls:
+                    continue
                 edge = self._view["assertions"][assertion_id]
                 if include_conditional and assertion_id in self._conditional:
                     target = self._conditional[assertion_id]["targetId"]
@@ -253,13 +256,14 @@ class GraphQuery:
                 yield assertion_id, target, "outgoing"
         if direction in {"incoming", "both"}:
             for assertion_id in (*self._view["reverse"][item_id], *self._bound_incoming.get(item_id, [])):
-                if include_conditional and assertion_id in self._conditional:
+                if include_conditional and (assertion_id in self._conditional or assertion_id in self._hidden_http_calls):
                     continue
                 edge = self._view["assertions"][assertion_id]
                 yield assertion_id, edge["from"], "incoming"
             if include_conditional:
                 for assertion_id in self._conditional_incoming.get(item_id, ()):
-                    yield assertion_id, self._view["assertions"][assertion_id]["from"], "incoming"
+                    if assertion_id not in self._hidden_http_calls:
+                        yield assertion_id, self._view["assertions"][assertion_id]["from"], "incoming"
 
     def _edge(self, assertion_id, include_conditional=False):
         edge = deepcopy(self._view["assertions"][assertion_id])
