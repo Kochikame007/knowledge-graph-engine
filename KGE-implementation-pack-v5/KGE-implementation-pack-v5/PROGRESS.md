@@ -498,3 +498,7 @@ Frozen correction `5147cbf446879fcb91f125cd993cdc8ee0ad7978` rechecks authority 
 ## INT-01 · Ollama absolute deadline correction
 
 Frozen correction `2e1347bcc7364e9f7a15ee526bbaaffaae908a36` carries the engine deadline into the Ollama role callback. Both roles made zero late POSTs after expired admission or late worker entry. Positive dispatch and the separately observed in-flight timeout passed, and all 45 focused engine tests passed. The approved 120-second independent local smoke and conditional source-bearing stage are with QE. [Developer evidence and reproduction](reports/adaptive-onboarding/int-01/OLLAMA-ABSOLUTE-DEADLINE.md)
+
+### Ollama socket-send deadline correction
+
+Frozen correction `a2a9b9a7fb181208921b8ec874836762ce5b8d6f` prevents late socket writes for both roles after a delayed connect. The intact and separately dispatched in-flight controls passed, as did all 46 focused engine tests. The capture-first helper preserved the synthetic outcome and telemetry when access-log parsing failed. Independent offline QE and retest preparation are pending. Renewed live and source-bearing work remain held. [Developer evidence and reproduction](reports/adaptive-onboarding/int-01/OLLAMA-SOCKET-SEND-DEADLINE.md)
