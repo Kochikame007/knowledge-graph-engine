@@ -116,8 +116,31 @@ public class EntryController {
     elif control == "waterfall":
         docs[modules[2]] = cart.replace("flow.waterfall([", "flow.waterfall([\n      null,")
     sources = {"EntryController.java": java}
-    if control == "ambiguity":
-        sources["Second.java"] = java.replace("EntryController", "Second")
+    if control in {"ambiguity", "ambiguity-spaced", "ambiguity-commented", "inventory-uncertain", "inventory-get"}:
+        second = java.replace("EntryController", "Second")
+        annotation = "    @RequestMapping(consumes = MediaType.APPLICATION_JSON_VALUE, method = RequestMethod.POST)"
+        variant = {
+            "ambiguity": annotation,
+            "ambiguity-spaced": annotation.replace("@Request", "@ Request"),
+            "ambiguity-commented": ('    @/* gap */ org.springframework.web.bind.annotation . RequestMapping (\n'
+                                    '        consumes = MediaType . APPLICATION_JSON_VALUE,\n'
+                                    '        method = RequestMethod /* gap */ . POST)'),
+            "inventory-uncertain": '    @ RequestMapping(method = {RequestMethod.GET, RequestMethod.POST})',
+            "inventory-get": annotation.replace("@Request", "@ /* gap */ Request").replace(".POST", " . GET"),
+        }[control]
+        sources["Second.java"] = second.replace(annotation, variant)
+    if control == "inventory-inert":
+        sources["Inert.java"] = '''package standalone;
+class Inert {
+    /* @RequestMapping(method = RequestMethod.POST) */
+    // @ RequestMapping(method = RequestMethod.POST)
+    String inert = "literal @RequestMapping(method = RequestMethod.POST)";
+    char marker = '@';
+    String block = """
+        @RequestMapping(method = RequestMethod.POST)
+        """;
+}
+'''
     return caller, provider, pin(caller, docs), pin(provider, sources), modules, "workers", "append", None
 
 
@@ -234,8 +257,9 @@ def run(work, sources, control=None):
     with (patch.object(SnapshotReader, "read", side_effect=AssertionError("query source read")) as read,
           patch.object(SnapshotReader, "_read", side_effect=AssertionError("query blob read")) as raw):
         graph = store.published(actor="reader", policy=policy)
-        assert bool(graph["bindings"]) is (control is None), (control, trace, proof_outputs)
-        if control is None:
+        expect_binding = control in {None, "inventory-inert", "inventory-get"}
+        assert bool(graph["bindings"]) is expect_binding, (control, trace, proof_outputs)
+        if expect_binding:
             binding, = graph["bindings"].values()
             if selection:
                 assert binding["id"] == "binding:6b3a465e1972402a36893b00f7fd03eed599a12257808a2c4d285b42c2eaf118"
@@ -272,7 +296,8 @@ if __name__ == "__main__":
     parser.add_argument("--pinned", type=Path)
     parser.add_argument("--control", choices=("outside", "range", "digest", "roles", "authority",
                                                 "mapping", "ambiguity", "missing", "resolution", "waterfall",
-                                                "malformed"))
+                                                "malformed", "ambiguity-spaced", "ambiguity-commented",
+                                                "inventory-uncertain", "inventory-get", "inventory-inert"))
     args = parser.parse_args()
     with TemporaryDirectory(prefix="guided-http-control-") as directory:
         root = Path(directory).resolve()

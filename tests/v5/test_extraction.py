@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 from unittest.mock import patch
 
+from kge_v5.acquisition.java_spring import spring_post_inventory
 from kge_v5.compiler import canonical_json, compile_graph
 from kge_v5.evidence import EvidenceRegistry, Locator, SnapshotReader
 from kge_v5.extraction import Adapter, _java, extract_snapshot
@@ -15,6 +16,46 @@ from kge_v5.registry import RegistryError, _load, approve_registry, setup
 from kge_v5.source import SourceScope
 from kge_v5.verification import VerificationLedger
 from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture
+
+
+class SpringPostInventoryTests(unittest.TestCase):
+    def inventory(self, body, imports="import org.springframework.web.bind.annotation.*;"):
+        return spring_post_inventory(f"package controls; {imports}\nclass Routes {{ {body} }}")
+
+    def test_token_equivalent_post_annotations(self):
+        for annotation in (
+            "@ RequestMapping(method = RequestMethod.POST)",
+            "@ /* separator */ RequestMapping(\nmethod = RequestMethod /* separator */ . POST)",
+            "@ org.springframework.web.bind.annotation . PostMapping(\"/jobs\")",
+            "// real annotation follows a carriage return\r@RequestMapping(method=RequestMethod.POST)",
+        ):
+            with self.subTest(annotation=annotation):
+                self.assertEqual(self.inventory(f"{annotation} void first() {{}}"), (True, 1))
+
+    def test_inert_text_and_noncompeting_routes(self):
+        self.assertEqual(self.inventory('''
+            String literal = "@RequestMapping(method=RequestMethod.POST)";
+            char at = '@';
+            String block = """
+              @RequestMapping(method=RequestMethod.POST)
+              """;
+            // @PostMapping
+            /* @RequestMapping(method=RequestMethod.POST) */
+        '''), (False, 0))
+        self.assertEqual(self.inventory('''
+            @ /* separator */ GetMapping("/jobs") void shortcut() {}
+            @ RequestMapping(method = RequestMethod . GET) void explicit() {}
+        '''), (True, 0))
+
+    def test_uncertain_routes_do_not_clear_uniqueness(self):
+        for declaration in (
+            "@RequestMapping(method={RequestMethod.GET, RequestMethod.POST}) void route() {}",
+            '@RequestMapping("/jobs") void route() {}',
+            "@ custom.GetMapping void route() {}",
+            "@ /* separator */ interface ComposedRoute {}",
+        ):
+            with self.subTest(declaration=declaration):
+                self.assertIsNone(self.inventory(declaration))
 
 
 class PolyglotExtractionTests(SourceFixture, unittest.TestCase):

@@ -143,6 +143,115 @@ _MEDIA_TYPE = "org.springframework.http.MediaType"
 _RESPONSE_STATUS = _SPRING_ANNOTATIONS + "ResponseStatus"
 
 
+# Keep annotation punctuation separate from identifiers, including across comments.
+_JAVA_ANNOTATION_TOKENS = re.compile(
+    r'(?P<trivia>[ \t\r\n\f]+|//[^\r\n]*|/\*[\s\S]*?\*/)'
+    r'|(?P<literal>"""[ \t\f]*(?:\r\n|\r|\n)(?:\\[\s\S]|(?!""")[^\\])*"""'
+    r'|"(?!"")(?:\\[^\r\n]|[^"\\\r\n])*"|\'(?:\\[^\r\n]|[^\'\\\r\n])*\')'
+    rf'|{_JAVA_NAME}|(?P<unsupported>/\*|["\']|[^\x21-\x7e])|[\x21-\x7e]'
+)
+_SPRING_NON_POST_SHORTCUTS = {"GetMapping", "PutMapping", "PatchMapping", "DeleteMapping"}
+_SPRING_METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE"}
+_INVENTORY_PATH = re.compile(r'"/[^"\\\r\n]*"')
+
+
+def spring_post_inventory(source):
+    """Return mapping presence and the count of possible POSTs, or withhold on uncertainty."""
+    if "\\u" in source or "[REDACTED]" in source:
+        return None
+    tokens = []
+    for token in _JAVA_ANNOTATION_TOKENS.finditer(source):
+        if token.lastgroup == "unsupported":
+            return None
+        if token.lastgroup != "trivia":
+            tokens.append(token[0])
+    code = " ".join(tokens)
+    package = _JAVA_PACKAGE.match(code)
+    position = package.end() if package else 0
+    imports = []
+    while declaration := _JAVA_IMPORT.match(code, position):
+        imports.append((bool(declaration[1]), re.sub(r"\s+", "", declaration[2])))
+        position = declaration.end()
+
+    def spring_name(parts, expected):
+        if not re.fullmatch(_JAVA_QUALIFIED, " ".join(parts)):
+            return False
+        spelling = "".join(parts)
+        if parts == expected.split(".")[-1:]:
+            wildcard = expected.rpartition(".")[0] + ".*"
+            simple = parts[0]
+            if any(name.rpartition(".")[2] == simple and (static or name != expected) for static, name in imports):
+                return False
+            if (False, expected) in imports:
+                return True
+            return (False, wildcard) in imports and not any(
+                name.endswith(".*") and (static or name != wildcard) for static, name in imports)
+        return spelling == expected
+
+    has_mapping, posts = False, 0
+    for marker, token in enumerate(tokens):
+        if token != "@":
+            continue
+        start, end = marker + 1, marker + 2
+        if not tokens[start:end] or not re.fullmatch(_JAVA_NAME, tokens[start]):
+            return None
+        while tokens[end:end + 1] == ["."]:
+            if end + 1 >= len(tokens) or not re.fullmatch(_JAVA_NAME, tokens[end + 1]):
+                return None
+            end += 2
+        name = tokens[end - 1]
+        if name == "interface":
+            return None  # Source-defined composed annotations are outside this proof.
+        if not name.endswith("Mapping"):
+            continue
+        has_mapping = True
+        if not spring_name(tokens[start:end], _SPRING_ANNOTATIONS + name):
+            return None
+        if name == "PostMapping":
+            posts += 1
+            continue
+        if name in _SPRING_NON_POST_SHORTCUTS:
+            continue
+        if name != "RequestMapping" or tokens[end:end + 1] != ["("]:
+            return None
+        try:
+            close = tokens.index(")", end + 1)
+        except ValueError:
+            return None
+        arguments = tokens[end + 1:close]
+        suffix = " ".join(tokens[close + 1:close + 6])
+        if re.match(rf"(?:(?:public|abstract|final) )*class {_JAVA_NAME}\b", suffix):
+            if len(arguments) == 1 and _INVENTORY_PATH.fullmatch(arguments[0]):
+                continue
+            if (len(arguments) == 3 and arguments[0] in {"value", "path"} and arguments[1] == "="
+                    and _INVENTORY_PATH.fullmatch(arguments[2])):
+                continue
+
+        attrs = {}
+        begin = 0
+        for boundary, value in enumerate([*arguments, ","]):
+            if value != ",":
+                continue
+            entry = arguments[begin:boundary]
+            if len(entry) < 3 or entry[1] != "=" or entry[0] in attrs:
+                return None
+            attrs[entry[0]] = entry[2:]
+            begin = boundary + 1
+        method = attrs.pop("method", [])
+        if (len(method) < 3 or method[-2] != "." or method[-1] not in _SPRING_METHODS
+                or not spring_name(method[:-2], _SPRING_ANNOTATIONS + "RequestMethod")):
+            return None
+        for key, value in attrs.items():
+            if key in {"path", "value"} and len(value) == 1 and _INVENTORY_PATH.fullmatch(value[0]):
+                continue
+            if (key in {"consumes", "produces"} and len(value) >= 3 and value[-2] == "."
+                    and re.fullmatch(r"[A-Z_]+", value[-1]) and spring_name(value[:-2], _MEDIA_TYPE)):
+                continue
+            return None
+        posts += method[-1] == "POST"
+    return has_mapping, posts
+
+
 def _spring_header(header):
     """Read the entire package/import prefix before inspecting route annotations."""
     package = _JAVA_PACKAGE.match(header)

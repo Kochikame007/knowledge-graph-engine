@@ -1,10 +1,9 @@
 """Trusted same-snapshot admission for the scoped guided HTTP qualification."""
 
 from copy import deepcopy
-import re
 
 from kge_v5.acquisition.investigation import investigation_producer
-from kge_v5.acquisition.java_spring import _COMMENTS_OR_LITERALS
+from kge_v5.acquisition.java_spring import spring_post_inventory
 from kge_v5.observations import captured_fragment
 from kge_v5.proof.commonjs_http_caller import prove_caller
 from kge_v5.proof.commonjs_resolution import CommonJsTree
@@ -88,13 +87,6 @@ def admit_caller(reader, extraction, ledger, profile, investigations, independen
     return result, None
 
 
-_ROUTE = re.compile(r"@([A-Za-z_][\w.]*)Mapping\s*(?:\(([^()\r\n]*)\))?")
-_OTHER_VERBS = {"Get", "Put", "Patch", "Delete", "Options", "Head", "Trace"}
-_CLASS_ROUTE = re.compile(r'(?:value|path)\s*=\s*"/[^"\\]+"')
-_PRESERVED_CONSTRAINT = re.compile(r'(?:consumes|produces)\s*=\s*MediaType\.[A-Z_]+')
-_METHOD = re.compile(r"method\s*=\s*RequestMethod\.([A-Z]+)")
-
-
 def admit_provider(reader, extraction, ledger, profile):
     candidates = [row for row in extraction["candidates"] if row.get("springPathlessPost")]
     files = [item for item in reader.inventory["files"] if item["path"].endswith(".java")]
@@ -102,37 +94,22 @@ def admit_provider(reader, extraction, ledger, profile):
             or len(files) > 128 or sum(row["bytes"] for row in files) > 2 * 1024 * 1024):
         return extraction
     paths = []
-    post = []
+    post = None
     for row in files:
         path = row["path"]
-        text = reader.read(Locator(path))
-        if "\\u" in text or "[REDACTED]" in text or '"""' in text:
+        inventory = spring_post_inventory(reader.read(Locator(path)))
+        if inventory is None:
             return extraction
-        masked = _COMMENTS_OR_LITERALS.sub(
-            lambda token: token[0] if token[0].startswith('"') else "\n" * token[0].count("\n"), text)
-        for annotation in _ROUTE.finditer(masked):
-            name, args = annotation.groups()
-            if path not in paths:
-                paths.append(path)
-            if name in _OTHER_VERBS and args is not None:
-                continue
-            if name != "Request" or args is None:
+        has_mapping, post_count = inventory
+        if has_mapping:
+            paths.append(path)
+        if post_count:
+            if post_count != 1 or post is not None:
                 return extraction
-            if _CLASS_ROUTE.fullmatch(args):
-                if not re.match(r"\s*(?:public\s+)?class\s+", masked[annotation.end():]):
-                    return extraction
-                continue
-            args = [part.strip() for part in args.split(",")]
-            method = [match[1] for arg in args if (match := _METHOD.fullmatch(arg))]
-            if (len(method) != 1 or method[0] not in {"POST", "GET", "PUT", "DELETE", "PATCH", "TRACE", "OPTIONS", "HEAD"}
-                    or not all(_METHOD.fullmatch(arg) or _CLASS_ROUTE.fullmatch(arg) or _PRESERVED_CONSTRAINT.fullmatch(arg)
-                               for arg in args)):
-                return extraction
-            if method[0] == "POST":
-                post.append(path)
+            post = path
     fact, = candidates
     source = {extraction["evidence"][key]["path"] for key in fact["evidenceIds"]}
-    if len(post) != 1 or source != set(post):
+    if post is None or source != {post}:
         return extraction
     registry = EvidenceRegistry()
     result = deepcopy(extraction)
