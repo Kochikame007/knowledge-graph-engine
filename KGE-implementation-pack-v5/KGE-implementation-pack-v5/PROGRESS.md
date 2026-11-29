@@ -458,3 +458,7 @@ Nine proof and provider implementations were grouped at `a7403696cc23f9f90566d48
 ## Subsystem packages · graph and sources
 
 Seventeen graph and source modules were grouped at `7836d9d21754038ba68b4ad357d431f1e0013fd7`. Both import orders, baseline registry, source approvals, guided checkpoints and pending exchange recovery passed. Both governed Online Boutique revisions, the graph-only result and generated explorer HTML matched byte for byte. Windows frozen discovery passed 271 of 272 tests in the sandbox, and the junction case passed separately with fixture permission on both pins. All 59 focused tests and 20 comparator tests passed on both pins. Independent QE is pending. [Developer reproduction and evidence](reports/adaptive-onboarding/PACKAGE-BOUNDARIES-GRAPH-SOURCES.md)
+
+## GATE-01 · declared deployment impact
+
+Frozen Developer candidate `3abc3d7e7c2c91df3b490e71fb0ca6f366375dc7` published the two declared Online Boutique build and image paths and the checkout-to-payment Kubernetes Service path through ordinary approval. The graph-only Charge and ChargeRequest traces used zero source reads. All 20 new-path citations rehashed and all six existing comparator facts matched. The exact candidate passed 62 focused engine and 20 comparator tests. Independent QE is pending. [Developer reproduction and results](reports/adaptive-onboarding/online-boutique/DEPLOYMENT-IMPACT.md)
