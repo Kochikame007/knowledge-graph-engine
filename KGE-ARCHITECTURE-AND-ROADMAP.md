@@ -181,11 +181,15 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
+**GATE-01 declared deployment impact.** Developer will prove the bounded Online Boutique build and declared Kubernetes path from the accepted payment operation, handler and checkout caller. QE will verify the cited path from the approved published revision with both source readers blocked. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/GATE-01-deployment-impact.md)
+
+#### Prerequisites and prior dispositions
+
 **BENCH-02R semantic comparator · ACCEPTED offline at `0ff08bc`.** QE passed 14 tests, independently excluded invalid reference proof from recall and reproduced the historical 79/376 for both archived modes. Only the documented semantic families enter the new comparable scope. [Architect disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--denominator-correction) · [Independent QE](KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports/adaptive-onboarding/bench-02r/QE.md)
 
 **INT-02 · Codex CLI selected, source-bearing qualification held.** Verify the exact launch and negative controls first. Require independent acquisition and verification contexts, a reviewed fixture profile and explicit owner grants for each approved pin, role and destination. The approved sequence is source-free diagnostics, one small live unfamiliar synthetic fixture, blind Online Boutique BENCH-02R, then graph-only GATE-01. Live runs wait for the applicable approved deployment, source scope and budget. [INT-02 requirement review](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-02-codex-cli-provider.md#requirement-status-and-qualification-gates) · [Qualification record](KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports/adaptive-onboarding/int-02/qualification.json)
 
-**Proof and provider packages accepted at `a740369`.** QE confirmed compatibility, both pending exchange roles and byte-identical governed Online Boutique graphs. Developer groups graph and source modules next, then QE independently checks entry points, persisted state and graph parity. Deployment-impact proof follows package compatibility. [Active handoff](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/KGE-package-boundaries.md#active-developer-handoff--graph-and-sources)
+**Package reorganization accepted at `7836d9d`.** Independent QE confirmed 49 old and new module pairs, prior persisted state compatibility, and byte-identical governed Online Boutique graphs and query results. The scoped Windows qualification passed, including the unchanged junction fixture verified separately. [Architect disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/KGE-package-boundaries.md#architect-acceptance--graph-and-sources)
 
 The Developer completed the approved duplicate-export cleanup. The [Developer cleanup checklist and outcome](KGE-DOCUMENTATION-HANDOFF.md#developer-cleanup-checklist) record the verification.
 
@@ -217,6 +221,8 @@ Every change requires relevant regression and negative tests; major semantic/ada
 A pass requires correct evidence-backed operation/schema links, implementation/consumer dependencies, relevant ownership and supported deployment relationships; distinguish direct and potential transitive impact, static and runtime knowledge. If a category remains unknown, report it explicitly and retain a partial/failed gate rather than claim success. Independently verify expected relationships and absence of false positives. A larger graph is not sufficient.
 
 Track precision/recall against independent reference facts, evidence correctness, unknowns, semantic graph types, cross-repo resolution, order/batch-size equivalence, token and source-read cost, and graph-only answer quality. Preserve historic graph readability and legacy HTTP identities. Target native Windows x64, Linux x64, macOS ARM64 and macOS Intel; prior successful platform runs do not establish latest commit compatibility. Keep GitHub smoke disabled until explicitly authorized.
+
+For AR06 and AR07, build a benchmark progression from a single repository with an unfamiliar language or framework, through a mixed-language monorepo, to independently versioned repositories with provider and consumer ownership split across them. Pin every repository and freeze expected facts and unresolved cases independently before each run. Use held-out scenarios to distinguish adaptation and reuse from success on previously supported constructs.
 
 ## 12. Open architectural debt and risks
 

@@ -31,7 +31,7 @@ After package compatibility is accepted, the next engine feature is the bounded 
 
 **Accepted at `f36d46c8378f37b7481bab8ed6c65cd7ef63ff2c`.** The benchmark, orchestration and acquisition moves preserved 23 old and new module identities, CLI and explorer behavior, and a guided checkpoint created by the baseline. Both governed Online Boutique graph revisions were byte-identical, with their existing evidence and graph-only paths. All 20 comparator tests passed. Windows discovery passed 266 of 267 in the managed sandbox. The remaining unchanged junction test passed independently on both pins using the permitted Windows host context. The 50-repository case passed. Native Linux and macOS, interactive explorer and external metadata access were outside this qualification. [Independent QE](../reports/adaptive-onboarding/PACKAGE-BOUNDARIES-FIRST-GROUP-QE.md)
 
-## Active Developer handoff · proof and providers
+## Completed Developer handoff · proof and providers
 
 Use documentation checkpoint `c2f6e22` or a reviewed descendant, with the accepted first-group engine. Start a bounded `proof` and `providers` move. Keep the existing verifier, role and publication authority unchanged. Record the concrete relocation map and the present import relationships before moving modules. Treat `execution.py` and any other mixed-responsibility file as one existing unit until its place can be established without a behavior change. Do not split runtime authority or introduce new dependency cycles to achieve directory placement.
 
@@ -41,8 +41,14 @@ Preserve same-object module compatibility in both import orders, class identity,
 
 **Accepted at `a7403696cc23f9f90566d48e95e732e5e980902c`.** The Developer evidence commit `bc68760` has the same implementation and tests. Independent QE verified all 32 compatibility pairs, both pending exchange roles, the retained CLI and explorer output, and byte-identical governed handler and checkout graphs. Both pins passed 88 focused tests and 20 comparator tests. Windows sandbox discovery passed 268 of 269 cases. The remaining unchanged junction setup test passed independently on both pins in the permitted Windows host context. Native Linux and macOS, interactive browser verification, and external metadata were outside this qualification. [Independent QE](../reports/adaptive-onboarding/PACKAGE-BOUNDARIES-PROOF-PROVIDERS-QE.md)
 
-## Active Developer handoff · graph and sources
+## Completed Developer handoff · graph and sources
 
 Use the accepted proof/provider engine plus its evidence and disposition commits. Group the remaining graph and source modules in dependency-safe, reviewable moves. Inspect resource placement for the explorer and preserve generated HTML bytes and existing imports and patch paths. Account for pinned source and registry authority, canonical publication and reader authorization, and lazy imports between publication and verification. Preserve `execution.py`, `agents.py` and other mixed modules as intact units where placement would otherwise require a behavioral split. Record any deliberate root-level facade in the move map. The existing unrelated shared-worktree change to `kge_v5/benchmark.py` belongs outside this handoff and qualification pins.
 
 Verify old and new imports in both cold orders, prior published graph readability and graph identity, prior registry, source approval, checkpoint and pending role compatibility, and graph-only handler and checkout replays. Verify explorer resource loading, public CLI entry points, and the offline regression suite with relevant host limitations recorded. Hand exact commit and reproduction to independent QE. No semantic, provider or deployment feature change, live inference or workflow dispatch.
+
+## Architect acceptance · graph and sources
+
+**Accepted at `7836d9d21754038ba68b4ad357d431f1e0013fd7`.** The Developer evidence commit `604d232` has the same engine and tests. Independent Windows QE passed eight compatibility tests across 49 old and new module pairs. Pending exchanges and saved publication and source state worked across both pins. Of 272 candidate cases, 271 passed in sandbox and the remaining unchanged junction fixture passed separately on both pins in the permitted Windows host context. Both governed Online Boutique revisions and all 5,627 query output bytes matched the retained results. QE rehashed six citations and verified six frozen facts with zero query-time source reads. Native Linux and macOS, interactive browser, external metadata, live providers and deployment behavior were outside this qualification. [QE report](../reports/adaptive-onboarding/PACKAGE-BOUNDARIES-GRAPH-SOURCES-QE.md) · [Structured evidence](../reports/adaptive-onboarding/package-boundaries-graph-sources-qe-results.json)
+
+Package work is complete for the scoped compatibility milestone. Continue with [GATE-01 declared deployment impact](GATE-01-deployment-impact.md).
