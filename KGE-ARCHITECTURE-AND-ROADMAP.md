@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R bounded offline qualification profile · held on session identity.** QE verified the reservation correction and reproduced the approved graph with zero query source reads. Developer is binding saved exchanges to the current guided session before independent acceptance. A broader live run remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--guided-session-identity)
+**BENCH-02R supervised multi-scope run proposal.** The bounded offline profile passed at `d40de4c`. Developer and QE will document and independently check the exact prerequisites for one supervised three-route run. Live dispatch remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--supervised-multi-scope-run-proposal)
 
 #### Prerequisites and prior dispositions
 
@@ -202,7 +202,7 @@ The Architect accepted diagnostics-only code at `44c844b5eccf74289cd2f4e2e95ee06
 | P0 INT-02 | Select an owner-approved execution boundary and launcher. QE verifies exact invocation isolation, filesystem, tool, cross-role and network negatives, and fail-closed admission. Then separately approve a bounded source-free diagnostic. | Diagnostics-only transport accepted. Exact invocation and deployment open. |
 | P0 fixture qualification | Qualify live acquisition and independent verification through normal publication using a bounded profile and separate role grants. | Scoped supervised semantic gate accepted at `9219daf`. Automated isolation and provider usage qualification remain held. |
 | BENCH-02R scoring prerequisite | Validate the versioned comparator and prove reference eligibility independently of graph predictions. Preserve archived scores and report unsupported semantic classes explicitly. | Comparator v2 accepted offline at `65d6f4c`. |
-| P0 BENCH-02R | Run blind adaptive acquisition on approved Online Boutique scope, publish through normal gates, and score with the independently accepted comparator. | Supervised one-file pilot accepted at 6/6. Full benchmark open. |
+| P0 BENCH-02R | Run blind adaptive acquisition on approved Online Boutique scope, publish through normal gates, and score with the independently accepted comparator. | Supervised one-file pilot accepted at 6/6. Three-route scripted profile accepted offline at `d40de4c`. Broader live benchmark open. |
 | P0 adaptive GATE-01 | Published-knowledge-only payment contract impact across operation, schema, implementation, consumers and deployment. | Live one-file pilot accepted for contract and schemas. The complete scoped payment path passed offline with scripted roles. Broader live qualification remains open. |
 | P0 roadmap review | Attribute missing facts to recognition, tools, budgets, candidate semantics, proof, identity, correlation, publication or query. Revise next task using evidence, not speculative features. | After benchmark |
 | AR05-V2-CDE | Proposed method discovery, independent rule validation and governed strategy selection and continuation. Use live evidence to decide scope. | Held. Do not start without separate owner authorization. |
