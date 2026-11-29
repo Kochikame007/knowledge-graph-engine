@@ -229,7 +229,7 @@ def _correlation_options(registration, category, units):
 
 
 def assess_acquisition(reader, registry, requirements, *, ownership, coverage, adapters=None, mechanisms=None,
-                       roles, objective_id=None):
+                       roles, objective_id=None, qualification_routes=None):
     """Assess only already-authorized units. Report possible inspection, never completeness."""
     scopes, targets, observed = _acquisition_scopes(reader, registry, ownership)
     adapters = mechanisms.declarations if mechanisms is not None else adapters
@@ -240,12 +240,25 @@ def assess_acquisition(reader, registry, requirements, *, ownership, coverage, a
         matches = tuple(adapter for adapter in adapters if adapter.matches(path))
         paths_by_scope[root].append((path, matches))
     assessments = []
+    matched_routes = set()
     for requirement in requirements:
         subject = requirement.get("scopeId", requirement["repositoryId"])
         if subject not in targets:
             raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
         paths = sorted(targets[subject])
         category = requirement["category"]
+        samples = None
+        if qualification_routes is not None:
+            key = (category, requirement.get("format"), subject)
+            route = qualification_routes.get(key)
+            if (not route or route["scope"] not in paths or scopes[route["scope"]]["scopeId"] != subject
+                    or requirement.get("deferred") or not requirement.get("required", True)):
+                raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
+            paths = [route["scope"]]
+            samples = {extent["path"] for extent in route["reads"]}
+            if not samples <= {path.as_posix() for path, _ in paths_by_scope[route["scope"]]}:
+                raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
+            matched_routes.add(key)
         rows = []
         for scope_path in paths[:_SCOPE_LIMIT]:
             source_format = requirement.get("format")
@@ -302,7 +315,9 @@ def assess_acquisition(reader, registry, requirements, *, ownership, coverage, a
                          "observedUnits": len(units), "matchedUnits": sum(bool(matches) for _, matches in units),
                          "supportingUnits": eligible,
                          "sourceRelevance": relevance,
-                         "samplePaths": [path.as_posix() for path, _ in units[:4]], "mechanisms": declarations,
+                         "samplePaths": [path.as_posix() for path, _ in units
+                                         if samples is None or path.as_posix() in samples][:4],
+                         "mechanisms": declarations,
                          **({"repositoryCorrelators": correlations} if correlations else {}),
                          **({"correlationGaps": correlation_gaps} if correlation_gaps else {}),
                          **({"reviewRoles": [{"id": role[0], "version": role[1]} for role in roles]}
@@ -311,6 +326,8 @@ def assess_acquisition(reader, registry, requirements, *, ownership, coverage, a
         assessments.append({"requirement": requirement, "requirementId": requirement_id(objective_id, requirement),
                             "objectiveId": objective_id, **_disposition(requirement),
                             "scopes": rows, "scopeLimitReached": len(paths) > _SCOPE_LIMIT})
+    if qualification_routes is not None and matched_routes != qualification_routes.keys():
+        raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
     return {"requirements": assessments, "structuralCoverageGaps": observed["coverageGaps"]}
 
 

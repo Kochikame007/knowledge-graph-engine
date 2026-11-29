@@ -31,7 +31,8 @@ from kge_v5.sources.registry import (
 )
 from kge_v5.sources.source import _checkout_root, _checked_commit, snapshot_identity
 from kge_v5.providers.supervised_exchange import (
-    ExchangeWaiting, check_packet_protection, check_response, profile_digest, roles_for, usage_report, validate_profile,
+    ExchangeWaiting, check_offline_packet, check_offline_registry, check_offline_response, check_packet_protection,
+    check_response, profile_digest, roles_for, route_key, usage_report, validate_profile,
 )
 
 
@@ -459,6 +460,9 @@ class GuidedSessions:
                     if supervised_response is not None:
                         check_response(saved, supervised_response)
                         check_packet_protection(saved["waiting"], runtime.protected_values)
+                        if "routes" in supervised:
+                            check_offline_packet(supervised, saved)
+                            check_offline_response(supervised, supervised_response)
                     elif saved.get("waiting"):
                         return self._supervised_packet(current, next_job, runtime, actor, policy)
                 else:
@@ -529,11 +533,18 @@ class GuidedSessions:
         with _locked(self.directory, "sessions.lock"):
             if self._read(current["id"], actor, policy) != current:
                 raise RegistryError("SESSION_STALE")
-            scope, _ = runtime.onboarding.resume(job["approvalId"], actor=actor, policy=policy)
+            scope, binding = runtime.onboarding.resume(job["approvalId"], actor=actor, policy=policy)
             _guided_roles(runtime, scope, current["intake"], actor, policy)
+            supervised = current["intake"]["supervisedExchange"]
+            if "routes" in supervised and (
+                    _revalidate_checkout(scope, binding, set()) != job["bindingDigest"]
+                    or snapshot_identity(scope) != job["snapshotId"]):
+                raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
             audit = current["adaptiveCheckpoints"][job["repositoryId"]]["supervisedUsage"]
             waiting = audit["waiting"]
             check_response(audit, {"exchange": waiting["exchange"], "plan": None})
+            if "routes" in supervised:
+                check_offline_packet(supervised, audit)
             check_packet_protection(waiting, runtime.protected_values)
             return {**self.status(current), "supervisedRequest": waiting["request"], "exchange": waiting["exchange"]}
 
@@ -632,6 +643,8 @@ def _guided_roles(runtime, scope, intake, actor, policy):
         raise RegistryError("MODEL_ADAPTER_REQUIRED")
     if supervised:
         roles = roles_for(supervised, scope, actor, policy, check_expiry=False)
+        if "routes" in supervised:
+            check_offline_registry(supervised, _load(runtime.onboarding.workspace, scope.enterprise))
     elif mode == "combined":
         generator, verifier = runtime.adapter_factory.roles(intake.get("profile"))
         validate_role_declarations(generator, verifier, "1", runtime.protected_values)
@@ -832,7 +845,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             reusable_declarative = not declarative or (
                 before.get("declarativeAssessment", {}).get("status") == "VERIFIED_AWAITING_PUBLICATION"
                 and not before["declarativeAssessment"]["diagnostics"])
-            if (policy_version and before.get("guidedFingerprint") == fingerprint
+            if (policy_version and not (supervised and "routes" in supervised)
+                    and before.get("guidedFingerprint") == fingerprint
                     and before.get("mechanismFingerprint") == mechanism_contract and reusable_adaptive
                     and reusable_declarative):
                 runtime.store.verification_ledger.check_contribution(before)
@@ -870,12 +884,17 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
         try:
             reader = SnapshotReader(runtime.onboarding.workspace, scope, binding, actor=actor, policy=policy,
                                     protected_values=runtime.protected_values)
+            qualified_routes = ({route_key(route): route for route in supervised["routes"]}
+                                if supervised and "routes" in supervised else None)
+            if qualified_routes and not by_repo.get(repo):
+                raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
             if requested := by_repo.get(repo):
                 before = accepted.get(repo, {})
                 job["acquisition"] = assess_acquisition(
                     reader, registry, requested, ownership=job["technicalOwnership"],
                     coverage=before.get("coverageReport", {}) if job["action"] in {"REUSE", "RECONCILE_ONLY"} else {},
-                    mechanisms=MECHANISMS, roles=roles, objective_id=interpretation["id"])
+                    mechanisms=MECHANISMS, roles=roles, objective_id=interpretation["id"],
+                    qualification_routes=qualified_routes)
                 if adaptive:
                     job["acquisition"]["verificationCapabilities"] = verification_capabilities(job["adaptiveVerifier"])
                 if declarative:

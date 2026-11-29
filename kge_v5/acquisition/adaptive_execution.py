@@ -19,7 +19,7 @@ from kge_v5.acquisition.investigation import InvestigationTools, TOOL_VERSION
 from kge_v5.sources.registry import RegistryError, _authorize, _digest
 from kge_v5.semantic import valid_name
 from kge_v5.providers.supervised_exchange import (
-    ROLE_CALLS, RESERVED_TOKENS, TOOLS, SupervisedExchange, profile_digest, roles_for,
+    ROLE_CALLS, RESERVED_TOKENS, SupervisedExchange, profile_digest, roles_for,
 )
 
 
@@ -35,7 +35,8 @@ def _job_metrics():
 
 def _role_job_limits(fixture, exchange):
     if exchange:
-        return {**_JOB_LIMITS, "modelCalls": ROLE_CALLS, "reportedTokens": ROLE_CALLS * RESERVED_TOKENS}
+        return {**_JOB_LIMITS, "modelCalls": exchange.role_calls,
+                "reportedTokens": exchange.role_calls * RESERVED_TOKENS}
     if not fixture:
         return _JOB_LIMITS
     limits = fixture.profile.limits
@@ -186,16 +187,17 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
                          candidates=min(base.candidates, remaining["candidates"]),
                          reported_tokens=min(base.reported_tokens, remaining["reportedTokens"] + bool(fixture or exchange)),
                          duration_seconds=seconds)
+        options = (exchange.tool_options(request["scopeId"]) if exchange else
+                   {"allowed_tools": _VERIFIER_TOOLS, "allowed_paths": fixture.profile.paths if fixture else None})
         tools = InvestigationTools(reader, destination=verification_role.destination, root=path,
                                    max_reads=min(32, remaining["sourceReads"]),
                                    max_bytes=min(256 * 1024, remaining["sourceBytes"]),
-                                   excluded_roots=_excluded_roots(path, boundaries),
-                                   allowed_tools=TOOLS if exchange else _VERIFIER_TOOLS,
-                                   allowed_paths=(exchange.configuration["paths"] if exchange else
-                                                  fixture.profile.paths if fixture else None))
+                                   excluded_roots=_excluded_roots(path, boundaries), **options)
         scope = {field: request[field] for field in ("requirementId", "scope", "scopeId", "category", "format")}
         if exchange:
-            scope["samplePaths"] = [path for path in exchange.configuration["paths"] if tools._visible(path)]
+            scope["samplePaths"] = sorted(path for path in tools.allowed_paths if tools._visible(path))
+            if exchange.routes:
+                scope["readExtents"] = exchange.read_extents(request["scopeId"])
 
         def persist(record):
             saved[key] = record
@@ -272,7 +274,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     prior_review = (prior or {}).get("semanticReview") if (prior or {}).get("snapshotId") == reader.snapshot_id else None
     if prior_review:
         ledger.check_contribution(prior)
-    reuse = _verified_rows(job, previous.get("graph"), prior, actor, policy, reader._scope.enterprise)
+    reuse = ({} if exchange and exchange.routes else
+             _verified_rows(job, previous.get("graph"), prior, actor, policy, reader._scope.enterprise))
     requirements = job.get("acquisition", {}).get("requirements", ())
     boundaries = {path for path, _ in job["technicalOwnership"][1]}
     boundaries.update(scope["path"] for item in requirements for scope in item["scopes"])
@@ -314,17 +317,20 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                              reported_tokens=min(base.reported_tokens, remaining["reportedTokens"] + bool(fixture or exchange)),
                              duration_seconds=available_seconds)
             excluded = _excluded_roots(path, boundaries)
+            options = (exchange.tool_options(scope["scopeId"]) if exchange else
+                       {"allowed_tools": _VERIFIER_TOOLS, "allowed_paths": qualification.paths}
+                       if fixture else {})
             tools = InvestigationTools(reader, destination=role.destination, root=path, excluded_roots=excluded,
                                        max_reads=min(32, remaining["sourceReads"]),
                                        max_bytes=min(256 * 1024, remaining["sourceBytes"]), extraction=extraction,
                                        ledger=ledger, verified=[known for (_, root), known in reuse.items() if root == path],
-                                       allowed_paths=(supervised["paths"] if exchange else
-                                                      qualification.paths if fixture else None),
-                                       allowed_tools=TOOLS if exchange else _VERIFIER_TOOLS if fixture else None)
+                                       **options)
             request = {"requirementId": item["requirementId"], "scope": path, "category": category,
                        "objective": objective, "required": item["required"], "scopeId": scope["scopeId"],
                        "samplePaths": [sample for sample in scope["samplePaths"] if tools._visible(sample)],
                        "capabilityReasons": scope["reasons"], "format": item["requirement"].get("format")}
+            if exchange and exchange.routes:
+                request["readExtents"] = exchange.read_extents(scope["scopeId"])
 
             def persist(record):
                 state["scopes"][key] = record
@@ -359,7 +365,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     verified = None
     verification_metrics = {"sourceReads": 0, "sourceBytes": 0}
     independent, independent_metrics = {}, {}
-    fallback = [(request, result) for request, result in investigations if needs_independent_review(reader, request, result)]
+    fallback = [(request, result) for request, result in investigations
+                if (exchange and exchange.routes) or needs_independent_review(reader, request, result)]
     fallback_keys = {(request["requirementId"], request["scope"]) for request, _ in fallback}
     if fallback and verifier_role:
         seconds = base.duration_seconds - (used["elapsedMs"] + 999) // 1000

@@ -165,6 +165,9 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             try:
                 result = tools.execute(action["tool"], action["args"])
             except RegistryError as error:
+                if exchange and exchange.routes:
+                    finish_plan(error.code)
+                    return stop("FAILED", error.code)
                 if error.code == "INVESTIGATION_BUDGET_EXCEEDED":
                     return stop("DEFERRED", error.code)
                 if error.code in {"ACCESS_DENIED", "REGISTRY_STALE_BASE"}:
@@ -173,6 +176,9 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             finally:
                 tools.on_read = None
             item["result"] = result
+            if exchange and exchange.routes and result["status"] != "OK":
+                finish_plan("SUPERVISED_EVIDENCE_MISMATCH")
+                return stop("FAILED", "SUPERVISED_EVIDENCE_MISMATCH")
             if result["status"] in {"SOURCE_SCOPE_REQUIRED", "SOURCE_NOT_OBSERVED"}:
                 return stop(result["status"], "ADDITIONAL_SOURCE_REVIEW")
             save()
@@ -205,6 +211,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             try:
                 _check_size(request, budget.input_bytes)
             except RegistryError:
+                if exchange and exchange.routes:
+                    raise
                 return stop("DEFERRED", "INPUT_LIMIT")
             tools.reader.authorize(tools.destination)
             metrics["modelCalls"] += 1

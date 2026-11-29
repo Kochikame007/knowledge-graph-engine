@@ -1,6 +1,7 @@
 """Versioned, bounded investigation of one authorized source snapshot."""
 
 from copy import copy, deepcopy
+from hashlib import sha256
 import re
 
 from kge_v5.sources.evidence import EvidenceRegistry, Locator, reject_sensitive_intake
@@ -73,7 +74,7 @@ class InvestigationTools:
 
     def __init__(self, reader, *, destination=None, root=".", max_reads=32, max_bytes=256 * 1024,
                  extraction=None, ledger=None, mechanisms=MECHANISMS, verified=(), excluded_roots=(), allowed_tools=None,
-                 allowed_paths=None):
+                 allowed_paths=None, approved_reads=None):
         if (type(max_reads) is not int or not 1 <= max_reads <= 1000
                 or type(max_bytes) is not int or not 1 <= max_bytes <= 8 * 1024 * 1024):
             raise RegistryError("INVALID_BUDGET")
@@ -83,6 +84,7 @@ class InvestigationTools:
         self.excluded_roots = tuple(sorted(_path(path) for path in excluded_roots))
         self.allowed_tools = None if allowed_tools is None else tuple(sorted(allowed_tools))
         self.allowed_paths = None if allowed_paths is None else frozenset(allowed_paths)
+        self.approved_reads = approved_reads
         self.max_reads = max_reads
         self.max_bytes = max_bytes
         self.source_reads = self.source_bytes = 0
@@ -109,8 +111,16 @@ class InvestigationTools:
         path = arguments.get("path", arguments.get("after"))
         if path and name != "require-source" and not self._in_scope(path):
             raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
+        if self.approved_reads is not None and (name != "read" or self._read_locator(arguments) not in self.approved_reads):
+            raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
+
+    @staticmethod
+    def _read_locator(arguments):
+        return Locator(arguments["path"], arguments.get("startLine"), arguments.get("endLine"))
 
     def _read(self, locator):
+        if self.approved_reads is not None and locator not in self.approved_reads:
+            raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
         # Git reads the whole pinned blob even when a locator selects a line range.
         size = self.inventory[locator.path]
         if self.source_reads >= self.max_reads or self.source_bytes + size > self.max_bytes:
@@ -120,8 +130,12 @@ class InvestigationTools:
         if self.on_read is not None:
             self.on_read()
         text = self.reader.read(locator)
-        if len(text.encode("utf-8")) > self.max_bytes:
+        encoded = text.encode("utf-8")
+        if len(encoded) > self.max_bytes:
             raise RegistryError("INVESTIGATION_BUDGET_EXCEEDED")
+        if self.approved_reads is not None and self.approved_reads[locator] != (
+                sha256(encoded).hexdigest(), len(encoded)):
+            raise RegistryError("SUPERVISED_EVIDENCE_MISMATCH")
         return text
 
     def _source(self, locator, text):
@@ -153,7 +167,7 @@ class InvestigationTools:
             return {"status": "OK", "path": path, "bytes": self.inventory[path], "snapshotId": self.reader.snapshot_id}
         try:
             if name == "read":
-                locator = Locator(path, arguments.get("startLine"), arguments.get("endLine"))
+                locator = self._read_locator(arguments)
                 return {"status": "OK", **self._source(locator, self._read(locator))}
             return self._search(arguments)
         except RegistryError as error:

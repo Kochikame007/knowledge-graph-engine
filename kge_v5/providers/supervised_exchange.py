@@ -8,9 +8,11 @@ import re
 from time import time
 
 from kge_v5.acquisition.adaptive import AdaptiveReply
+from kge_v5.agents import _check_size
 from kge_v5.sources.evidence import Locator, reject_sensitive_intake
 from kge_v5.providers.fixture_qualification import ROLES, ReportedUsage, _source_bytes, _totals
 from kge_v5.sources.registry import RegistryError, _authorize, _digest
+from kge_v5.sources.source import snapshot_identity
 
 
 ROLE_CALLS = 2
@@ -18,6 +20,12 @@ RESERVED_TOKENS = 24000
 REQUEST_BYTES = 16 * 1024
 SESSION_BYTES = 64 * 1024
 TOOLS = frozenset({"list", "read", "search", "metadata"})
+OFFLINE_VERSION = "bench-02r-offline/1"
+OFFLINE_ROLE_CALLS = 6
+OFFLINE_PACKET_SOURCE_BYTES = 16791
+OFFLINE_ROLE_SOURCE_BYTES = 34059
+WIRE_BYTES = 64 * 1024
+PLAN_BYTES = 16 * 1024
 
 
 @dataclass(frozen=True)
@@ -28,12 +36,74 @@ class SupervisedRole:
 
 
 def profile_digest(configuration):
-    return _digest(("supervised-exchange/1", configuration))
+    return _digest((configuration.get("version", "supervised-exchange/1"), configuration))
+
+
+def route_key(requirement):
+    return (requirement["category"], requirement.get("format"), requirement["scopeId"])
+
+
+def _offline_routes(configuration):
+    routes = configuration["routes"]
+    if not isinstance(routes, list) or len(routes) != 3:
+        raise RegistryError("INVALID_SUPERVISED_PROFILE")
+    normalized = {}
+    used_paths = set()
+    shapes = {("api", ".proto"), ("api", None), ("call", ".go")}
+    for route in routes:
+        if (not isinstance(route, dict) or route.keys() != {"category", "format", "scopeId", "scope", "reads"}
+                or not all(isinstance(route[key], str) for key in ("category", "scopeId", "scope"))
+                or route["format"] is not None and not isinstance(route["format"], str)
+                or (route["category"], route["format"]) not in shapes
+                or not isinstance(route["reads"], list) or not 1 <= len(route["reads"]) <= 12):
+            raise RegistryError("INVALID_SUPERVISED_PROFILE")
+        shapes.remove((route["category"], route["format"]))
+        root = route["scope"]
+        if route["format"] == ".proto":
+            if (root, route["scopeId"]) != (".", configuration["repositoryId"]):
+                raise RegistryError("INVALID_SUPERVISED_PROFILE")
+        else:
+            Locator(root)
+            if not re.fullmatch(r"module:[0-9a-f]{64}", route["scopeId"]):
+                raise RegistryError("INVALID_SUPERVISED_PROFILE")
+        reads = {}
+        for extent in route["reads"]:
+            fields = {"path", "sourceBytes", "contentDigest"}
+            if (not isinstance(extent, dict) or extent.keys() not in (fields, fields | {"startLine", "endLine"})
+                    or extent["path"] not in configuration["paths"]
+                    or not isinstance(extent["contentDigest"], str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", extent["contentDigest"])
+                    or type(extent["sourceBytes"]) is not int or extent["sourceBytes"] < 1):
+                raise RegistryError("INVALID_SUPERVISED_PROFILE")
+            locator = extent_locator(extent)
+            if (locator.start_line is None and "startLine" in extent or locator in reads
+                    or root != "." and not locator.path.startswith(root + "/")):
+                raise RegistryError("INVALID_SUPERVISED_PROFILE")
+            reads[locator] = extent
+            used_paths.add(locator.path)
+        if sum(extent["sourceBytes"] for extent in reads.values()) > OFFLINE_PACKET_SOURCE_BYTES:
+            raise RegistryError("INVALID_SUPERVISED_PROFILE")
+        normalized[route_key(route)] = {**route, "reads": sorted(reads.values(), key=lambda item: (
+            item["path"], item.get("startLine", 0), item.get("endLine", 0)))}
+    if (len({route["scope"] for route in normalized.values()}) != 3
+            or len({route["scopeId"] for route in normalized.values()}) != 3
+            or used_paths != set(configuration["paths"])
+            or sum(extent["sourceBytes"] for route in normalized.values() for extent in route["reads"])
+            > OFFLINE_ROLE_SOURCE_BYTES):
+        raise RegistryError("INVALID_SUPERVISED_PROFILE")
+    return sorted(normalized.values(), key=lambda route: route["scope"])
+
+
+def extent_locator(extent):
+    return Locator(extent["path"], extent.get("startLine"), extent.get("endLine"))
 
 
 def validate_profile(configuration):
+    fields = {"repositoryId", "commit", "paths", "destinations", "expiresAt"}
+    offline = isinstance(configuration, dict) and configuration.get("version") == OFFLINE_VERSION
+    identity = {"version", "enterpriseId", "snapshotId", "registryRevision", "mappingApproval", "routes"}
     if (not isinstance(configuration, dict)
-            or configuration.keys() != {"repositoryId", "commit", "paths", "destinations", "expiresAt"}
+            or configuration.keys() != fields | (identity if offline else set())
             or not isinstance(configuration["repositoryId"], str)
             or not re.fullmatch(r"repo:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", configuration["repositoryId"])
             or not isinstance(configuration["commit"], str)
@@ -52,6 +122,15 @@ def validate_profile(configuration):
         raise RegistryError("INVALID_SUPERVISED_PROFILE")
     for path in paths:
         Locator(path)
+    if offline:
+        patterns = {"enterpriseId": r"enterprise:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}",
+                    "snapshotId": r"snap:[0-9a-f]{64}", "registryRevision": r"[0-9a-f]{64}",
+                    "mappingApproval": r"approval:[0-9a-f]{64}"}
+        if (any(not isinstance(configuration[key], str) or not re.fullmatch(pattern, configuration[key])
+                for key, pattern in patterns.items())
+                or any(not item.startswith("offline:") for item in destinations.values())):
+            raise RegistryError("INVALID_SUPERVISED_PROFILE")
+        return {**configuration, "paths": sorted(paths), "routes": _offline_routes(configuration)}
     return {**configuration, "paths": sorted(paths)}
 
 
@@ -60,9 +139,21 @@ def roles_for(configuration, scope, actor, policy, *, check_expiry=True):
         raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
     if check_expiry and time() >= configuration["expiresAt"]:
         raise RegistryError("SUPERVISED_EXPIRED")
+    if "routes" in configuration and (configuration["enterpriseId"], configuration["snapshotId"],
+                                     configuration["registryRevision"]) != (
+            scope.enterprise, snapshot_identity(scope), scope.registry_revision):
+        raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
     _authorize(actor, policy, "supervise_exchange",
                (scope.enterprise, scope.repository_id, scope.commit, profile_digest(configuration)))
-    return tuple(SupervisedRole("supervised-" + role, configuration["destinations"][role]) for role in ROLES)
+    return tuple(SupervisedRole("supervised-" + role, configuration["destinations"][role],
+                               configuration.get("version", "supervised:1")) for role in ROLES)
+
+
+def check_offline_registry(configuration, registry):
+    if not any(item.get("approvalId") == configuration["mappingApproval"]
+               and item["repositoryId"] == configuration["repositoryId"]
+               for item in registry.get("providerMappings", ())):
+        raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
 
 
 class ExchangeWaiting(Exception):
@@ -80,8 +171,8 @@ def read_response(path):
         raise ValueError
 
     with Path(path).open("rb") as stream:
-        raw = stream.read(65537)
-    if len(raw) > 65536:
+        raw = stream.read(WIRE_BYTES + 1)
+    if len(raw) > WIRE_BYTES:
         raise RegistryError("BUDGET_EXCEEDED")
     try:
         response = json.loads(raw, object_pairs_hook=unique, parse_constant=invalid)
@@ -105,6 +196,36 @@ def check_response(record, response):
         raise RegistryError("SUPERVISED_EXPIRED")
 
 
+def check_offline_response(configuration, response):
+    _check_size(response, WIRE_BYTES)
+    plan = response["plan"]
+    _check_size(plan, PLAN_BYTES)
+    fields = response["exchange"]
+    route = next(route for route in configuration["routes"] if route["scopeId"] == fields["scopeId"])
+    if not isinstance(plan, dict) or not isinstance(plan.get("actions"), list):
+        raise RegistryError("INVALID_INVESTIGATION_PLAN")
+    if fields["routeAttempt"] == 2 and (plan.get("status") == "CONTINUE" or plan["actions"]):
+        raise RegistryError("SUPERVISED_EXCHANGE_LIMIT")
+    locators = {extent_locator(extent) for extent in route["reads"]}
+    for action in plan["actions"]:
+        if (not isinstance(action, dict) or action.keys() != {"tool", "args"} or action["tool"] != "read"
+                or not isinstance(action["args"], dict)
+                or action["args"].keys() not in ({"path"}, {"path", "startLine", "endLine"})
+                or extent_locator(action["args"]) not in locators
+                or "startLine" in action["args"] and action["args"]["startLine"] is None):
+            raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
+
+
+def check_offline_packet(configuration, record):
+    waiting = record["waiting"]
+    envelope = waiting["exchange"]
+    fields = {key: value for key, value in envelope.items() if key != "requestDigest"}
+    digest = profile_digest(configuration)
+    if (record["profileDigest"] != digest or envelope["requestDigest"] != _digest(
+            (digest, fields, waiting["binding"], waiting["request"]))):
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+
+
 def check_packet_protection(waiting, protected_values):
     if waiting.get("protectionDigest") != _digest(sorted(set(protected_values))):
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
@@ -119,11 +240,27 @@ def check_packet_protection(waiting, protected_values):
 
 def usage_report(record):
     attempts = record["attempts"]
-    return {"profileDigest": record["profileDigest"], "hold": record.get("hold"),
-            "waiting": record.get("waiting", {}).get("exchange"),
-            "session": _totals(attempts),
-            "roles": {role: _totals([item for item in attempts if item["role"] == role]) for role in ROLES},
-            "attempts": attempts}
+    def totals(selected):
+        result = _totals(selected)
+        if "routes" in record:
+            result.update({name: sum(item.get(name, 0) for item in selected)
+                           for name in ("reservedTokens", "requestBytes", "responseBytes", "planBytes")})
+        return result
+
+    result = {"profileDigest": record["profileDigest"], "hold": record.get("hold"),
+              "waiting": record.get("waiting", {}).get("exchange"),
+              "session": totals(attempts),
+              "roles": {role: totals([item for item in attempts if item["role"] == role]) for role in ROLES},
+              "attempts": attempts}
+    if "routes" in record:
+        result["routes"] = {scope: {role: totals([item for item in attempts
+                                                 if item["scopeId"] == scope and item["role"] == role])
+                                   for role in ROLES} for scope in record["routes"]}
+    return result
+
+
+def _wire_size(payload):
+    return len(json.dumps(payload, ensure_ascii=True, separators=(",", ":"), allow_nan=False))
 
 
 class SupervisedExchange:
@@ -135,12 +272,29 @@ class SupervisedExchange:
         self.usage = usage
         self.authorize = authorize
         self.protected_values = protected_values
+        self.routes = {route["scopeId"]: route for route in configuration.get("routes", ())}
+        self.role_calls = OFFLINE_ROLE_CALLS if self.routes else ROLE_CALLS
         self.record = state.setdefault("supervisedUsage", {
             "profileDigest": profile_digest(configuration), "attempts": [],
+            **({"routes": sorted(self.routes)} if self.routes else {}),
         })
+        if self.record["profileDigest"] != profile_digest(configuration):
+            raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
         attempts = self.record["attempts"]
         if attempts and attempts[-1]["outcome"] == "CONSUMED":
             raise RegistryError("SUPERVISED_ATTEMPT_INTERRUPTED")
+
+    def tool_options(self, scope_id):
+        if self.routes:
+            reads = self.routes[scope_id]["reads"]
+            return {"allowed_tools": {"read"}, "allowed_paths": {item["path"] for item in reads},
+                    "approved_reads": {extent_locator(item): (item["contentDigest"], item["sourceBytes"])
+                                       for item in reads}}
+        return {"allowed_tools": TOOLS, "allowed_paths": self.configuration["paths"]}
+
+    def read_extents(self, scope_id):
+        return [{key: item[key] for key in ("path", "startLine", "endLine") if key in item}
+                for item in self.routes[scope_id]["reads"]]
 
     def issue(self, role, binding, request, save):
         self.authorize(role)
@@ -150,23 +304,43 @@ class SupervisedExchange:
         expires_at = min(self.configuration["expiresAt"], int(time()) + 900)
         if time() >= expires_at:
             raise RegistryError("SUPERVISED_EXPIRED")
-        if len(attempts) >= ROLE_CALLS * len(ROLES) or sum(item["role"] == role for item in attempts) >= ROLE_CALLS:
+        role_attempts = [item for item in attempts if item["role"] == role]
+        if len(attempts) >= self.role_calls * len(ROLES) or len(role_attempts) >= self.role_calls:
             raise RegistryError("SUPERVISED_EXCHANGE_LIMIT")
-        encoded = json.dumps(request, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+        payload_bytes = _wire_size(request)
         source_bytes = _source_bytes(request["feedback"])
-        if (source_bytes > REQUEST_BYTES
-                or sum(item["sourceExcerptBytes"] for item in attempts) + source_bytes > SESSION_BYTES):
+        packet_cap = OFFLINE_PACKET_SOURCE_BYTES if self.routes else REQUEST_BYTES
+        session_cap = OFFLINE_ROLE_SOURCE_BYTES * len(ROLES) if self.routes else SESSION_BYTES
+        if (source_bytes > packet_cap
+                or sum(item["sourceExcerptBytes"] for item in attempts) + source_bytes > session_cap
+                or self.routes and sum(item["sourceExcerptBytes"] for item in role_attempts) + source_bytes
+                > OFFLINE_ROLE_SOURCE_BYTES):
             raise RegistryError("SUPERVISED_EXCERPT_LIMIT")
         fields = {"sessionId": self.session, "enterpriseId": self.enterprise,
                   "repositoryId": self.configuration["repositoryId"], "commit": self.configuration["commit"],
                   "role": role, "destination": self.configuration["destinations"][role],
                   "attempt": len(attempts) + 1, "expiresAt": expires_at}
+        if self.routes:
+            scope = request["requirement"]
+            route = self.routes.get(scope["scopeId"])
+            if not route or route_key(scope) != route_key(route) or scope["scope"] != route["scope"]:
+                raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
+            route_calls = sum(item["scopeId"] == scope["scopeId"] for item in role_attempts)
+            if route_calls >= ROLE_CALLS:
+                raise RegistryError("SUPERVISED_EXCHANGE_LIMIT")
+            fields.update(scopeId=scope["scopeId"], routeAttempt=route_calls + 1)
         fields["requestDigest"] = _digest((self.record["profileDigest"], fields, binding, request))
         waiting = {"exchange": fields, "request": request, "binding": binding,
                    "protectionDigest": _digest(sorted(set(self.protected_values)))}
         check_packet_protection(waiting, self.protected_values)
+        wire = {}
+        if self.routes:
+            request_bytes = _wire_size({"exchange": fields, "supervisedRequest": request})
+            if request_bytes > WIRE_BYTES:
+                raise RegistryError("BUDGET_EXCEEDED")
+            wire["requestBytes"] = request_bytes
         attempts.append({**fields, "outcome": "WAITING", "measurement": "UNKNOWN", "reservedTokens": RESERVED_TOKENS,
-                         "payloadBytes": len(encoded), "sourceExcerptBytes": source_bytes})
+                         "payloadBytes": payload_bytes, "sourceExcerptBytes": source_bytes, **wire})
         self.record["waiting"] = waiting
         save()
         raise ExchangeWaiting
@@ -179,6 +353,10 @@ class SupervisedExchange:
         if waiting["binding"] != binding or waiting["exchange"]["role"] != role:
             raise RegistryError("SUPERVISED_RESPONSE_MISMATCH")
         attempt = self.record["attempts"][-1]
+        if self.routes:
+            check_offline_packet(self.configuration, self.record)
+            check_offline_response(self.configuration, self.response)
+            attempt.update(responseBytes=_wire_size(self.response), planBytes=_wire_size(self.response["plan"]))
         attempt["outcome"] = "CONSUMED"
         self.record.pop("waiting")
         plan, self.response = self.response["plan"], None
