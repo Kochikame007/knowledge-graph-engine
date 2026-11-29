@@ -8,6 +8,7 @@ from kge_v5.adaptive import AdaptiveBudget, AdaptiveReply, acquisition_strategy,
 from kge_v5.evidence import SnapshotReader
 from kge_v5.investigation import InvestigationTools
 from kge_v5.registry import RegistryError
+from kge_v5.sources.registry import _digest
 from test_source import ENTERPRISE, REPO, SourceFixture, git
 
 
@@ -143,3 +144,24 @@ class AdaptivePlanningTests(SourceFixture, unittest.TestCase):
         result = run_investigation(REQUIREMENT, self.tools(), finish, configuration="original", resume=before)
         self.assertEqual(result["status"], "UNSUPPORTED_INTERPRETATION")
         self.assertEqual((result["metrics"]["modelCalls"], result["metrics"]["sourceReads"]), (2, 1))
+
+    def test_opt_in_guidance_refuses_a_historical_investigation_binding(self):
+        from dataclasses import asdict
+        from kge_v5.acquisition.adaptive import TOOL_VERSION, VERSION
+
+        tools = self.tools()
+        budget = AdaptiveBudget()
+        inputs = (VERSION, TOOL_VERSION, REQUIREMENT, None, self.scope.enterprise, self.reader.snapshot_id,
+                  self.scope.registry_revision, tools.destination, tools.root, tools.excluded_roots,
+                  tools.allowed_tools, asdict(budget), False, tools.max_reads, tools.max_bytes)
+        historical = {"binding": _digest((*inputs, "read-samples-first"))}
+        with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
+            run_investigation(REQUIREMENT, tools, lambda _: self.fail("stale packet dispatched"),
+                              resume=historical, prefer_sample_reads=True)
+
+        def unchanged(packet):
+            self.assertNotIn("enclosing interface name", packet["instructions"])
+            return plan(status="UNSUPPORTED")
+
+        legacy = run_investigation(REQUIREMENT, self.tools(), unchanged)
+        self.assertEqual(legacy["binding"], _digest(inputs))

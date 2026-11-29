@@ -29,6 +29,15 @@ _SCHEMA_REFERENCE_GUIDANCE = (
     "requires the exact reference declared for that operation by the cited proof source. Treat unsupported references "
     "as gaps and defer or report unsupported when the operation's evidenced signature cannot be represented."
 )
+_OPERATION_GUIDANCE_VERSION = "rpc-operation-guidance-v1"
+_OPERATION_GUIDANCE = (
+    " For each supported RPC signature in your own feedback, submit one operation. In its attributes, name "
+    "is the enclosing interface name and operation is the method name. Cite the complete method signature, "
+    "including both schema slots when the source and proof establish them. Example attributes for a fictional "
+    'interface: {"namespace":"demo.control","name":"Control","version":"","operation":"Inspect",'
+    '"request":{"name":"InspectInput","version":""},"response":{"name":"InspectOutput","version":""}}. '
+    "Use your own source names. Leave unsupported slots or signatures as evidence gaps."
+)
 
 
 @dataclass(frozen=True)
@@ -109,7 +118,7 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
     inputs = (VERSION, TOOL_VERSION, requirement, configuration, scope.enterprise,
               tools.reader.snapshot_id, scope.registry_revision, tools.destination, tools.root,
               tools.excluded_roots, tools.allowed_tools, limits, verification, tools.max_reads, tools.max_bytes)
-    binding = _digest((*inputs, "read-samples-first") if prefer_sample_reads else inputs)
+    binding = _digest((*inputs, "read-samples-first", _OPERATION_GUIDANCE_VERSION) if prefer_sample_reads else inputs)
     if resume is not None and resume.get("binding") != binding:
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     state = deepcopy(resume) if resume is not None else {
@@ -222,6 +231,11 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                         " This is the final model call. Return a tool-free SUBMIT if your evidence is sufficient."
                         " Otherwise report deferred or unsupported work without requesting more tools."
                     )
+            if prefer_sample_reads and "operation" in kinds and any(
+                    step["result"].get("kind") == "UNTRUSTED_SOURCE" for step in feedback):
+                request["instructions"] += _OPERATION_GUIDANCE
+                if verification:
+                    request["instructions"] += " Independently enumerate operations in your own approved reads."
             try:
                 _check_size(request, budget.input_bytes)
             except RegistryError:

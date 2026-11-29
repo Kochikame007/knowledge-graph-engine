@@ -10,6 +10,7 @@ from kge_v5.lifecycle import GuidedSessions
 from kge_v5.providers.model_ollama import OllamaProvider
 from kge_v5.registry import RegistryError
 from kge_v5.runtime import IngestionRuntime
+from kge_v5.semantic import _attributes
 from kge_v5.sources.evidence import SnapshotReader
 import test_adaptive_v1r as native
 from test_adaptive_planning import action
@@ -67,6 +68,7 @@ class OllamaRoleBudgetTests(unittest.TestCase):
         self.assertEqual(packet["requirement"]["samplePaths"], ["catalog.proto", "types.proto"])
         self.assertEqual(packet["remaining"]["modelCalls"], 1 if packet["feedback"] else 2)
         if not packet["feedback"]:
+            self.assertNotIn("enclosing interface name", packet["instructions"])
             self.assertIn("already offered paths in requirement.samplePaths", packet["instructions"])
             self.assertIn("Skip inventory and search", packet["instructions"])
             plan = {"status": "CONTINUE", "actions": [action("read", path=file)
@@ -75,6 +77,15 @@ class OllamaRoleBudgetTests(unittest.TestCase):
                 plan["actions"] = [action("read", path="../outside.proto")]
         else:
             self.assertIn("This is the final model call", packet["instructions"])
+            self.assertIn("name is the enclosing interface name and operation is the method name",
+                          packet["instructions"])
+            example = packet["instructions"].split("interface: ", 1)[1]
+            attributes, _ = json.JSONDecoder().raw_decode(example)
+            self.assertEqual(_attributes("operation", attributes), attributes)
+            self.assertEqual((attributes["name"], attributes["operation"]), ("Control", "Inspect"))
+            self.assertEqual(set(attributes["request"]), {"name", "version"})
+            self.assertEqual(set(attributes["response"]), {"name", "version"})
+            self.assertEqual("Independently enumerate operations" in packet["instructions"], role == "verification")
             results = {item["action"]["args"]["path"]: item["result"] for item in packet["feedback"]}
             self.assertEqual(set(results), {"catalog.proto", "types.proto"})
             plan = {"status": "SUBMIT", "actions": [], field: self.protobuf(results)}
