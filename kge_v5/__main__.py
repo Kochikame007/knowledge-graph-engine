@@ -25,6 +25,7 @@ from kge_v5.queue import IngestionQueue
 from kge_v5.registry import RegistryError, _authorize, _digest, _load, approve_registry, setup
 from kge_v5.runtime import IngestionRuntime
 from kge_v5.source import LocalBinding, propose_source_scope
+from kge_v5.supervised_exchange import read_response
 
 
 class Parser(argparse.ArgumentParser):
@@ -70,6 +71,7 @@ def parser():
     guide["preflight"].add_argument("approvals", nargs="*")
     guide["run"].add_argument("digest")
     guide["run"].add_argument("--repository")
+    guide["run"].add_argument("--response-file")
     guide["resume"].add_argument("--objective-review")
     for item in (guide["start"], guide["resume"]):
         item.add_argument("--manifest")
@@ -316,10 +318,13 @@ class Commands:
         if args.action == "assess":
             return self.guided.assess(session, self.runtime, policy_version=version, **self.auth)
         if args.action == "run":
+            response_file = getattr(args, "response_file", None)
             return self.guided.run(session, args.digest, self.runtime, policy_version=version,
-                                   repository=getattr(args, "repository", None), **self.auth)
+                                   repository=getattr(args, "repository", None),
+                                   supervised_response=read_response(response_file) if response_file else None,
+                                   **self.auth)
         if args.action == "preflight":
-            if session["state"] in {"RUNNING", "CANCELLED", "AWAITING_APPROVAL"}:
+            if session["state"] in {"RUNNING", "WAITING_FOR_RESPONSE", "CANCELLED", "AWAITING_APPROVAL"}:
                 raise RegistryError("INVALID_TRANSITION")
             approvals = args.approvals or session.get("readiness", {}).get("approvalIds", ())
             checked = preflight(session, approvals, self.runtime, policy_version=version, **self.auth)

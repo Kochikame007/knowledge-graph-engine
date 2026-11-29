@@ -26,11 +26,14 @@ from kge_v5.publication import _atomic, _file, _locked, _read
 from kge_v5.reconcile import reconcile
 from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id, independent_modules, repository_ownership
 from kge_v5.source import _checkout_root, _checked_commit, snapshot_identity
+from kge_v5.supervised_exchange import (
+    ExchangeWaiting, check_response, profile_digest, roles_for, usage_report, validate_profile,
+)
 
 
 _INTAKE = {"schemaVersion", "objective", "operation", "sourceMode", "sources", "mode",
            "profile", "credentialProfileRef", "requestedViews", "registry", "limits", "acceptIncompleteInventory",
-           "knowledgeRequirements"}
+           "knowledgeRequirements", "supervisedExchange"}
 _DOCUMENT_FIELDS = {"objective": "objective", "mode": "mode", "operation": "operation",
                     "profile": "profile", "credential profile": "credentialProfileRef"}
 _STRUCTURED_DOCUMENT_FIELDS = {"registry": "registry", "requested views": "requestedViews",
@@ -228,6 +231,13 @@ class GuidedSessions:
             if normalized.setdefault(repo, source) != source:
                 raise RegistryError("JOB_CONFLICT")
         intake["sources"] = list(normalized.values())
+        if "supervisedExchange" in intake:
+            supervised = validate_profile(intake["supervisedExchange"])
+            if (intake.get("mode") != "adaptive" or intake.get("profile", "supervised") != "supervised"
+                    or intake.get("sourceMode", "EXPLICIT") != "EXPLICIT" or len(normalized) != 1
+                    or normalized.get(supervised["repositoryId"], {}).get("commit") != supervised["commit"]):
+                raise RegistryError("INVALID_SUPERVISED_PROFILE")
+            intake.update(profile="supervised", supervisedExchange=supervised)
         if "knowledgeRequirements" in intake:
             intake["knowledgeRequirements"] = acquisition_requirements(intake["knowledgeRequirements"], normalized)
             objective = intake.get("objective")
@@ -248,9 +258,10 @@ class GuidedSessions:
             provenance = []
         with _locked(self.directory, "sessions.lock"):
             previous = self._read(session, actor, policy) if session else {}
-            if previous.get("state") in {"RUNNING", "AWAITING_APPROVAL", "CANCELLED", "FAILED"}:
+            if previous.get("state") in {"RUNNING", "WAITING_FOR_RESPONSE", "AWAITING_APPROVAL", "CANCELLED", "FAILED"}:
                 raise RegistryError("INVALID_TRANSITION")
-            if any("fixtureUsage" in state for state in previous.get("adaptiveCheckpoints", {}).values()):
+            if any({"fixtureUsage", "supervisedUsage"} & state.keys()
+                   for state in previous.get("adaptiveCheckpoints", {}).values()):
                 raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
             scan = previous.get("inventoryScan")
             intake = self._intake(changes, previous.get("intake", {}), scan)
@@ -301,7 +312,7 @@ class GuidedSessions:
             retained = {job["repositoryId"] for job in checked["jobs"]
                         if prior_jobs.get(job["repositoryId"]) == job}
         plan_repositories = {job["repositoryId"] for job in checked["jobs"]}
-        if any("fixtureUsage" in state and repo not in retained
+        if any(("supervisedUsage" in state or "fixtureUsage" in state and repo not in retained)
                for repo, state in current.get("adaptiveCheckpoints", {}).items()):
             raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
         adaptive = ({"adaptiveCheckpoints": {repo: state for repo, state in current.get("adaptiveCheckpoints", {}).items()
@@ -323,7 +334,8 @@ class GuidedSessions:
         return self.update(current, actor=actor, policy=policy, state="CANCELLED")
 
     def control_job(self, current, repository, action, *, actor, policy):
-        if current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"}:
+        if (current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"}
+                or "supervisedExchange" in current["intake"]):
             raise RegistryError("INVALID_TRANSITION")
         _authorize(actor, policy, "control_ingestion",
                    (self.enterprise, current["queuePlanId"], repository, action))
@@ -403,14 +415,21 @@ class GuidedSessions:
                 "requirementsTotal": len(assessments), "requirements": assessments[:256],
                 "openRequiredRequirementCount": len(open_required), "openRequiredRequirementIds": open_required[:256]}
 
-    def run(self, current, digest, runtime, *, actor, policy, policy_version, repository=None):
+    def run(self, current, digest, runtime, *, actor, policy, policy_version, repository=None,
+            supervised_response=None, trusted_usage=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
-        if current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"}:
+        supervised = current["intake"].get("supervisedExchange")
+        states = {"PLAN_REVIEW", "RUNNING", "WAITING_FOR_RESPONSE"} if supervised else {"PLAN_REVIEW", "RUNNING", "FAILED"}
+        if current["state"] not in states or (not supervised and (supervised_response is not None or trusted_usage is not None)):
             raise RegistryError("INVALID_TRANSITION")
+        if trusted_usage is not None and supervised_response is None:
+            raise RegistryError("INVALID_SUPERVISED_RESPONSE")
         ready = current["readiness"]
         if digest != ready["planDigest"]:
             raise RegistryError("PLAN_MISMATCH")
         with _locked(self.directory, self._path(current["id"]).stem + ".run.lock"):
+            if supervised and self._read(current["id"], actor, policy) != current:
+                raise RegistryError("SESSION_STALE")
             approvals = [job["approvalId"] for job in ready["jobs"]]
             checked = preflight(current, approvals, runtime, actor=actor, policy=policy,
                                 policy_version=policy_version, validate_only=True)
@@ -431,9 +450,16 @@ class GuidedSessions:
             if next_job is not None:
                 repo = next_job["repositoryId"]
                 attempts = {**current.get("attempts", {})}
-                attempts[repo] = attempts.get(repo, 0) + 1
-                if attempts[repo] > 3:
-                    raise RegistryError("RETRY_LIMIT")
+                if supervised:
+                    saved = current.get("adaptiveCheckpoints", {}).get(repo, {}).get("supervisedUsage", {})
+                    if supervised_response is not None:
+                        check_response(saved, supervised_response)
+                    elif saved.get("waiting"):
+                        return self._supervised_packet(current, next_job, runtime, actor, policy)
+                else:
+                    attempts[repo] = attempts.get(repo, 0) + 1
+                    if attempts[repo] > 3:
+                        raise RegistryError("RETRY_LIMIT")
                 current = self.update(current, actor=actor, policy=policy, state="RUNNING",
                                       attempts=attempts, failure=None)
                 checkpoint = {}
@@ -453,17 +479,27 @@ class GuidedSessions:
                         if ready["mode"] == "adaptive":
                             def save_adaptive(record):
                                 nonlocal current
+                                progress = {}
+                                if supervised:
+                                    progress["state"] = ("WAITING_FOR_RESPONSE"
+                                                         if record.get("supervisedUsage", {}).get("waiting")
+                                                         else "RUNNING")
                                 current = self.update(current, actor=actor, policy=policy, adaptiveCheckpoints={
-                                    **current.get("adaptiveCheckpoints", {}), repo: deepcopy(record)})
+                                    **current.get("adaptiveCheckpoints", {}), repo: deepcopy(record)}, **progress)
 
                             adaptive = {"job": next_job, "objective": ready.get("acquisitionObjective"),
                                         "resume": current.get("adaptiveCheckpoints", {}).get(repo),
                                         "checkpoint": save_adaptive}
+                            if supervised:
+                                adaptive.update(supervised=supervised, session=current["id"],
+                                                response=supervised_response, trusted_usage=trusted_usage)
                         staged, _ = runtime.stage(scope, binding, settings, previous, existing, checkpoint.update,
                                                   actor=actor, policy=policy, fingerprint=next_job["fingerprint"],
                                                   configuration=next_job["configuration"], adaptive=adaptive,
                                                   **({"declarative": next_job} if ready["mode"] == "declarative" else {}))
                         candidate = staged["contributions"][repo]
+                except ExchangeWaiting:
+                    return self._supervised_packet(current, next_job, runtime, actor, policy)
                 except (ModelError, RegistryError) as error:
                     self.update(current, actor=actor, policy=policy, state="FAILED",
                                 failure={"repositoryId": repo, "reason": error.code},
@@ -472,7 +508,7 @@ class GuidedSessions:
                 completed = {**completed, repo: {"contribution": candidate, "checkpoint": checkpoint}}
                 failures = {key: code for key, code in current.get("jobFailures", {}).items() if key != repo}
                 adaptive = ({"adaptiveCheckpoints": {key: value for key, value in current["adaptiveCheckpoints"].items()
-                                                     if key != repo or "fixtureUsage" in value}}
+                                                     if key != repo or {"fixtureUsage", "supervisedUsage"} & value.keys()}}
                             if "adaptiveCheckpoints" in current else {})
                 current = self.update(current, actor=actor, policy=policy, completed=completed, jobFailures=failures,
                                       **adaptive)
@@ -480,7 +516,20 @@ class GuidedSessions:
                     return self.status(current)
             if deferred:
                 return self.status(current)
+            if supervised_response is not None and next_job is None:
+                raise RegistryError("SUPERVISED_RESPONSE_MISMATCH")
             return self._review_batch(current, ready, runtime, existing, actor=actor, policy=policy)
+
+    def _supervised_packet(self, current, job, runtime, actor, policy):
+        with _locked(self.directory, "sessions.lock"):
+            if self._read(current["id"], actor, policy) != current:
+                raise RegistryError("SESSION_STALE")
+            scope, _ = runtime.onboarding.resume(job["approvalId"], actor=actor, policy=policy)
+            _guided_roles(runtime, scope, current["intake"], actor, policy)
+            audit = current["adaptiveCheckpoints"][job["repositoryId"]]["supervisedUsage"]
+            waiting = audit["waiting"]
+            check_response(audit, {"exchange": waiting["exchange"], "plan": None})
+            return {**self.status(current), "supervisedRequest": waiting["request"], "exchange": waiting["exchange"]}
 
     def _review_batch(self, current, ready, runtime, existing, *, actor, policy):
         with _locked(self.directory, "sessions.lock"):
@@ -538,6 +587,10 @@ class GuidedSessions:
                         if "fixtureUsage" in record), None)
         if fixture:
             result["fixtureUsage"] = fixture_usage_report(fixture)
+        supervised = next((record["supervisedUsage"] for record in current.get("adaptiveCheckpoints", {}).values()
+                           if "supervisedUsage" in record), None)
+        if supervised and include_details:
+            result["supervisedUsage"] = usage_report(supervised)
         for key in ("readiness", "invalidated"):
             if result.get(key):
                 result[key] = readiness_view(result[key], summary_only=True, include_details=include_details)
@@ -568,9 +621,12 @@ def _guided_roles(runtime, scope, intake, actor, policy):
     mode = intake.get("mode")
     if mode not in {"combined", "adaptive"}:
         return []
-    if not runtime.adapter_factory:
+    supervised = intake.get("supervisedExchange")
+    if not supervised and not runtime.adapter_factory:
         raise RegistryError("MODEL_ADAPTER_REQUIRED")
-    if mode == "combined":
+    if supervised:
+        roles = roles_for(supervised, scope, actor, policy, check_expiry=False)
+    elif mode == "combined":
         generator, verifier = runtime.adapter_factory.roles(intake.get("profile"))
         validate_role_declarations(generator, verifier, "1", runtime.protected_values)
         roles = [generator, verifier]
@@ -588,9 +644,9 @@ def _guided_roles(runtime, scope, intake, actor, policy):
         except RegistryError:
             reason = "VERIFICATION_EGRESS_DENIED" if mode == "adaptive" and index == 1 else "MODEL_EGRESS_DENIED"
             raise RegistryError(reason) from None
-    if any(role.diagnostics_only for role in roles):
+    if not supervised and any(role.diagnostics_only for role in roles):
         raise RegistryError("MODEL_SOURCE_ISOLATION_UNVERIFIED")
-    if mode == "adaptive" and (fixture := runtime.adapter_factory.fixture_profile(intake.get("profile"))):
+    if mode == "adaptive" and not supervised and (fixture := runtime.adapter_factory.fixture_profile(intake.get("profile"))):
         if len(intake.get("sources", ())) != 1:
             raise RegistryError("FIXTURE_PROFILE_SCOPE_MISMATCH")
         fixture.authorize(scope, actor, policy)
@@ -664,7 +720,9 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
     if review_required:
         checks.append({"check": "objectiveReview", "status": "NEEDS_INPUT", "reason": "OBJECTIVE_REVIEW_REQUIRED"})
     adaptive = adaptive_contract() if intake.get("mode") == "adaptive" else None
-    fixture = runtime.adapter_factory.fixture_profile(intake.get("profile")) if adaptive and runtime.adapter_factory else None
+    supervised = intake.get("supervisedExchange")
+    fixture = (runtime.adapter_factory.fixture_profile(intake.get("profile"))
+               if adaptive and not supervised and runtime.adapter_factory else None)
     declarative = intake.get("mode") == "declarative"
     if (adaptive or declarative) and not requirements and not review_required:
         checks.append({"check": "knowledgeRequirements", "status": "NEEDS_INPUT",
@@ -748,6 +806,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                 inputs = (*inputs, adaptive, interpretation, by_repo.get(repo, []))
             if fixture:
                 inputs = (*inputs, fixture.digest)
+            if supervised:
+                inputs = (*inputs, profile_digest(supervised))
             if declarative:
                 inputs = (*inputs, "declarative", ontology, references, interpretation, by_repo.get(repo, []))
             configuration = _digest((*inputs, structure.VERSION, structural) if structural else inputs)
@@ -788,6 +848,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                            adaptiveVerifier=roles[1] if len(roles) > 1 else None)
             if fixture:
                 job["fixtureQualification"] = fixture.digest
+            if supervised:
+                job["supervisedExchange"] = profile_digest(supervised)
             if declarative:
                 job.update(declarativeCapabilities=references, declarativeOntology=ontology)
             job["assessmentFingerprint"] = _digest((assessment_input, job))
