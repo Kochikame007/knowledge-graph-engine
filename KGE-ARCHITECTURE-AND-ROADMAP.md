@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 Ollama deadline correction · held at socket send boundary.** QE closed delayed admission at request entry and found a late socket write after delayed connection. The real source-free acquisition request completed at transport level, with its KGE verdict lost in the QE runner. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#architect-disposition--socket-send-boundary)
+**INT-01 Ollama deadline correction · accepted offline at `a2a9b9a`.** Independent QE closed the socket deadline and verified capture-first diagnostics offline. One fresh source-free acquisition and verification check awaits Owner approval. The synthetic end-to-end run remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#architect-acceptance--offline-socket-deadline)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 

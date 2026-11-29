@@ -1,0 +1,239 @@
+{
+  "engine": "a2a9b9a7fb181208921b8ec874836762ce5b8d6f",
+  "evidencePin": "d0e6a243c24e968c3d5259c9f2fa049de703de2b",
+  "productionDigest": "1b6fdf8563a06fb9f98c83e07aaaac1265d54973a23ea40f2374776ba89e1a01",
+  "disposition": "RECOMMEND_SCOPED_OFFLINE_ACCEPTANCE",
+  "focusedTestsPassed": 46,
+  "parentSocket": [
+    {
+      "role": "generation",
+      "delayInsideLazyConnect": false,
+      "disposition": "SUCCESS",
+      "httpPostHeaderAt": 100.0,
+      "httpPostBodyAt": 100.0,
+      "effectiveDeadline": 101.0,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "generation",
+      "delayInsideLazyConnect": true,
+      "disposition": "MODEL_TIMEOUT",
+      "httpPostHeaderAt": 101.125,
+      "httpPostBodyAt": 101.125,
+      "effectiveDeadline": 101.0,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "delayInsideLazyConnect": false,
+      "disposition": "SUCCESS",
+      "httpPostHeaderAt": 100.0,
+      "httpPostBodyAt": 100.0,
+      "effectiveDeadline": 101.0,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "delayInsideLazyConnect": true,
+      "disposition": "MODEL_TIMEOUT",
+      "httpPostHeaderAt": 101.125,
+      "httpPostBodyAt": 101.125,
+      "effectiveDeadline": 101.0,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    }
+  ],
+  "candidateSocket": [
+    {
+      "role": "generation",
+      "boundary": "intact",
+      "disposition": "SUCCESS",
+      "writes": [
+        "GET",
+        "POST",
+        "body"
+      ],
+      "responseReads": 2,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "generation",
+      "boundary": "connect",
+      "disposition": "MODEL_TIMEOUT",
+      "writes": [
+        "GET"
+      ],
+      "responseReads": 1,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "generation",
+      "boundary": "timeout-setup",
+      "disposition": "MODEL_TIMEOUT",
+      "writes": [
+        "GET"
+      ],
+      "responseReads": 1,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "generation",
+      "boundary": "between-writes",
+      "disposition": "MODEL_TIMEOUT",
+      "writes": [
+        "GET",
+        "POST"
+      ],
+      "responseReads": 1,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "generation",
+      "boundary": "in-flight",
+      "disposition": "MODEL_TIMEOUT",
+      "writes": [
+        "GET",
+        "POST",
+        "body"
+      ],
+      "responseReads": 2,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "boundary": "intact",
+      "disposition": "SUCCESS",
+      "writes": [
+        "GET",
+        "POST",
+        "body"
+      ],
+      "responseReads": 2,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "boundary": "connect",
+      "disposition": "MODEL_TIMEOUT",
+      "writes": [
+        "GET"
+      ],
+      "responseReads": 1,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "boundary": "timeout-setup",
+      "disposition": "MODEL_TIMEOUT",
+      "writes": [
+        "GET"
+      ],
+      "responseReads": 1,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "boundary": "between-writes",
+      "disposition": "MODEL_TIMEOUT",
+      "writes": [
+        "GET",
+        "POST"
+      ],
+      "responseReads": 1,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "boundary": "in-flight",
+      "disposition": "MODEL_TIMEOUT",
+      "writes": [
+        "GET",
+        "POST",
+        "body"
+      ],
+      "responseReads": 2,
+      "socketsClosed": 2,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    }
+  ],
+  "historical": {
+    "callerDisposition": "MODEL_TIMEOUT",
+    "mockChatReachedAfterTimeout": false,
+    "realNetworkRequests": 0,
+    "sourceBytes": 0
+  },
+  "captureHelper": {
+    "parsedFixtureCompletions": [
+      {
+        "status": 500,
+        "daemonDuration": "1m50s"
+      },
+      {
+        "status": 200,
+        "daemonDuration": "1m50s"
+      }
+    ],
+    "capturesPreservedOnMalformedLog": true,
+    "providerCalls": 0,
+    "sourceBytes": 0
+  },
+  "captureIntegration": [
+    {
+      "case": "normal",
+      "result": 1,
+      "nextRoleMayStart": true,
+      "capturePreserved": true,
+      "temporaryTreeRemoved": true,
+      "syntheticChildExited": true
+    },
+    {
+      "case": "malformed",
+      "result": "ValueError",
+      "nextRoleMayStart": false,
+      "capturePreserved": true,
+      "temporaryTreeRemoved": true,
+      "syntheticChildExited": true
+    },
+    {
+      "case": "missing",
+      "result": "FileNotFoundError",
+      "nextRoleMayStart": false,
+      "capturePreserved": true,
+      "temporaryTreeRemoved": true,
+      "syntheticChildExited": true
+    },
+    {
+      "case": "ambiguous",
+      "result": 2,
+      "nextRoleMayStart": false,
+      "capturePreserved": true,
+      "temporaryTreeRemoved": true,
+      "syntheticChildExited": true
+    }
+  ],
+  "providerCalls": 0,
+  "sourceBytes": 0,
+  "liveHold": true
+}

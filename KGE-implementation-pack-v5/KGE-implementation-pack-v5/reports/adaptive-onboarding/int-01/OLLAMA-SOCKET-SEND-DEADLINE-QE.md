@@ -1,0 +1,25 @@
+# INT-01 Ollama socket-send deadline · independent QE
+
+**Recommend scoped offline acceptance at `a2a9b9a7fb181208921b8ec874836762ce5b8d6f`.** The delayed-connect write defect is closed at the tested socket boundary. Renewed inference and source-bearing use remain held. [Architect handoff](../../../tasks/INT-01-governed-model-provider-integration.md#architect-disposition--socket-send-boundary) · [Structured results](ollama-socket-send-deadline-qe-results.json)
+
+QE used a clean Git archive on Windows with bundled Python 3.12.14. Normalized production digest `1b6fdf8563a06fb9f98c83e07aaaac1265d54973a23ea40f2374776ba89e1a01` matched. Evidence pin `d0e6a243c24e968c3d5259c9f2fa049de703de2b` has identical engine, tests and workflows.
+
+## Socket and invocation controls
+
+- The unchanged prior socket probe reproduced the defect on `2e1347b`. Both roles wrote the POST header and body at clock 101.125, after the engine deadline of 101.0. The compatibility replay and a new independent double on `a2a9b9a` used the real standard-library HTTP client's connect and send path. The delayed-connect and expiring-timeout-setup cases wrote zero POST bytes for either role.
+- Both roles wrote an on-time header and withheld the body when the clock reached expiry between the two writes. When the full POST completed before expiry and the response crossed the deadline, each returned `MODEL_TIMEOUT` after one complete send and zero retries. The normal cases returned the exact diagnostic plans and 11 synthetic usage tokens each. All test sockets closed. No real inference, network requests or source bytes were used.
+- The historical late-admission probe and the threaded model-listing replay observed zero late chat dispatch. All tracked workers joined. All **46** focused tests passed, including late worker entry, role-specific model and egress admission, the fixture budget controls and Codex transport. The selected tests establish pre-write behavior and late-response rejection with a double. Live server cancellation remains unqualified.
+
+## Capture-first handoff
+
+The tracked helper parsed the retained HTTP 200 GIN fixture and a synthetic HTTP 500 row, and retained the flushed verdict and telemetry on malformed input. QE also integrated it in a disposable offline driver. A synthetic child returned its role result, and the driver wrote that result and sample telemetry to a fresh capture outside the disposable tree before reading a byte-offset-delimited log. The normal case ignored a stale log entry and parsed one new completion. A malformed row, unavailable log, and two completion rows all preserved the capture and blocked the next role on that lane. All four synthetic children exited and their temporary directories were removed.
+
+A live runner should use a unique capture per role and record the exact process outcome before inspecting the secondary log. A clean single completion on an exclusively used lane can support another sequential dispatch. On a missing, malformed or ambiguous log, leave dispatch or completion unknown unless independently observed, preserve the capture and close the lane before considering any later role. Stop if capture itself fails. Close and verify the disposable listener and test-owned process tree, then remove only the disposable scratch. The helper does not drive or clean up a real daemon. No daemon was started in this review.
+
+## Live approval status
+
+The prior authorized attempt already sent one real acquisition POST. Ollama logged HTTP 200 after about 110 seconds, with KGE's verdict and usage lost in the earlier scratch parser. Verification made zero calls. Any renewed approval must name that prior dispatch and the exact candidate, Ollama `0.40.16` binary SHA-256 `4ccefcbfecc50fb6526471adabbc20869dd614e29e351120b15083cb174b0b8a`, and `qwen3.5-9b-8k:latest` digest `5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048` at 8,192 requested context. The approved envelope would remain one source-free 120-second call per role and zero retries, with process-local cloud disablement. Any fixture source depends on both validated structured diagnostics and independent source-bearing admission. Codex, workflows, other workloads and the shared benchmark edit were preserved.
+
+## Reproduction
+
+Use the [Developer archive and retained probe commands](OLLAMA-SOCKET-SEND-DEADLINE.md#reproduction) from the frozen pin. QE additionally ran `socket_controls.py` and `capture_integration.py` under `demo-output/ollamasocketqe`. From the archive root set `GIT_CONFIG_COUNT=0` and `PYTHONPATH=.;tests/v5`. Run the socket probe using its absolute path. For the capture integration pass, in order, the archived `reports/adaptive-onboarding/int-01/ollama_capture_first.py`, the retained `demo-output/ollamafixqe/host-smoke-120.json` and an empty capture directory, all as absolute paths. The focused tests used `python -B -m unittest test_model_provider test_adaptive_planning test_fixture_qualification test_model_codex test_adaptive_guided test_adaptive_v1r -q`. No Ollama daemon or live request is needed for this reproduction.
