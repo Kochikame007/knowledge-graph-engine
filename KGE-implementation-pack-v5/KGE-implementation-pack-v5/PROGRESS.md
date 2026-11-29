@@ -494,3 +494,7 @@ Frozen candidate `1cf083c51ebab855be2231a2c0e537317b325c88` exercised the exact 
 ### Supervised reply acceptance timing correction
 
 Frozen correction `5147cbf446879fcb91f125cd993cdc8ee0ad7978` rechecks authority and both deadlines after trusted reply observation. Expiry and revocation preserved the reservation and claim with zero receipt writes or subsequent reads. Both 12-exchange offline replays reproduced the prior graph and ledger measurements. All 73 focused engine and 20 comparator tests passed. Independent QE is pending. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-SUPERVISED-REPLY-TIMING.md)
+
+## INT-01 · Ollama absolute deadline correction
+
+Frozen correction `2e1347bcc7364e9f7a15ee526bbaaffaae908a36` carries the engine deadline into the Ollama role callback. Both roles made zero late POSTs after expired admission or late worker entry. Positive dispatch and the separately observed in-flight timeout passed, and all 45 focused engine tests passed. The approved 120-second independent local smoke and conditional source-bearing stage are with QE. [Developer evidence and reproduction](reports/adaptive-onboarding/int-01/OLLAMA-ABSOLUTE-DEADLINE.md)
