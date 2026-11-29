@@ -20,7 +20,7 @@ class ModelProviderError(RegistryError):
 
 
 def diagnostic_request(role):
-    from kge_v5.adaptive import VERSION
+    from kge_v5.acquisition.adaptive import VERSION
 
     requirement = "diagnostic:no-source"
     kind, claims = ("adaptive-planner", "candidates") if role == "generation" else ("adaptive-verifier", "witnesses")

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from time import time
 
-from kge_v5.adaptive import AdaptiveReply
+from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.evidence import Locator, reject_sensitive_intake
 from kge_v5.fixture_qualification import ROLES, ReportedUsage, _source_bytes, _totals
 from kge_v5.registry import RegistryError, _authorize, _digest

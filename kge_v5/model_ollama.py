@@ -5,7 +5,7 @@ import json
 import re
 from time import monotonic
 
-from kge_v5.adaptive import AdaptiveReply
+from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import ModelProviderError
 from kge_v5.registry import _digest

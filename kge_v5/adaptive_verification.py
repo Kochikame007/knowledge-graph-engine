@@ -8,7 +8,7 @@ import re
 from types import MappingProxyType
 
 from kge_v5.evidence import Locator, reject_sensitive_intake
-from kge_v5.investigation import investigation_producer
+from kge_v5.acquisition.investigation import investigation_producer
 from kge_v5.observations import attach_review_observations, captured_fragment
 from kge_v5.registry import RegistryError, _digest
 from kge_v5.semantic import (

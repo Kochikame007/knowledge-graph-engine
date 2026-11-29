@@ -1,0 +1,1 @@
+"""KGE benchmarks components."""

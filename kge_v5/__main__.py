@@ -8,22 +8,24 @@ from pathlib import Path
 import sys
 
 from kge_v5 import structure
-from kge_v5.acquisition_library import AcquisitionLibrary, INTERPRETER_VERSION, SEMANTIC_KINDS
+from kge_v5.acquisition.acquisition_library import AcquisitionLibrary, INTERPRETER_VERSION, SEMANTIC_KINDS
 from kge_v5.cli_host import LocalHost, read_json
 from kge_v5.context import ContextRequest, HarnessContext, ObjectiveRequest
 from kge_v5.evidence import reject_sensitive_intake
 from kge_v5.explorer import export_explorer
 from kge_v5.freshness import FreshnessOverlay, refresh_proposal
 from kge_v5.inventory import discover_repositories
-from kge_v5.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE
-from kge_v5.lifecycle import GuidedSessions, _inventory_candidate, _location, inventory_scope, preflight, readiness_view
+from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE
+from kge_v5.orchestration.lifecycle import (
+    GuidedSessions, _inventory_candidate, _location, inventory_scope, preflight, readiness_view,
+)
 from kge_v5.onboarding import SourceOnboarding
 from kge_v5.ontology import ModelError
 from kge_v5.publication import RevisionStore, _file, _immutable, _locked, _read
 from kge_v5.query import GraphQuery, TraversalBudget
-from kge_v5.queue import IngestionQueue
+from kge_v5.orchestration.queue import IngestionQueue
 from kge_v5.registry import RegistryError, _authorize, _digest, _load, approve_registry, setup
-from kge_v5.runtime import IngestionRuntime
+from kge_v5.orchestration.runtime import IngestionRuntime
 from kge_v5.source import LocalBinding, propose_source_scope
 from kge_v5.supervised_exchange import read_response
 

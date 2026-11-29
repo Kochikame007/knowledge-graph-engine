@@ -9,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from kge_v5.adaptive import AdaptiveReply
+from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import ModelProviderError, diagnostic_request
 from kge_v5.registry import _digest

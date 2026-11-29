@@ -11,8 +11,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from kge_v5.adaptive import AdaptiveReply
-from kge_v5.adaptive_execution import adaptive_role, adaptive_verifier_role
+from kge_v5.acquisition.adaptive import AdaptiveReply
+from kge_v5.acquisition.adaptive_execution import adaptive_role, adaptive_verifier_role
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.inventory import FixtureInventory, GitHubInventory

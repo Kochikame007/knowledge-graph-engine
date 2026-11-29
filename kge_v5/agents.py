@@ -135,8 +135,8 @@ def _observations(response, documents, budget, protected_values):
 
 
 def _source_facts(path, text):
-    from kge_v5.mechanism_catalog import MECHANISMS
-    from kge_v5.mechanisms import PartialInspection
+    from kge_v5.acquisition.mechanism_catalog import MECHANISMS
+    from kge_v5.acquisition.mechanisms import PartialInspection
 
     for adapter in MECHANISMS.declarations_for(path, executable=True):
         try:

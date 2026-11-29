@@ -4,7 +4,7 @@ from pathlib import Path, PurePosixPath
 import re
 
 from kge_v5.evidence import Locator
-from kge_v5.extraction import extract_snapshot
+from kge_v5.acquisition.extraction import extract_snapshot
 from kge_v5.publication import _atomic, _locked, _read
 from kge_v5.reconcile import prepare_contribution, stage_contribution
 from kge_v5.registry import RegistryError, _authorize, _load
