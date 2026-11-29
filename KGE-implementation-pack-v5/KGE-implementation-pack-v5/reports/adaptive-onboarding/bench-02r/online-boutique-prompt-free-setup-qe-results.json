@@ -1,0 +1,222 @@
+{
+  "setupSpecification": "a410dfa643297aacd8e1c255395f7c69ed3a1ca2",
+  "engine": "5147cbf446879fcb91f125cd993cdc8ee0ad7978",
+  "appServerBinarySha256": "2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa",
+  "actualSetup": {
+    "orderedRoles": [
+      {
+        "initialize": true,
+        "account": {
+          "type": "chatgpt",
+          "plan": "prolite",
+          "userIdFingerprint": "f3f16abf6c8ebb22",
+          "accountIdFingerprint": "b4da58541cf36da6",
+          "workspaceNameFingerprint": null,
+          "backendOriginObserved": true
+        },
+        "setup": {
+          "id": "01a228f6-5b10-7bc1-8ff0-100e81d1e135",
+          "sessionId": "01a228f6-5b10-7bc1-8ff0-100e81d1e135",
+          "selectedModel": "gpt-6.2-sol",
+          "provider": "openai",
+          "reasoning": "medium",
+          "ephemeral": true,
+          "projectless": true,
+          "rootSession": true,
+          "emptyPreview": true,
+          "newThreadTurns": 0,
+          "status": "idle",
+          "cwdMatched": true,
+          "instructionSourceCount": 0,
+          "runtimeRootCount": 0,
+          "environmentCount": 0,
+          "sandbox": {
+            "type": "readOnly",
+            "networkAccess": false
+          },
+          "approvalPolicy": "never"
+        },
+        "threadRead": {
+          "error": {
+            "code": -32600,
+            "categories": [
+              "ephemeral"
+            ]
+          }
+        },
+        "turnsList": {
+          "error": {
+            "code": -32600,
+            "categories": [
+              "ephemeral"
+            ]
+          }
+        },
+        "mcp": {
+          "servers": 5,
+          "tools": 163,
+          "nextPage": false
+        },
+        "requests": [
+          "initialize",
+          "initialized",
+          "account/read",
+          "thread/start",
+          "thread/read",
+          "thread/turns/list",
+          "mcpServerStatus/list"
+        ],
+        "notifications": [
+          "account/updated",
+          "mcpServer/startupStatus/updated",
+          "remoteControl/status/changed",
+          "thread/started"
+        ],
+        "stderrCategories": [],
+        "exit": 0
+      },
+      {
+        "initialize": true,
+        "account": {
+          "type": "chatgpt",
+          "plan": "prolite",
+          "userIdFingerprint": "f3f16abf6c8ebb22",
+          "accountIdFingerprint": "b4da58541cf36da6",
+          "workspaceNameFingerprint": null,
+          "backendOriginObserved": true
+        },
+        "setup": {
+          "id": "01a228f6-8191-7482-8271-a67fe3d794e9",
+          "sessionId": "01a228f6-8191-7482-8271-a67fe3d794e9",
+          "selectedModel": "gpt-6.2-sol",
+          "provider": "openai",
+          "reasoning": "medium",
+          "ephemeral": true,
+          "projectless": true,
+          "rootSession": true,
+          "emptyPreview": true,
+          "newThreadTurns": 0,
+          "status": "idle",
+          "cwdMatched": true,
+          "instructionSourceCount": 0,
+          "runtimeRootCount": 0,
+          "environmentCount": 0,
+          "sandbox": {
+            "type": "readOnly",
+            "networkAccess": false
+          },
+          "approvalPolicy": "never"
+        },
+        "threadRead": {
+          "error": {
+            "code": -32600,
+            "categories": [
+              "ephemeral"
+            ]
+          }
+        },
+        "turnsList": {
+          "error": {
+            "code": -32600,
+            "categories": [
+              "ephemeral"
+            ]
+          }
+        },
+        "mcp": {
+          "servers": 5,
+          "tools": 163,
+          "nextPage": false
+        },
+        "requests": [
+          "initialize",
+          "initialized",
+          "account/read",
+          "thread/start",
+          "thread/read",
+          "thread/turns/list",
+          "mcpServerStatus/list"
+        ],
+        "notifications": [
+          "account/updated",
+          "mcpServer/startupStatus/updated",
+          "remoteControl/status/changed",
+          "thread/started"
+        ],
+        "stderrCategories": [],
+        "exit": 0
+      }
+    ],
+    "distinctIds": true,
+    "turnRequests": 0,
+    "scratchRemoved": true
+  },
+  "syntheticReplyMatching": {
+    "intact": {
+      "outcome": "ACCEPTED",
+      "saves": 1,
+      "receipts": 1,
+      "resendDenied": false
+    },
+    "wrongDestination": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "wrongSession": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "wrongAttempt": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "wrongRequest": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "wrongOutgoing": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "wrongReply": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "unpairedReplyId": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "incompleteAudit": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "toolObserved": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    },
+    "ambiguousDelivery": {
+      "outcome": "SUPERVISED_REPLY_UNVERIFIED",
+      "saves": 0,
+      "receipts": 0,
+      "resendDenied": true
+    }
+  }
+}

@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R prompt-free setup and reply matching.** Owner approved a local App Server setup check without model turns or benchmark source, plus offline verification of KGE reply matching. QE owns both checks. Live dispatch stays separately held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--prompt-free-setup-and-reply-matching)
+**BENCH-02R live setup · prompt-free destinations verified.** QE confirmed prompt-free IDs and synthetic KGE reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. Live dispatch stays held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
 #### Prerequisites and prior dispositions
 
