@@ -470,3 +470,7 @@ Developer pin `8a55af9bfea84254762d557edbc63c9bdad4a3f3` accounts for potential 
 ## BENCH-02R · guided multi-scope readiness
 
 On frozen engine `8a55af9bfea84254762d557edbc63c9bdad4a3f3`, the combined guided rehearsal consumed the two exchanges per role on the root API and deferred payment and checkout with `REPOSITORY_BUDGET_LIMIT`. It published the six root contract and schema comparator facts through ordinary review. The checkout-only first feedback also exceeded the packet limit by 407 bytes. The separate scripted comparison reproduced the full targeted governed payment trace with zero graph source reads, and all 20 comparator tests passed. Multi-scope live readiness is held pending contract review and independent replay. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-MULTI-SCOPE-READINESS.md)
+
+### Bounded offline qualification profile
+
+Frozen candidate `fa2ceea44bba0aff35b2e18dd411668bdb7dd352` completed all 12 local scripted exchanges through guided checkpoints. After independent review and separate publication, it reproduced the accepted payment graph revision, six semantic matches and the handler, checkout and deployment paths with zero graph source reads. All 64 focused engine tests and 20 comparator tests passed. Live readiness remains held and independent QE is pending. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-OFFLINE-QUALIFICATION.md)

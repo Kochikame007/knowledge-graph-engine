@@ -1,0 +1,830 @@
+{
+  "denials": [
+    "SUPERVISED_RESPONSE_MISMATCH",
+    "SUPERVISED_RESPONSE_MISMATCH",
+    "SUPERVISED_RESPONSE_MISMATCH",
+    "OUTSIDE_REQUESTED_SCOPE",
+    "OUTSIDE_REQUESTED_SCOPE",
+    "OUTSIDE_REQUESTED_SCOPE",
+    "BUDGET_EXCEEDED",
+    "BUDGET_EXCEEDED",
+    "SUPERVISED_EXPIRED",
+    "SUPERVISED_RESPONSE_MISMATCH",
+    "SESSION_STALE",
+    "SUPERVISED_EXCHANGE_LIMIT",
+    "PLAN_STALE",
+    "APPROVAL_REQUIRED"
+  ],
+  "deploymentAssertionIds": [
+    "assert:031c3a300544ac157a6f64c87403bbd0fe08c9dd92fc215b9346e9522117adb6",
+    "assert:1991f8820cbb54256794e9d75034483cd44a798cfecf2816f7b231225399a8c9",
+    "assert:19ad39554bb47f4bcaaeb495b5c7b8099a6d52e7f1f015ce618d2e8d1ca5b90b",
+    "assert:5ba86bbe25748b39894a47e5c981ff92905ca690ebaed6262ec99d11c1ea9810",
+    "assert:6437a8f0c08e9c1c5700bd55ce1c0cb3e511b7bde9d7274e55cbf0323602a7bc",
+    "assert:8a4c3e8b69870ddb9312b232a3f26fe757c09e11866dce917480e5d7ff2db434",
+    "assert:97f7b4cd2a5c1156ba4b7084e3262685634e54af1b45ba2aa5d32167650bf982",
+    "assert:a55ad5a9030adfc0a77633e25ecd52fe7875b3ad4f03cc03ce643ca3386cf4ad"
+  ],
+  "graphOnly": {
+    "binding": {
+      "approvalId": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+      "evidenceIds": [
+        "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+        "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+        "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+        "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+        "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+        "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+      ],
+      "id": "binding:bd42fd6878f34b4dd583f53fef58b7f9e5fe2e9000ef19f53efc4e94218203ec",
+      "referenceId": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+      "targetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+    },
+    "buildPaths": [
+      [
+        "assert:a55ad5a9030adfc0a77633e25ecd52fe7875b3ad4f03cc03ce643ca3386cf4ad",
+        "assert:031c3a300544ac157a6f64c87403bbd0fe08c9dd92fc215b9346e9522117adb6",
+        "assert:5ba86bbe25748b39894a47e5c981ff92905ca690ebaed6262ec99d11c1ea9810"
+      ],
+      [
+        "assert:97f7b4cd2a5c1156ba4b7084e3262685634e54af1b45ba2aa5d32167650bf982",
+        "assert:8a4c3e8b69870ddb9312b232a3f26fe757c09e11866dce917480e5d7ff2db434",
+        "assert:19ad39554bb47f4bcaaeb495b5c7b8099a6d52e7f1f015ce618d2e8d1ca5b90b"
+      ]
+    ],
+    "caller": "semantic-symbol:43fa257352162e0b2e4d01fa385b49542597f3bb30b427705f72eefc39fbea87",
+    "checkoutModule": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+    "citations": [
+      {
+        "contentDigest": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884",
+        "endLine": null,
+        "id": "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+        "kind": "SOURCE_CODE",
+        "path": "protos/demo.proto",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "startLine": null,
+        "symbol": null,
+        "verification": "EVIDENCE_CHECKED"
+      },
+      {
+        "contentDigest": "932677c164e47eda5257c58ae3c4a2ac7dbd8b44aa4e1d0afc72dd694b4704f7",
+        "endLine": 800,
+        "id": "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+        "kind": "SOURCE_CODE",
+        "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "startLine": 773,
+        "symbol": null,
+        "verification": "EVIDENCE_CHECKED"
+      },
+      {
+        "contentDigest": "f0116cac9112fd1ef95eb98fb41c4c365e262df0a792e6bf17e3ac83d4b9705e",
+        "endLine": 372,
+        "id": "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+        "kind": "SOURCE_CODE",
+        "path": "src/checkoutservice/main.go",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "startLine": 370,
+        "symbol": null,
+        "verification": "EVIDENCE_CHECKED"
+      },
+      {
+        "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+        "endLine": null,
+        "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+        "kind": "SOURCE_CODE",
+        "path": "src/checkoutservice/go.mod",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "startLine": null,
+        "symbol": null,
+        "verification": "EVIDENCE_CHECKED"
+      },
+      {
+        "contentDigest": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645",
+        "endLine": null,
+        "id": "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+        "kind": "SOURCE_CODE",
+        "path": "src/checkoutservice/main.go",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "startLine": null,
+        "symbol": null,
+        "verification": "EVIDENCE_CHECKED"
+      },
+      {
+        "contentDigest": "3cc7716aafbabf34da71a382ca2001d22a3ba2dc440f88f1ca2f3c67d8b3fb7e",
+        "endLine": 28,
+        "id": "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339",
+        "kind": "SOURCE_CODE",
+        "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "startLine": 1,
+        "symbol": null,
+        "verification": "EVIDENCE_CHECKED"
+      }
+    ],
+    "deniedCitation": "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+    "graphSourceReads": 0,
+    "handler": "assert:fab6a08321bbee33481b35e25a6e22ffadc9086fcfde504a3bde87394ea5699b",
+    "invocation": {
+      "callSite": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+      "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "evidenceIds": [
+        "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+        "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+        "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+        "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+        "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+        "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+      ],
+      "from": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+      "id": "assert:1cd4b06b4e9afbb884574d6ab2246b2288a48e0cb5f7a2b72d9636605ceeeb07",
+      "resolvedTargetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+      "semanticSchema": 2,
+      "to": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+      "type": "INVOKES"
+    },
+    "networkPath": {
+      "assertionIds": [
+        "assert:1cd4b06b4e9afbb884574d6ab2246b2288a48e0cb5f7a2b72d9636605ceeeb07",
+        "assert:1991f8820cbb54256794e9d75034483cd44a798cfecf2816f7b231225399a8c9",
+        "assert:6437a8f0c08e9c1c5700bd55ce1c0cb3e511b7bde9d7274e55cbf0323602a7bc"
+      ],
+      "directions": [
+        "incoming",
+        "outgoing",
+        "outgoing"
+      ],
+      "nodeIds": [
+        "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+        "k8s-service:baf9474b52636287c4c302352516c97fe10632d2bc9663109358206851f458f4",
+        "k8s-deployment:baf9474b52636287c4c302352516c97fe10632d2bc9663109358206851f458f4"
+      ]
+    },
+    "operation": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+    "requestSchemaPath": {
+      "assertionIds": [
+        "assert:83fff17dff10296638f530d20133589d080d12537ef36afff23b74f524138c78",
+        "assert:1cd4b06b4e9afbb884574d6ab2246b2288a48e0cb5f7a2b72d9636605ceeeb07",
+        "assert:1991f8820cbb54256794e9d75034483cd44a798cfecf2816f7b231225399a8c9",
+        "assert:6437a8f0c08e9c1c5700bd55ce1c0cb3e511b7bde9d7274e55cbf0323602a7bc"
+      ],
+      "directions": [
+        "incoming",
+        "incoming",
+        "outgoing",
+        "outgoing"
+      ],
+      "nodeIds": [
+        "semantic-schema:a98c2496b9dee1b072095233d9e8f16dd9e27a6d2f52226f9f08ac98052a7837",
+        "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+        "k8s-service:baf9474b52636287c4c302352516c97fe10632d2bc9663109358206851f458f4",
+        "k8s-deployment:baf9474b52636287c4c302352516c97fe10632d2bc9663109358206851f458f4"
+      ]
+    }
+  },
+  "matched": 6,
+  "profile": {
+    "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+    "destinations": {
+      "generation": "offline:bench-02r:generation",
+      "verification": "offline:bench-02r:verification"
+    },
+    "enterpriseId": "enterprise:benchmark",
+    "expiresAt": 1795945710,
+    "mappingApproval": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+    "paths": [
+      "protos/demo.proto",
+      "src/checkoutservice/genproto/demo_grpc.pb.go",
+      "src/checkoutservice/go.mod",
+      "src/checkoutservice/main.go",
+      "src/paymentservice/index.js",
+      "src/paymentservice/proto/demo.proto",
+      "src/paymentservice/server.js"
+    ],
+    "registryRevision": "25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+    "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+    "routes": [
+      {
+        "category": "api",
+        "format": ".proto",
+        "reads": [
+          {
+            "contentDigest": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884",
+            "path": "protos/demo.proto",
+            "sourceBytes": 6155
+          }
+        ],
+        "scope": ".",
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+      },
+      {
+        "category": "call",
+        "format": ".go",
+        "reads": [
+          {
+            "contentDigest": "3cc7716aafbabf34da71a382ca2001d22a3ba2dc440f88f1ca2f3c67d8b3fb7e",
+            "endLine": 28,
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "sourceBytes": 900,
+            "startLine": 1
+          },
+          {
+            "contentDigest": "932677c164e47eda5257c58ae3c4a2ac7dbd8b44aa4e1d0afc72dd694b4704f7",
+            "endLine": 800,
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "sourceBytes": 1003,
+            "startLine": 773
+          },
+          {
+            "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+            "path": "src/checkoutservice/go.mod",
+            "sourceBytes": 2245
+          },
+          {
+            "contentDigest": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645",
+            "path": "src/checkoutservice/main.go",
+            "sourceBytes": 12496
+          },
+          {
+            "contentDigest": "f0116cac9112fd1ef95eb98fb41c4c365e262df0a792e6bf17e3ac83d4b9705e",
+            "endLine": 372,
+            "path": "src/checkoutservice/main.go",
+            "sourceBytes": 147,
+            "startLine": 370
+          }
+        ],
+        "scope": "src/checkoutservice",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      },
+      {
+        "category": "api",
+        "format": null,
+        "reads": [
+          {
+            "contentDigest": "d80c28bb507bead5518bcbba8189aec35b0a515a0a31ac20430ee6b80cef30c7",
+            "path": "src/paymentservice/index.js",
+            "sourceBytes": 2159
+          },
+          {
+            "contentDigest": "850feb8b21f5e40adc72d86f85f0c978f460e7d6e0735994ea3dff08228ea57a",
+            "path": "src/paymentservice/proto/demo.proto",
+            "sourceBytes": 6069
+          },
+          {
+            "contentDigest": "5a343b700277f070977293f9dc5ff359405b8a8979478abaa957c60ca95a204d",
+            "path": "src/paymentservice/server.js",
+            "sourceBytes": 2838
+          },
+          {
+            "contentDigest": "851f22e9239357b9f42a1755ef3ef4ba0812e694b2d5426d8c7a5ab1ac853f85",
+            "endLine": 41,
+            "path": "src/paymentservice/server.js",
+            "sourceBytes": 47,
+            "startLine": 41
+          }
+        ],
+        "scope": "src/paymentservice",
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+      }
+    ],
+    "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+    "version": "bench-02r-offline/1"
+  },
+  "providerDispatches": 0,
+  "rehashedDeploymentCitationIds": [
+    "ev:02c3670582ff9052f8757b5ef7711c12a992e51fe075078c17092e0a931ae858",
+    "ev:09b49293e373bfd8156b9ead0b81aec47120b1c9539c37a4ef013e82affe280c",
+    "ev:13f870d97602234d234ea8feeeb1967583c5abbf5633e6fdb5f128abb1e6b4eb",
+    "ev:25442606b3a6bcce54fb906b155abf68c6f99290d9418677798eb9f9d87e3d98",
+    "ev:3388af34ac98a306ced90cd9a8cc01b8675716c0d4890fdfbcb5fc5cdb13ac37",
+    "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+    "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+    "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+    "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+    "ev:9d72e6b7c74d10d7faf2523e140ef323e57d1225699afab80f8eb83ae0f40377",
+    "ev:a04e677605296f5e76782a755db1af65135a7906a97b9f3d77f52684c5f7c7c5",
+    "ev:a451230b57a07bd5f13f2d565f89b0dd7e5149be533533caad38a4e049460e64",
+    "ev:dade4fddd08c51948f34a77e35e18eba62a0f7eb149989d1ae7ad3beab41a9fb",
+    "ev:e234e915ac026c5841aba9f97d4ec2796cf40412896386221a0e689e55512c1a",
+    "ev:e9438c06c37da01b96e3193b22b75ac558fb5186e2ea249c4548337e68a47309",
+    "ev:ea45bdd9129b3ea35c890c387fcd05d39d247e268b5d888d89a73991c8629857",
+    "ev:eefad5cb000376c567ec0fda09532f28397237e5a8e167f9ec760d9fdad4b6f6",
+    "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+    "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339",
+    "ev:fc6e54910391c6d473b909d215576edf606733e2b55afffe814605ca2996b246"
+  ],
+  "revision": "rev:1ffc951db3482d2f86dac26723883139e72031b00b2795f2874b28a4fe9369eb",
+  "sourceCommit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "turns": [
+    {
+      "attempt": 1,
+      "planBytes": 180,
+      "requestBytes": 4182,
+      "responseBytes": 748,
+      "role": "generation",
+      "routeAttempt": 1,
+      "scope": "."
+    },
+    {
+      "attempt": 2,
+      "planBytes": 1446,
+      "requestBytes": 11302,
+      "responseBytes": 2014,
+      "role": "generation",
+      "routeAttempt": 2,
+      "scope": "."
+    },
+    {
+      "attempt": 3,
+      "planBytes": 414,
+      "requestBytes": 4470,
+      "responseBytes": 984,
+      "role": "generation",
+      "routeAttempt": 1,
+      "scope": "src/paymentservice"
+    },
+    {
+      "attempt": 4,
+      "planBytes": 753,
+      "requestBytes": 18936,
+      "responseBytes": 1323,
+      "role": "generation",
+      "routeAttempt": 2,
+      "scope": "src/paymentservice"
+    },
+    {
+      "attempt": 5,
+      "planBytes": 558,
+      "requestBytes": 3843,
+      "responseBytes": 1128,
+      "role": "generation",
+      "routeAttempt": 1,
+      "scope": "src/checkoutservice"
+    },
+    {
+      "attempt": 6,
+      "planBytes": 1565,
+      "requestBytes": 25453,
+      "responseBytes": 2135,
+      "role": "generation",
+      "routeAttempt": 2,
+      "scope": "src/checkoutservice"
+    },
+    {
+      "attempt": 7,
+      "planBytes": 180,
+      "requestBytes": 3984,
+      "responseBytes": 752,
+      "role": "verification",
+      "routeAttempt": 1,
+      "scope": "."
+    },
+    {
+      "attempt": 8,
+      "planBytes": 1445,
+      "requestBytes": 11104,
+      "responseBytes": 2017,
+      "role": "verification",
+      "routeAttempt": 2,
+      "scope": "."
+    },
+    {
+      "attempt": 9,
+      "planBytes": 414,
+      "requestBytes": 4245,
+      "responseBytes": 988,
+      "role": "verification",
+      "routeAttempt": 1,
+      "scope": "src/paymentservice"
+    },
+    {
+      "attempt": 10,
+      "planBytes": 752,
+      "requestBytes": 18712,
+      "responseBytes": 1327,
+      "role": "verification",
+      "routeAttempt": 2,
+      "scope": "src/paymentservice"
+    },
+    {
+      "attempt": 11,
+      "planBytes": 558,
+      "requestBytes": 3555,
+      "responseBytes": 1133,
+      "role": "verification",
+      "routeAttempt": 1,
+      "scope": "src/checkoutservice"
+    },
+    {
+      "attempt": 12,
+      "planBytes": 1564,
+      "requestBytes": 25165,
+      "responseBytes": 2139,
+      "role": "verification",
+      "routeAttempt": 2,
+      "scope": "src/checkoutservice"
+    }
+  ],
+  "usage": {
+    "attempts": [
+      {
+        "attempt": 1,
+        "cached_input_tokens": 20,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:generation",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944876,
+        "input_tokens": 187,
+        "measurement": "REPORTED",
+        "outcome": "ACCEPTED",
+        "output_tokens": 13,
+        "payloadBytes": 3601,
+        "planBytes": 180,
+        "reasoning_output_tokens": 2,
+        "reportedTokens": 200,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 4182,
+        "requestDigest": "4277f8cb8cd77bd45cea092115668cf469c2e208e34e5d876cf620e079e77c9b",
+        "reservedTokens": 24000,
+        "responseBytes": 748,
+        "responseDigest": "2471a212ea6d5d193685db2089e04396ac353431b8e29aae9e131272f2fb1af2",
+        "role": "generation",
+        "routeAttempt": 1,
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 2,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:generation",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944892,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 10721,
+        "planBytes": 1446,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 11302,
+        "requestDigest": "2c373b3e9948cf5b183c86dba955dee93a97a64825979a1c96ffa0443e3e96cc",
+        "reservedTokens": 24000,
+        "responseBytes": 2014,
+        "responseDigest": "b44f20afd3275e7e4d6daac419541fd25c11ddc440d119f011b133d12a87c899",
+        "role": "generation",
+        "routeAttempt": 2,
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 6155
+      },
+      {
+        "attempt": 3,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:generation",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944905,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 3887,
+        "planBytes": 414,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 4470,
+        "requestDigest": "e50f60b6f561acad1b9898709d02f20d6820945614a6386c3eae461c381849c6",
+        "reservedTokens": 24000,
+        "responseBytes": 984,
+        "responseDigest": "83c7a35112fe10e7d0eb26fe68aa5fd5bb428e4636ea2466d9b0cf0c0d1d45b3",
+        "role": "generation",
+        "routeAttempt": 1,
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 4,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:generation",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944919,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 18353,
+        "planBytes": 753,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 18936,
+        "requestDigest": "6869f4603a04aaa8420e048322c386ce77d4858247830b96a02c0a1f8caca7fb",
+        "reservedTokens": 24000,
+        "responseBytes": 1323,
+        "responseDigest": "0296ee12e2f69de236c6c2009dff769dd30f57bb48cd55ad628e3700c1d98dbf",
+        "role": "generation",
+        "routeAttempt": 2,
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 11113
+      },
+      {
+        "attempt": 5,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:generation",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944932,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 3260,
+        "planBytes": 558,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 3843,
+        "requestDigest": "0ed3ceee3c6ce520bb2d86a460ea2a278cc58d739e59d516f8e4c8c8cbfe9971",
+        "reservedTokens": 24000,
+        "responseBytes": 1128,
+        "responseDigest": "eddd6fbb1640cb9211813784a84ec9fe49f082f6a327669d5b2023494fe65d1f",
+        "role": "generation",
+        "routeAttempt": 1,
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 6,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:generation",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944947,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 24870,
+        "planBytes": 1565,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 25453,
+        "requestDigest": "630e84046d4bc4861256efb25a8590b9e9c2ee9fd6c8ba492b01beda06c75b31",
+        "reservedTokens": 24000,
+        "responseBytes": 2135,
+        "responseDigest": "1be7529f79792f0f628b917b155958d1d1a4082d4256a20c17623becfd837432",
+        "role": "generation",
+        "routeAttempt": 2,
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 16791
+      },
+      {
+        "attempt": 7,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:verification",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944959,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 3399,
+        "planBytes": 180,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 3984,
+        "requestDigest": "8cdd9ce190421b52e23794c945fdefd2c58f05c44eda010846942f913afbcdb3",
+        "reservedTokens": 24000,
+        "responseBytes": 752,
+        "responseDigest": "2471a212ea6d5d193685db2089e04396ac353431b8e29aae9e131272f2fb1af2",
+        "role": "verification",
+        "routeAttempt": 1,
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 8,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:verification",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944972,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 10519,
+        "planBytes": 1445,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 11104,
+        "requestDigest": "ba37960c72b9f00515a5e7d0ab4c977fd4b75511311f49ad0cda8a18d5c31852",
+        "reservedTokens": 24000,
+        "responseBytes": 2017,
+        "responseDigest": "323e142949d1446935177a85791f2ad3650d366e743b492bab374ba8ad20a521",
+        "role": "verification",
+        "routeAttempt": 2,
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 6155
+      },
+      {
+        "attempt": 9,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:verification",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944985,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 3658,
+        "planBytes": 414,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 4245,
+        "requestDigest": "26d495130f545f5dccc92bf993f3a8f504fb0664ee24201541ba90793a0f50a1",
+        "reservedTokens": 24000,
+        "responseBytes": 988,
+        "responseDigest": "83c7a35112fe10e7d0eb26fe68aa5fd5bb428e4636ea2466d9b0cf0c0d1d45b3",
+        "role": "verification",
+        "routeAttempt": 1,
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 10,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:verification",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795944999,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 18124,
+        "planBytes": 752,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 18712,
+        "requestDigest": "d22442e12cd9eeb3b563553942cc281283727e22a67b7fc0116b9fdc7f38d378",
+        "reservedTokens": 24000,
+        "responseBytes": 1327,
+        "responseDigest": "b229d036737c9898dc457f9aa4fd9591f02ed3298b012232b80db19ebc8d7ff6",
+        "role": "verification",
+        "routeAttempt": 2,
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 11113
+      },
+      {
+        "attempt": 11,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:verification",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795945010,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 2967,
+        "planBytes": 558,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 3555,
+        "requestDigest": "1f2c5a606c4aadb327f1a48800f35a3fcac9a7b6e0f246e3febb7fbb8029aed0",
+        "reservedTokens": 24000,
+        "responseBytes": 1133,
+        "responseDigest": "eddd6fbb1640cb9211813784a84ec9fe49f082f6a327669d5b2023494fe65d1f",
+        "role": "verification",
+        "routeAttempt": 1,
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 12,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "offline:bench-02r:verification",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795945023,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 24577,
+        "planBytes": 1564,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestBytes": 25165,
+        "requestDigest": "f352d736b46ae3120cbb79eba7c522fcaccdb7442b5cc989d3d7dc8d5d25a232",
+        "reservedTokens": 24000,
+        "responseBytes": 2139,
+        "responseDigest": "bd940c461399f4b2adc538ae7057de08c0ef8b32f82af41d140be49559f25f00",
+        "role": "verification",
+        "routeAttempt": 2,
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "sessionId": "session:9bcf079ffe923bb01882f34ba661de4d948fcbce329835bdc8e23f960bd684a5",
+        "sourceExcerptBytes": 16791
+      }
+    ],
+    "hold": null,
+    "profileDigest": "25ea21a4459f82d58ac86278975a7db35720311a57769c06cd09bfbd12436ad5",
+    "roles": {
+      "generation": {
+        "attempts": 6,
+        "measuredAttempts": 1,
+        "payloadBytes": 64692,
+        "planBytes": 4916,
+        "reportedTokens": 200,
+        "requestBytes": 68186,
+        "reservedTokens": 144000,
+        "responseBytes": 8332,
+        "sourceExcerptBytes": 34059,
+        "unreconciledTokens": 120000
+      },
+      "verification": {
+        "attempts": 6,
+        "measuredAttempts": 0,
+        "payloadBytes": 63244,
+        "planBytes": 4913,
+        "reportedTokens": 0,
+        "requestBytes": 66765,
+        "reservedTokens": 144000,
+        "responseBytes": 8356,
+        "sourceExcerptBytes": 34059,
+        "unreconciledTokens": 144000
+      }
+    },
+    "routes": {
+      "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": {
+        "generation": {
+          "attempts": 2,
+          "measuredAttempts": 0,
+          "payloadBytes": 22240,
+          "planBytes": 1167,
+          "reportedTokens": 0,
+          "requestBytes": 23406,
+          "reservedTokens": 48000,
+          "responseBytes": 2307,
+          "sourceExcerptBytes": 11113,
+          "unreconciledTokens": 48000
+        },
+        "verification": {
+          "attempts": 2,
+          "measuredAttempts": 0,
+          "payloadBytes": 21782,
+          "planBytes": 1166,
+          "reportedTokens": 0,
+          "requestBytes": 22957,
+          "reservedTokens": 48000,
+          "responseBytes": 2315,
+          "sourceExcerptBytes": 11113,
+          "unreconciledTokens": 48000
+        }
+      },
+      "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": {
+        "generation": {
+          "attempts": 2,
+          "measuredAttempts": 0,
+          "payloadBytes": 28130,
+          "planBytes": 2123,
+          "reportedTokens": 0,
+          "requestBytes": 29296,
+          "reservedTokens": 48000,
+          "responseBytes": 3263,
+          "sourceExcerptBytes": 16791,
+          "unreconciledTokens": 48000
+        },
+        "verification": {
+          "attempts": 2,
+          "measuredAttempts": 0,
+          "payloadBytes": 27544,
+          "planBytes": 2122,
+          "reportedTokens": 0,
+          "requestBytes": 28720,
+          "reservedTokens": 48000,
+          "responseBytes": 3272,
+          "sourceExcerptBytes": 16791,
+          "unreconciledTokens": 48000
+        }
+      },
+      "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580": {
+        "generation": {
+          "attempts": 2,
+          "measuredAttempts": 1,
+          "payloadBytes": 14322,
+          "planBytes": 1626,
+          "reportedTokens": 200,
+          "requestBytes": 15484,
+          "reservedTokens": 48000,
+          "responseBytes": 2762,
+          "sourceExcerptBytes": 6155,
+          "unreconciledTokens": 24000
+        },
+        "verification": {
+          "attempts": 2,
+          "measuredAttempts": 0,
+          "payloadBytes": 13918,
+          "planBytes": 1625,
+          "reportedTokens": 0,
+          "requestBytes": 15088,
+          "reservedTokens": 48000,
+          "responseBytes": 2769,
+          "sourceExcerptBytes": 6155,
+          "unreconciledTokens": 48000
+        }
+      }
+    },
+    "session": {
+      "attempts": 12,
+      "measuredAttempts": 1,
+      "payloadBytes": 127936,
+      "planBytes": 9829,
+      "reportedTokens": 200,
+      "requestBytes": 134951,
+      "reservedTokens": 288000,
+      "responseBytes": 16688,
+      "sourceExcerptBytes": 68118,
+      "unreconciledTokens": 264000
+    },
+    "waiting": null
+  }
+}
