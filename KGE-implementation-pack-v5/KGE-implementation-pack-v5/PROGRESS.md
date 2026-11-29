@@ -450,3 +450,7 @@ BENCH-02 is accepted as the measured structural baseline. GATE-01 is accepted as
 ## Subsystem packages · first Developer checkpoint
 
 The benchmark, orchestration and acquisition implementations were grouped at `f36d46c8378f37b7481bab8ed6c65cd7ef63ff2c`. Both import orders, existing CLI output, cross-version checkpoint recovery and byte-for-byte governed publication passed. On Windows, 266 of 267 V5 tests passed in the full invocation. The junction setup case passed separately on the candidate and baseline with temporary junction permission. All 20 comparator tests passed. Independent QE is pending. [Developer reproduction and evidence](reports/adaptive-onboarding/PACKAGE-BOUNDARIES.md)
+
+## Subsystem packages · proof and providers
+
+Nine proof and provider implementations were grouped at `a7403696cc23f9f90566d48e95e732e5e980902c`. Both legacy import orders, pending generation and verification exchanges, and governed graph byte parity passed. Across frozen Windows discovery selections, 268 of 269 V5 tests passed in the managed sandbox. The temporary junction case passed separately with fixture permission on both pins. The 88 targeted proof and provider tests and 20 comparator tests passed on both pins. Independent QE is pending. [Developer reproduction and evidence](reports/adaptive-onboarding/PACKAGE-BOUNDARIES-PROOF-PROVIDERS.md)
