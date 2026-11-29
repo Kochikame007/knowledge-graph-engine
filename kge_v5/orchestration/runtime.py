@@ -9,7 +9,7 @@ from kge_v5.acquisition.declarative import execute_declarative_job
 from kge_v5.sources.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
 from kge_v5.acquisition.extraction import extract_snapshot
-from kge_v5.freshness import refresh_inputs, refresh_proposal
+from kge_v5.freshness import refresh_inputs, refresh_proposal, spring_authority_refresh
 from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
@@ -126,10 +126,9 @@ class IngestionRuntime:
                                       actor=actor, policy=policy)
             paths, modified, retired = refresh_inputs(reader, change)
             cross_file_facts = [fact for fact in prior["engineeringCandidates"] if MECHANISMS.has_correlated_output(fact)]
-            if change["truncated"] or any(
-                    path.endswith(".java") for item in change["changes"]
-                    for path in (item["path"], item.get("previousPath", ""))):
-                cross_file_facts.extend(fact for fact in prior["engineeringCandidates"] if fact.get("springPathlessPost"))
+            if authority_paths := spring_authority_refresh(prior, change):
+                paths = None
+                retired.update(authority_paths)
             manifests = [PurePosixPath(item["path"]) for item in reader.inventory["files"]]
             cross_file_change = any(MECHANISMS.has_correlation_input(path) for path in manifests)
             if not same_mechanisms:

@@ -149,13 +149,16 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
     missing = set() if selected is None else selected - {item["path"] for item in files}
     java_authority = None
     java_authority_checked = False
+    spring_candidates = {}
 
-    def java_package_is_clear(package):
+    def java_package_is_clear(path, package, route, handler, eligible):
         nonlocal java_authority, java_authority_checked
-        if not java_authority_checked:
+        if eligible and not java_authority_checked:
             java_authority = _java_package_authority(reader, files, selected, max_files)
             java_authority_checked = True
-        return java_authority is not None and package not in java_authority
+        established = eligible and java_authority is not None and package not in java_authority
+        spring_candidates[path] = {"package": package, "route": route, "handler": handler, "established": established}
+        return established
 
     attempted = 0
     for item in files:
@@ -190,7 +193,7 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
         rows = []
         for adapter in matching:
             try:
-                facts = list(_java(path, text, package_is_clear=java_package_is_clear)
+                facts = list(_java(path, text, package_is_clear=lambda *claims: java_package_is_clear(locator.path, *claims))
                              if adapter.parse is _java else adapter.parse(path, text))
             except PartialInspection as error:
                 facts = list(error.facts)
@@ -291,6 +294,8 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
         "adapterVersions": report["adapterVersions"],
         "unsupportedCapabilities": ["helios"] if "helios" not in adapter_ids else [],
     }
+    if spring_candidates:
+        result["springAuthorityCandidates"] = spring_candidates
     if replayable:
         result["observationReplay"] = {"version": 1, "maxFiles": max_files,
                                        "paths": sorted(selected) if selected is not None else None,

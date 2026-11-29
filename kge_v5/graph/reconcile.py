@@ -295,7 +295,7 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             "concepts": list(concepts.values()), "assertions": list(assertions.values()), "evidence": evidence,
             "engineeringCandidates": scoped_facts if report is not None else facts,
             "diagnostics": sorted(diagnostics)}
-    for field in ("correlationCoverage", "mechanismFingerprint", "acquisitionObservations"):
+    for field in ("correlationCoverage", "mechanismFingerprint", "acquisitionObservations", "springAuthorityCandidates"):
         if field in extraction:
             contribution[field] = extraction[field]
     if report is not None:
@@ -555,14 +555,17 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
                 previous.get("applicationIds", [previous["applicationId"]])
             ) | set(candidate.get("applicationIds", [candidate["applicationId"]])))
         active_ids = {item["id"] for item in updated["concepts"]}
+        withheld, no_longer_declared = _spring_authority_withdrawals(previous, updated, retired_paths, active_ids)
+        withheld_ids = {row["id"] for record in withheld.values() for row in record["concepts"]}
         old_aliases = {item["alias"]: item for item in previous.get("aliases", [])}
         for alias in updated.get("aliases", []):
             if alias["conceptId"] not in active_ids or old_aliases.setdefault(alias["alias"], alias) != alias:
                 raise ModelError("INVALID_ALIAS", alias["alias"])
         updated["aliases"] = [alias for alias in old_aliases.values() if alias["conceptId"] in active_ids]
         retired = {item["id"]: item for item in previous.get("tombstones", [])}
+        retired.update({item["id"]: item for item in no_longer_declared})
         for item in previous["concepts"]:
-            if item["id"] not in active_ids:
+            if item["id"] not in active_ids | withheld_ids:
                 retired[item["id"]] = {"id": item["id"], "kind": item["kind"], "contributionId": repository}
         for alias in old_aliases.values():
             if alias["conceptId"] not in active_ids:
@@ -580,3 +583,62 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
         }
     return {"contributions": staged, "model": after, "diff": diff,
             "diagnostics": candidate["diagnostics"], "complete": candidate["complete"]}
+
+
+def _spring_authority_withdrawals(previous, updated, retired_paths, active_ids):
+    """Keep a still-declared route's identities eligible during an authority denial."""
+    candidates = dict(updated.get("springAuthorityCandidates", {}))
+    prior_candidates = previous.get("springAuthorityCandidates", {})
+    for path, record in prior_candidates.items():
+        if path not in (retired_paths or ()):
+            candidates.setdefault(path, record)
+    if candidates:
+        updated["springAuthorityCandidates"] = candidates
+    if not candidates and not previous.get("springAuthorityWithheld"):
+        return {}, []
+
+    def same_declaration(first, second):
+        return all(first[key] == second[key] for key in ("package", "route", "handler"))
+
+    withheld = {}
+    no_longer_declared = []
+    for path, record in previous.get("springAuthorityWithheld", {}).items():
+        current = candidates.get(path)
+        remaining = [row for row in record["concepts"] if row["id"] not in active_ids]
+        if current and same_declaration(record["declaration"], current):
+            if remaining:
+                withheld[path] = {"declaration": current, "concepts": remaining}
+        else:
+            no_longer_declared.extend(remaining)
+
+    concepts = {item["id"]: item for item in previous["concepts"]}
+    for fact in previous["engineeringCandidates"]:
+        if not fact.get("springPathlessPost"):
+            continue
+        paths = {previous["evidence"][key]["path"] for key in fact["evidenceIds"]}
+        if len(paths) != 1:
+            continue
+        path, = paths
+        current = candidates.get(path)
+        if (not current or current["established"] or current["route"] != fact["path"]
+                or current["handler"] != fact["handler"]):
+            continue
+        operation_ids = {item["id"] for item in concepts.values() if item["kind"] == "APIOperation"
+                         and item["properties"].get("method") == "POST"
+                         and item["properties"].get("path") == fact["path"]
+                         and set(item["evidenceIds"]) & set(fact["evidenceIds"])}
+        related = set(operation_ids)
+        for edge in previous["assertions"]:
+            if edge["from"] in operation_ids and edge["type"] == "HANDLED_BY":
+                if concepts[edge["to"]]["properties"].get("symbol") == fact["handler"]:
+                    related.add(edge["to"])
+            if edge["to"] in operation_ids and edge["type"] == "EXPOSES":
+                if concepts.get(edge["from"], {}).get("kind") == "EntryPointGroup":
+                    related.add(edge["from"])
+        rows = [{"id": key, "kind": concepts[key]["kind"], "contributionId": previous["repositoryId"]}
+                for key in sorted(related - active_ids)]
+        if rows:
+            withheld[path] = {"declaration": current, "concepts": rows}
+    if withheld:
+        updated["springAuthorityWithheld"] = withheld
+    return withheld, no_longer_declared

@@ -150,25 +150,23 @@ def _spring_header(header):
         return None
     position = package.end()
     imports = set()
+    ambiguous = False
     while declaration := _JAVA_IMPORT.match(header, position):
         position = declaration.end()
         name = re.sub(r"\s+", "", declaration[2])
         static = declaration[1] is not None
         if static and name.rpartition(".")[2] in _PROTECTED_NAMES | {"*"}:
-            return None
+            ambiguous = True
         if not static:
             imports.add(name)
     required = {_SPRING_ANNOTATIONS + name for name in _SPRING_NAMES}
     wildcard = _SPRING_ANNOTATIONS + "*"
-    if wildcard not in imports and not required <= imports:
-        return None
     allowed = required | {_HTTP_STATUS, _MEDIA_TYPE, _RESPONSE_STATUS}
-    if (_MEDIA_TYPE not in imports
-            or any(name != wildcard and name.endswith(".*") for name in imports)
-            or any(name.rpartition(".")[2] in _PROTECTED_NAMES and name not in allowed for name in imports)):
-        return None
+    eligible = (not ambiguous and (wildcard in imports or required <= imports) and _MEDIA_TYPE in imports
+                and not any(name != wildcard and name.endswith(".*") for name in imports)
+                and not any(name.rpartition(".")[2] in _PROTECTED_NAMES and name not in allowed for name in imports))
     response_status = _HTTP_STATUS in imports and (wildcard in imports or _RESPONSE_STATUS in imports)
-    return re.sub(r"\s+", "", package[1]), header[position:], response_status
+    return re.sub(r"\s+", "", package[1]), header[position:], response_status, eligible
 
 
 def spring_package_symbols(sources):
@@ -201,7 +199,7 @@ def _pathless_json_posts(source, prefix, package_is_clear):
     resolved = _spring_header(text[:class_start.start()])
     if not resolved:
         return []
-    package, class_annotations, response_status = resolved
+    package, class_annotations, response_status, eligible = resolved
     class_mapping = re.fullmatch(r"\s*@RestController\s*" + _CLASS_MAPPING.pattern + r"\s*", class_annotations)
     if not class_mapping or class_mapping[1] != prefix:
         return []
@@ -209,13 +207,11 @@ def _pathless_json_posts(source, prefix, package_is_clear):
     if not customer:
         return []
     code = _JAVA_STRING.sub(lambda match: " " * len(match[0]), text)
-    if _PROTECTED_NAMES.intersection(_DECLARED_TYPES.findall(code)):
-        return []
     # Qualified constants in annotation values can also be shadowed by a term,
     # so reject other uses of these names throughout the declaring class.
     body_code = re.sub(r"@(?:RequestMapping|ResponseStatus)\s*\([^()]*\)", "", code[class_start.end():])
-    if re.search(r"\b(?:RequestMethod|MediaType|HttpStatus)\b", body_code):
-        return []
+    local_shadow = (_PROTECTED_NAMES.intersection(_DECLARED_TYPES.findall(code))
+                    or re.search(r"\b(?:RequestMethod|MediaType|HttpStatus)\b", body_code))
     if not (opening := re.match(r"\s*\{", text[class_start.end():])):
         return []
     start = class_start.end() + opening.end()
@@ -238,8 +234,10 @@ def _pathless_json_posts(source, prefix, package_is_clear):
         elif boundary[0] == "}":
             depth -= 1
             if depth == 0:
-                if not text[position + 1:].strip() and len(result) == 1 and package_is_clear(package):
-                    return result
+                if not text[position + 1:].strip() and len(result) == 1:
+                    _, _, handler = result[0]
+                    if package_is_clear(package, prefix, handler, eligible and not local_shadow):
+                        return result
                 return []
         if depth == 1 and boundary[0] in "};":
             head = position + 1

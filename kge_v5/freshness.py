@@ -156,9 +156,24 @@ def refresh_inputs(reader, proposal):
     return (None if proposal["truncated"] else proposal.get("reextractPaths", inspect)), inspect, retired
 
 
+def spring_authority_refresh(previous, proposal):
+    """Invalidate bounded Java authority even when its prior route was withheld."""
+    if not previous or not (proposal["truncated"] or any(
+            path.endswith(".java") for item in proposal["changes"]
+            for path in (item["path"], item.get("previousPath", "")))):
+        return set()
+    paths = set(previous.get("springAuthorityCandidates", {}))
+    paths.update(previous["evidence"][key]["path"] for fact in previous["engineeringCandidates"]
+                 if fact.get("springPathlessPost") for key in fact["evidenceIds"])
+    return paths
+
+
 def stage_refresh(registry, existing, reader, proposal, application_id, *, provider_mappings=(), ledger=None):
     """Re-extract changed paths and preview precise retirement for proven deletions."""
     paths, inspect, retired = refresh_inputs(reader, proposal)
+    if authority_paths := spring_authority_refresh(existing.get(proposal["repositoryId"]), proposal):
+        paths = None
+        retired.update(authority_paths)
     modules = {item["sourcePath"]: item["applicationId"] for item in registry.get("modules", [])
                if item["repositoryId"] == proposal["repositoryId"] and "sourcePath" in item}
     extraction = extract_snapshot(reader, paths=paths, module_paths=modules, ledger=ledger)

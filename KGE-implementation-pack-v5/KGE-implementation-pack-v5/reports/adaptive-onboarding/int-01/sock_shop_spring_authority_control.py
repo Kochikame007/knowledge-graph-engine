@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+from shutil import move
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -62,6 +63,18 @@ def check_provider(store, expected):
     return graph["revision"]
 
 
+def provider_facts(store):
+    graph = store.published(**READER)
+    operations = {row["id"]: row for row in graph["concepts"].values() if row["kind"] == "APIOperation"
+                  and row["properties"]["method"] == "POST" and row["properties"]["path"] == PROVIDER_PATH}
+    links = {row["id"]: row for row in graph["assertions"].values()
+             if row["from"] in operations and row["type"] == "HANDLED_BY"}
+    handlers = {row["to"]: graph["concepts"][row["to"]] for row in links.values()}
+    citations = {key: graph["evidence"][key] for row in (*operations.values(), *links.values(), *handlers.values())
+                 for key in row["evidenceIds"]}
+    return operations, handlers, links, citations
+
+
 def run(root, fixture, controller):
     source, workspace = root / "src", root / "knowledge"
     source.mkdir()
@@ -100,16 +113,57 @@ def run(root, fixture, controller):
                       "routeAndHandler": positive, "graphSourceReads": 0}, sort_keys=True))
 
     if positive:
-        (source / "fixture" / "DifferentFile.java").write_text(
-            "package fixture;\n@interface RequestMapping {}\n", encoding="utf-8")
-        next_commit = pin(source, "Add competing same-package annotation")
-        updated = approve_source(workspace, onboarding, next_commit)
-        plan = runtime.create([updated], mode="deterministic", refresh_from={REPO: start}, **OPERATOR)
-        job, = runtime.run_next(plan["id"], [updated], **OPERATOR)["jobs"]
-        assert job["state"] == "AWAITING_APPROVAL", job
-        publish(store, job["proposalId"])
-        print(json.dumps({"revision": check_provider(store, False), "refreshRemovedRouteAndHandler": True,
-                          "graphSourceReads": 0}, sort_keys=True))
+        previous = start
+        counter = 0
+
+        def check_refresh(expected, change, *, renamed=False):
+            nonlocal previous, counter
+            counter += 1
+            commit = pin(source, change)
+            if renamed:
+                assert git(source, "diff", "--name-status", "--find-renames", previous, commit).startswith("R")
+            approved = approve_source(workspace, onboarding, commit)
+            plan = runtime.create([approved], mode="deterministic", refresh_from={REPO: previous}, **OPERATOR)
+            job, = runtime.run_next(plan["id"], [approved], **OPERATOR)["jobs"]
+            assert job["state"] == "AWAITING_APPROVAL", job
+            publish(store, job["proposalId"])
+            revision = check_provider(store, expected)
+
+            fresh_store = RevisionStore(root / f"fresh-store-{counter}", ENTERPRISE)
+            fresh = IngestionRuntime(onboarding, IngestionQueue(root / f"fresh-queue-{counter}", workspace,
+                                                                ENTERPRISE, fresh_store), fresh_store)
+            fresh_plan = fresh.create([approved], mode="deterministic", **OPERATOR)
+            fresh_job, = fresh.run_next(fresh_plan["id"], [approved], **OPERATOR)["jobs"]
+            assert fresh_job["state"] == "AWAITING_APPROVAL", fresh_job
+            publish(fresh_store, fresh_job["proposalId"])
+            fresh_revision = check_provider(fresh_store, expected)
+            assert provider_facts(store) == provider_facts(fresh_store)
+            print(json.dumps({"change": change, "commit": commit, "routeAndHandler": expected,
+                              "revision": revision, "freshRevision": fresh_revision, "graphSourceReads": 0},
+                             sort_keys=True))
+            previous = commit
+
+        original = source / "fixture" / "DifferentFile.java"
+        other = source / "other" / "Outside.java"
+        other.parent.mkdir()
+        renamed = source / "fixture" / "Renamed.java"
+        # Keep a rename recognizable after changing one package line.
+        declaration = "package fixture;\n" + "// checked-in fabricated control annotation\n" * 8 + "@interface RequestMapping {}\n"
+        original.write_text(declaration, encoding="utf-8")
+        check_refresh(False, "Add competing same-package annotation")
+        original.unlink()
+        check_refresh(True, "Remove competing same-package annotation")
+        assert git(source, "rev-parse", f"{previous}^{{tree}}") == git(source, "rev-parse", f"{start}^{{tree}}")
+        other.write_text(declaration.replace("package fixture", "package other"), encoding="utf-8")
+        check_refresh(True, "Add unrelated-package annotation")
+        move(other, original)
+        original.write_text(declaration, encoding="utf-8")
+        check_refresh(False, "Rename annotation into affected package", renamed=True)
+        move(original, renamed)
+        check_refresh(False, "Rename within affected package", renamed=True)
+        move(renamed, other)
+        other.write_text(declaration.replace("package fixture", "package other"), encoding="utf-8")
+        check_refresh(True, "Rename annotation into unrelated package", renamed=True)
 
 
 if __name__ == "__main__":
