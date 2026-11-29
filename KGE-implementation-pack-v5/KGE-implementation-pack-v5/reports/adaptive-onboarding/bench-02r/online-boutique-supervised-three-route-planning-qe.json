@@ -1,0 +1,83 @@
+{
+  "proposal": "2b7cc7c76205dd8627a5b8e50d4863a466d0195d",
+  "source": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "tree": "a74a104f4f41aad8d50bbb479c1313f4b08dfbbc",
+  "verifiedNormalizedExtents": 10,
+  "uniquePaths": 7,
+  "excerptBytesByRoute": {
+    ".": 6155,
+    "src/checkoutservice": 16791,
+    "src/paymentservice": 11113
+  },
+  "excerptBytesPerRole": 34059,
+  "excerptBytesTotal": 68118,
+  "maximumReservedTokens": 288000,
+  "offlineWireMaxima": {
+    "requestBytes": 25453,
+    "planBytes": 1565,
+    "responseBytes": 2139
+  },
+  "verifiedSchedule": [
+    [
+      "generation",
+      ".",
+      1
+    ],
+    [
+      "generation",
+      ".",
+      2
+    ],
+    [
+      "generation",
+      "src/paymentservice",
+      1
+    ],
+    [
+      "generation",
+      "src/paymentservice",
+      2
+    ],
+    [
+      "generation",
+      "src/checkoutservice",
+      1
+    ],
+    [
+      "generation",
+      "src/checkoutservice",
+      2
+    ],
+    [
+      "verification",
+      ".",
+      1
+    ],
+    [
+      "verification",
+      ".",
+      2
+    ],
+    [
+      "verification",
+      "src/paymentservice",
+      1
+    ],
+    [
+      "verification",
+      "src/paymentservice",
+      2
+    ],
+    [
+      "verification",
+      "src/checkoutservice",
+      1
+    ],
+    [
+      "verification",
+      "src/checkoutservice",
+      2
+    ]
+  ],
+  "priorOfflineProviderDispatches": 0
+}

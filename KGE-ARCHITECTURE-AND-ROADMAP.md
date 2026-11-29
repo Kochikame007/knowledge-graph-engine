@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R supervised multi-scope run proposal.** The bounded offline profile passed at `d40de4c`. Developer and QE will document and independently check the exact prerequisites for one supervised three-route run. Live dispatch remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--supervised-multi-scope-run-proposal)
+**BENCH-02R supervised multi-scope candidate · Owner approval pending.** The scripted offline profile passed at `d40de4c`. QE verified the proposed live scope and limits. Implementation of a distinct candidate and independent offline qualification await Owner approval. Live dispatch remains held under a separate decision. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--supervised-candidate-approval-pending)
 
 #### Prerequisites and prior dispositions
 
