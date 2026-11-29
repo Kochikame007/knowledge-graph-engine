@@ -22,6 +22,10 @@ REQUEST_BYTES = 16 * 1024
 SESSION_BYTES = 64 * 1024
 TOOLS = frozenset({"list", "read", "search", "metadata"})
 OFFLINE_VERSION = "bench-02r-offline/1"
+LIVE_VERSION = "bench-02r-supervised-live/1"
+LIVE_DESTINATIONS = {role: f"supervised:bench-02r:three-route:{role}" for role in ROLES}
+# Normalized scope and ten approved extents from the accepted three-route manifest.
+LIVE_SCOPE_DIGEST = "fd9d6c99fdfd9f745f679abf84d6b55bab5844c2d143a233262877d721f994ac"
 OFFLINE_ROLE_CALLS = 6
 OFFLINE_PACKET_SOURCE_BYTES = 16791
 OFFLINE_ROLE_SOURCE_BYTES = 34059
@@ -101,10 +105,11 @@ def extent_locator(extent):
 
 def validate_profile(configuration):
     fields = {"repositoryId", "commit", "paths", "destinations", "expiresAt"}
-    offline = isinstance(configuration, dict) and configuration.get("version") == OFFLINE_VERSION
+    version = configuration.get("version") if isinstance(configuration, dict) else None
+    bounded = version in (OFFLINE_VERSION, LIVE_VERSION)
     identity = {"version", "enterpriseId", "snapshotId", "registryRevision", "mappingApproval", "routes"}
     if (not isinstance(configuration, dict)
-            or configuration.keys() != fields | (identity if offline else set())
+            or configuration.keys() != fields | (identity if bounded else set())
             or not isinstance(configuration["repositoryId"], str)
             or not re.fullmatch(r"repo:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", configuration["repositoryId"])
             or not isinstance(configuration["commit"], str)
@@ -123,15 +128,22 @@ def validate_profile(configuration):
         raise RegistryError("INVALID_SUPERVISED_PROFILE")
     for path in paths:
         Locator(path)
-    if offline:
+    if bounded:
         patterns = {"enterpriseId": r"enterprise:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}",
                     "snapshotId": r"snap:[0-9a-f]{64}", "registryRevision": r"[0-9a-f]{64}",
                     "mappingApproval": r"approval:[0-9a-f]{64}"}
-        if (any(not isinstance(configuration[key], str) or not re.fullmatch(pattern, configuration[key])
-                for key, pattern in patterns.items())
-                or any(not item.startswith("offline:") for item in destinations.values())):
+        if any(not isinstance(configuration[key], str) or not re.fullmatch(pattern, configuration[key])
+               for key, pattern in patterns.items()):
             raise RegistryError("INVALID_SUPERVISED_PROFILE")
-        return {**configuration, "paths": sorted(paths), "routes": _offline_routes(configuration)}
+        normalized = {**configuration, "paths": sorted(paths), "routes": _offline_routes(configuration)}
+        if version == OFFLINE_VERSION:
+            if any(not item.startswith("offline:") for item in destinations.values()):
+                raise RegistryError("INVALID_SUPERVISED_PROFILE")
+        elif (destinations != LIVE_DESTINATIONS or _digest({
+                key: value for key, value in normalized.items() if key not in ("version", "destinations", "expiresAt")
+                }) != LIVE_SCOPE_DIGEST):
+            raise RegistryError("INVALID_SUPERVISED_PROFILE")
+        return normalized
     return {**configuration, "paths": sorted(paths)}
 
 
@@ -215,6 +227,24 @@ def check_offline_response(configuration, response):
                 or extent_locator(action["args"]) not in locators
                 or "startLine" in action["args"] and action["args"]["startLine"] is None):
             raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
+    if configuration.get("version") == LIVE_VERSION:
+        if (fields["routeAttempt"] == 1 and (
+                plan.get("status") != "CONTINUE" or len(plan["actions"]) != len(locators)
+                or {extent_locator(action["args"]) for action in plan["actions"]} != locators)
+                or fields["routeAttempt"] == 2 and (
+                    plan.get("status") != "SUBMIT" or not plan.get(
+                        "candidates" if fields["role"] == "generation" else "witnesses"))):
+            raise RegistryError("SUPERVISED_ROUTE_INCOMPLETE")
+
+
+def check_live_route(configuration, fields):
+    routes = sorted(configuration["routes"], key=lambda route: ("." != route["scope"],
+                                                               route["category"] != "api"))
+    order = [(role, route["scopeId"], turn) for role in ROLES for route in routes for turn in (1, 2)]
+    attempt = fields["attempt"]
+    if not 1 <= attempt <= len(order) or order[attempt - 1] != (
+            fields["role"], fields["scopeId"], fields["routeAttempt"]):
+        raise RegistryError("SUPERVISED_ROUTE_INCOMPLETE")
 
 
 def check_offline_packet(configuration, record, *, session_id):
@@ -248,6 +278,10 @@ def check_offline_packet(configuration, record, *, session_id):
     except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE") from None
     final = attempts[-1]
+    if configuration.get("version") == LIVE_VERSION and isinstance(final, dict) and "sendClaimDigest" in final:
+        if not isinstance(final["sendClaimDigest"], str) or not re.fullmatch(r"[0-9a-f]{64}", final["sendClaimDigest"]):
+            raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+        expected["sendClaimDigest"] = final["sendClaimDigest"]
     if (envelope["requestDigest"] != packet_digest or not isinstance(final, dict) or final != expected
             or any(type(final[key]) is not type(value) for key, value in expected.items())):
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
@@ -327,7 +361,8 @@ def _wire_size(payload):
 
 
 class SupervisedExchange:
-    def __init__(self, configuration, state, session, enterprise, response, usage, authorize, protected_values):
+    def __init__(self, configuration, state, session, enterprise, response, usage, authorize, protected_values,
+                 *, relay_authorize=None, relay_accept=None, relay_digest=None):
         self.configuration = configuration
         self.session = session
         self.enterprise = enterprise
@@ -335,14 +370,28 @@ class SupervisedExchange:
         self.usage = usage
         self.authorize = authorize
         self.protected_values = protected_values
+        self.live = configuration.get("version") == LIVE_VERSION
+        self.relay_accept = relay_accept
+        if self.live and (relay_authorize is None or relay_accept is None or not relay_digest):
+            raise RegistryError("SUPERVISED_APPROVAL_REQUIRED")
+        if self.live:
+            def authorize_live(role):
+                authorize(role)
+                relay_authorize()
+            self.authorize = authorize_live
         self.routes = {route["scopeId"]: route for route in configuration.get("routes", ())}
         self.role_calls = OFFLINE_ROLE_CALLS if self.routes else ROLE_CALLS
         self.record = state.setdefault("supervisedUsage", {
             "profileDigest": profile_digest(configuration), "attempts": [],
             **({"routes": sorted(self.routes)} if self.routes else {}),
+            **({"relay": {"approvalDigest": relay_digest, "claims": {}, "replies": {}}} if self.live else {}),
         })
         if not isinstance(self.record, dict) or self.record.get("profileDigest") != profile_digest(configuration):
             raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+        if self.live:
+            relay = self.record.get("relay")
+            if not isinstance(relay, dict) or relay.get("approvalDigest") != relay_digest:
+                raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
         if not (self.routes and "waiting" in self.record):
             attempts = self.record["attempts"]
             if attempts and attempts[-1]["outcome"] == "CONSUMED":
@@ -393,6 +442,8 @@ class SupervisedExchange:
             if route_calls >= ROLE_CALLS:
                 raise RegistryError("SUPERVISED_EXCHANGE_LIMIT")
             fields.update(scopeId=scope["scopeId"], routeAttempt=route_calls + 1)
+        if self.live:
+            check_live_route(self.configuration, fields)
         fields["requestDigest"] = _digest((self.record["profileDigest"], fields, binding, request))
         waiting = {"exchange": fields, "request": request, "binding": binding,
                    "protectionDigest": _digest(sorted(set(self.protected_values)))}
@@ -420,6 +471,8 @@ class SupervisedExchange:
             raise RegistryError("SUPERVISED_RESPONSE_MISMATCH")
         if self.routes:
             check_offline_response(self.configuration, self.response)
+            if self.live:
+                self.usage = self.relay_accept(self.record)
             attempt.update(responseBytes=_wire_size(self.response), planBytes=_wire_size(self.response["plan"]))
         else:
             attempt = self.record["attempts"][-1]

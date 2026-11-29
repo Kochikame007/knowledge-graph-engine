@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -15,10 +16,13 @@ from kge_v5.orchestration.lifecycle import GuidedSessions, preflight
 from kge_v5.orchestration.queue import IngestionQueue
 from kge_v5.orchestration.runtime import IngestionRuntime
 from kge_v5.providers.fixture_qualification import ReportedUsage
-from kge_v5.providers.supervised_exchange import OFFLINE_VERSION, profile_digest, read_response, validate_profile
+from kge_v5.providers.supervised_exchange import (
+    LIVE_DESTINATIONS, LIVE_VERSION, OFFLINE_VERSION, profile_digest, read_response, validate_profile,
+)
+from kge_v5.providers.supervised_relay import RelayAuthority, canonical_reply, outgoing_message
 from kge_v5.sources.evidence import SnapshotReader
 from kge_v5.sources.onboarding import SourceOnboarding
-from kge_v5.sources.registry import RegistryError, approve_registry, setup
+from kge_v5.sources.registry import RegistryError, _digest, approve_registry, setup
 from kge_v5.sources.source import LocalBinding, propose_source_scope, snapshot_identity
 
 from multi_scope_readiness import OBJECTIVE, git, read_plan, source_extent
@@ -40,7 +44,7 @@ def pinned_digest(source, commit, extent):
     return sha256(text.encode("utf-8")).hexdigest()
 
 
-def exchange_profile(repo, scope, routes, source, checkout, mapping):
+def exchange_profile(repo, scope, routes, source, checkout, mapping, *, dummy=False):
     scheduled = []
     read_plans = read_plan(source, checkout)
     for route in routes:
@@ -51,26 +55,33 @@ def exchange_profile(repo, scope, routes, source, checkout, mapping):
                           "contentDigest": pinned_digest(source, scope.commit, action["args"])})
         scheduled.append({**route, "reads": reads})
     return validate_profile({
-        "version": OFFLINE_VERSION, "enterpriseId": scope.enterprise, "repositoryId": repo,
+        "version": LIVE_VERSION if dummy else OFFLINE_VERSION, "enterpriseId": scope.enterprise, "repositoryId": repo,
         "commit": scope.commit, "snapshotId": snapshot_identity(scope), "registryRevision": scope.registry_revision,
-        "mappingApproval": mapping, "expiresAt": int(time()) + 1800, "destinations": DESTINATIONS,
+        "mappingApproval": mapping, "expiresAt": int(time()) + 1800,
+        "destinations": LIVE_DESTINATIONS if dummy else DESTINATIONS,
         "paths": sorted({extent["path"] for route in scheduled for extent in route["reads"]}), "routes": scheduled,
     })
 
 
-def rehearse(root, source, baseline_registry, checkout):
+def rehearse(root, source, baseline_registry, checkout, *, candidate=None):
     repo, enterprise, pin = (checkout[key] for key in ("REPO", "ENTERPRISE", "PIN"))
     workspace = root / "knowledge"
     (workspace / "config").mkdir(parents=True)
     (workspace / "config/scope.json").write_bytes(baseline_registry.read_bytes())
     denied = set()
+    grants, observations = {}, {}
+    revoked = False
 
     def policy(actor, operation, scope):
         if operation == "supervise_exchange":
             return actor == "operator" and scope == (enterprise, repo, pin, profile_digest(configuration))
         if operation == "model_egress":
             return actor == "operator" and scope in {
-                (enterprise, repo, pin, value) for value in DESTINATIONS.values() if value not in denied
+                (enterprise, repo, pin, value) for value in configuration["destinations"].values() if value not in denied
+            }
+        if operation == "supervise_live_run":
+            return actor == "operator" and not revoked and scope in {
+                (enterprise, session_id, _digest(grant)) for session_id, grant in grants.items()
             }
         return checkout["policy"](actor, operation, scope)
 
@@ -92,11 +103,12 @@ def rehearse(root, source, baseline_registry, checkout):
     request = propose_source_scope(workspace, enterprise, repo, pin, **auth)
     approval = onboarding.approve(request, request["digest"], actor="reviewer", policy=policy)
     scope, _ = onboarding.resume(approval, **auth)
-    configuration = exchange_profile(repo, scope, routes, source, checkout, mapping_approval)
+    configuration = exchange_profile(repo, scope, routes, source, checkout, mapping_approval, dummy=bool(candidate))
 
     def host():
         return (GuidedSessions(root / "sessions", workspace, enterprise, queue),
-                IngestionRuntime(onboarding, queue, store, adapter_factory=None))
+                IngestionRuntime(onboarding, queue, store, adapter_factory=None, supervised_authority=(
+                    RelayAuthority(*candidate, grants.get, observations.get) if candidate else None)))
 
     guided, runtime = host()
     session = guided.save({
@@ -107,6 +119,25 @@ def rehearse(root, source, baseline_registry, checkout):
                                   for route in routes],
         "supervisedExchange": configuration,
     }, **auth)
+    def approve_run(target):
+        preview = preflight(target, [approval], runtime, policy_version=POLICY, **auth)
+        assert not preview["readyForGeneration"] and preview["planDigest"] is None
+        job, = preview["jobs"]
+        grants[target["id"]] = {
+            "engineCommit": candidate[0], "productionDigest": candidate[1], "sessionId": target["id"],
+            "operator": "operator", "profileDigest": profile_digest(configuration),
+            "planDigest": preview["proposedPlanDigest"], "sourceApproval": approval,
+            "checkoutBinding": job["bindingDigest"], "model": "gpt-6.2-sol", "reasoning": "medium",
+            "expiresAt": configuration["expiresAt"], "notBefore": configuration["expiresAt"] - 1800,
+            "windowKind": "utc", "account": "dummy:account", "workspace": "dummy:workspace",
+            "chatIds": {role: "dummy:" + role for role in DESTINATIONS},
+            "framing": "Acquire evidence-backed payment interface and dependency knowledge for change impact analysis.",
+        }
+        target = guided.save_readiness(target, preview, **auth)
+        return target
+
+    if candidate:
+        session = approve_run(session)
     ready = preflight(session, [approval], runtime, policy_version=POLICY, **auth)
     assert ready["readyForGeneration"], ready["checks"]
     guided.save_readiness(session, ready, **auth)
@@ -127,6 +158,11 @@ def rehearse(root, source, baseline_registry, checkout):
         guided, runtime = host()
         return guided.run(state or guided.read(session["id"], **auth), ready["planDigest"], runtime,
                           policy_version=POLICY, supervised_response=response, trusted_usage=usage, **auth)
+
+    def claim(chat, wire):
+        restarted, runtime = host()
+        return restarted.claim_supervised_send(session["id"], ready["planDigest"], runtime, chat_id=chat,
+                                               message=wire, policy_version=POLICY, **auth)
 
     def expect_denial(code, callback, *, record=current, state_unchanged=True):
         before = record()
@@ -157,7 +193,7 @@ def rehearse(root, source, baseline_registry, checkout):
         assert advance() == packet
         requirement, role = message["requirement"], envelope["role"]
         assert message["role"] == ("adaptive-planner" if role == "generation" else "adaptive-verifier")
-        assert envelope["destination"] == DESTINATIONS[role]
+        assert envelope["destination"] == configuration["destinations"][role]
         if envelope["routeAttempt"] == 1:
             assert not message["feedback"]
             plan = {"requirementId": requirement["requirementId"], "status": "CONTINUE",
@@ -170,7 +206,7 @@ def rehearse(root, source, baseline_registry, checkout):
             assert plan["status"] == "SUBMIT" and not plan["actions"]
         response = {"exchange": envelope, "plan": plan}
         if not turns:
-            for field, invalid in (("destination", DESTINATIONS["verification"]), ("role", "verification"),
+            for field, invalid in (("destination", configuration["destinations"]["verification"]), ("role", "verification"),
                                    ("scopeId", routes[-1]["scopeId"])):
                 changed = {**envelope, field: invalid}
                 denials.append(expect_denial("SUPERVISED_RESPONSE_MISMATCH",
@@ -196,6 +232,69 @@ def rehearse(root, source, baseline_registry, checkout):
                 "responseBytes": wire_size(response), "planBytes": wire_size(plan)}
         turns.append(turn)
         usage = ReportedUsage(187, 13, 20, 2) if len(turns) == 1 else None
+        if candidate:
+            grant = grants[session["id"]]
+            waiting = current()["adaptiveCheckpoints"][repo]["supervisedUsage"]["waiting"]
+            wire = outgoing_message(grant["framing"], waiting)
+            chat = grant["chatIds"][role]
+            turn["outgoingBytes"] = len(wire)
+            if len(turns) == 1:
+                for changed in ({**grant, "engineCommit": "0" * 40}, {**grant, "sessionId": "other"},
+                                {**grant, "account": "dummy:other"}, None):
+                    grants[session["id"]] = changed
+                    code = "SUPERVISED_APPROVAL_REQUIRED" if changed is None else "SUPERVISED_APPROVAL_MISMATCH"
+                    denials.append(expect_denial(code, advance))
+                grants[session["id"]] = grant
+                with patch("kge_v5.providers.supervised_relay.time", return_value=grant["notBefore"] - 1):
+                    denials.append(expect_denial("SUPERVISED_NOT_YET_AUTHORIZED", advance))
+                with patch("kge_v5.providers.supervised_relay.time", return_value=grant["expiresAt"]):
+                    denials.append(expect_denial("SUPERVISED_EXPIRED", advance))
+                revoked = True
+                denials.append(expect_denial("ACCESS_DENIED", advance))
+                revoked = False
+                denials.append(expect_denial("SUPERVISED_SEND_CLAIM_REQUIRED", lambda: advance(response)))
+                denials.append(expect_denial("SUPERVISED_SEND_MISMATCH", lambda: claim("dummy:foreign", wire)))
+                denials.append(expect_denial("SUPERVISED_SEND_MISMATCH", lambda: claim(chat, wire + b" ")))
+                invalid = {**response, "plan": {**plan, "actions": []}}
+                denials.append(expect_denial("SUPERVISED_ROUTE_INCOMPLETE", lambda: advance(invalid)))
+
+                def race():
+                    try:
+                        return claim(chat, wire)
+                    except RegistryError as error:
+                        return error.code
+
+                with ThreadPoolExecutor(max_workers=2) as workers:
+                    outcomes = list(workers.map(lambda _: race(), range(2)))
+                claimed, = (item for item in outcomes if isinstance(item, dict))
+                rival, = (item for item in outcomes if isinstance(item, str))
+                assert rival in ("STORE_BUSY", "SUPERVISED_SEND_ALREADY_CLAIMED"), outcomes
+                denials.append(rival)
+                # A lost reply leaves the send claimed. Both inspection and a later observed reply can resume.
+                assert advance()["exchange"] == envelope
+                denials.append(expect_denial("SUPERVISED_REPLY_UNVERIFIED", lambda: advance(response)))
+                denials.append(expect_denial("SUPERVISED_SEND_ALREADY_CLAIMED", lambda: claim(chat, wire)))
+            else:
+                claimed = claim(chat, wire)
+            observed = {**claimed, "outboundId": f"dummy:sent:{envelope['attempt']}",
+                        "replyId": f"dummy:reply:{envelope['attempt']}",
+                        "sentAt": int(time()), "replyAt": int(time()),
+                        "responseDigest": sha256(canonical_reply(response)).hexdigest(),
+                        "account": grant["account"], "workspace": grant["workspace"], "model": grant["model"],
+                        "reasoning": grant["reasoning"], "projectless": True, "contextClean": True,
+                        "auditComplete": True, "toolCalls": 0}
+            if usage is not None:
+                observed["usage"] = usage
+            key = _digest(claimed)
+            if len(turns) == 1:
+                for field, value in (("toolCalls", 1), ("contextClean", False), ("auditComplete", False),
+                                     ("chatId", "dummy:foreign"),
+                                     ("responseDigest", "0" * 64)):
+                    observations[key] = {**observed, field: value}
+                    denials.append(expect_denial("SUPERVISED_REPLY_UNVERIFIED", lambda: advance(response)))
+                denials.append(expect_denial("INVALID_SUPERVISED_RESPONSE", lambda: advance(response, usage)))
+            observations[key] = observed
+            usage = None
         prior_response, prior_state = response, current()
         response_file.write_bytes(json.dumps(response, ensure_ascii=True, separators=(",", ":")).encode("ascii"))
         assert response_file.stat().st_size == turn["responseBytes"]
@@ -218,6 +317,14 @@ def rehearse(root, source, baseline_registry, checkout):
             assert route_usage["sourceExcerptBytes"] == sum(extent["sourceBytes"] for extent in route["reads"])
 
     revoked_session = guided.save(session["intake"], **auth)
+    if candidate:
+        grants[revoked_session["id"]] = grants[session["id"]]
+        reused = preflight(revoked_session, [approval], runtime, policy_version=POLICY, **auth)
+        assert not reused["readyForGeneration"] and any(
+            item.get("reason") == "SUPERVISED_APPROVAL_MISMATCH" for item in reused["checks"])
+        denials.append("SUPERVISED_APPROVAL_MISMATCH")
+        del grants[revoked_session["id"]]
+        revoked_session = approve_run(revoked_session)
     revoked_ready = preflight(revoked_session, [approval], runtime, policy_version=POLICY, **auth)
     guided.save_readiness(revoked_session, revoked_ready, **auth)
 
@@ -228,7 +335,7 @@ def rehearse(root, source, baseline_registry, checkout):
         return guided.run(revoked_current(), revoked_ready["planDigest"], runtime, policy_version=POLICY, **auth)
 
     assert revoked_advance()["state"] == "WAITING_FOR_RESPONSE"
-    denied.add(DESTINATIONS["verification"])
+    denied.add(configuration["destinations"]["verification"])
     denials.append(expect_denial("PLAN_STALE", revoked_advance, record=revoked_current, state_unchanged=False))
     assert any(row.get("reason") == "VERIFICATION_EGRESS_DENIED"
                for row in revoked_current()["invalidated"]["checks"])
@@ -244,18 +351,21 @@ def rehearse(root, source, baseline_registry, checkout):
     store.approve(staged["id"], staged["digest"], actor="reviewer", policy=policy)
     active = store.publish(staged["id"], actor="publisher", policy=policy)
     graph = store.published(actor="reader", policy=policy)
+    if candidate:
+        assert len(audit["relay"]["claims"]) == len(audit["relay"]["replies"]) == 12
     return graph, registry, {"revision": active["revision"], "profile": configuration, "providerDispatches": 0,
-                             "turns": turns, "usage": packet["supervisedUsage"], "denials": denials}
+                             "turns": turns, "usage": packet["supervisedUsage"], "denials": denials,
+                             **({"relay": audit["relay"]} if candidate else {})}
 
 
-def execute(source, registry, reports, reference):
+def execute(source, registry, reports, reference, *, candidate=None):
     checkout = runpy.run_path(str(reports / "online-boutique/checkout_consumer_replay.py"))
     pin = checkout["PIN"]
     assert git(source, "rev-parse", "HEAD").decode().strip() == pin
     assert git(source, "rev-parse", "HEAD^{tree}").decode().strip() == checkout["PAYMENT"]["TREE"]
     assert not git(source, "status", "--porcelain")
     with TemporaryDirectory(prefix="kge-offline-profile-") as temporary:
-        graph, approved, result = rehearse(Path(temporary), source, registry, checkout)
+        graph, approved, result = rehearse(Path(temporary), source, registry, checkout, candidate=candidate)
     semantic = checkout["graph_checks"](graph, approved, source)
     deployment = runpy.run_path(str(reports / "online-boutique/deployment_impact_replay.py"))
     paths = deployment["graph_only"](graph, semantic)
@@ -280,5 +390,7 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     for argument in ("source", "registry", "reports", "reference"):
         parser.add_argument(argument, type=Path)
+    parser.add_argument("--dummy-candidate", nargs=2, metavar=("ENGINE_COMMIT", "PRODUCTION_DIGEST"))
     args = parser.parse_args()
-    print(json.dumps(execute(*(value.resolve() for value in vars(args).values())), indent=2, sort_keys=True))
+    print(json.dumps(execute(*(value.resolve() for value in (args.source, args.registry, args.reports, args.reference)),
+                             candidate=args.dummy_candidate), indent=2, sort_keys=True))

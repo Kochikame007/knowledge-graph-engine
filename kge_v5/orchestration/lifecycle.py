@@ -31,8 +31,11 @@ from kge_v5.sources.registry import (
 )
 from kge_v5.sources.source import _checkout_root, _checked_commit, snapshot_identity
 from kge_v5.providers.supervised_exchange import (
-    ExchangeWaiting, check_offline_packet, check_offline_registry, check_offline_response, check_packet_protection,
-    check_response, profile_digest, roles_for, route_key, usage_report, validate_profile,
+    LIVE_VERSION, WIRE_BYTES, ExchangeWaiting, check_offline_packet, check_offline_registry, check_offline_response,
+    check_packet_protection, check_response, profile_digest, roles_for, route_key, usage_report, validate_profile,
+)
+from kge_v5.providers.supervised_relay import (
+    check_approval, check_reply, claim_send, outgoing_message, relay_ledger, require_window,
 )
 
 
@@ -367,7 +370,8 @@ class GuidedSessions:
             raise RegistryError("ASSESSMENT_STALE")
         if "objectiveReadiness" not in ready and any(job.get("acquisition") for job in ready["jobs"]):
             raise RegistryError("ASSESSMENT_STALE")
-        plan_payload = {key: value for key, value in ready.items() if key not in {"planDigest", "readyForGeneration"}}
+        plan_payload = {key: value for key, value in ready.items()
+                        if key not in {"planDigest", "readyForGeneration", "supervisedApprovalDigest"}}
         if ready["readyForGeneration"] and ready["planDigest"] != _digest(plan_payload):
             raise RegistryError("ASSESSMENT_STALE")
         graph, publication = None, None
@@ -424,10 +428,11 @@ class GuidedSessions:
             supervised_response=None, trusted_usage=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         supervised = current["intake"].get("supervisedExchange")
+        live = supervised and supervised.get("version") == LIVE_VERSION
         states = {"PLAN_REVIEW", "RUNNING", "WAITING_FOR_RESPONSE"} if supervised else {"PLAN_REVIEW", "RUNNING", "FAILED"}
         if current["state"] not in states or (not supervised and (supervised_response is not None or trusted_usage is not None)):
             raise RegistryError("INVALID_TRANSITION")
-        if trusted_usage is not None and supervised_response is None:
+        if trusted_usage is not None and (supervised_response is None or live):
             raise RegistryError("INVALID_SUPERVISED_RESPONSE")
         ready = current["readiness"]
         if digest != ready["planDigest"]:
@@ -440,6 +445,15 @@ class GuidedSessions:
                     "supervisedUsage", {})
                 if current["state"] == "WAITING_FOR_RESPONSE" or isinstance(saved, dict) and "waiting" in saved:
                     check_offline_packet(supervised, saved, session_id=current["id"])
+            if live:
+                def authorize_relay():
+                    approval, approval_digest = _live_approval(runtime, current, ready, actor, policy)
+                    require_window(approval)
+                    return approval, approval_digest
+
+                approval, approval_digest = authorize_relay()
+                if saved.get("waiting"):
+                    relay_ledger(saved, approval_digest)
             approvals = [job["approvalId"] for job in ready["jobs"]]
             checked = preflight(current, approvals, runtime, actor=actor, policy=policy,
                                 policy_version=policy_version, validate_only=True)
@@ -467,6 +481,9 @@ class GuidedSessions:
                         check_packet_protection(saved["waiting"], runtime.protected_values)
                         if "routes" in supervised:
                             check_offline_response(supervised, supervised_response)
+                        if live:
+                            check_reply(runtime.supervised_authority, supervised, saved, approval,
+                                        approval_digest, supervised_response)
                     elif saved.get("waiting"):
                         return self._supervised_packet(current, next_job, runtime, actor, policy)
                 else:
@@ -506,6 +523,18 @@ class GuidedSessions:
                             if supervised:
                                 adaptive.update(supervised=supervised, session=current["id"],
                                                 response=supervised_response, trusted_usage=trusted_usage)
+                            if live:
+                                def accept_relay(record):
+                                    approved, bound_digest = authorize_relay()
+                                    key, receipt, usage = check_reply(runtime.supervised_authority, supervised,
+                                                                      record, approved, bound_digest,
+                                                                      supervised_response)
+                                    relay_ledger(record, bound_digest)["replies"][key] = receipt
+                                    record["attempts"][-1]["replyReceiptDigest"] = _digest(receipt)
+                                    return usage
+
+                                adaptive.update(relay_authorize=authorize_relay, relay_accept=accept_relay,
+                                                relay_digest=approval_digest)
                         staged, _ = runtime.stage(scope, binding, settings, previous, existing, checkpoint.update,
                                                   actor=actor, policy=policy, fingerprint=next_job["fingerprint"],
                                                   configuration=next_job["configuration"], adaptive=adaptive,
@@ -550,7 +579,37 @@ class GuidedSessions:
             waiting = audit["waiting"]
             check_response(audit, {"exchange": waiting["exchange"], "plan": None})
             check_packet_protection(waiting, runtime.protected_values)
+            if supervised.get("version") == LIVE_VERSION:
+                approval, digest = _live_approval(runtime, current, current["readiness"], actor, policy)
+                require_window(approval, packet=waiting["exchange"])
+                relay_ledger(audit, digest)
+                if len(outgoing_message(approval["framing"], waiting)) > WIRE_BYTES:
+                    raise RegistryError("BUDGET_EXCEEDED")
             return {**self.status(current), "supervisedRequest": waiting["request"], "exchange": waiting["exchange"]}
+
+    def claim_supervised_send(self, session_id, digest, runtime, *, actor, policy, policy_version, chat_id, message):
+        """Persist one claim for this exact outgoing message. The host performs any relay separately."""
+        _authorize(actor, policy, "guide_ingestion", self.enterprise)
+        with _locked(self.directory, self._path(session_id).stem + ".run.lock"):
+            current = self._read(session_id, actor, policy)
+            profile = current["intake"].get("supervisedExchange", {})
+            if profile.get("version") != LIVE_VERSION or current["state"] != "WAITING_FOR_RESPONSE":
+                raise RegistryError("INVALID_TRANSITION")
+            ready = current["readiness"]
+            if digest != ready["planDigest"]:
+                raise RegistryError("PLAN_MISMATCH")
+            approval, bound_digest = _live_approval(runtime, current, ready, actor, policy)
+            if preflight(current, ready["approvalIds"], runtime, actor=actor, policy=policy,
+                         policy_version=policy_version, validate_only=True) != ready:
+                raise RegistryError("PLAN_STALE")
+            checkpoints = deepcopy(current["adaptiveCheckpoints"])
+            ledger = checkpoints[profile["repositoryId"]]["supervisedUsage"]
+            check_offline_packet(profile, ledger, session_id=session_id)
+            check_packet_protection(ledger["waiting"], runtime.protected_values)
+            approval, bound_digest = _live_approval(runtime, current, ready, actor, policy)
+            claim = claim_send(profile, ledger, approval, bound_digest, chat_id=chat_id, message=message)
+            self.update(current, actor=actor, policy=policy, adaptiveCheckpoints=checkpoints)
+            return claim
 
     def _review_batch(self, current, ready, runtime, existing, *, actor, policy):
         with _locked(self.directory, "sessions.lock"):
@@ -704,6 +763,10 @@ def _assessment_jobs(batches, eligible, prior, *, validate_only):
         candidates = pending or checks.keys()
         selection = next((selected for batch in batches if (selected := candidates & set(batch))), set())
     return jobs, checks, selection
+
+
+def _live_approval(runtime, session, ready, actor, policy):
+    return check_approval(runtime.supervised_authority, session, ready, actor, policy, runtime.protected_values)
 
 
 def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=None, validate_only=False):
@@ -938,5 +1001,15 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                "profile": intake.get("profile"), "policyVersion": policy_version, "limits": limits,
                "approvalIds": approval_ids, "assessment": assessment, "jobs": jobs, "checks": checks}
     ready = bool(jobs) and all(check["status"] == "PASS" for check in checks)
+    if ready and supervised and supervised.get("version") == LIVE_VERSION:
+        plan_digest = _digest(payload)
+        try:
+            _, approval_digest = _live_approval(runtime, session, {**payload, "planDigest": plan_digest}, actor, policy)
+        except RegistryError as error:
+            return {**payload, "checks": [*checks, {"check": "supervisedApproval", "status": "BLOCKED",
+                                                   "reason": error.code}],
+                    "readyForGeneration": False, "planDigest": None, "proposedPlanDigest": plan_digest}
+        return {**payload, "readyForGeneration": True, "planDigest": plan_digest,
+                "supervisedApprovalDigest": approval_digest}
     return {**payload, "readyForGeneration": ready,
             "planDigest": _digest(payload) if ready else None}

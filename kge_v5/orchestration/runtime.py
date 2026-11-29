@@ -27,7 +27,7 @@ def _ownership(registry, repository_id):
 
 class IngestionRuntime:
     def __init__(self, onboarding, queue, store, *, adapter_factory=None, acquisition=None, protected_values=(),
-                 assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE):
+                 assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE, supervised_authority=None):
         if type(assessment_batch_size) is not int or not 1 <= assessment_batch_size <= GUIDED_REPOSITORY_LIMIT:
             raise RegistryError("INVALID_BUDGET", ("assessmentBatchSize",))
         self.onboarding = onboarding
@@ -37,6 +37,7 @@ class IngestionRuntime:
         self.acquisition = acquisition
         self.protected_values = tuple(protected_values)
         self.assessment_batch_size = assessment_batch_size
+        self.supervised_authority = supervised_authority
 
     def create(self, approvals, *, actor, policy, mode=None, profile=None, budget=RoleBudget(),
                max_files=500, timeout=30, refresh_from=None):

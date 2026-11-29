@@ -210,6 +210,8 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
             fixture.require_open()
         if exchange:
             exchange.require_open()
+            if exchange.live and result["status"] != "AWAITING_VERIFICATION":
+                raise RegistryError("SUPERVISED_ROUTE_INCOMPLETE")
         results[scope_key] = result
         for name, value in result["metrics"].items():
             used[name] += value
@@ -226,7 +228,7 @@ def _excluded_roots(path, boundaries):
 
 def execute_adaptive_job(reader, extraction, job, *, factory, settings, objective, previous, prior, ledger,
                          actor, policy, resume, checkpoint, supervised=None, session=None, response=None,
-                         trusted_usage=None):
+                         trusted_usage=None, relay_authorize=None, relay_accept=None, relay_digest=None):
     """Execute only assessed scopes. Whole-scope preflight and publication remain in GuidedSessions."""
     qualification = None
     if supervised:
@@ -263,7 +265,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             reader.authorize(supervised["destinations"][name])
 
         exchange = SupervisedExchange(supervised, state, session, reader._scope.enterprise, response, trusted_usage,
-                                      authorize_exchange, reader._protected_values)
+                                      authorize_exchange, reader._protected_values, relay_authorize=relay_authorize,
+                                      relay_accept=relay_accept, relay_digest=relay_digest)
         exchange.require_open()
     if qualification:
         qualification.authorize(reader._scope, actor, policy)
@@ -353,6 +356,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                 fixture.require_open()
             if exchange:
                 exchange.require_open()
+                if exchange.live and result["status"] != "AWAITING_VERIFICATION":
+                    raise RegistryError("SUPERVISED_ROUTE_INCOMPLETE")
             row.update(status=result["status"], reason=result.get("reason"), metrics=result["metrics"])
             if result["status"] in {"SOURCE_SCOPE_REQUIRED", "SOURCE_NOT_OBSERVED"}:
                 row["requestedSource"] = result["results"][-1]["result"]["path"]
@@ -412,6 +417,9 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             for row in summaries:
                 if row["status"] == "AWAITING_VERIFICATION":
                     row.update(status="DEFERRED", reason="EXISTING_REVIEW_REQUIRES_COMPATIBLE_EXTENSION")
+    if exchange and exchange.live and (len(summaries) != 3 or any(
+            row["status"] != "VERIFIED_AWAITING_PUBLICATION" or row["insufficient"] for row in summaries)):
+        raise RegistryError("SUPERVISED_ROUTE_INCOMPLETE")
     return extraction, verified, preserve, {"planner": {"identity": role.identity, "version": role.version},
             "requirements": summaries, "metrics": used, "verificationMetrics": verification_metrics,
             **({"independentVerification": {"identity": verifier_identity, **independent_metrics}} if independent else {}),
