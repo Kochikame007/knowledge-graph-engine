@@ -1,0 +1,893 @@
+{
+  "candidate": "f36d46c8378f37b7481bab8ed6c65cd7ef63ff2c",
+  "baseline": "78665b9d6370b27f9a52ff6d42ea2798ac8292b5",
+  "developerEvidencePin": "c2f6e22a9c20673cc068659effc33cce02f24c56",
+  "disposition": "recommend-scoped-offline-first-package-group-acceptance",
+  "pythonVersion": "3.12.14",
+  "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "fullSuite": {
+    "discovered": 267,
+    "sandboxPassed": 266,
+    "sandboxTemporaryJunctionSetupErrors": 1,
+    "junctionHostBaselinePassed": true,
+    "junctionHostCandidatePassed": true
+  },
+  "compatibilityTestsPassed": 3,
+  "comparatorTestsPassed": 20,
+  "checkpoint": {
+    "baselineCliCalls": 49,
+    "candidateCliCalls": 9,
+    "testPassed": true
+  },
+  "structure": {
+    "normalizedMatchingEngineModules": 57,
+    "thinAliasPairs": {
+      "kge_v5.benchmarks.benchmark": "kge_v5.benchmark",
+      "kge_v5.orchestration.lifecycle": "kge_v5.lifecycle",
+      "kge_v5.orchestration.queue": "kge_v5.queue",
+      "kge_v5.orchestration.runtime": "kge_v5.runtime",
+      "kge_v5.acquisition.acquisition_library": "kge_v5.acquisition_library",
+      "kge_v5.acquisition.adaptive": "kge_v5.adaptive",
+      "kge_v5.acquisition.adaptive_execution": "kge_v5.adaptive_execution",
+      "kge_v5.acquisition.angular": "kge_v5.angular",
+      "kge_v5.acquisition.build_delivery": "kge_v5.build_delivery",
+      "kge_v5.acquisition.correlation": "kge_v5.correlation",
+      "kge_v5.acquisition.declaration_support": "kge_v5.declaration_support",
+      "kge_v5.acquisition.declarative": "kge_v5.declarative",
+      "kge_v5.acquisition.extraction": "kge_v5.extraction",
+      "kge_v5.acquisition.fastapi_static": "kge_v5.fastapi_static",
+      "kge_v5.acquisition.ingestion_plan": "kge_v5.ingestion_plan",
+      "kge_v5.acquisition.investigation": "kge_v5.investigation",
+      "kge_v5.acquisition.javascript_declarations": "kge_v5.javascript_declarations",
+      "kge_v5.acquisition.java_spring": "kge_v5.java_spring",
+      "kge_v5.acquisition.mechanisms": "kge_v5.mechanisms",
+      "kge_v5.acquisition.mechanism_catalog": "kge_v5.mechanism_catalog",
+      "kge_v5.acquisition.openapi": "kge_v5.openapi",
+      "kge_v5.acquisition.openapi_declarations": "kge_v5.openapi_declarations",
+      "kge_v5.acquisition.python_declarations": "kge_v5.python_declarations"
+    },
+    "engineImportsBenchmarkOrTests": false,
+    "movedFileRelativeResources": false
+  },
+  "entryPoints": {
+    "byteIdentical": {
+      "help.txt": true,
+      "explore-help.txt": true,
+      "explorer.html": true
+    },
+    "pinnedCheckoutReports": {
+      "piggymetrics": {
+        "repo": "piggymetrics",
+        "origin": "https://github.com/sqshq/PiggyMetrics.git",
+        "commit": "6bb2cf9ddbca980b664d3edbb6ff775d75369278",
+        "revision": "rev:0e0d5b6c18f9b089f9c1e8f2ffb7124472265fed6a523bcb7fa3105cd40fc711",
+        "sampledFiles": [
+          "account-service/src/main/java/com/piggymetrics/account/controller/AccountController.java",
+          "account-service/pom.xml"
+        ],
+        "coverage": {
+          "selection": "selective",
+          "reasons": [
+            "OUTSIDE_SELECTION",
+            "SELECTIVE_INSPECTION"
+          ],
+          "repositoryConstructTotal": null,
+          "sampledAdapterIssues": []
+        },
+        "facts": {
+          "dependency": {
+            "expected": 1,
+            "observed": 1,
+            "matched": 1,
+            "precision": 1.0,
+            "recall": 1.0,
+            "missing": [],
+            "unexpected": []
+          },
+          "route": {
+            "expected": 2,
+            "observed": 2,
+            "matched": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "missing": [],
+            "unexpected": []
+          }
+        },
+        "evidence": {
+          "checked": 2,
+          "matched": 2,
+          "accuracy": 1.0
+        },
+        "contextBytes": 0
+      },
+      "petclinic": {
+        "repo": "petclinic",
+        "origin": "https://github.com/spring-projects/spring-petclinic.git",
+        "commit": "3aae6ccdd35535054dc972439a461243d41655e2",
+        "revision": "rev:949669bc63c84243443b7f3a9a3bfee405dcc0dd02457a54cb38c47aea2884a2",
+        "sampledFiles": [
+          "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+          "pom.xml"
+        ],
+        "coverage": {
+          "selection": "selective",
+          "reasons": [
+            "OUTSIDE_SELECTION",
+            "SELECTIVE_INSPECTION"
+          ],
+          "repositoryConstructTotal": null,
+          "sampledAdapterIssues": []
+        },
+        "facts": {
+          "dependency": {
+            "expected": 2,
+            "observed": 2,
+            "matched": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "missing": [],
+            "unexpected": []
+          },
+          "route": {
+            "expected": 2,
+            "observed": 2,
+            "matched": 2,
+            "precision": 1.0,
+            "recall": 1.0,
+            "missing": [],
+            "unexpected": []
+          }
+        },
+        "evidence": {
+          "checked": 2,
+          "matched": 2,
+          "accuracy": 1.0
+        },
+        "contextBytes": 0
+      }
+    },
+    "excludedCheckoutFields": [
+      "durationMs"
+    ]
+  },
+  "archiveParity": {
+    "modes": {
+      "declarative": {
+        "graphRevision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "historicalMatches": 79,
+        "historicalParity": true,
+        "historicalReference": 376,
+        "semanticFamilies": {
+          "association": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 30,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 30,
+            "unresolved": 0,
+            "unscored": 0
+          },
+          "call": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 19
+          },
+          "contract": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 9,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 9,
+            "unresolved": 0,
+            "unscored": 0
+          },
+          "deployment": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 79
+          },
+          "implementation": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 9
+          },
+          "operation": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 15,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 15,
+            "unresolved": 0,
+            "unscored": 15
+          },
+          "other": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 311
+          },
+          "schema": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 32,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 32,
+            "unresolved": 0,
+            "unscored": 0
+          }
+        }
+      },
+      "deterministic": {
+        "graphRevision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "historicalMatches": 79,
+        "historicalParity": true,
+        "historicalReference": 376,
+        "semanticFamilies": {
+          "association": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 30,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 30,
+            "unresolved": 0,
+            "unscored": 0
+          },
+          "call": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 19
+          },
+          "contract": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 9,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 9,
+            "unresolved": 0,
+            "unscored": 0
+          },
+          "deployment": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 79
+          },
+          "implementation": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 9
+          },
+          "operation": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 15,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 15,
+            "unresolved": 0,
+            "unscored": 15
+          },
+          "other": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 311
+          },
+          "schema": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 32,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 32,
+            "unresolved": 0,
+            "unscored": 0
+          }
+        }
+      }
+    },
+    "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
+  },
+  "storedGraphByteParity": {
+    "handler": {
+      "revision": "rev:f5ebad9f5cde52d94b17a771bba44b3193b72c5840d49647b9251aef0f3cb34b",
+      "bytes": 222839,
+      "sha256": "bcff2ce58e7ff8d6af80cc96ca9155e1220d27b96aaa64cc9620a13002db2874"
+    },
+    "checkout": {
+      "revision": "rev:0e313dd312638bf9c8874d0bd9762aef3a84943d2ffeee221d2f62456495a598",
+      "bytes": 236562,
+      "sha256": "365c7d31cfd809b580764b9acfc85e4c3a20715ab577f28db1538751e4fc3254"
+    }
+  },
+  "governed": {
+    "baseline": {
+      "replay": {
+        "operation": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "checkoutModule": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "caller": "semantic-symbol:43fa257352162e0b2e4d01fa385b49542597f3bb30b427705f72eefc39fbea87",
+        "invocation": {
+          "callSite": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "from": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "id": "assert:1cd4b06b4e9afbb884574d6ab2246b2288a48e0cb5f7a2b72d9636605ceeeb07",
+          "semanticSchema": 2,
+          "to": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+          "type": "INVOKES",
+          "resolvedTargetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+        },
+        "binding": {
+          "approvalId": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "id": "binding:bd42fd6878f34b4dd583f53fef58b7f9e5fe2e9000ef19f53efc4e94218203ec",
+          "referenceId": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+          "targetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+        },
+        "citations": [
+          {
+            "contentDigest": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884",
+            "endLine": null,
+            "id": "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "kind": "SOURCE_CODE",
+            "path": "protos/demo.proto",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "932677c164e47eda5257c58ae3c4a2ac7dbd8b44aa4e1d0afc72dd694b4704f7",
+            "endLine": 800,
+            "id": "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": 773,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "f0116cac9112fd1ef95eb98fb41c4c365e262df0a792e6bf17e3ac83d4b9705e",
+            "endLine": 372,
+            "id": "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/main.go",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": 370,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+            "endLine": null,
+            "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/go.mod",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645",
+            "endLine": null,
+            "id": "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/main.go",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "3cc7716aafbabf34da71a382ca2001d22a3ba2dc440f88f1ca2f3c67d8b3fb7e",
+            "endLine": 28,
+            "id": "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": 1,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          }
+        ],
+        "graphSourceReads": 0,
+        "baselineRevision": "rev:f5ebad9f5cde52d94b17a771bba44b3193b72c5840d49647b9251aef0f3cb34b",
+        "revision": "rev:0e313dd312638bf9c8874d0bd9762aef3a84943d2ffeee221d2f62456495a598",
+        "source": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "registryRevision": "25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+        "mappingProposal": "25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+        "mappingApproval": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+        "noMapping": "unresolved",
+        "unapprovedMapping": "ACCESS_DENIED",
+        "rejectedEvidence": [
+          "EVIDENCE_CHANGED",
+          "ACCESS_DENIED"
+        ],
+        "paymentFactsMatched": 6
+      },
+      "graphAudit": {
+        "graphSourceReads": 0,
+        "charge": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "caller": {
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "id": "semantic-symbol:43fa257352162e0b2e4d01fa385b49542597f3bb30b427705f72eefc39fbea87",
+          "kind": "CodeSymbol",
+          "name": "checkoutService.chargeCard",
+          "ownerId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+          "properties": {
+            "symbol": "checkoutService.chargeCard"
+          },
+          "semanticSchema": 2
+        },
+        "site": {
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "id": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "kind": "Invocation",
+          "name": "Invocation",
+          "ownerId": "semantic-symbol:43fa257352162e0b2e4d01fa385b49542597f3bb30b427705f72eefc39fbea87",
+          "properties": {
+            "protocol": "rpc"
+          },
+          "semanticSchema": 2
+        },
+        "binding": {
+          "approvalId": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "id": "binding:bd42fd6878f34b4dd583f53fef58b7f9e5fe2e9000ef19f53efc4e94218203ec",
+          "referenceId": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+          "targetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+        },
+        "outbound": {
+          "callSite": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "from": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "id": "assert:1cd4b06b4e9afbb884574d6ab2246b2288a48e0cb5f7a2b72d9636605ceeeb07",
+          "semanticSchema": 2,
+          "to": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+          "type": "INVOKES",
+          "resolvedTargetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+        },
+        "handler": {
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:64948a40ab02d360ad4e805b13a1d71a5901cbedbf2ee8e13799d3136398c871",
+            "ev:7bec3514ce5769f10843cfe39da00549ea27c0ec9fde8bce86b39ea11784c316",
+            "ev:9b55f2725cb15da8350c92df2bf2b2668290f50ed0dfa49fc2b7a9353bcf1df2",
+            "ev:d9c2fab96aa368bb9c85965f46c4486686558cbcb4640948e4ff18f0bd9a76bd"
+          ],
+          "from": "semantic-symbol:c46463e1097074985a13ab1f0c14b6655da3deb56e07d57d95c5693f11860293",
+          "id": "assert:fab6a08321bbee33481b35e25a6e22ffadc9086fcfde504a3bde87394ea5699b",
+          "semanticSchema": 2,
+          "to": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+          "type": "IMPLEMENTS_OPERATION"
+        },
+        "schemas": {
+          "RESPONSE_SCHEMA": "ChargeResponse",
+          "REQUEST_SCHEMA": "ChargeRequest"
+        },
+        "citations": [
+          {
+            "path": "protos/demo.proto",
+            "startLine": null,
+            "endLine": null,
+            "sha256": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884"
+          },
+          {
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "startLine": 773,
+            "endLine": 800,
+            "sha256": "932677c164e47eda5257c58ae3c4a2ac7dbd8b44aa4e1d0afc72dd694b4704f7"
+          },
+          {
+            "path": "src/checkoutservice/main.go",
+            "startLine": 370,
+            "endLine": 372,
+            "sha256": "f0116cac9112fd1ef95eb98fb41c4c365e262df0a792e6bf17e3ac83d4b9705e"
+          },
+          {
+            "path": "src/checkoutservice/go.mod",
+            "startLine": null,
+            "endLine": null,
+            "sha256": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b"
+          },
+          {
+            "path": "src/checkoutservice/main.go",
+            "startLine": null,
+            "endLine": null,
+            "sha256": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645"
+          },
+          {
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "startLine": 1,
+            "endLine": 28,
+            "sha256": "3cc7716aafbabf34da71a382ca2001d22a3ba2dc440f88f1ca2f3c67d8b3fb7e"
+          }
+        ]
+      },
+      "evidenceAudit": {
+        "staleSnapshot": "EVIDENCE_CHANGED",
+        "absentPinnedPath": "EVIDENCE_MISSING",
+        "revokedRead": "ACCESS_DENIED"
+      }
+    },
+    "candidate": {
+      "replay": {
+        "operation": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "checkoutModule": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "caller": "semantic-symbol:43fa257352162e0b2e4d01fa385b49542597f3bb30b427705f72eefc39fbea87",
+        "invocation": {
+          "callSite": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "from": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "id": "assert:1cd4b06b4e9afbb884574d6ab2246b2288a48e0cb5f7a2b72d9636605ceeeb07",
+          "semanticSchema": 2,
+          "to": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+          "type": "INVOKES",
+          "resolvedTargetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+        },
+        "binding": {
+          "approvalId": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "id": "binding:bd42fd6878f34b4dd583f53fef58b7f9e5fe2e9000ef19f53efc4e94218203ec",
+          "referenceId": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+          "targetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+        },
+        "citations": [
+          {
+            "contentDigest": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884",
+            "endLine": null,
+            "id": "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "kind": "SOURCE_CODE",
+            "path": "protos/demo.proto",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "932677c164e47eda5257c58ae3c4a2ac7dbd8b44aa4e1d0afc72dd694b4704f7",
+            "endLine": 800,
+            "id": "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": 773,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "f0116cac9112fd1ef95eb98fb41c4c365e262df0a792e6bf17e3ac83d4b9705e",
+            "endLine": 372,
+            "id": "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/main.go",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": 370,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+            "endLine": null,
+            "id": "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/go.mod",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645",
+            "endLine": null,
+            "id": "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/main.go",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": null,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          },
+          {
+            "contentDigest": "3cc7716aafbabf34da71a382ca2001d22a3ba2dc440f88f1ca2f3c67d8b3fb7e",
+            "endLine": 28,
+            "id": "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339",
+            "kind": "SOURCE_CODE",
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+            "startLine": 1,
+            "symbol": null,
+            "verification": "EVIDENCE_CHECKED"
+          }
+        ],
+        "graphSourceReads": 0,
+        "baselineRevision": "rev:f5ebad9f5cde52d94b17a771bba44b3193b72c5840d49647b9251aef0f3cb34b",
+        "revision": "rev:0e313dd312638bf9c8874d0bd9762aef3a84943d2ffeee221d2f62456495a598",
+        "source": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "registryRevision": "25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+        "mappingProposal": "25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+        "mappingApproval": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+        "noMapping": "unresolved",
+        "unapprovedMapping": "ACCESS_DENIED",
+        "rejectedEvidence": [
+          "EVIDENCE_CHANGED",
+          "ACCESS_DENIED"
+        ],
+        "paymentFactsMatched": 6
+      },
+      "graphAudit": {
+        "graphSourceReads": 0,
+        "charge": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "caller": {
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "id": "semantic-symbol:43fa257352162e0b2e4d01fa385b49542597f3bb30b427705f72eefc39fbea87",
+          "kind": "CodeSymbol",
+          "name": "checkoutService.chargeCard",
+          "ownerId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+          "properties": {
+            "symbol": "checkoutService.chargeCard"
+          },
+          "semanticSchema": 2
+        },
+        "site": {
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "id": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "kind": "Invocation",
+          "name": "Invocation",
+          "ownerId": "semantic-symbol:43fa257352162e0b2e4d01fa385b49542597f3bb30b427705f72eefc39fbea87",
+          "properties": {
+            "protocol": "rpc"
+          },
+          "semanticSchema": 2
+        },
+        "binding": {
+          "approvalId": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "id": "binding:bd42fd6878f34b4dd583f53fef58b7f9e5fe2e9000ef19f53efc4e94218203ec",
+          "referenceId": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+          "targetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+        },
+        "outbound": {
+          "callSite": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:7fa96284834a48ce40cc47479f85a5dbbf503a3122941a249fe5960018596e49",
+            "ev:85111b0d743b157e6fb68a8f4dc3535e2436ce2138b9eb0422c1471d8d3a6bf0",
+            "ev:8bba588607cc9e140b86a67dd2b466db5c4a2025179621f6b7c497ad328d4288",
+            "ev:efda1daa6c42a64f2ad45cca2a0e761d65d2a3f375052692f0bfec3c3b2916e2",
+            "ev:fb61921857835020ddf2fdf1382540a9dd64cc5927ec75f7efb654a5efdca339"
+          ],
+          "from": "semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071",
+          "id": "assert:1cd4b06b4e9afbb884574d6ab2246b2288a48e0cb5f7a2b72d9636605ceeeb07",
+          "semanticSchema": 2,
+          "to": "semantic-reference:fcdea71c931f7d8697024c527fb7569beaafe6ae8f0235a72f005d0b658c1b3e",
+          "type": "INVOKES",
+          "resolvedTargetId": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+        },
+        "handler": {
+          "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+          "evidenceIds": [
+            "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+            "ev:64948a40ab02d360ad4e805b13a1d71a5901cbedbf2ee8e13799d3136398c871",
+            "ev:7bec3514ce5769f10843cfe39da00549ea27c0ec9fde8bce86b39ea11784c316",
+            "ev:9b55f2725cb15da8350c92df2bf2b2668290f50ed0dfa49fc2b7a9353bcf1df2",
+            "ev:d9c2fab96aa368bb9c85965f46c4486686558cbcb4640948e4ff18f0bd9a76bd"
+          ],
+          "from": "semantic-symbol:c46463e1097074985a13ab1f0c14b6655da3deb56e07d57d95c5693f11860293",
+          "id": "assert:fab6a08321bbee33481b35e25a6e22ffadc9086fcfde504a3bde87394ea5699b",
+          "semanticSchema": 2,
+          "to": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+          "type": "IMPLEMENTS_OPERATION"
+        },
+        "schemas": {
+          "RESPONSE_SCHEMA": "ChargeResponse",
+          "REQUEST_SCHEMA": "ChargeRequest"
+        },
+        "citations": [
+          {
+            "path": "protos/demo.proto",
+            "startLine": null,
+            "endLine": null,
+            "sha256": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884"
+          },
+          {
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "startLine": 773,
+            "endLine": 800,
+            "sha256": "932677c164e47eda5257c58ae3c4a2ac7dbd8b44aa4e1d0afc72dd694b4704f7"
+          },
+          {
+            "path": "src/checkoutservice/main.go",
+            "startLine": 370,
+            "endLine": 372,
+            "sha256": "f0116cac9112fd1ef95eb98fb41c4c365e262df0a792e6bf17e3ac83d4b9705e"
+          },
+          {
+            "path": "src/checkoutservice/go.mod",
+            "startLine": null,
+            "endLine": null,
+            "sha256": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b"
+          },
+          {
+            "path": "src/checkoutservice/main.go",
+            "startLine": null,
+            "endLine": null,
+            "sha256": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645"
+          },
+          {
+            "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+            "startLine": 1,
+            "endLine": 28,
+            "sha256": "3cc7716aafbabf34da71a382ca2001d22a3ba2dc440f88f1ca2f3c67d8b3fb7e"
+          }
+        ]
+      },
+      "evidenceAudit": {
+        "staleSnapshot": "EVIDENCE_CHANGED",
+        "absentPinnedPath": "EVIDENCE_MISSING",
+        "revokedRead": "ACCESS_DENIED"
+      }
+    }
+  },
+  "scriptedProviders": true,
+  "workflowDispatched": false
+}

@@ -26,3 +26,13 @@ Determine a small dependency-safe sequence from the actual imports. Start by sep
 - Deliver reviewable commits with a move map, exact commands and Developer results. Run the V5 offline suite and applicable benchmark regressions. Verify `python -m kge_v5 --help`, benchmark and explorer entry points, fresh and resumed workflows, old and new imports, and byte-identical canonical output on the accepted Online Boutique checkout replay. Require QE to independently verify the old and new paths on the frozen candidate and report any excluded platform checks.
 
 After package compatibility is accepted, the next engine feature is the bounded Online Boutique deployment-impact proof for GATE-01. AR05-V2-CDE and GitHub smoke remain held.
+
+## Architect acceptance · first package group
+
+**Accepted at `f36d46c8378f37b7481bab8ed6c65cd7ef63ff2c`.** The benchmark, orchestration and acquisition moves preserved 23 old and new module identities, CLI and explorer behavior, and a guided checkpoint created by the baseline. Both governed Online Boutique graph revisions were byte-identical, with their existing evidence and graph-only paths. All 20 comparator tests passed. Windows discovery passed 266 of 267 in the managed sandbox. The remaining unchanged junction test passed independently on both pins using the permitted Windows host context. The 50-repository case passed. Native Linux and macOS, interactive explorer and external metadata access were outside this qualification. [Independent QE](../reports/adaptive-onboarding/PACKAGE-BOUNDARIES-FIRST-GROUP-QE.md)
+
+## Active Developer handoff · proof and providers
+
+Use documentation checkpoint `c2f6e22` or a reviewed descendant, with the accepted first-group engine. Start a bounded `proof` and `providers` move. Keep the existing verifier, role and publication authority unchanged. Record the concrete relocation map and the present import relationships before moving modules. Treat `execution.py` and any other mixed-responsibility file as one existing unit until its place can be established without a behavior change. Do not split runtime authority or introduce new dependency cycles to achieve directory placement.
+
+Preserve same-object module compatibility in both import orders, class identity, legacy patch paths, lazy-loading behavior, provider budgets and guards, proof/digest behavior and pre-existing pending exchanges. Check that the engine remains independent of benchmarks and tests. Reproduce the accepted handler and checkout graph hashes and rerun the relevant suite with both checkout pins. Send a pinned implementation and separate reproducible evidence to QE. Graph and source package moves follow independent disposition. Keep deployment qualification and live inference out of this checkpoint.
