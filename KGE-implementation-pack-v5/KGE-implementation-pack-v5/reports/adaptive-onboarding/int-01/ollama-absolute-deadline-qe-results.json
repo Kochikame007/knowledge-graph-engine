@@ -1,0 +1,156 @@
+{
+  "engine": "2e1347bcc7364e9f7a15ee526bbaaffaae908a36",
+  "evidencePin": "bdfdaac451c5132df04716e8712131a41e0b87ae",
+  "productionDigest": "bab1f45f944ca95db0a24515b1bd66ac3ef63d12139489d28fbb3614e650056d",
+  "focusedTestsPassed": 45,
+  "disposition": "HOLD_SOURCE_BEARING",
+  "historicalProbe": {
+    "callerDisposition": "MODEL_TIMEOUT",
+    "mockChatReachedAfterTimeout": false,
+    "realNetworkRequests": 0,
+    "sourceBytes": 0
+  },
+  "threadedHttpControls": [
+    {
+      "role": "generation",
+      "control": "intact",
+      "disposition": "SUCCESS",
+      "fixturePosts": 1,
+      "workersJoined": 1,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "generation",
+      "control": "late",
+      "disposition": "MODEL_TIMEOUT",
+      "fixturePosts": 0,
+      "workersJoined": 1,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "control": "intact",
+      "disposition": "SUCCESS",
+      "fixturePosts": 1,
+      "workersJoined": 1,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "control": "late",
+      "disposition": "MODEL_TIMEOUT",
+      "fixturePosts": 0,
+      "workersJoined": 1,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    }
+  ],
+  "lazyConnectSocketControls": [
+    {
+      "role": "generation",
+      "delayInsideLazyConnect": false,
+      "disposition": "SUCCESS",
+      "httpPostHeaderAt": 100.0,
+      "httpPostBodyAt": 100.0,
+      "effectiveDeadline": 101.0,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "generation",
+      "delayInsideLazyConnect": true,
+      "disposition": "MODEL_TIMEOUT",
+      "httpPostHeaderAt": 101.125,
+      "httpPostBodyAt": 101.125,
+      "effectiveDeadline": 101.0,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "delayInsideLazyConnect": false,
+      "disposition": "SUCCESS",
+      "httpPostHeaderAt": 100.0,
+      "httpPostBodyAt": 100.0,
+      "effectiveDeadline": 101.0,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    },
+    {
+      "role": "verification",
+      "delayInsideLazyConnect": true,
+      "disposition": "MODEL_TIMEOUT",
+      "httpPostHeaderAt": 101.125,
+      "httpPostBodyAt": 101.125,
+      "effectiveDeadline": 101.0,
+      "realNetworkRequests": 0,
+      "sourceBytes": 0
+    }
+  ],
+  "realSourceFreeSmoke": {
+    "asRun": {
+      "lanes": [
+        {
+          "model": "qwen3.5-9b-8k:latest",
+          "modelDigest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+          "requestedContext": 8192,
+          "binarySha256": "4ccefcbfecc50fb6526471adabbc20869dd614e29e351120b15083cb174b0b8a",
+          "defaultBefore": {
+            "version": "0.40.16",
+            "loaded": 0
+          },
+          "port": 52672,
+          "before": {
+            "ram": {
+              "totalMiB": 16087,
+              "availableMiB": 4093
+            },
+            "gpu": {
+              "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+              "totalMiB": 8188,
+              "usedMiB": 1015,
+              "freeMiB": 6942,
+              "utilizationPct": 5
+            }
+          },
+          "version": "0.40.16",
+          "coldLoadedModels": 0,
+          "cloudDisabledLog": true,
+          "listenerLogVerified": true,
+          "approvedTag": {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "sizeBytes": 6550825565,
+            "quantization": "Q4_K_M"
+          },
+          "setupOrProbeError": "ValueError",
+          "testTreeCleanupStatus": 0,
+          "testDaemonExit": 1,
+          "logSignals": [
+            "\"Ollama cloud disabled: true\"",
+            "load_tensors: offloaded 32/33 layers to GPU",
+            "resolve_fused_ops: fused DeepSeek V4 HC post enabled",
+            "[GIN] 2026/11/29 - 15:46:10 | 200 |    1m50s |       127.0.0.1 | POST     \"/api/chat\""
+          ],
+          "testPortClosed": true,
+          "scratchRemoved": true,
+          "defaultAfter": {
+            "version": "0.40.16",
+            "loaded": 0
+          }
+        }
+      ]
+    },
+    "acquisitionPosts": 1,
+    "verificationPosts": 0,
+    "acquisitionStructuredResponseVerified": false,
+    "usage": null,
+    "reason": "SCRATCH_ACCESS_LOG_PARSER_VALUE_ERROR",
+    "spotGpuUsedMiB": 7319,
+    "spotGpuFreeMiB": 638
+  },
+  "sourceBearingDispatches": 0
+}
