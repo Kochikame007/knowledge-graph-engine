@@ -181,7 +181,9 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R live setup · prompt-free destinations verified.** QE confirmed prompt-free IDs and synthetic KGE reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. Live dispatch stays held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
+**INT-01 local Ollama evaluation.** The Owner authorized a source-free smoke followed by a bounded end-to-end test if the small test and source-bearing gates pass. The Codex integration remains in place pending review. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#active-handoff--local-ollama-evaluation)
+
+**BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
 #### Prerequisites and prior dispositions
 
