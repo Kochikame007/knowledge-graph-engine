@@ -1,0 +1,9 @@
+# INT-01 native RPC citation order · independent QA
+
+**Scoped offline correction passes at `d87a2e59771c1d611e1eca3e9596e09cbfabc915`.** All 15 focused tests passed on the frozen Windows archive with Python 3.14.
+
+The original sibling probe ran unchanged and retained the historic behavior, since it supplies unversioned dependency provenance. A scratch copy changed only the provenance marker to version 2. Under the same policy denying Alpha's schema witness, Beta remained visible alone, after Alpha, and before Alpha. Alpha remained hidden. Focused tests also verified both links for the visible sibling. The original probe was preserved. This validates the correction for newly sealed reviews and confirms that earlier sealed provenance stays on its prior projection.
+
+The four saved current Qwen replies replayed through governed guided publication and scored **10/10** against the frozen independent reference at `rev:056b352da7be6c47d32cd1ed747790b5084b674aa37d2949049b1184bf7b112a`. Four distinct declaration citations rehashed. The missing-type operation stayed withheld. Both graph readers were blocked with zero calls, and no provider HTTP request occurred. The older malformed reply set retained four declarations and no operations or schema links at `rev:cf1bc305bef06adfd8b109bc76d836fa7fb627778d11ad26d84db2aa33fe2eba`.
+
+Run the [pinned focused and replay commands](OLLAMA-NATIVE-RPC-CITATION-ORDER.md) with `GIT_CONFIG_COUNT=0`, `PYTHONPATH=.;tests/v5` and fabricated source pin `87de748bcc1ed1e2183c6f31fa783c85ffd4c38b`. The unchanged legacy control is `demo-output/dualintqe/rpc-shared-interface.py`. The version-only scratch variant, replay outputs, retained graph and independent score are in `demo-output/guidedpairqe`. This acceptance covers offline replay and evidence policy only. Fresh model and public-source qualification remain held.
