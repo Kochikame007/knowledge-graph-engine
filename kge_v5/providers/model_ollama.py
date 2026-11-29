@@ -44,6 +44,13 @@ def _digest_value(value):
     return match[1] if match else None
 
 
+def _remaining(deadline):
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise ModelProviderError("MODEL_TIMEOUT")
+    return remaining
+
+
 def _plan_schema(claims, requirement_id, tools, kinds):
     string = {"type": "string"}
     object_fields = {"type": "object", "additionalProperties": True}
@@ -100,20 +107,20 @@ class OllamaProvider:
 
     def adapter(self):
         # Bind a fresh callable to each role so their execution provenance stays independent.
-        return RoleAdapter(self.identity, self.destination, self.invoke, self.version, adaptive_only=True)
+        return RoleAdapter(self.identity, self.destination, self.invoke, self.version, adaptive_only=True,
+                           run_until=self.invoke)
 
     def _request(self, path, deadline, payload=None):
-        remaining = deadline - monotonic()
-        if remaining <= 0:
-            raise ModelProviderError("MODEL_TIMEOUT")
+        if payload is None:
+            method, args = "GET", ()
+        else:
+            body = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("ascii")
+            method, args = "POST", (body, {"Content-Type": "application/json"})
         # Literal loopback, no environment proxies, no redirects, no automatic retries.
-        connection = http.client.HTTPConnection(self.host, self.port, timeout=remaining)
+        connection = http.client.HTTPConnection(self.host, self.port, timeout=_remaining(deadline))
         try:
-            if payload is None:
-                connection.request("GET", path)
-            else:
-                body = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("ascii")
-                connection.request("POST", path, body, {"Content-Type": "application/json"})
+            connection.timeout = _remaining(deadline)
+            connection.request(method, path, *args)
             with connection.getresponse() as response:
                 status = response.status
                 raw = response.read(_MAX_RESPONSE + 1)
@@ -125,6 +132,7 @@ class OllamaProvider:
             raise ModelProviderError("MODEL_TRANSPORT_FAILED") from None
         finally:
             connection.close()
+        _remaining(deadline)
         if len(raw) > _MAX_RESPONSE:
             raise ModelProviderError("BUDGET_EXCEEDED")
         if 300 <= status < 400:
@@ -151,13 +159,15 @@ class OllamaProvider:
                 or matches[0].get("remote_model") or matches[0].get("remote_host")):
             raise ModelProviderError("MODEL_NOT_AVAILABLE")
 
-    def invoke(self, payload):
+    def invoke(self, payload, deadline=None):
         role = payload.get("role")
         claims = _ROLES.get(role)
         if claims is None:
             raise ModelProviderError("MODEL_ROLE_UNSUPPORTED")
-        deadline = monotonic() + self.timeout
+        limit = monotonic() + self.timeout
+        deadline = min(limit, deadline) if deadline is not None else limit
         self._admit_model(deadline)
+        _remaining(deadline)
         requirement_id = payload["requirement"]["requirementId"]
         tools = sorted(tool["id"] for tool in payload["tools"])
         kinds = sorted(payload["semanticKinds"])

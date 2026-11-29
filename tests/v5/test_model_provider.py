@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 from kge_v5.__main__ import Commands, parser
 from kge_v5.adaptive import AdaptiveReply
 from kge_v5.cli_host import LocalHost
-from kge_v5.execution import AdapterFactory
+from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.lifecycle import _guided_roles
 from kge_v5.model_ollama import OllamaProvider
 from kge_v5.registry import RegistryError
@@ -80,6 +80,81 @@ class ModelProviderTests(TestCase):
         with patch.object(self.provider, "_request", side_effect=[self.listing, response(plan("witnesses"), usage=False)]):
             unmeasured = self.provider.invoke({**self.payload, "role": "adaptive-verifier"})
         self.assertEqual(unmeasured, plan("witnesses"))
+
+    def test_role_deadline_reaches_http_dispatch_boundary(self):
+        for role in ("generation", "verification"):
+            for boundary, expected in (
+                    ("intact", [("GET", "/api/tags"), ("POST", "/api/chat")]),
+                    ("admission", [("GET", "/api/tags")]),
+                    ("worker", []),
+                    ("connection", [("GET", "/api/tags")]),
+                    ("in_flight", [("GET", "/api/tags"), ("POST", "/api/chat")])):
+                with self.subTest(role=role, boundary=boundary):
+                    self.check_deadline_control(role, boundary, expected)
+
+    def check_deadline_control(self, role, boundary, expected):
+        now = 100.0
+        deadline = 104.0
+        request = diagnostic_request(role)
+        sends = []
+        connections = []
+
+        def worker(target, *, daemon):
+            def start():
+                nonlocal now
+                if boundary == "worker":
+                    now = deadline
+                target()
+            return SimpleNamespace(start=start)
+
+        def connection(host, port, *, timeout):
+            nonlocal now
+            self.assertEqual((host, port), ("127.0.0.1", 11434))
+            self.assertEqual(timeout, deadline - now)
+            transport = Mock()
+            connections.append(transport)
+            if boundary == "connection" and len(connections) == 2:
+                now = deadline
+
+            def send(method, path, *args):
+                nonlocal now
+                self.assertLess(now, deadline)
+                sends.append((method, path))
+                body = self.listing if method == "GET" else response(request["planFields"])
+                if method == "POST":
+                    chat = json.loads(args[0])
+                    self.assertEqual(json.loads(chat["messages"][1]["content"]), request)
+                transport.getresponse.return_value = http_response(200, body)
+                if (boundary, method) in (("admission", "GET"), ("in_flight", "POST")):
+                    now = deadline
+
+            transport.request.side_effect = send
+            return transport
+
+        with (patch("kge_v5.execution.monotonic", side_effect=lambda: now),
+              patch("kge_v5.execution.Thread", side_effect=worker),
+              patch("kge_v5.model_ollama.monotonic", side_effect=lambda: now),
+              patch("kge_v5.model_ollama.http.client.HTTPConnection", side_effect=connection)):
+            invoke = AdapterFactory({}).invocation(None, 1, deadline=deadline)
+            if boundary == "intact":
+                self.assertEqual(invoke(self.provider.adapter(), request), AdaptiveReply(request["planFields"], 18, 11, 7))
+            else:
+                with self.assertRaisesRegex(RegistryError, "MODEL_TIMEOUT"):
+                    invoke(self.provider.adapter(), request)
+        self.assertEqual(sends, expected)
+        for transport in connections:
+            transport.close.assert_called_once_with()
+
+    def test_adapter_cap_still_applies_with_or_without_an_engine_deadline(self):
+        for engine_deadline in (None, 130.0):
+            with (self.subTest(engine_deadline=engine_deadline),
+                  patch("kge_v5.model_ollama.monotonic", return_value=100.0),
+                  patch.object(self.provider, "_request", side_effect=[self.listing, response(plan())]) as send):
+                if engine_deadline is None:
+                    self.provider.adapter().run(self.payload)
+                else:
+                    self.provider.adapter().run_until(self.payload, engine_deadline)
+                self.assertEqual([item.args[1] for item in send.call_args_list], [109.0, 109.0])
 
     def test_model_mismatch_blocks_source_transfer(self):
         for item in ({"digest": "b" * 64}, {"remote_host": "unapproved.example"}, {"model": "something:else"}):
