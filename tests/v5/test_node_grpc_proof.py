@@ -104,6 +104,10 @@ class StaticNodeGrpcProofTests(unittest.TestCase):
             "startup uses a second spelling": {"entry": ENTRY + "require('./worker.js').prototype.register = other;"},
             "startup shadows require": {"entry": "require = substitute;\n" + ENTRY},
             "server shadows require": {"server": "require = substitute;\n" + SERVER},
+            "startup replaces module.require": {"entry": "module.require = substitute;\n" + ENTRY},
+            "server replaces module.require": {"server": "module.require = substitute;\n" + SERVER},
+            "server aliases the module": {"server": "const current = module; current.require = substitute;\n" + SERVER},
+            "startup imports the Node module loader": {"entry": "const loader = require('module');\n" + ENTRY},
             "startup shadows descriptor root": {"entry": "__dirname = alternate;\n" + ENTRY},
             "constructor shadows registration":
                 {"server": SERVER.replace("constructor(root) {", "constructor(root) {\n    this.register = this.listen;")},

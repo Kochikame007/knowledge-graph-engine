@@ -69,7 +69,8 @@ def _one(values):
 
 def _static_requires(code):
     return all(index + 3 < len(code.tokens) and code.tokens[index + 1] == "("
-               and re.fullmatch(_LITERAL, code.tokens[index + 2]) and code.tokens[index + 3] == ")"
+               and re.fullmatch(_LITERAL, code.tokens[index + 2])
+               and code.tokens[index + 2][1:-1] != "module" and code.tokens[index + 3] == ")"
                for index in code.references("require"))
 
 
@@ -115,7 +116,7 @@ def _relative(literal):
 
 
 def _startup(code, module):
-    if not _static_requires(code) or code.uses("__dirname") != 1:
+    if not _static_requires(code) or code.uses("__dirname") != 1 or code.uses("module"):
         return None
     path_alias = _require(code, "path")
     spellings = {quote + name + quote for quote in ("'", '"') for name in (module, module + ".js")}
@@ -219,7 +220,8 @@ def registration(documents, anchor, attrs):
                if (index == 0 or code.tokens[index - 1] in {";", "}"})
                and (match := re.match(rf"module \. exports = ({_NAME}) ;",
                                       code.text(index, len(code.tokens))))]
-    if len(exports) != 1 or exports[0][1] != class_name or code.tokens.count("exports") != 1:
+    if (len(exports) != 1 or exports[0][1] != class_name or code.tokens.count("exports") != 1
+            or code.uses("module") != 1):
         return None
     path_alias, grpc, loader = (_require(code, name) for name in ("path", "@grpc/grpc-js", "@grpc/proto-loader"))
     if not all((path_alias, grpc, loader)) or code.uses(loader) != 2:
