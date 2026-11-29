@@ -22,3 +22,11 @@ From the published graph, trace `PaymentService.Charge` and the associated reque
 4. Provide the candidate and source commits, reproduction commands, relevant engine and comparator regression results, revision and evidence identifiers, and exact graph-only outputs. QE repeats the positive and negative checks independently and reports its disposition to the Architect.
 
 Offline static proof and scripted roles are in scope. Live inference, source relay, app or manifest execution, deployment infrastructure, GitHub smoke and AR05-V2-CDE are out of scope.
+
+## Architect disposition · namespace overlap
+
+**Hold candidate `3abc3d7e7c2c91df3b490e71fb0ca6f366375dc7`.** Independent QE reproduced the governed 1.3 publication, exact endpoint paths and rollback. It also reproduced false uniqueness in the presence of a relevant explicitly named namespace and an omitted namespace that can overlap at deployment. The positive pin remains reproducible. [QE report](../reports/adaptive-onboarding/online-boutique/DEPLOYMENT-IMPACT-QE.md) · [Structured evidence](../reports/adaptive-onboarding/online-boutique/deployment-impact-qe-results.json)
+
+Keep literal namespace identities and require established colocation before admitting a short-name or selector match. Separately consider possible colocation when ruling out competitors. An omitted namespace may overlap an explicit namespace in the supported base, so a same-name Service blocks short-name resolution and a matching pod template blocks selector uniqueness when that ambiguity applies. Preserve build facts in both cases and preserve the configured target when only workload selection is ambiguous. Two distinct explicit namespaces and irrelevant names or selectors provide positive controls.
+
+Developer owns the bounded namespace correction. QE independently reruns both explicit/omitted placements, the retained source-proof controls and the exact governed Online Boutique replay. Preserve the revision bytes, six comparator facts, denied-evidence behavior, rollback and zero query-time source reads.

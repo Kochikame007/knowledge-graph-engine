@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**GATE-01 declared deployment impact.** Developer will prove the bounded Online Boutique build and declared Kubernetes path from the accepted payment operation, handler and checkout caller. QE will verify the cited path from the approved published revision with both source readers blocked. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/GATE-01-deployment-impact.md)
+**GATE-01 declared deployment impact · held on namespace overlap.** QE reproduced the pinned published path and rollback with zero query-time source reads. Developer is correcting false uniqueness when relevant explicit and omitted namespaces can overlap, then QE will rerun the proof and graph-only trace. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/GATE-01-deployment-impact.md)
 
 #### Prerequisites and prior dispositions
 
