@@ -474,3 +474,7 @@ On frozen engine `8a55af9bfea84254762d557edbc63c9bdad4a3f3`, the combined guided
 ### Bounded offline qualification profile
 
 Frozen candidate `fa2ceea44bba0aff35b2e18dd411668bdb7dd352` completed all 12 local scripted exchanges through guided checkpoints. After independent review and separate publication, it reproduced the accepted payment graph revision, six semantic matches and the handler, checkout and deployment paths with zero graph source reads. All 64 focused engine tests and 20 comparator tests passed. Live readiness remains held and independent QE is pending. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-OFFLINE-QUALIFICATION.md)
+
+### Pending reservation correction
+
+Frozen correction `c5e41482603c68494a4f562a9513b4310926d027` denies retrieval and consumption when the offline pending reservation is missing or inconsistent. The unchanged QE probes preserved exact restart and stopped both damaged cases. The 12-exchange guided replay reproduced the prior graph, citations and accounting. All 67 focused engine and 20 comparator tests passed. Independent QE is pending and live readiness remains held. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-PENDING-RESERVATION.md)
