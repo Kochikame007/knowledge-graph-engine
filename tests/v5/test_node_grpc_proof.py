@@ -73,7 +73,8 @@ def bind(documents, *witnesses):
 
 class StaticNodeGrpcProofTests(unittest.TestCase):
     def test_independent_occurrences_join_with_explicit_differently_named_handler(self):
-        documents, impl, operation = fixture(shared="// shared copy\n" + PROTO)
+        server = SERVER.replace("constructor(root) {", "constructor(root) {\n    this.port = root;")
+        documents, impl, operation = fixture(server=server, shared="// shared copy\n" + PROTO)
         source = SourceProof(documents)
         self.assertIsNone(source.check(impl))
         self.assertEqual(bind(documents, impl, operation),
@@ -101,6 +102,15 @@ class StaticNodeGrpcProofTests(unittest.TestCase):
             "loader acquired through alternate require": {"server": SERVER + "require('@grpc/proto-loader').loadSync = other;"},
             "startup rewrites registration": {"entry": ENTRY.replace("const worker", "Worker.prototype.register = other;\nconst worker")},
             "startup uses a second spelling": {"entry": ENTRY + "require('./worker.js').prototype.register = other;"},
+            "startup shadows require": {"entry": "require = substitute;\n" + ENTRY},
+            "server shadows require": {"server": "require = substitute;\n" + SERVER},
+            "startup shadows descriptor root": {"entry": "__dirname = alternate;\n" + ENTRY},
+            "constructor shadows registration":
+                {"server": SERVER.replace("constructor(root) {", "constructor(root) {\n    this.register = this.listen;")},
+            "constructor shadows loader":
+                {"server": SERVER.replace("constructor(root) {", "constructor(root) {\n    this.load = this.listen;")},
+            "constructor replaces method owner":
+                {"server": SERVER.replace("constructor(root) {", "constructor(root) {\n    this.__proto__ = root;")},
             "wrong declaration": {"local": PROTO.replace("rpc Deliver", "rpc Other")},
             "duplicate declaration": {"local": PROTO.replace("; }", "; rpc Deliver(Parcel) returns (Receipt); }", 1)},
         }

@@ -8,6 +8,8 @@ Native independent verification establishes the CommonJS startup import, static 
 
 Independent QE's first review at `a7fb90804f04a60519081b2bfa78e75f76fa110b` showed that reassignment through the server class, descriptor loader or startup import could survive the proof. The correction restricts uses of those values to the recognized static statements. It also checks the recursively referenced local Protobuf message definitions. Developer replay of QE's original synthetic probes produced one passing binding for the unchanged positive and zero edges for each of the six negative controls.
 
+QE's second review at `4577edb0962c21a49a7960d584cce4c678e2291b` found that a constructor field could shadow a method and a startup script could rebind CommonJS `require`. The final correction rejects constructor field collisions with class methods and restricts references to `require` to literal calls. Developer replay of the unmodified QE increment preserved all three positives and rejected all five negatives, including both constructor shadows and the rebound startup import. [Independent correction review](PAYMENT-HANDLER-CORRECTION-QE.md)
+
 The contribution uses the existing semantic ontology 1.2. Reconciliation gives the participating registry module its repository technical owner while retaining its approved application membership. The canonical contract, operation and schema identifiers are preserved.
 
 ## Offline publication and query

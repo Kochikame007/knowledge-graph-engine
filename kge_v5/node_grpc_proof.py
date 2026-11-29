@@ -32,9 +32,12 @@ class _Code:
         return [match for index in self.top(start, stop)
                 if (match := re.match(pattern, self.text(index, stop)))]
 
+    def references(self, pattern):
+        return (index for index, token in enumerate(self.tokens) if re.fullmatch(pattern, token)
+                and (index == 0 or self.tokens[index - 1] != "."))
+
     def uses(self, pattern):
-        return sum(re.fullmatch(pattern, token) is not None and (index == 0 or self.tokens[index - 1] != ".")
-                   for index, token in enumerate(self.tokens))
+        return sum(1 for _ in self.references(pattern))
 
 
 def _parse(text):
@@ -62,6 +65,12 @@ def _parse(text):
 
 def _one(values):
     return values[0] if len(values) == 1 else None
+
+
+def _static_requires(code):
+    return all(index + 3 < len(code.tokens) and code.tokens[index + 1] == "("
+               and re.fullmatch(_LITERAL, code.tokens[index + 2]) and code.tokens[index + 3] == ")"
+               for index in code.references("require"))
 
 
 def _require(code, module):
@@ -106,6 +115,8 @@ def _relative(literal):
 
 
 def _startup(code, module):
+    if not _static_requires(code) or code.uses("__dirname") != 1:
+        return None
     path_alias = _require(code, "path")
     spellings = {quote + name + quote for quote in ("'", '"') for name in (module, module + ".js")}
     if sum(token in spellings for token in code.tokens) != 1:
@@ -134,19 +145,21 @@ def _registration(code, methods, class_name, namespace, service, method, path_al
     if not root or static:
         return None
     factory = re.fullmatch(
-        rf"(?:this \. {_NAME} = {_QUALIFIED} ; )?this \. packages = \{{ (.+) \}} ; "
-        rf"this \. server = new {grpc} \. Server \( \) ; this \. ({_NAME}) \( {re.escape(root[1])} \) ;",
+        rf"(?:this \. (?P<field>{_NAME}) = {_QUALIFIED} ; )?this \. packages = \{{ (?P<packages>.+) \}} ; "
+        rf"this \. server = new {grpc} \. Server \( \) ; this \. (?P<register>{_NAME})"
+        rf" \( {re.escape(root[1])} \) ;",
         code.text(first, last))
-    if not factory or factory[2] not in methods:
+    if (not factory or factory["register"] not in methods
+            or factory["field"] in methods or factory["field"] in {"packages", "server", "__proto__"}):
         return None
     slot_pattern = rf"({_NAME}) : this \. ({_NAME}) \( {path_alias} \. join \( {re.escape(root[1])} , ({_LITERAL}) \) \)"
-    slots = re.findall(slot_pattern, factory[1])
-    if not re.fullmatch(rf"{slot_pattern}(?: , {slot_pattern})*(?: ,)?", factory[1]):
+    slots = re.findall(slot_pattern, factory["packages"])
+    if not re.fullmatch(rf"{slot_pattern}(?: , {slot_pattern})*(?: ,)?", factory["packages"]):
         return None
     packages = {slot: (name, path) for slot, name, path in slots}
     if len(packages) != len(slots):
         return None
-    _, first, last, _, static = methods[factory[2]]
+    _, first, last, _, static = methods[factory["register"]]
     if static:
         return None
     namespace_aliases, registrations = {}, []
@@ -191,7 +204,7 @@ def registration(documents, anchor, attrs):
     class_name, _, handler = attrs["symbol"].partition(".")
     full = _one([item for item in documents if item["path"] == anchor["path"] and item["startLine"] is None])
     code = _parse(full["text"]) if full else None
-    if not code or not handler:
+    if not code or not handler or not _static_requires(code):
         return None
     first, last = anchor["startLine"], anchor["endLine"]
     if anchor["text"] != "\n".join(full["text"].split("\n")[first - 1:last]):
