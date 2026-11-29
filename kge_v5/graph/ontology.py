@@ -3,6 +3,7 @@
 from copy import deepcopy
 import re
 
+from kge_v5.graph.conditional_http import KIND as CONDITIONAL_HTTP, VERSION as HTTP_VERSION, record_valid
 from kge_v5.sources.registry import RegistryError, _digest
 from kge_v5.semantic import (
     ASSETS, NEW_KINDS, SEMANTIC_VERSION, SHARED_VERSION, _attributes, asset_id, reference_key, target_key, valid_name,
@@ -11,7 +12,8 @@ from kge_v5.semantic import (
 
 VERSION = "1.0"
 DEPLOYMENT_VERSION = "1.3"
-SHARED_VERSIONS = (SHARED_VERSION, DEPLOYMENT_VERSION)
+DEPLOYMENT_VERSIONS = (DEPLOYMENT_VERSION, HTTP_VERSION)
+SHARED_VERSIONS = (SHARED_VERSION, *DEPLOYMENT_VERSIONS)
 VERIFIED_VERSIONS = (SEMANTIC_VERSION, *SHARED_VERSIONS)
 DEPLOYMENT_KINDS = {"KubernetesDeployment", "KubernetesService"}
 DEPLOYMENT_RELATIONSHIPS = {
@@ -202,7 +204,7 @@ def _check_concepts(concepts, version):
             _check_semantic_concept(item, concepts)
         if kind in DEPLOYMENT_KINDS:
             properties = item.get("properties", {})
-            if (version != DEPLOYMENT_VERSION or typed is not None or not contribution_id
+            if (version not in DEPLOYMENT_VERSIONS or typed is not None or not contribution_id
                     or set(properties) != {"claimClass", "manifestSet", "namespace", "resourceName"}
                     or properties["claimClass"] != "declared" or not item.get("evidenceIds")
                     or not _identifier(properties["manifestSet"])
@@ -297,7 +299,7 @@ def _check_deployment_assertion(edge, source, target, version):
     relation = edge["type"]
     properties = edge.get("properties", {})
     repo = edge.get("contributionId")
-    if (version != DEPLOYMENT_VERSION or (source["kind"], target["kind"]) != DEPLOYMENT_RELATIONSHIPS[relation]
+    if (version not in DEPLOYMENT_VERSIONS or (source["kind"], target["kind"]) != DEPLOYMENT_RELATIONSHIPS[relation]
             or not repo or source.get("contributionId") != repo or target.get("contributionId") != repo
             or "semanticSchema" in edge or not edge.get("evidenceIds") or not isinstance(properties, dict)
             or properties.get("claimClass") != "declared"):
@@ -375,9 +377,18 @@ def binding_target(binding):
     return binding["targetId"] if "targetId" in binding else binding["apiId"]
 
 
-def _check_bindings(concepts, bindings, version):
+def _check_bindings(concepts, bindings, version, assertions=None):
     reviewed = set()
+    conditional_calls = set()
+    conditional_refs = set()
     for binding_id, binding in bindings.items():
+        if binding.get("kind") == CONDITIONAL_HTTP:
+            if (version != HTTP_VERSION or assertions is None or not record_valid(binding, concepts, assertions)
+                    or binding["assertionId"] in conditional_calls):
+                raise ModelError("INVALID_BINDING", binding_id)
+            conditional_calls.add(binding["assertionId"])
+            conditional_refs.add(binding["referenceId"])
+            continue
         ref_id, api_id = binding.get("referenceId"), binding.get("apiId")
         if not _identifier(ref_id) or concepts.get(ref_id, {}).get("kind") != "ExternalReference":
             raise ModelError("UNKNOWN_REFERENCE", binding_id)
@@ -401,6 +412,10 @@ def _check_bindings(concepts, bindings, version):
         if ref_id in reviewed or _operation_key(concepts[ref_id]) != _operation_key(concepts[api_id]):
             raise ModelError("BINDING_CONFLICT", binding_id)
         reviewed.add(ref_id)
+    if conditional_refs & reviewed:
+        raise ModelError("BINDING_CONFLICT")
+    if version == HTTP_VERSION and not conditional_calls:
+        raise ModelError("INVALID_ONTOLOGY_VERSION")
 
 
 def build_model(concepts, assertions, *, aliases=(), bindings=(), tombstones=(), ontology_version=VERSION):
@@ -413,7 +428,7 @@ def build_model(concepts, assertions, *, aliases=(), bindings=(), tombstones=(),
         raise ModelError("RETIRED_ID_REUSED")
     containment = _check_concepts(by_id, ontology_version)
     _check_assertions(by_id, by_assertion, containment, ontology_version)
-    _check_bindings(by_id, by_binding, ontology_version)
+    _check_bindings(by_id, by_binding, ontology_version, by_assertion)
     alias_map = {}
     taken = {item_id.casefold() for item_id in (*by_id, *retired)}
     for alias in aliases:

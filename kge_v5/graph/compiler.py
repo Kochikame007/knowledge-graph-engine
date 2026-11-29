@@ -2,7 +2,9 @@
 
 from copy import deepcopy
 import json
+import re
 
+from kge_v5.graph.conditional_http import KIND as CONDITIONAL_HTTP, components as conditional_components
 from kge_v5.sources.evidence import Locator
 from kge_v5.graph.ontology import (
     DEPLOYMENT_KINDS, DEPLOYMENT_RELATIONSHIPS, SHARED_VERSIONS, VERIFIED_VERSIONS,
@@ -99,6 +101,16 @@ def compile_graph(model):
     for binding in graph["bindings"].values():
         if any(key not in evidence for key in binding.get("evidenceIds", ())):
             raise ModelError("EVIDENCE_MISSING", binding["id"])
+        if binding.get("kind") == CONDITIONAL_HTTP:
+            for repository, proof in conditional_components(binding, graph["concepts"], graph["assertions"]):
+                records = [evidence[key] for item in proof for key in item["evidenceIds"]]
+                if (any(record.get("kind") != "SOURCE_CODE" or record.get("verification") != "EVIDENCE_CHECKED"
+                        or record.get("repositoryId") != repository
+                        or not isinstance(record.get("snapshotId"), str) or not record["snapshotId"]
+                        or not isinstance(record.get("contentDigest"), str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", record["contentDigest"]) for record in records)
+                        or len({record["snapshotId"] for record in records}) != 1):
+                    raise ModelError("INVALID_HTTP_BINDING_EVIDENCE", binding["id"])
     payload = {**graph, "indexes": indexes}
     canonical_json(payload)  # Reject invalid JSON values before revision derivation.
     return {**payload, "revision": "rev:" + _digest(payload)}
@@ -108,10 +120,31 @@ def _visible_bindings(graph, node_allowed, binding_allowed, evidence_allowed):
     return {
         binding["referenceId"]: binding_target(binding)
         for binding in graph["bindings"].values()
-        if node_allowed(binding["referenceId"]) and node_allowed(binding_target(binding))
+        if binding.get("kind") != CONDITIONAL_HTTP
+        and node_allowed(binding["referenceId"]) and node_allowed(binding_target(binding))
         and binding_allowed(binding["id"])
         and all(evidence_allowed(key) for key in binding.get("evidenceIds", ()))
     }
+
+
+def _conditional_bindings(graph, concepts, assertions, evidence, allowed):
+    selected = {}
+    for binding in graph["bindings"].values():
+        if (binding.get("kind") != CONDITIONAL_HTTP or allowed("binding", binding["id"]) is not True
+                or allowed("reference_state", binding["referenceId"]) is not True
+                or not set(binding["evidenceIds"]) <= evidence):
+            continue
+        caller, provider = conditional_components(binding, graph["concepts"], graph["assertions"])
+        if (caller[0] not in concepts or provider[0] not in concepts
+                or any(item["id"] not in concepts for _, rows in (caller, provider) for item in rows[:2])
+                or any(rows[2]["id"] not in assertions for _, rows in (caller, provider))):
+            continue
+        selected[binding["assertionId"]] = {
+            "kind": CONDITIONAL_HTTP, "bindingId": binding["id"], "targetId": binding["apiId"],
+            "ruleVersion": binding["ruleVersion"], "conditions": deepcopy(binding["conditions"]),
+            "evidenceIds": list(binding["evidenceIds"]),
+        }
+    return selected
 
 
 def _deployment_claim(item):
@@ -119,7 +152,7 @@ def _deployment_claim(item):
             or item.get("deploymentBuild") == 1)
 
 
-def visible_graph(graph, allowed):
+def visible_graph(graph, allowed, *, include_conditional=False):
     """Filter topology, bindings, evidence and alias records before consumption."""
     concepts = {item_id: deepcopy(item) for item_id, item in graph["concepts"].items()
                 if allowed("concept", item_id) is True}
@@ -172,6 +205,8 @@ def visible_graph(graph, allowed):
     shared_proof = {binding["referenceId"]: binding["evidenceIds"] for binding in graph["bindings"].values()
                     if graph["ontologyVersion"] in SHARED_VERSIONS and "targetId" in binding
                     and binding["referenceId"] in bindings}
+    conditional = (_conditional_bindings(graph, concepts, assertions, allowed_evidence, allowed)
+                   if include_conditional else {})
     forward = {item_id: [] for item_id in concepts}
     reverse = {item_id: [] for item_id in concepts}
     for edge_id, edge in assertions.items():
@@ -182,6 +217,7 @@ def visible_graph(graph, allowed):
         "evidence": {item_id: deepcopy(graph["evidence"][item_id]) for item_id in sorted(allowed_evidence)},
         "forward": forward, "reverse": reverse, "resolvedReferences": bindings,
         **({"resolvedEvidence": shared_proof} if shared_proof else {}),
+        **({"conditionalBindings": conditional} if conditional else {}),
         "aliases": {name: record["conceptId"] for name, record in graph["aliases"].items()
                     if record["conceptId"] in concepts and allowed("alias", name) is True},
     }

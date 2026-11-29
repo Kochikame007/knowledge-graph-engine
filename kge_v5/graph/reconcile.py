@@ -4,6 +4,7 @@ from copy import deepcopy
 from pathlib import PurePosixPath
 import re
 
+from kge_v5.graph.conditional_http import VERSION as HTTP_VERSION, project as project_conditional_http
 from kge_v5.graph.deployment import deployment_projection
 from kge_v5.graph.engineering import engineering_projection
 from kge_v5.sources.evidence import Locator
@@ -380,7 +381,8 @@ def _verified_rpc_targets(contributions):
 def _check_attestation(contribution, ledger, registry):
     if ledger is not None:
         ledger.check_contribution(contribution)
-    elif any(field in contribution for field in ("attestation", "verificationAudit", "deploymentProof")):
+    elif any(field in contribution for field in ("attestation", "verificationAudit", "deploymentProof",
+                                                "conditionalHttpProofs")):
         raise ModelError("VERIFICATION_REQUIRED")
     typed = [{item["id"]: item for item in contribution[group] if item.get("semanticSchema")}
              for group in ("concepts", "assertions")]
@@ -475,12 +477,19 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
     bindings, unresolved = _binding_candidates(concepts, scoped, witnessed_targets=_verified_rpc_targets(contributions))
     engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
     deployment = deployment_projection(registry, contributions, concepts, assertions, bindings, evidence, _id, _assertion)
+    conditional, potential_references = project_conditional_http(contributions, concepts, assertions, scoped)
+    if potential_references:
+        bindings = [item for item in bindings if item["referenceId"] not in potential_references]
+        unresolved = sorted([item for item in unresolved if item["referenceId"] not in potential_references]
+                            + [{"referenceId": ref, "state": "unresolved"} for ref in potential_references],
+                            key=lambda item: item["referenceId"])
     schemas = {item.get("semanticSchema") for item in (*concepts.values(), *assertions.values())}
-    version = ({"ontology_version": DEPLOYMENT_VERSION} if deployment else
+    version = ({"ontology_version": HTTP_VERSION} if conditional else
+               {"ontology_version": DEPLOYMENT_VERSION} if deployment else
                {"ontology_version": SHARED_VERSION} if 2 in schemas else
                {"ontology_version": SEMANTIC_VERSION} if 1 in schemas else {})
     model = build_model(concepts.values(), assertions.values(), aliases=aliases,
-                        bindings=bindings, tombstones=tombstones, **version)
+                        bindings=(*bindings, *conditional), tombstones=tombstones, **version)
     reports = {repo: item["coverageReport"] for repo, item in contributions.items() if "coverageReport" in item}
     return {**model, "evidence": dict(sorted(evidence.items())), "unresolvedReferences": unresolved,
             "engineering": engineering,

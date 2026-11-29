@@ -44,11 +44,15 @@ class GraphQuery:
         self._compiled = compiled
         self._allowed = allowed
         self._freshness = freshness
-        self._view = visible_graph(compiled, allowed)
+        self._view = visible_graph(compiled, allowed, include_conditional=True)
         self._cursor_key = secrets.token_bytes(32) if cursor_key is None else cursor_key
         self._bound_incoming = {}
         for source, target in self._view["resolvedReferences"].items():
             self._bound_incoming.setdefault(target, []).extend(self._view["reverse"][source])
+        self._conditional = self._view.get("conditionalBindings", {})
+        self._conditional_incoming = {}
+        for edge, binding in self._conditional.items():
+            self._conditional_incoming.setdefault(binding["targetId"], []).append(edge)
 
     def _id(self, item_id):
         if not isinstance(item_id, str):
@@ -61,8 +65,10 @@ class GraphQuery:
     def get(self, item_id):
         return deepcopy(self._view["concepts"][self._id(item_id)])
 
-    def details(self, item_id, *, include_connections=True, evidence_limit=None):
+    def details(self, item_id, *, include_connections=True, evidence_limit=None, include_conditional=False):
         """Provide an entry point or concept hub with visible evidence and coverage."""
+        if type(include_conditional) is not bool:
+            raise ModelError("INVALID_QUERY")
         concept = self.get(item_id)
         repository = concept.get("contributionId")
         if concept["kind"] == "Repository":
@@ -89,11 +95,16 @@ class GraphQuery:
                 state = next((item["state"] for item in self._compiled.get("unresolvedReferences", [])
                               if item["referenceId"] == concept["id"]), "unknown")
                 reference = {"state": state}
+        candidates = ([{"assertionId": key, **deepcopy(self._conditional[key])}
+                       for key in self._view["reverse"][concept["id"]] if key in self._conditional]
+                      if include_conditional and concept["kind"] == "ExternalReference" else [])
         return {"concept": concept, "coverage": coverage, "freshness": freshness, "evidence": evidence,
                 **({"coverageReport": report} if report is not None else {}),
                 **({"reference": reference} if reference is not None else {}),
+                **({"conditionalCandidates": candidates} if candidates else {}),
                 **({"evidenceLimited": len(citations) > evidence_limit} if evidence_limit is not None else {}),
-                **({"connections": self.connections(concept["id"])} if include_connections else {})}
+                **({"connections": self.connections(concept["id"], include_conditional=include_conditional)}
+                   if include_connections else {})}
 
     def coverage_report(self, item_id):
         concept = self._view["concepts"][self._id(item_id)]
@@ -231,19 +242,29 @@ class GraphQuery:
                     records.append(deepcopy(item))
         return self._pagination(records, "engineering", (root, category), limit, cursor)
 
-    def _steps(self, item_id, direction):
+    def _steps(self, item_id, direction, include_conditional=False):
         if direction in {"outgoing", "both"}:
             for assertion_id in self._view["forward"][item_id]:
                 edge = self._view["assertions"][assertion_id]
-                target = self._view["resolvedReferences"].get(edge["to"], edge["to"])
+                if include_conditional and assertion_id in self._conditional:
+                    target = self._conditional[assertion_id]["targetId"]
+                else:
+                    target = self._view["resolvedReferences"].get(edge["to"], edge["to"])
                 yield assertion_id, target, "outgoing"
         if direction in {"incoming", "both"}:
             for assertion_id in (*self._view["reverse"][item_id], *self._bound_incoming.get(item_id, [])):
+                if include_conditional and assertion_id in self._conditional:
+                    continue
                 edge = self._view["assertions"][assertion_id]
                 yield assertion_id, edge["from"], "incoming"
+            if include_conditional:
+                for assertion_id in self._conditional_incoming.get(item_id, ()):
+                    yield assertion_id, self._view["assertions"][assertion_id]["from"], "incoming"
 
-    def _edge(self, assertion_id):
+    def _edge(self, assertion_id, include_conditional=False):
         edge = deepcopy(self._view["assertions"][assertion_id])
+        if include_conditional and assertion_id in self._conditional:
+            edge["resolution"] = deepcopy(self._conditional[assertion_id])
         if resolved := self._view["resolvedReferences"].get(edge["to"]):
             edge["resolvedTargetId"] = resolved
             if proof := self._view.get("resolvedEvidence", {}).get(edge["to"]):
@@ -259,20 +280,32 @@ class GraphQuery:
             return True
         return deployment_endpoint(before) == deployment_endpoint(after)
 
-    def connections(self, item_id, *, direction="both", limit=20, cursor=None, exclude=()):
+    def connections(self, item_id, *, direction="both", limit=20, cursor=None, exclude=(), include_conditional=False):
         root = self._id(item_id)
-        if direction not in ("outgoing", "incoming", "both"):
+        if direction not in ("outgoing", "incoming", "both") or type(include_conditional) is not bool:
             raise ModelError("INVALID_QUERY")
-        records = [{"assertion": self._edge(key), "neighborId": adjacent, "direction": orientation}
-                   for key, adjacent, orientation in self._steps(root, direction)
+        records = [{"assertion": self._edge(key, include_conditional), "neighborId": adjacent, "direction": orientation}
+                   for key, adjacent, orientation in self._steps(root, direction, include_conditional)
                    if self._view["assertions"][key]["type"] not in exclude]
         scope = (root, direction, sorted(exclude)) if exclude else (root, direction)
+        if include_conditional:
+            scope = (*scope, "conditional")
         return self._pagination(records, "connections", scope, limit, cursor)
 
-    def traverse(self, seeds, *, direction="outgoing", edge_types=(), target=None, budget=TraversalBudget()):
+    def _path(self, route, steps, orientations, include_conditional):
+        row = {"nodeIds": list(route), "assertionIds": list(steps), "directions": list(orientations)}
+        if include_conditional:
+            resolutions = [{"assertionId": key, **deepcopy(self._conditional[key])}
+                           for key in steps if key in self._conditional]
+            if resolutions:
+                row["resolutions"] = resolutions
+        return row
+
+    def traverse(self, seeds, *, direction="outgoing", edge_types=(), target=None, budget=TraversalBudget(),
+                 include_conditional=False):
         """Find shortest actual graph paths and stop at explicit work and output limits."""
         _budgets(budget)
-        if (direction not in ("outgoing", "incoming", "both")
+        if (direction not in ("outgoing", "incoming", "both") or type(include_conditional) is not bool
                 or not isinstance(seeds, (tuple, list)) or not seeds or len(seeds) > budget.nodes
                 or not isinstance(edge_types, (tuple, list, set))
                 or any(not isinstance(kind, str) for kind in edge_types)):
@@ -290,9 +323,8 @@ class GraphQuery:
         while pending and work < budget.work:
             current, route, steps, orientations = pending.popleft()
             if target == current and len(paths) < budget.paths:
-                paths.append({"nodeIds": list(route), "assertionIds": list(steps),
-                              "directions": list(orientations)})
-            for edge_id, adjacent, orientation in self._steps(current, direction):
+                paths.append(self._path(route, steps, orientations, include_conditional))
+            for edge_id, adjacent, orientation in self._steps(current, direction, include_conditional):
                 if work >= budget.work:
                     truncated = True
                     break
@@ -305,7 +337,7 @@ class GraphQuery:
                         or adjacent not in nodes and len(nodes) == budget.nodes):
                     truncated = True
                     continue
-                edges.setdefault(edge_id, self._edge(edge_id))
+                edges.setdefault(edge_id, self._edge(edge_id, include_conditional))
                 unseen = adjacent not in nodes
                 nodes.setdefault(adjacent, None)
                 if self._view["concepts"][adjacent]["kind"] == "KubernetesService" and adjacent not in route:
@@ -318,10 +350,11 @@ class GraphQuery:
                 "assertions": list(edges.values()), "paths": paths, "truncated": truncated or bool(pending),
                 "work": work}
 
-    def paths(self, source, target, *, direction="outgoing", edge_types=(), budget=TraversalBudget()):
+    def paths(self, source, target, *, direction="outgoing", edge_types=(), budget=TraversalBudget(),
+              include_conditional=False):
         _budgets(budget)
         root, destination = self._id(source), self._id(target)
-        if (direction not in ("outgoing", "incoming", "both")
+        if (direction not in ("outgoing", "incoming", "both") or type(include_conditional) is not bool
                 or not isinstance(edge_types, (tuple, list, set))
                 or any(not isinstance(kind, str) for kind in edge_types)):
             raise ModelError("INVALID_QUERY")
@@ -332,10 +365,9 @@ class GraphQuery:
         while queue and len(paths) < budget.paths and work < budget.work:
             current, route, steps, orientations = queue.popleft()
             if current == destination:
-                paths.append({"nodeIds": list(route), "assertionIds": list(steps),
-                              "directions": list(orientations)})
+                paths.append(self._path(route, steps, orientations, include_conditional))
                 continue
-            for edge_id, adjacent, orientation in self._steps(current, direction):
+            for edge_id, adjacent, orientation in self._steps(current, direction, include_conditional):
                 if work >= budget.work:
                     truncated = True
                     break

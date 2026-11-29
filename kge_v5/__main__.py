@@ -121,6 +121,7 @@ def parser():
     traverse.add_argument("--target")
     traverse.add_argument("--direction", choices=("outgoing", "incoming", "both"), default="outgoing")
     traverse.add_argument("--type", dest="edge_types", action="append", default=[])
+    traverse.add_argument("--include-conditional", action="store_true")
     impact = commands.add_parser("impact")
     impact.add_argument("id")
     for item in (traverse, impact):
@@ -143,6 +144,7 @@ def parser():
     connections.add_argument("--direction", choices=("outgoing", "incoming", "both"), default="both")
     connections.add_argument("--limit", type=int, default=20)
     connections.add_argument("--cursor")
+    connections.add_argument("--include-conditional", action="store_true")
     commands.add_parser("history")
     explore = commands.add_parser("explore")
     explore.add_argument("roots", nargs="+")
@@ -232,12 +234,13 @@ class Commands:
         if args.group == "engineering":
             return query.engineering(args.id, category=args.category, limit=args.limit, cursor=args.cursor)
         if args.group == "connections":
-            return query.connections(args.id, direction=args.direction, limit=args.limit, cursor=args.cursor)
+            return query.connections(args.id, direction=args.direction, limit=args.limit, cursor=args.cursor,
+                                     include_conditional=args.include_conditional)
         budget = TraversalBudget(depth=args.depth)
         if args.group == "impact":
             return query.impact(args.id, budget=budget)
         return query.traverse(args.seeds, target=args.target, direction=args.direction,
-                              edge_types=args.edge_types, budget=budget)
+                              edge_types=args.edge_types, budget=budget, include_conditional=args.include_conditional)
 
     def _review(self, proposal):
         fields = ("id", "digest", "baseRevision", "source", "sources", "proposedBy", "diff", "kind",
