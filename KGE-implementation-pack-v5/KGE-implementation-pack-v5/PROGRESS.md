@@ -490,3 +490,7 @@ The offline proposal preserves the accepted `offline:` boundary and specifies th
 ### Supervised candidate offline build
 
 Frozen candidate `1cf083c51ebab855be2231a2c0e537317b325c88` exercised the exact approved run binding, 12 send-once claims and 12 trusted dummy reply receipts through the guided exchange. The candidate and accepted offline profile reproduced the same governed payment graph and six facts with zero graph source reads and zero provider dispatches. All 71 focused engine tests and 20 comparator tests passed. Independent QE is pending and live setup and dispatch remain held. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-SUPERVISED-CANDIDATE.md)
+
+### Supervised reply acceptance timing correction
+
+Frozen correction `5147cbf446879fcb91f125cd993cdc8ee0ad7978` rechecks authority and both deadlines after trusted reply observation. Expiry and revocation preserved the reservation and claim with zero receipt writes or subsequent reads. Both 12-exchange offline replays reproduced the prior graph and ledger measurements. All 73 focused engine and 20 comparator tests passed. Independent QE is pending. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-SUPERVISED-REPLY-TIMING.md)
