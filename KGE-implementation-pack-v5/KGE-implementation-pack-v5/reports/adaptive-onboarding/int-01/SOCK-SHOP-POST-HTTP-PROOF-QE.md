@@ -1,0 +1,23 @@
+# Sock Shop collection POST proof · independent QE
+
+**HOLD the provider extractor at `d189e7c3fb9aba8f3c1492ea04a5dacb8a27f8ed` pending annotation-authority correction.** The pinned Carts positive and explicit unresolved CommonJS consumer path reproduced. The same implementation published a false POST and handler edge from a compiled synthetic Java control where both apparent routing annotations resolve to a custom type. [Developer report and reproduction](SOCK-SHOP-POST-HTTP-PROOF.md) · [Structured QE results](sock-shop-post-http-proof-qe-results.json)
+
+## Pinned provider and unresolved consumer
+
+All **38** extraction, reconciliation and query tests passed from a clean candidate archive. The frozen replay published `rev:f36dca672046d68c88dbe4e3cac8601af20cd6d91e76a91a5cc4c0691ab1bb90`. Existing source pins were clean. The provider operation `api:c8d898289adf0527adee39fd18234da862ba833649a4450eae5c1533ca713d0e` retains `POST /carts/{customerId:.*}/items`. Its `HANDLED_BY` edge goes to `symbol:10ab583419647d7d0f2ef2eadbf1a13c241e32b1d6fc95cb2d9d10b26e219a42`, `ItemsController.addToCart`. Both graph-only path directions passed with zero snapshot reads. The controller evidence SHA-256 was `5655d2a9b1b7d1fbbd7381badfe28f1c18d3dd37b79c5d0f2319ce85976b1918`. The neighboring collection GET did not acquire the target proof.
+
+The actual front-end evidence rehashed: the mounted CommonJS route calls `request(options)` with explicit POST, JSON, and the path expression joining `endpoints.cartsUrl`, `custId`, and `/items`. The endpoint module's empty-domain default has conditional authority because `--domain` can change the host. The faithful caller template `/carts/{custId}/items` stayed unresolved against the provider's constrained Spring identity. A forced binding failed `BINDING_CONFLICT`. The exact-key legacy control passed with a reviewed unique provider, while absent/wrong ownership, wrong method or version, different path and ambiguity withheld resolution. Cross-snapshot, revoked and stale evidence controls passed. The real graph contains no caller relationship or cross-repository binding. There is no validated claim about runtime domain, URI segment validity, or deployed image identity. No live model was used.
+
+## Reproducible annotation-authority defect
+
+The new pathless POST recognizer sees the Spring annotation wildcard and enumerates ordinary imports. It skips single static imports. Adding `import static qa.Shadow.RequestMapping;` makes both class and method simple names resolve to the nested `qa.Shadow.RequestMapping` annotation. Java's single static import shadows a type imported on demand. [Java name-resolution rules](https://docs.oracle.com/javase/specs/jls/se22/html/jls-6.html#jls-6.4.1)
+
+QE used self-contained fabricated Java stubs, `javac -proc:none` and `javap -v`. The positive class used two Spring-named annotation descriptors. The shadowed class compiled with two custom descriptors and zero Spring routing descriptors. Native extraction still emitted the same-shaped POST in both. The original pinned controller text also emitted the POST after the static import was inserted in a scratch string. The pinned checkout stayed intact.
+
+The separate fabricated repository containing the shadowed controller went through the normal deterministic guided lifecycle, separate source review, proposal review and publication. It published a false POST and `HANDLED_BY addToCart` at `rev:07609610a7fda4a604aaecc8fe7bd84bde109e6a42443ccc8a94e6d6ca4e237d` with a citation to `fixture/Shadowed.java`. Both graph query directions returned the false edge with both source readers blocked and zero calls. No application was compiled or executed. Compilation was limited to local synthetic test annotations and controllers.
+
+The narrow correction is to establish the protected annotation names' authority and withhold the new POST when a competing single static import can supply one. Keep the pinned legitimate static logger import as a positive control. Retest the compiled shadow and the governed zero-edge negative. The conditional consumer join remains independently held for the existing specification decision.
+
+## Reproduction
+
+The exact archive, frozen replay output, `static_shadow_probe.py`, compiled synthetic fixture, `shadow_guided.py` and JSON results are under `demo-output/sockpostqe`. Set `GIT_CONFIG_COUNT=0` and `PYTHONPATH=.;tests/v5` from the exact archive. Run the Developer reproduction. Then pass the shadow probe a fresh output directory and the absolute pinned carts checkout. Run the guided shadow probe against that generated directory. The latter creates and cleans up a separate temporary repository and KGE store. No real source relay, workflow dispatch or production edits occurred.

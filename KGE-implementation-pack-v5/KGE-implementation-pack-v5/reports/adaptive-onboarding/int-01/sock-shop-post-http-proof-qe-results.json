@@ -1,0 +1,63 @@
+{
+  "engine": "d189e7c3fb9aba8f3c1492ea04a5dacb8a27f8ed",
+  "disposition": "HOLD_STATIC_IMPORT_AUTHORITY",
+  "focusedTests": 38,
+  "pinnedProvider": {
+    "crossRepositoryBinding": false,
+    "evidenceDigest": "5655d2a9b1b7d1fbbd7381badfe28f1c18d3dd37b79c5d0f2319ce85976b1918",
+    "handler": "symbol:10ab583419647d7d0f2ef2eadbf1a13c241e32b1d6fc95cb2d9d10b26e219a42",
+    "operation": "api:c8d898289adf0527adee39fd18234da862ba833649a4450eae5c1533ca713d0e",
+    "revision": "rev:f36dca672046d68c88dbe4e3cac8601af20cd6d91e76a91a5cc4c0691ab1bb90"
+  },
+  "callerCaptureRows": 9,
+  "conditionalConsumer": "UNRESOLVED",
+  "compiledShadowControl": {
+    "Good": {
+      "compiledAnnotationUses": {
+        "Spring": 2,
+        "shadow": 0
+      },
+      "nativePostedRoutes": [
+        {
+          "kind": "api.operation",
+          "method": "POST",
+          "path": "/carts/{customerId:.*}/items",
+          "handler": "addToCart",
+          "routeOwner": "fixture.Good",
+          "routeOwnerName": "Good",
+          "routeOwnerKind": "controller"
+        }
+      ]
+    },
+    "Shadowed": {
+      "compiledAnnotationUses": {
+        "Spring": 0,
+        "shadow": 2
+      },
+      "nativePostedRoutes": [
+        {
+          "kind": "api.operation",
+          "method": "POST",
+          "path": "/carts/{customerId:.*}/items",
+          "handler": "addToCart",
+          "routeOwner": "fixture.Shadowed",
+          "routeOwnerName": "Shadowed",
+          "routeOwnerKind": "controller"
+        }
+      ]
+    },
+    "pinnedControllerTextOnly": {
+      "baselineCount": 1,
+      "injectedShadowCount": 1
+    }
+  },
+  "governedShadowControl": {
+    "revision": "rev:07609610a7fda4a604aaecc8fe7bd84bde109e6a42443ccc8a94e6d6ca4e237d",
+    "operation": "api:8acc26775165e3c0a876acb467009e2c79f0d3c7cd5b043c4c9c430b7330b491",
+    "handler": "addToCart",
+    "falsePostPublished": true,
+    "graphSourceReads": 0,
+    "providerDispatches": 0
+  },
+  "realModelDispatches": 0
+}
