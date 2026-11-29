@@ -81,6 +81,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             if any(receipt[field] != extraction_record[field] for field in ("commit", "registryRevision")):
                 raise ModelError("VERIFICATION_MISMATCH")
     facts = list(extraction["candidates"])
+    guided_http = extraction.get("guidedHttpProof") if ledger is not None else None
+    conditional_http = []
     configured = []
     for prefix, application in (module_applications or {}).items():
         parts = () if prefix == "." else PurePosixPath(Locator(prefix).path).parts
@@ -178,6 +180,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 continue
             operation = node(_id("api", owner, method, path, properties["version"]),
                              "APIOperation", fact, properties, owner=owner)
+            if guided_http and guided_http["kind"] == "provider" and fact.get("guidedHttpProof") is True:
+                conditional_http.append({"apiId": operation, "ruleVersion": 1, "snapshotId": snapshot_id})
             source = fact
             implementation_ids = fact.get("controllerEvidenceIds", fact.get("implementationEvidenceIds"))
             if implementation_ids is not None:
@@ -222,6 +226,9 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             condition = fact.get("condition")
             attributes = {"properties": {"condition": condition}} if isinstance(condition, str) else {}
             relationship(symbol, "INVOKES", ref, fact, callSite=site, **attributes)
+            if guided_http and guided_http["kind"] == "caller" and fact.get("guidedHttpProof") is True:
+                edge = _assertion(symbol, "INVOKES", ref, contributionId=repository_id, callSite=site)
+                conditional_http.append({"assertionId": edge["id"], "ruleVersion": 1, "snapshotId": snapshot_id})
         elif kind in {"fallback.observed", "condition.observed"}:
             fallback = kind == "fallback.observed"
             handler = fact.get("handler")
@@ -298,6 +305,9 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
     for field in ("correlationCoverage", "mechanismFingerprint", "acquisitionObservations", "springAuthorityCandidates"):
         if field in extraction:
             contribution[field] = extraction[field]
+    if conditional_http:
+        contribution["conditionalHttpProofs"] = conditional_http
+        contribution["guidedHttpProof"] = guided_http
     if report is not None:
         contribution["coverageReport"] = {**report, "snapshotId": snapshot_id, "diagnostics": sorted(diagnostics)}
         if extraction.get("engineeringSchemaVersion") == 1:
@@ -478,6 +488,10 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
     engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
     deployment = deployment_projection(registry, contributions, concepts, assertions, bindings, evidence, _id, _assertion)
     conditional, potential_references = project_conditional_http(contributions, concepts, assertions, scoped)
+    potential_references.update(
+        _id("ref", repo, fact["serviceKey"], fact["method"], fact["path"], fact.get("version", ""))
+        for repo, contribution in contributions.items() for fact in contribution["engineeringCandidates"]
+        if fact["kind"] == "call.observed" and fact.get("guidedHttpProof") is True)
     if potential_references:
         bindings = [item for item in bindings if item["referenceId"] not in potential_references]
         unresolved = sorted([item for item in unresolved if item["referenceId"] not in potential_references]

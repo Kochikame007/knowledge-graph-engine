@@ -714,6 +714,11 @@ def _guided_roles(runtime, scope, intake, actor, policy):
     if mode not in {"combined", "adaptive"}:
         return []
     supervised = intake.get("supervisedExchange")
+    http = runtime.adapter_factory.guided_http_profile(intake.get("profile")) if runtime.adapter_factory else None
+    if http:
+        if mode != "adaptive" or supervised or len(intake.get("sources", ())) != 1:
+            raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+        http.authorize(scope, actor, policy)
     if not supervised and not runtime.adapter_factory:
         raise RegistryError("MODEL_ADAPTER_REQUIRED")
     if supervised:
@@ -819,6 +824,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
         checks.append({"check": "objectiveReview", "status": "NEEDS_INPUT", "reason": "OBJECTIVE_REVIEW_REQUIRED"})
     adaptive = adaptive_contract() if intake.get("mode") == "adaptive" else None
     supervised = intake.get("supervisedExchange")
+    http = (runtime.adapter_factory.guided_http_profile(intake.get("profile"))
+            if adaptive and runtime.adapter_factory else None)
     fixture = (runtime.adapter_factory.fixture_profile(intake.get("profile"))
                if adaptive and not supervised and runtime.adapter_factory else None)
     declarative = intake.get("mode") == "declarative"
@@ -838,6 +845,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                          policy_version, mechanism_contract, structure.VERSION, size)
     if fixture:
         assessment_inputs = (*assessment_inputs, fixture.digest)
+    if http:
+        assessment_inputs = (*assessment_inputs, http.digest)
     assessment_input = _digest((*assessment_inputs, adaptive) if adaptive else assessment_inputs)
     checkpoint = session.get("readiness", {})
     if checkpoint.get("assessment", {}).get("inputDigest") != assessment_input:
@@ -900,10 +909,16 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                          [[path, owner] for path, owner in sorted((modules | independent).items())]]
             inputs = (ownership, versions, mechanism_contract, roles, policy_version,
                       intake.get("mode"), intake.get("profile"), limits)
+            if (intake.get("mode") == "deterministic" and runtime.adapter_factory
+                    and (http_provider := runtime.adapter_factory.guided_http_provider(scope))):
+                http_provider.authorize(scope, actor, policy, provider=True)
+                inputs = (*inputs, ("guided-http-provider", http_provider.digest))
             if adaptive:
                 inputs = (*inputs, adaptive, interpretation, by_repo.get(repo, []))
             if fixture:
                 inputs = (*inputs, fixture.digest)
+            if http:
+                inputs = (*inputs, http.digest)
             if supervised:
                 inputs = (*inputs, profile_digest(supervised))
             if declarative:
@@ -947,6 +962,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                            adaptiveVerifier=roles[1] if len(roles) > 1 else None)
             if fixture:
                 job["fixtureQualification"] = fixture.digest
+            if http:
+                job["guidedHttpProfile"] = http.digest
             if supervised:
                 job["supervisedExchange"] = profile_digest(supervised)
             if declarative:
@@ -965,6 +982,13 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                                     protected_values=runtime.protected_values)
             qualified_routes = ({route_key(route): route for route in supervised["routes"]}
                                 if supervised and "routes" in supervised else None)
+            if http:
+                http.check_reads(reader)
+                requested = by_repo.get(repo, ())
+                if (len(requested) != 1 or requested[0]["category"] != "call"
+                        or requested[0].get("format") != ".js"
+                        or requested[0].get("scopeId", repo) != repo):
+                    raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
             if qualified_routes and not by_repo.get(repo):
                 raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
             if requested := by_repo.get(repo):
@@ -973,7 +997,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                     reader, registry, requested, ownership=job["technicalOwnership"],
                     coverage=before.get("coverageReport", {}) if job["action"] in {"REUSE", "RECONCILE_ONLY"} else {},
                     mechanisms=MECHANISMS, roles=roles, objective_id=interpretation["id"],
-                    qualification_routes=qualified_routes)
+                    qualification_routes=qualified_routes, guided_http_reads=http.extents() if http else None)
                 if adaptive:
                     job["acquisition"]["verificationCapabilities"] = verification_capabilities(job["adaptiveVerifier"])
                 if declarative:

@@ -6,6 +6,7 @@ from threading import BoundedSemaphore, Thread
 from time import monotonic
 
 from kge_v5.agents import RoleAdapter, RoleBudget, _budget, run_roles, validate_roles
+from kge_v5.acquisition.http_profile import GuidedHttpProfile
 from kge_v5.sources.evidence import Locator
 from kge_v5.providers.fixture_qualification import FixtureQualification, ROLES
 from kge_v5.sources.registry import RegistryError, _authorize
@@ -33,18 +34,32 @@ def diagnostic_request(role):
 class AdapterFactory:
     """Host registers adapter constructors by profile and role once."""
 
-    def __init__(self, profiles, *, fixture_profiles=None):
+    def __init__(self, profiles, *, fixture_profiles=None, guided_http_profiles=None):
         self._profiles = {name: dict(roles) for name, roles in profiles.items()}
         self._fixtures = dict(fixture_profiles or {})
+        self._guided_http = dict(guided_http_profiles or {})
         if any(not isinstance(profile, FixtureQualification) or set(self._profiles.get(name, ())) != set(ROLES)
                for name, profile in self._fixtures.items()):
             raise RegistryError("INVALID_FIXTURE_PROFILE")
+        if any(not isinstance(profile, GuidedHttpProfile) or name in self._fixtures
+               or set(self._profiles.get(name, ())) != set(ROLES) for name, profile in self._guided_http.items()):
+            raise RegistryError("INVALID_GUIDED_HTTP_PROFILE")
         self._slot = BoundedSemaphore(1)
 
     def fixture_profile(self, name):
         return self._fixtures.get(name) if isinstance(name, str) else None
 
+    def guided_http_profile(self, name):
+        return self._guided_http.get(name) if isinstance(name, str) else None
+
+    def guided_http_provider(self, scope):
+        profiles = {item.digest: item for item in self._guided_http.values()
+                    if item.enterprise == scope.enterprise and item.provider == (scope.repository_id, scope.commit)}
+        return next(iter(profiles.values())) if len(profiles) == 1 else None
+
     def roles(self, profile):
+        if self.guided_http_profile(profile):
+            raise RegistryError("MODEL_ROLE_UNSUPPORTED")
         roles = tuple(self.role(profile, name) for name in ("generation", "verification"))
         if any(role.adaptive_only or role.fixture_only for role in roles):
             raise RegistryError("MODEL_ROLE_UNSUPPORTED")
@@ -70,6 +85,10 @@ class AdapterFactory:
                 adapter.diagnostics_only or not callable(adapter.run_until)
                 or (adapter.identity, adapter.version, adapter.destination) != fixture.roles[ROLES.index(name)]):
             raise RegistryError("INVALID_FIXTURE_PROFILE")
+        if (enrollment := self.guided_http_profile(profile)) and (
+                adapter.diagnostics_only or
+                (adapter.identity, adapter.version, adapter.destination) != enrollment.roles[ROLES.index(name)]):
+            raise RegistryError("INVALID_GUIDED_HTTP_PROFILE")
         return adapter
 
     def invocation(self, timeout, max_calls, *, deadline=None):

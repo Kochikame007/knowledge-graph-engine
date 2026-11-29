@@ -229,7 +229,7 @@ def _correlation_options(registration, category, units):
 
 
 def assess_acquisition(reader, registry, requirements, *, ownership, coverage, adapters=None, mechanisms=None,
-                       roles, objective_id=None, qualification_routes=None):
+                       roles, objective_id=None, qualification_routes=None, guided_http_reads=None):
     """Assess only already-authorized units. Report possible inspection, never completeness."""
     scopes, targets, observed = _acquisition_scopes(reader, registry, ownership)
     adapters = mechanisms.declarations if mechanisms is not None else adapters
@@ -248,6 +248,12 @@ def assess_acquisition(reader, registry, requirements, *, ownership, coverage, a
         paths = sorted(targets[subject])
         category = requirement["category"]
         samples = None
+        if guided_http_reads is not None:
+            samples = {extent["path"] for extent in guided_http_reads}
+            if ("." not in paths or requirement.get("deferred")
+                    or not samples <= {path.as_posix() for path, _ in paths_by_scope["."]}):
+                raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+            paths = ["."]
         if qualification_routes is not None:
             key = (category, requirement.get("format"), subject)
             route = qualification_routes.get(key)

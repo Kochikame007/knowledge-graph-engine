@@ -14,6 +14,7 @@ from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUI
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
 from kge_v5.proof.deployment_impact import prove_deployment
+from kge_v5.proof.guided_http import admit_provider
 from kge_v5.sources.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
 
 
@@ -109,9 +110,14 @@ class IngestionRuntime:
         incomplete_changes = False
         source_base = settings["refreshFrom"].get(repository_id) if settings is not None else None
         prior = existing.get(repository_id)
+        http_provider = (self.adapter_factory.guided_http_provider(scope)
+                         if self.adapter_factory and settings and settings["mode"] == "deterministic" else None)
+        if http_provider:
+            http_provider.authorize(scope, actor, policy, provider=True)
         same_mechanisms = bool(prior and prior.get("mechanismFingerprint") == mechanism_fingerprint())
         reusable = (settings is not None and settings["mode"] == "deterministic" and source_base is None
                     and prior is not None and prior["snapshotId"] == reader.snapshot_id
+                    and http_provider is None and not prior.get("guidedHttpProof")
                     and fingerprint is None and "coverageReport" in prior and previous.get("registry")
                     and same_mechanisms
                     and previous["registry"]["revision"] != registry["revision"]
@@ -160,6 +166,8 @@ class IngestionRuntime:
             extracted = extract_snapshot(reader, module_paths=modules.keys() | independent.keys(), paths=paths, ledger=ledger,
                                          max_files=settings["limits"]["maxFiles"] if settings else 500,
                                          replayable=adaptive_mode)
+            if http_provider:
+                extracted = admit_provider(reader, extracted, ledger, http_provider)
             reviewed = semantic_review = adaptive_report = declarative_report = None
             preserve = False
             if settings is not None:

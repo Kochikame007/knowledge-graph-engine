@@ -11,6 +11,7 @@ from kge_v5.acquisition.adaptive import (
 from kge_v5.proof.adaptive_verification import (
     NATIVE_VERIFIER, needs_independent_review, review_adaptive, verifier_contract,
 )
+from kge_v5.proof.guided_http import admit_caller
 from kge_v5.agents import validate_role_declarations
 from kge_v5.sources.evidence import reject_sensitive_intake
 from kge_v5.providers.fixture_qualification import FixtureAttempts, ReportedUsage, fixture_usage_report
@@ -164,7 +165,7 @@ def _assessment(row, review, verified_ids):
 
 
 def _verify_scopes(reader, investigations, verification_role, factory, base, remaining_seconds,
-                   state, checkpoint, binding, boundaries, fixture, exchange, max_calls):
+                   state, checkpoint, binding, boundaries, fixture, exchange, max_calls, http=None):
     """Run a second bounded investigation with only reviewed scope and its own tool feedback."""
     saved = state.setdefault("verificationScopes", {})
     results = {}
@@ -194,6 +195,7 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
                          reported_tokens=min(base.reported_tokens, remaining["reportedTokens"] + bool(fixture or exchange)),
                          duration_seconds=seconds)
         options = (exchange.tool_options(request["scopeId"]) if exchange else
+                   http.options() if http else
                    {"allowed_tools": _VERIFIER_TOOLS, "allowed_paths": fixture.profile.paths if fixture else None})
         tools = InvestigationTools(reader, destination=verification_role.destination, root=path,
                                    max_reads=min(32, remaining["sourceReads"]),
@@ -206,6 +208,9 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
                 scope["readExtents"] = exchange.read_extents(request["scopeId"])
         elif first_read:
             scope["samplePaths"] = [path for path in request["samplePaths"] if tools._visible(path)]
+        if http:
+            scope["samplePaths"] = sorted(http.modules)
+            scope["readExtents"] = http.extents()
 
         def persist(record):
             saved[key] = record
@@ -214,7 +219,7 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
         result = run_investigation(scope, tools, invoke, budget=budget,
                                    configuration=binding, resume=saved.get(key), checkpoint=persist, verification=True,
                                    on_plan=fixture.finish_plan if fixture else None, exchange=exchange,
-                                   prefer_sample_reads=first_read)
+                                   prefer_sample_reads=first_read, http_call=http is not None)
         if fixture:
             fixture.require_open()
         if exchange:
@@ -247,6 +252,14 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
         verifier_role = adaptive_verifier_role(factory, settings["profile"], role, reader._protected_values)
         qualification = factory.fixture_profile(settings["profile"])
     verifier_identity = [verifier_role.identity, verifier_role.version, verifier_role.destination] if verifier_role else None
+    http = factory.guided_http_profile(settings["profile"]) if factory and not supervised else None
+    if job.get("guidedHttpProfile") != (http.digest if http else None):
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+    if http:
+        http.authorize(reader._scope, actor, policy)
+        if verifier_role is None:
+            raise RegistryError("INDEPENDENT_VERIFICATION_REQUIRED")
+        http.check_reads(reader)
     if job["adaptiveContract"] != adaptive_contract() or job["adaptivePlanner"] != [role.identity, role.version,
                                                                                     role.destination] or (
             job.get("adaptiveVerifier") != verifier_identity
@@ -286,7 +299,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     prior_review = (prior or {}).get("semanticReview") if (prior or {}).get("snapshotId") == reader.snapshot_id else None
     if prior_review:
         ledger.check_contribution(prior)
-    reuse = ({} if exchange and exchange.routes else
+    reuse = ({} if http or (exchange and exchange.routes) else
              _verified_rows(job, previous.get("graph"), prior, actor, policy, reader._scope.enterprise))
     requirements = job.get("acquisition", {}).get("requirements", ())
     boundaries = {path for path, _ in job["technicalOwnership"][1]}
@@ -331,6 +344,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                              duration_seconds=available_seconds)
             excluded = _excluded_roots(path, boundaries)
             options = (exchange.tool_options(scope["scopeId"]) if exchange else
+                       http.options() if http else
                        {"allowed_tools": _VERIFIER_TOOLS, "allowed_paths": qualification.paths}
                        if fixture else {})
             tools = InvestigationTools(reader, destination=role.destination, root=path, excluded_roots=excluded,
@@ -344,6 +358,9 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                        "capabilityReasons": scope["reasons"], "format": item["requirement"].get("format")}
             if exchange and exchange.routes:
                 request["readExtents"] = exchange.read_extents(scope["scopeId"])
+            if http:
+                request["samplePaths"] = sorted(http.modules)
+                request["readExtents"] = http.extents()
 
             def persist(record):
                 state["scopes"][key] = record
@@ -362,7 +379,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             result = run_investigation(request, tools, invoke, budget=budget,
                                        configuration=binding, resume=state["scopes"].get(key), checkpoint=persist,
                                        on_plan=fixture.finish_plan if fixture else None, exchange=exchange,
-                                       prefer_sample_reads=first_read)
+                                       prefer_sample_reads=first_read, http_call=http is not None)
             if fixture:
                 fixture.require_open()
             if exchange:
@@ -382,16 +399,24 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     verification_metrics = {"sourceReads": 0, "sourceBytes": 0}
     independent, independent_metrics = {}, {}
     fallback = [(request, result) for request, result in investigations
-                if (exchange and exchange.routes) or needs_independent_review(reader, request, result)]
+                if http or (exchange and exchange.routes) or needs_independent_review(reader, request, result)]
     fallback_keys = {(request["requirementId"], request["scope"]) for request, _ in fallback}
     if fallback and verifier_role:
         seconds = base.duration_seconds - (used["elapsedMs"] + 999) // 1000
         independent, independent_metrics = _verify_scopes(reader, fallback, verifier_role, factory, base, seconds,
                                                          state, checkpoint, binding, boundaries, fixture, exchange,
-                                                         limits["maxCalls"])
+                                                         limits["maxCalls"], http=http)
     if exchange:
         exchange.require_finished()
-    if investigations:
+    if http and investigations:
+        reason = "GUIDED_HTTP_EXISTING_SEMANTIC_REVIEW" if prior_review is not None else None
+        if not reason:
+            extraction, reason = admit_caller(reader, extraction, ledger, http, investigations, independent)
+        for row in summaries:
+            if row["status"] == "AWAITING_VERIFICATION":
+                row.update(status="INSUFFICIENT_EVIDENCE" if reason else "VERIFIED_AWAITING_PUBLICATION",
+                           reason=reason, supported=0 if reason else 1)
+    elif investigations:
         can_carry = prior_review is None or prior_review["verifierVersion"] == verifier_contract().get(
             prior_review["verifier"], {}).get("version")
         if can_carry:

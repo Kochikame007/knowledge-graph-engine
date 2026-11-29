@@ -149,6 +149,10 @@ def project(contributions, concepts, assertions, mappings):
                     and row.get("contributionId") == provider and _could_overlap(reference, row)]
         if len(possible) != 1 or providers.get(possible[0]["id"]) != provider:
             continue
+        caller_profile = contributions[caller_repo].get("guidedHttpProof", {}).get("profileDigest")
+        provider_profile = contributions[provider].get("guidedHttpProof", {}).get("profileDigest")
+        if caller_profile != provider_profile:
+            continue
         target = possible[0]["id"]
         binding = {"id": identity(call_id, reference_id, target), "kind": KIND, "ruleVersion": RULE_VERSION,
                    "assertionId": call_id, "referenceId": reference_id, "apiId": target,

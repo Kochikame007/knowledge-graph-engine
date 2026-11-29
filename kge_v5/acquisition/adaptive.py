@@ -108,7 +108,7 @@ def _plan(response, requirement_id, tools, budget, claim_field):
 
 def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), configuration=None,
                       resume=None, checkpoint=lambda state: None, verification=False, on_plan=None, exchange=None,
-                      prefer_sample_reads=False):
+                      prefer_sample_reads=False, http_call=False):
     """Run bounded replans with results, counters and pending actions checkpointed by the host."""
     limits = asdict(budget)
     if (any(type(value) is not int or not 1 <= value <= 1024 * 1024 for value in limits.values())
@@ -119,6 +119,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
               tools.reader.snapshot_id, scope.registry_revision, tools.destination, tools.root,
               tools.excluded_roots, tools.allowed_tools, limits, verification, tools.max_reads, tools.max_bytes)
     binding = _digest((*inputs, "read-samples-first", _OPERATION_GUIDANCE_VERSION) if prefer_sample_reads else inputs)
+    if http_call:
+        binding = _digest((binding, "guided-http-call/1"))
     if resume is not None and resume.get("binding") != binding:
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     state = deepcopy(resume) if resume is not None else {
@@ -200,6 +202,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                 return stop("DEFERRED", "MODEL_LIMIT")
             feedback = [{"action": item["action"], "result": item["result"]} for item in state["results"]]
             kinds = supported_kinds(requirement["category"], native=verification, results=state["results"])
+            if http_call:
+                kinds = {"http-call": {"required": ["method", "path", "serviceKey"], "optional": []}}
             request = {
                 "role": "adaptive-verifier" if verification else "adaptive-planner", "version": VERSION,
                 "requirement": requirement, "tools": tool_contracts(tools.allowed_tools),
@@ -218,7 +222,13 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                 "feedback": feedback, "remaining": {"toolCalls": budget.tool_calls - metrics["toolCalls"],
                                                       "modelCalls": budget.model_calls - metrics["modelCalls"]},
             }
-            if prefer_sample_reads and requirement.get("samplePaths"):
+            if http_call:
+                request["instructions"] += (
+                    " Use the exact path and line ranges in requirement.readExtents. For an evidenced POST,"
+                    " submit an http-call with method, the full path template and serviceKey. Cite every offered"
+                    " extent by observation ID and anchor to the call extent. Submit only your own readings."
+                )
+            elif prefer_sample_reads and requirement.get("samplePaths"):
                 remaining = request["remaining"]["modelCalls"]
                 if remaining == 2 and metrics["modelCalls"] == 0:
                     request["instructions"] += (
