@@ -3,13 +3,22 @@
 from copy import deepcopy
 import re
 
-from kge_v5.sources.registry import RegistryError
+from kge_v5.sources.registry import RegistryError, _digest
 from kge_v5.semantic import (
     ASSETS, NEW_KINDS, SEMANTIC_VERSION, SHARED_VERSION, _attributes, asset_id, reference_key, target_key, valid_name,
 )
 
 
 VERSION = "1.0"
+DEPLOYMENT_VERSION = "1.3"
+SHARED_VERSIONS = (SHARED_VERSION, DEPLOYMENT_VERSION)
+VERIFIED_VERSIONS = (SEMANTIC_VERSION, *SHARED_VERSIONS)
+DEPLOYMENT_KINDS = {"KubernetesDeployment", "KubernetesService"}
+DEPLOYMENT_RELATIONSHIPS = {
+    "DECLARED_IMAGE_OF": ("Artifact", "KubernetesDeployment"),
+    "CONFIGURED_TARGET": ("Invocation", "KubernetesService"),
+    "SELECTS_WORKLOAD": ("KubernetesService", "KubernetesDeployment"),
+}
 ENTRY_POINTS = frozenset({"EntryPoint", "APIOperation"})
 IMPLEMENTATION = frozenset({"Module", "EntryPointGroup", "CodeSymbol"}) | ENTRY_POINTS
 OWNERS = frozenset({"AppCode", "Application", "Repository"}) | IMPLEMENTATION
@@ -172,10 +181,10 @@ def _check_concepts(concepts, version):
     for item_id, item in concepts.items():
         kind, owner_id = item.get("kind"), item.get("ownerId")
         typed = item.get("semanticSchema")
-        if (not isinstance(kind, str) or kind not in KINDS | NEW_KINDS
+        if (not isinstance(kind, str) or kind not in KINDS | NEW_KINDS | DEPLOYMENT_KINDS
                 or not isinstance(item.get("properties", {}), dict)
                 or (typed is not None or kind in NEW_KINDS)
-                and (type(typed) is not int or typed not in ((1, 2) if version == SHARED_VERSION else
+                and (type(typed) is not int or typed not in ((1, 2) if version in SHARED_VERSIONS else
                                                           (1,) if version == SEMANTIC_VERSION else ()))):
             raise ModelError("INVALID_CONCEPT", item_id)
         if owner_id is not None:
@@ -191,6 +200,16 @@ def _check_concepts(concepts, version):
         signature = None
         if typed:
             _check_semantic_concept(item, concepts)
+        if kind in DEPLOYMENT_KINDS:
+            properties = item.get("properties", {})
+            if (version != DEPLOYMENT_VERSION or typed is not None or not contribution_id
+                    or set(properties) != {"claimClass", "manifestSet", "namespace", "resourceName"}
+                    or properties["claimClass"] != "declared" or not item.get("evidenceIds")
+                    or not _identifier(properties["manifestSet"])
+                    or not _kubernetes_name(properties["resourceName"])
+                    or properties["namespace"] is not None and not _kubernetes_name(properties["namespace"])
+                    or item_id != deployment_resource_id(kind, contribution_id, properties)):
+                raise ModelError("INVALID_DEPLOYMENT_CONCEPT", item_id)
         if kind == "APIOperation":
             provider_id = item.get("properties", {}).get("providerId", owner_id)
             provider_kind = concepts.get(provider_id, {}).get("kind") if _identifier(provider_id) else None
@@ -228,7 +247,7 @@ def _check_semantic_assertion(assertion, source, target, version):
     if not isinstance(relation, str):
         raise ModelError("INVALID_SEMANTIC_RELATIONSHIP", assertion["id"])
     schema = assertion.get("semanticSchema")
-    shared = schema == 2 and version == SHARED_VERSION
+    shared = schema == 2 and version in SHARED_VERSIONS
     rules = SEMANTIC_RELATIONSHIPS.get(relation, ((), ()))
     starts, ends = _SHARED_RELATIONSHIPS.get(relation, rules) if shared else rules
     repo = assertion.get("contributionId")
@@ -236,7 +255,7 @@ def _check_semantic_assertion(assertion, source, target, version):
                      if relation == "CONTAINS" else
                      source.get("contributionId") == repo and (source.get("semanticSchema") == schema
                      or shared and source["kind"] == "CodeSymbol" and source.get("semanticSchema") is None))
-    if (not (shared or schema == 1 and version in (SEMANTIC_VERSION, SHARED_VERSION))
+    if (not (shared or schema == 1 and version in VERIFIED_VERSIONS)
             or source["kind"] not in starts
             or target["kind"] not in ends or not repo or not assertion.get("evidenceIds")
             or target.get("semanticSchema") != schema or target.get("contributionId") != repo or not scoped_source):
@@ -259,6 +278,52 @@ def _check_semantic_assertion(assertion, source, target, version):
         raise ModelError("INVALID_SEMANTIC_RELATIONSHIP", assertion["id"])
 
 
+def _kubernetes_name(value):
+    return isinstance(value, str) and bool(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", value))
+
+
+def deployment_resource_id(kind, repository, properties):
+    prefix = "k8s-deployment" if kind == "KubernetesDeployment" else "k8s-service"
+    return prefix + ":" + _digest((repository, properties["manifestSet"], properties["namespace"],
+                                    properties["resourceName"]))
+
+
+def deployment_endpoint(edge):
+    properties = edge.get("properties", {})
+    return properties.get("protocol"), properties.get("port")
+
+
+def _check_deployment_assertion(edge, source, target, version):
+    relation = edge["type"]
+    properties = edge.get("properties", {})
+    repo = edge.get("contributionId")
+    if (version != DEPLOYMENT_VERSION or (source["kind"], target["kind"]) != DEPLOYMENT_RELATIONSHIPS[relation]
+            or not repo or source.get("contributionId") != repo or target.get("contributionId") != repo
+            or "semanticSchema" in edge or not edge.get("evidenceIds") or not isinstance(properties, dict)
+            or properties.get("claimClass") != "declared"):
+        raise ModelError("INVALID_DEPLOYMENT_RELATIONSHIP", edge["id"])
+    if relation == "DECLARED_IMAGE_OF":
+        valid = set(properties) == {"claimClass", "container"} and _kubernetes_name(properties["container"])
+    else:
+        protocol, port = deployment_endpoint(edge)
+        valid = protocol == "TCP" and type(port) is int and 1 <= port <= 65535
+        if relation == "CONFIGURED_TARGET":
+            valid = (valid and set(properties) == {"claimClass", "port", "protocol", "environmentKey", "address"}
+                     and source.get("semanticSchema") == 2 and source.get("properties") == {"protocol": "rpc"}
+                     and isinstance(properties["environmentKey"], str)
+                     and bool(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", properties["environmentKey"]))
+                     and properties["address"] == f"{target['properties']['resourceName']}:{port}")
+        else:
+            target_port = properties.get("targetPort")
+            valid = (valid and set(properties) == {"claimClass", "port", "protocol", "targetPort", "container"}
+                     and type(target_port) is int and 1 <= target_port <= 65535
+                     and _kubernetes_name(properties["container"])
+                     and all(source["properties"][key] == target["properties"][key]
+                             for key in ("manifestSet", "namespace")))
+    if not valid:
+        raise ModelError("INVALID_DEPLOYMENT_RELATIONSHIP", edge["id"])
+
+
 def _check_assertions(concepts, assertions, containment, version):
     semantic_ids = set()
     typed_roles = set()
@@ -269,7 +334,11 @@ def _check_assertions(concepts, assertions, containment, version):
             raise ModelError("UNKNOWN_ENDPOINT", item_id)
         rules = RELATIONSHIPS.get(relation, ()) if isinstance(relation, str) else ()
         source_kind, target_kind = concepts[source]["kind"], concepts[target]["kind"]
-        if any(item.get("semanticSchema") is not None for item in (assertion, concepts[source], concepts[target])):
+        if isinstance(relation, str) and relation in DEPLOYMENT_RELATIONSHIPS:
+            _check_deployment_assertion(assertion, concepts[source], concepts[target], version)
+        elif source_kind in DEPLOYMENT_KINDS or target_kind in DEPLOYMENT_KINDS:
+            raise ModelError("INVALID_DEPLOYMENT_RELATIONSHIP", item_id)
+        elif any(item.get("semanticSchema") is not None for item in (assertion, concepts[source], concepts[target])):
             _check_semantic_assertion(assertion, concepts[source], concepts[target], version)
             if relation in {"REQUEST_SCHEMA", "RESPONSE_SCHEMA", "INVOKES", "PUBLISHES_TO", "SUBSCRIBES_TO"}:
                 role = (source, relation)
@@ -294,6 +363,8 @@ def _check_assertions(concepts, assertions, containment, version):
         if relation in {"CALLS", "INVOKES"} and (call_site is None or contribution is None):
             raise ModelError("CALL_SITE_REQUIRED", item_id)
         semantic_id = (source, relation, target, contribution, call_site)
+        if relation == "SELECTS_WORKLOAD":
+            semantic_id += deployment_endpoint(assertion)
         if semantic_id in semantic_ids:
             raise ModelError("DUPLICATE_ASSERTION", item_id)
         semantic_ids.add(semantic_id)
@@ -314,9 +385,9 @@ def _check_bindings(concepts, bindings, version):
         if reference.get("semanticSchema"):
             target_id = binding.get("targetId")
             target = concepts.get(target_id, {}) if _identifier(target_id) else {}
-            kinds = {"InterfaceOperation", "MessageChannel", "DataContract"} if version == SHARED_VERSION else {
+            kinds = {"InterfaceOperation", "MessageChannel", "DataContract"} if version in SHARED_VERSIONS else {
                 "InterfaceOperation", "MessageChannel"}
-            if (version not in (SEMANTIC_VERSION, SHARED_VERSION) or "apiId" in binding or not target.get("semanticSchema")
+            if (version not in VERIFIED_VERSIONS or "apiId" in binding or not target.get("semanticSchema")
                     or target["kind"] not in kinds
                     or target_key(target) != reference_key(reference["properties"])
                     or not _identifier(binding.get("approvalId")) or ref_id in reviewed
@@ -334,7 +405,7 @@ def _check_bindings(concepts, bindings, version):
 
 def build_model(concepts, assertions, *, aliases=(), bindings=(), tombstones=(), ontology_version=VERSION):
     """Validate and copy canonical records. Unbound references remain explicit."""
-    if ontology_version not in (VERSION, SEMANTIC_VERSION, SHARED_VERSION):
+    if ontology_version not in (VERSION, *VERIFIED_VERSIONS):
         raise ModelError("INVALID_ONTOLOGY_VERSION")
     by_id, by_assertion, by_binding = _indexed(concepts), _indexed(assertions), _indexed(bindings)
     retired = _indexed(tombstones)

@@ -8,7 +8,11 @@ _ENTRY = re.compile(r"""("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[A-Za-z0-9_.$@/{}-]+):
 _COMMENT = re.compile(r"""'(?:[^']|'')*'|"(?:\\.|[^"\\])*"|(?<!\S)#.*""")
 
 
-def _scalar(value):
+class PlainScalar(str):
+    """An unquoted scalar whose type can matter to a static proof."""
+
+
+def _scalar(value, track_plain=False):
     if value.startswith('"'):
         result = json.loads(value)
         if not isinstance(result, str):
@@ -34,13 +38,13 @@ def _scalar(value):
         values = value[1:-1].split(",")
         if any(not part.strip() or part.strip().startswith(("'", '"')) for part in values):
             raise ValueError("unsupported flow sequence")
-        return [_scalar(part.strip()) for part in values]
+        return [_scalar(part.strip(), track_plain) for part in values]
     if value.startswith(("&", "*", "!", "{", "[", ">", "|", "`")):
         raise ValueError("unsupported YAML construct")
-    return value
+    return PlainScalar(value) if track_plain else value
 
 
-def documents(text):
+def documents(text, *, track_plain=False):
     """Parse a finite YAML subset. Recognize unsupported shapes instead of guessing."""
     lines = text.splitlines()
     batches = [[]]
@@ -80,6 +84,8 @@ def documents(text):
                 if key in result:
                     raise ValueError("duplicate mapping key")
             if tail in {"|", "|-", "|+", ">", ">-", ">+"}:
+                if track_plain:
+                    raise ValueError("unsupported proof scalar")
                 chunks = []
                 if index < len(rows) and rows[index][0] > indent:
                     baseline = rows[index][0]
@@ -89,7 +95,7 @@ def documents(text):
                         index += 1
                 value = ("\n" if tail.startswith("|") else " ").join(chunks)
             elif tail:
-                value = _scalar(tail)
+                value = _scalar(tail, track_plain)
             elif index < len(rows) and (rows[index][0] > indent or (
                     not sequence and rows[index][0] == indent and rows[index][1].startswith("- "))):
                 value, index = block(rows, index, rows[index][0], depth + 1)

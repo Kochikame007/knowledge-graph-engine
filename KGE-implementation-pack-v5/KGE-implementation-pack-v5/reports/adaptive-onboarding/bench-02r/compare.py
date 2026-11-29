@@ -9,7 +9,7 @@ import re
 from types import SimpleNamespace
 import subprocess
 
-from kge_v5.ontology import RELATIONSHIPS, VERSION as LEGACY_ONTOLOGY, binding_target
+from kge_v5.ontology import DEPLOYMENT_VERSION, RELATIONSHIPS, VERSION as LEGACY_ONTOLOGY, binding_target
 from kge_v5.semantic import SEMANTIC_VERSION, SHARED_VERSION, asset_id, reference_key, target_key
 from kge_v5.source import snapshot_identity
 
@@ -317,7 +317,7 @@ class Publication:
 
 def compare(graph, reference, *, archive_result=None, blob=None):
     ontology = graph.get("ontologyVersion")
-    if ontology not in (LEGACY_ONTOLOGY, SEMANTIC_VERSION, SHARED_VERSION):
+    if ontology not in (LEGACY_ONTOLOGY, SEMANTIC_VERSION, SHARED_VERSION, DEPLOYMENT_VERSION):
         raise ValueError("Unsupported canonical ontology version.")
     scopes = scopes_for(reference, archive_result, graph)
     archive_repo = archive_result["repo"] if archive_result else None

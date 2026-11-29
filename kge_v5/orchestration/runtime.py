@@ -13,6 +13,7 @@ from kge_v5.freshness import refresh_inputs, refresh_proposal
 from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
+from kge_v5.proof.deployment_impact import prove_deployment
 from kge_v5.sources.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
 
 
@@ -206,6 +207,19 @@ class IngestionRuntime:
                 **({"coverageReport": {**report, "diagnostics": sorted(set(report.get("diagnostics", [])) | set(diagnostics))}}
                    if report and diagnostics else {}),
             })
+        if contribution["snapshotId"] == reader.snapshot_id:
+            deployment, proof_evidence = prove_deployment(reader, contribution, registry)
+            if deployment is not None:
+                report = contribution.get("coverageReport")
+                if report and deployment["gaps"]:
+                    report = {**report, "diagnostics": sorted(set(report.get("diagnostics", ()))
+                                                             | set(deployment["gaps"]))}
+                contribution = ledger._seal_contribution({
+                    **contribution, "deploymentProof": deployment,
+                    "evidence": {**contribution["evidence"], **proof_evidence},
+                    "diagnostics": sorted(set(contribution["diagnostics"]) | set(deployment["gaps"])),
+                    **({"coverageReport": report} if report else {}),
+                })
         if fingerprint is not None:
             contribution = ledger._seal_contribution({**contribution, "guidedFingerprint": fingerprint,
                                                      "guidedConfiguration": configuration})

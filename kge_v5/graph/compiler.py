@@ -4,7 +4,10 @@ from copy import deepcopy
 import json
 
 from kge_v5.sources.evidence import Locator
-from kge_v5.graph.ontology import ModelError, SEMANTIC_VERSION, SHARED_VERSION, VERSION, binding_target, build_model
+from kge_v5.graph.ontology import (
+    DEPLOYMENT_KINDS, DEPLOYMENT_RELATIONSHIPS, SHARED_VERSIONS, VERIFIED_VERSIONS,
+    VERSION, ModelError, binding_target, build_model,
+)
 from kge_v5.sources.registry import _digest
 
 
@@ -21,7 +24,7 @@ def canonical_json(data):
 def compile_graph(model):
     """Compile a validated candidate model without publishing it."""
     version = model.get("ontologyVersion")
-    if version not in (VERSION, SEMANTIC_VERSION, SHARED_VERSION):
+    if version not in (VERSION, *VERIFIED_VERSIONS):
         raise ModelError("INVALID_ONTOLOGY_VERSION")
     graph = build_model(
         model["concepts"].values(), model["assertions"].values(),
@@ -85,6 +88,14 @@ def compile_graph(model):
                 if citation not in evidence:
                     raise ModelError("EVIDENCE_MISSING", item_id)
                 indexes["evidence"][citation].append({"kind": group, "id": item_id})
+            if _deployment_claim(item):
+                rows = [evidence[citation] for citation in item["evidenceIds"]]
+                if (not rows or any(row.get("repositoryId") != item.get("contributionId")
+                                    or row.get("verification") != "EVIDENCE_CHECKED"
+                                    or row.get("kind") != "SOURCE_CODE" or not isinstance(row.get("snapshotId"), str)
+                                    for row in rows)
+                        or len({row["snapshotId"] for row in rows}) != 1):
+                    raise ModelError("INVALID_DEPLOYMENT_EVIDENCE", item_id)
     for binding in graph["bindings"].values():
         if any(key not in evidence for key in binding.get("evidenceIds", ())):
             raise ModelError("EVIDENCE_MISSING", binding["id"])
@@ -103,13 +114,25 @@ def _visible_bindings(graph, node_allowed, binding_allowed, evidence_allowed):
     }
 
 
+def _deployment_claim(item):
+    return (item.get("kind") in DEPLOYMENT_KINDS or item.get("type") in DEPLOYMENT_RELATIONSHIPS
+            or item.get("deploymentBuild") == 1)
+
+
 def visible_graph(graph, allowed):
     """Filter topology, bindings, evidence and alias records before consumption."""
     concepts = {item_id: deepcopy(item) for item_id, item in graph["concepts"].items()
                 if allowed("concept", item_id) is True}
+    def decisive(item):
+        return (item.get("contributionId") in concepts and all(
+            allowed("evidence", citation) is True for citation in item.get("evidenceIds", ())))
+
+    concepts = {key: concept for key, concept in concepts.items()
+                if not _deployment_claim(concept) or decisive(concept)}
     assertions = {
         edge_id: deepcopy(edge) for edge_id, edge in graph["assertions"].items()
         if edge["from"] in concepts and edge["to"] in concepts and allowed("assertion", edge_id) is True
+        and (not _deployment_claim(edge) or decisive(edge))
     }
     visible_packages = {edge["to"] for edge in assertions.values() if edge["type"] == "DEPENDS_ON_LIBRARY"
                         and edge.get("contributionId") in concepts
@@ -140,14 +163,14 @@ def visible_graph(graph, allowed):
         allowed_evidence.update(ids)
         if "evidenceIds" in item:
             item["evidenceIds"] = ids
-    if graph["ontologyVersion"] == SHARED_VERSION:
+    if graph["ontologyVersion"] in SHARED_VERSIONS:
         assertions = {key: edge for key, edge in assertions.items()
                       if not edge.get("semanticSchema") or concepts[edge["to"]]["kind"] != "ExternalReference"
                       or edge["evidenceIds"] == graph["assertions"][key]["evidenceIds"]}
     bindings = _visible_bindings(graph, concepts.__contains__, lambda key: allowed("binding", key) is True,
                                  allowed_evidence.__contains__)
     shared_proof = {binding["referenceId"]: binding["evidenceIds"] for binding in graph["bindings"].values()
-                    if graph["ontologyVersion"] == SHARED_VERSION and "targetId" in binding
+                    if graph["ontologyVersion"] in SHARED_VERSIONS and "targetId" in binding
                     and binding["referenceId"] in bindings}
     forward = {item_id: [] for item_id in concepts}
     reverse = {item_id: [] for item_id in concepts}

@@ -9,7 +9,7 @@ import re
 import secrets
 
 from kge_v5.graph.compiler import _project_view, visible_graph
-from kge_v5.graph.ontology import ModelError
+from kge_v5.graph.ontology import ModelError, deployment_endpoint
 from kge_v5.sources.registry import _digest
 
 
@@ -250,6 +250,15 @@ class GraphQuery:
                 edge["evidenceIds"] = sorted(set(edge.get("evidenceIds", ())) | set(proof))
         return edge
 
+    def _deployment_join(self, prior, next_edge):
+        if not prior:
+            return True
+        edges = self._view["assertions"]
+        before, after = edges[prior[-1]], edges[next_edge]
+        if {before["type"], after["type"]} != {"CONFIGURED_TARGET", "SELECTS_WORKLOAD"}:
+            return True
+        return deployment_endpoint(before) == deployment_endpoint(after)
+
     def connections(self, item_id, *, direction="both", limit=20, cursor=None, exclude=()):
         root = self._id(item_id)
         if direction not in ("outgoing", "incoming", "both"):
@@ -272,6 +281,7 @@ class GraphQuery:
         target = self._id(target) if target is not None else None
         roots = sorted({self._id(seed) for seed in seeds})
         nodes = dict.fromkeys(roots)
+        service_routes = set()
         edges = {}
         paths = []
         work = 0
@@ -288,15 +298,21 @@ class GraphQuery:
                     break
                 work += 1
                 edge = self._view["assertions"][edge_id]
-                if allowed_types and edge["type"] not in allowed_types:
+                if (allowed_types and edge["type"] not in allowed_types
+                        or not self._deployment_join(steps, edge_id)):
                     continue
                 if (len(steps) == budget.depth or edge_id not in edges and len(edges) == budget.edges
                         or adjacent not in nodes and len(nodes) == budget.nodes):
                     truncated = True
                     continue
                 edges.setdefault(edge_id, self._edge(edge_id))
-                if adjacent not in nodes:
-                    nodes[adjacent] = None
+                unseen = adjacent not in nodes
+                nodes.setdefault(adjacent, None)
+                if self._view["concepts"][adjacent]["kind"] == "KubernetesService" and adjacent not in route:
+                    state = (adjacent, edge["type"], deployment_endpoint(edge))
+                    unseen = state not in service_routes
+                    service_routes.add(state)
+                if unseen:
                     pending.append((adjacent, (*route, adjacent), (*steps, edge_id), (*orientations, orientation)))
         return {"revision": self.revision, "concepts": [self.get(node) for node in nodes],
                 "assertions": list(edges.values()), "paths": paths, "truncated": truncated or bool(pending),
@@ -324,7 +340,8 @@ class GraphQuery:
                     truncated = True
                     break
                 work += 1
-                if adjacent in route or edge_types and self._view["assertions"][edge_id]["type"] not in edge_types:
+                if (adjacent in route or edge_types and self._view["assertions"][edge_id]["type"] not in edge_types
+                        or not self._deployment_join(steps, edge_id)):
                     continue
                 if (len(steps) == budget.depth or edge_id not in known_edges and len(known_edges) == budget.edges
                         or adjacent not in known_nodes and len(known_nodes) == budget.nodes):

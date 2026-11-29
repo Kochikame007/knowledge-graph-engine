@@ -284,3 +284,155 @@ def invocation(documents, anchor, paths, *, read_source=None):
         return GoCall(f"{declaration['type']}.{declaration['method']}", signature,
                       (anchor["path"], manifest_path.as_posix(), stub), descriptor)
     return None
+
+
+def _function(code, name):
+    matches = []
+    for index in code.top(0, len(code.tokens)):
+        if code.tokens[index:index + 3] != ("func", name, "("):
+            continue
+        params = code.ends[index + 2]
+        body = params + 1
+        if body < len(code.tokens) and code.tokens[body] == "{":
+            matches.append((code.text(index + 3, params), body, code.ends[body]))
+    return matches[0] if len(matches) == 1 else None
+
+
+def _direct_statements(code, first, end):
+    current = []
+    last = None
+    for index in code.top(first, end):
+        token = code.tokens[index]
+        if current and (token == ";" or code.lines[index] != last):
+            yield " ".join(current)
+            current = []
+        if token != ";":
+            stop = code.ends.get(index, index)
+            current.append(code.text(index, stop + 1))
+            last = code.lines[stop]
+    if current:
+        yield " ".join(current)
+
+
+def _environment_loader(code, name, os_package):
+    function = _function(code, name)
+    if not function:
+        return False
+    parameters, body, end = function
+    args = re.fullmatch(rf"({_NAME}) \* string , ({_NAME}) string", parameters)
+    if not args or os_package in args.groups():
+        return False
+    target, key = map(re.escape, args.groups())
+    expression = re.fullmatch(
+        rf'(?P<value>{_NAME}) := {re.escape(os_package)} \. Getenv \( {key} \) '
+        rf'if (?P=value) = = "" \{{ panic \( (?:{key}|{_NAME} \. Sprintf \( "[^"]*" , {key} \))'
+        rf' \) \}} \* {target} = (?P=value)',
+        code.text(body + 1, end),
+    )
+    if not expression or expression["value"] in args.groups():
+        return False
+    statements = tuple(_direct_statements(code, body + 1, end))
+    return (len(statements) == 3 and not re.search(r"\b(?:return|goto|func|recover)\b", statements[1]))
+
+
+def _grpc_constructor(code, name, imports, grpc, context):
+    function = _function(code, name)
+    if not function:
+        return False
+    parameters, body, end = function
+    args = re.fullmatch(rf"({_NAME}) {context} \. Context , ({_NAME}) \* \* {grpc} \. ClientConn , ({_NAME}) string",
+                        parameters)
+    if not args or len(set(args.groups())) != len(args.groups()) or any(item in imports for item in args.groups()):
+        return False
+    ctx, connection, address = map(re.escape, args.groups())
+    statements = tuple(_direct_statements(code, body + 1, end))
+    if len(statements) not in (3, 5) or not (error := re.fullmatch(rf"var ({_NAME}) error", statements[0])):
+        return False
+    err = re.escape(error[1])
+    if error[1] in imports or error[1] in args.groups():
+        return False
+    if len(statements) == 5:
+        time = _import_name(imports, "time")
+        timeout = re.fullmatch(rf"_ , ({_NAME}) := {context} \. WithTimeout \( {ctx} , {time} \. Second \* [1-9] \)",
+                               statements[1]) if time else None
+        if not timeout or timeout[1] in {*imports, *args.groups(), error[1]} or (
+            statements[2] != f"defer {timeout[1]} ( )"
+        ):
+            return False
+    insecure = _import_name(imports, "google.golang.org/grpc/credentials/insecure")
+    stats = _import_name(imports, "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc")
+    options = ""
+    if insecure:
+        options += rf"(?: , {grpc} \. WithTransportCredentials \( {insecure} \. NewCredentials \( \) \))?"
+    if stats:
+        options += rf"(?: , {grpc} \. WithStatsHandler \( {stats} \. NewClientHandler \( \) \))?"
+    if not re.fullmatch(rf"\* {connection} , {err} = {grpc} \. NewClient \( {address}{options} \)", statements[-2]):
+        return False
+    errors = _import_name(imports, "github.com/pkg/errors")
+    failure = rf"if {err} != nil \{{ panic \( {err} \) \}}"
+    wrapped = rf'if {err} != nil \{{ panic \( {errors} \. Wrapf \( {err} , "[^"]*" , {address} \) \) \}}'
+    return bool(re.fullmatch(failure, statements[-1]) or errors and re.fullmatch(wrapped, statements[-1]))
+
+
+def connection_environment(text, anchor, symbol, paths):
+    """Recheck the verified caller and prove its single file-local connection initializer."""
+    path = PurePosixPath(anchor["path"])
+    if not _ordinary_go(path, text) or not (code := _lex(text)) or code.tokens[:2] != ("package", "main"):
+        return None
+    if (any(other != path and other.parent == path.parent and other.suffix == ".go" and
+            not other.name.endswith("_test.go") for other in map(PurePosixPath, paths))
+            or code.tokens.count("new") != 1 or code.tokens.count("panic") != 2):
+        return None
+    if anchor["startLine"] is None or not (matched := _caller(code, anchor)):
+        return None
+    declaration, call, _ = matched
+    if symbol != f"{declaration['type']}.{declaration['method']}" or not (imports := _imports(code)):
+        return None
+    aliases = imports[0]
+    packages = [_import_name(aliases, name) for name in ("os", "context", "google.golang.org/grpc")]
+    main = _function(code, "main")
+    if not all(packages) or not main or main[0] or "panic" in aliases:
+        return None
+    os_package, context, grpc = packages
+    if any(code.tokens[index:index + 3] in {
+        (os_package, ".", "Setenv"), (os_package, ".", "Unsetenv"), (os_package, ".", "Clearenv"),
+    } for index in range(len(code.tokens))):
+        return None
+    statements = tuple(_direct_statements(code, main[1] + 1, main[2]))
+    connection = call["conn"]
+    if not _connection(code, declaration["type"], connection, grpc) or code.tokens.count(connection) != 3:
+        return None
+    for index, statement in enumerate(statements):
+        create = re.fullmatch(rf"({_NAME}) := new \( {declaration['type']} \)", statement)
+        if not create:
+            continue
+        receiver = re.escape(create[1])
+        connect = re.compile(rf"({_NAME}) \( ({_NAME}) , & {receiver} \. {connection} , {receiver} \. ({_NAME}) \)")
+        uses = [match for row in statements[index + 1:] if (match := connect.fullmatch(row))]
+        if len(uses) != 1:
+            continue
+        use, = uses
+        connected = statements.index(use[0])
+        address = use[3]
+        load = re.compile(rf'({_NAME}) \( & {receiver} \. {address} , "([A-Za-z_][A-Za-z0-9_]*)" \)')
+        initialized = statements[index + 1:connected]
+        loads = [match for row in initialized if (match := load.fullmatch(row))]
+        if len(loads) != 1 or code.tokens.count(address) != 3:
+            continue
+        loader, constructor = loads[0][1], use[1]
+        load_row = rf'{loader} \( & {receiver} \. {_NAME} , "[A-Za-z_][A-Za-z0-9_]*" \)'
+        connect_row = rf"{constructor} \( {use[2]} , & {receiver} \. {_NAME} , {receiver} \. {_NAME} \)"
+        register = rf"{call['alias']} \. Register{_NAME}Server \( {_NAME} , {receiver} \)"
+        report = rf'{_NAME} \. Infof \( "[^"]*" , {receiver} \)'
+        after = statements[connected + 1:]
+        if (any(not re.fullmatch(rf"{load_row}|{connect_row}", row) for row in initialized)
+                or any(re.search(rf"\b(?:{loader}|{constructor}|{call['alias']})\b", row)
+                       for row in statements[:index])
+                or sum(bool(re.fullmatch(register, row)) for row in after) != 1
+                or any(re.search(rf"\b{receiver}\b", row) and not re.fullmatch(rf"{register}|{report}", row)
+                       for row in after)
+                or not _environment_loader(code, loader, os_package)
+                or not _grpc_constructor(code, constructor, aliases, grpc, context)):
+            continue
+        return loads[0][2]
+    return None

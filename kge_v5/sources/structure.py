@@ -41,10 +41,10 @@ def _overlap(first, second):
     return PurePosixPath(first).is_relative_to(second) or PurePosixPath(second).is_relative_to(first)
 
 
-def _declarations(text):
+def _declarations(text, *, track_plain=False):
     for block in re.split(r"(?m)^---[ \t]*(?:#.*)?$", text):
         try:
-            yield from documents(block)
+            yield from documents(block, track_plain=track_plain)
         except (ValueError, RecursionError):
             yield None
 

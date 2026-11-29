@@ -4,9 +4,10 @@ from copy import deepcopy
 from pathlib import PurePosixPath
 import re
 
+from kge_v5.graph.deployment import deployment_projection
 from kge_v5.graph.engineering import engineering_projection
 from kge_v5.sources.evidence import Locator
-from kge_v5.graph.ontology import ModelError, build_model
+from kge_v5.graph.ontology import DEPLOYMENT_VERSION, ModelError, build_model
 from kge_v5.sources.registry import (
     COLLECTIONS, OPTIONAL_SCOPE_VERSION, _digest, independent_modules, repository_ownership,
 )
@@ -379,7 +380,7 @@ def _verified_rpc_targets(contributions):
 def _check_attestation(contribution, ledger, registry):
     if ledger is not None:
         ledger.check_contribution(contribution)
-    elif "attestation" in contribution or "verificationAudit" in contribution:
+    elif any(field in contribution for field in ("attestation", "verificationAudit", "deploymentProof")):
         raise ModelError("VERIFICATION_REQUIRED")
     typed = [{item["id"]: item for item in contribution[group] if item.get("semanticSchema")}
              for group in ("concepts", "assertions")]
@@ -473,8 +474,10 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
         raise ModelError("MAPPING_APPROVAL_REQUIRED")
     bindings, unresolved = _binding_candidates(concepts, scoped, witnessed_targets=_verified_rpc_targets(contributions))
     engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
+    deployment = deployment_projection(registry, contributions, concepts, assertions, bindings, evidence, _id, _assertion)
     schemas = {item.get("semanticSchema") for item in (*concepts.values(), *assertions.values())}
-    version = ({"ontology_version": SHARED_VERSION} if 2 in schemas else
+    version = ({"ontology_version": DEPLOYMENT_VERSION} if deployment else
+               {"ontology_version": SHARED_VERSION} if 2 in schemas else
                {"ontology_version": SEMANTIC_VERSION} if 1 in schemas else {})
     model = build_model(concepts.values(), assertions.values(), aliases=aliases,
                         bindings=bindings, tombstones=tombstones, **version)
