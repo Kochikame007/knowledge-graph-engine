@@ -446,3 +446,7 @@ The existing HTTPS gateway remains the path for frontier-model qualification. Th
 ## Architect review
 
 BENCH-02 is accepted as the measured structural baseline. GATE-01 is accepted as a reproduced failing deterministic control. INT-01 is merged and remains blocked for source-bearing local qualification because a delayed model-listing check can allow chat dispatch after the engine deadline. The architecture review records the Developer acceptance criteria, live profile qualification sequence and remaining release evidence. [Architecture review and roadmap](ARCHITECT-REVIEW.md)
+
+## Subsystem packages · first Developer checkpoint
+
+The benchmark, orchestration and acquisition implementations were grouped at `f36d46c8378f37b7481bab8ed6c65cd7ef63ff2c`. Both import orders, existing CLI output, cross-version checkpoint recovery and byte-for-byte governed publication passed. On Windows, 266 of 267 V5 tests passed in the full invocation. The junction setup case passed separately on the candidate and baseline with temporary junction permission. All 20 comparator tests passed. Independent QE is pending. [Developer reproduction and evidence](reports/adaptive-onboarding/PACKAGE-BOUNDARIES.md)
