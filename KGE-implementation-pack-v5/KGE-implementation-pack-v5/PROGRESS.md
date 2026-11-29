@@ -478,3 +478,7 @@ Frozen candidate `fa2ceea44bba0aff35b2e18dd411668bdb7dd352` completed all 12 loc
 ### Pending reservation correction
 
 Frozen correction `c5e41482603c68494a4f562a9513b4310926d027` denies retrieval and consumption when the offline pending reservation is missing or inconsistent. The unchanged QE probes preserved exact restart and stopped both damaged cases. The 12-exchange guided replay reproduced the prior graph, citations and accounting. All 67 focused engine and 20 comparator tests passed. Independent QE is pending and live readiness remains held. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-PENDING-RESERVATION.md)
+
+### Guided session identity correction
+
+Frozen correction `d40de4ceca509d31228fb61a03c147ab1b33950b` binds the offline packet and reservation ledger to the owning guided session. The real guided transplant and synthetic retrieval and consumption controls denied the foreign checkpoint before disclosure or mutation. The same-session restart, earlier reservation controls and 12-exchange governed replay passed. All 68 focused engine and 20 comparator tests passed. Independent QE is pending and live readiness remains held. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-GUIDED-SESSION-IDENTITY.md)
