@@ -2,12 +2,17 @@
 
 from copy import deepcopy
 from hashlib import sha256
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
 from kge_v5.acquisition.investigation import InvestigationTools
+from kge_v5.orchestration.lifecycle import GuidedSessions
+from kge_v5.orchestration.queue import IngestionQueue
 from kge_v5.providers.supervised_exchange import (
     ExchangeWaiting, OFFLINE_VERSION, SupervisedExchange, check_offline_packet, check_offline_registry, profile_digest,
     roles_for, usage_report, validate_profile,
@@ -123,6 +128,87 @@ class OfflineQualificationTests(unittest.TestCase):
         record["waiting"]["request"]["feedback"] = [{"new": "content"}]
         with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
             check_offline_packet(self.configuration, record)
+
+    def pending_after_first_response(self):
+        state = {}
+        self.issue(state, "generation")
+        self.accept(state)
+        self.issue(state, "generation", feedback=[{"kind": "UNTRUSTED_SOURCE", "text": "ok"}])
+        return state
+
+    def test_pending_reservation_rejects_sequence_identity_and_counter_changes(self):
+        state = self.pending_after_first_response()
+        cases = {
+            "missing": lambda rows: rows.pop(),
+            "duplicate waiting": lambda rows: rows[0].update(outcome="WAITING"),
+            "final already consumed": lambda rows: rows[-1].update(outcome="CONSUMED"),
+            "reordered": lambda rows: rows.reverse(),
+            "global ordinal": lambda rows: rows[0].update(attempt=2),
+            "route ordinal": lambda rows: rows[0].update(routeAttempt=True),
+            "older digest repeated": lambda rows: rows[0].update(requestDigest=rows[-1]["requestDigest"]),
+            "envelope destination": lambda rows: rows[-1].update(destination="offline:verify"),
+            "envelope digest": lambda rows: rows[-1].update(requestDigest="a" * 64),
+            "reservation": lambda rows: rows[-1].update(reservedTokens=0),
+            "excerpt bytes": lambda rows: rows[-1].update(sourceExcerptBytes=0),
+            "payload bytes": lambda rows: rows[-1].update(payloadBytes=0),
+            "wire bytes": lambda rows: rows[-1].update(requestBytes=0),
+        }
+        for label, mutate in cases.items():
+            with self.subTest(label=label):
+                saved = deepcopy(state)
+                record = saved["supervisedUsage"]
+                mutate(record["attempts"])
+                before = deepcopy(saved)
+                response = {"exchange": record["waiting"]["exchange"], "plan": {"status": "SUBMIT", "actions": []}}
+                exchange = self.exchange(saved, response)
+                save = Mock()
+                with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
+                    check_offline_packet(self.configuration, record)
+                with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
+                    exchange.consume("generation", "binding", save)
+                self.assertEqual(saved, before)
+                self.assertIs(exchange.response, response)
+                save.assert_not_called()
+
+    def test_guided_run_rejects_damaged_reservation_before_runtime_or_save(self):
+        state = self.pending_after_first_response()
+        record = state["supervisedUsage"]
+        response = {"exchange": record["waiting"]["exchange"], "plan": {"status": "SUBMIT", "actions": []}}
+        record["attempts"].pop()
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            queue = IngestionQueue(path / "queue", path, self.scope.enterprise, None)
+            guided = GuidedSessions(path / "sessions", path, self.scope.enterprise, queue)
+            current = guided._persist({
+                "id": "session:" + "7" * 64, "enterpriseId": self.scope.enterprise, "actor": "operator",
+                "state": "WAITING_FOR_RESPONSE", "intake": {"supervisedExchange": self.configuration},
+                "readiness": {"readyForGeneration": True, "planDigest": "plan"},
+                "adaptiveCheckpoints": {self.scope.repository_id: state},
+            })
+            auth = {"actor": "operator", "policy": lambda *_: True, "policy_version": "synthetic"}
+            for posted in (None, response):
+                runtime = Mock()
+                with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
+                    guided.run(current, "plan", runtime, supervised_response=posted, **auth)
+                self.assertEqual(runtime.mock_calls, [])
+                self.assertEqual(guided.read(current["id"], actor="operator", policy=auth["policy"]), current)
+
+    def test_exact_restart_consumes_validated_row_and_retains_interruption(self):
+        state = self.pending_after_first_response()
+        saved = json.loads(json.dumps(state))
+        record = saved["supervisedUsage"]
+        row = check_offline_packet(self.configuration, record)
+        self.assertIs(row, record["attempts"][1])
+        self.assertEqual(record["waiting"], state["supervisedUsage"]["waiting"])
+        earlier = deepcopy(record["attempts"][0])
+        response = {"exchange": record["waiting"]["exchange"], "plan": {"status": "SUBMIT", "actions": []}}
+        save = Mock()
+        self.exchange(saved, response).consume("generation", "binding", save)
+        save.assert_called_once_with()
+        self.assertEqual(row["outcome"], "CONSUMED")
+        self.assertEqual(record["attempts"][0], earlier)
+        with self.assertRaisesRegex(RegistryError, "SUPERVISED_ATTEMPT_INTERRUPTED"):
+            self.exchange(saved)
 
     def test_approved_extent_checked_before_read_and_digest_before_feedback(self):
         reader = Mock()

@@ -435,6 +435,11 @@ class GuidedSessions:
         with _locked(self.directory, self._path(current["id"]).stem + ".run.lock"):
             if supervised and self._read(current["id"], actor, policy) != current:
                 raise RegistryError("SESSION_STALE")
+            if supervised and "routes" in supervised:
+                saved = current.get("adaptiveCheckpoints", {}).get(supervised["repositoryId"], {}).get(
+                    "supervisedUsage", {})
+                if current["state"] == "WAITING_FOR_RESPONSE" or isinstance(saved, dict) and "waiting" in saved:
+                    check_offline_packet(supervised, saved)
             approvals = [job["approvalId"] for job in ready["jobs"]]
             checked = preflight(current, approvals, runtime, actor=actor, policy=policy,
                                 policy_version=policy_version, validate_only=True)
@@ -461,7 +466,6 @@ class GuidedSessions:
                         check_response(saved, supervised_response)
                         check_packet_protection(saved["waiting"], runtime.protected_values)
                         if "routes" in supervised:
-                            check_offline_packet(supervised, saved)
                             check_offline_response(supervised, supervised_response)
                     elif saved.get("waiting"):
                         return self._supervised_packet(current, next_job, runtime, actor, policy)
@@ -541,10 +545,10 @@ class GuidedSessions:
                     or snapshot_identity(scope) != job["snapshotId"]):
                 raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
             audit = current["adaptiveCheckpoints"][job["repositoryId"]]["supervisedUsage"]
-            waiting = audit["waiting"]
-            check_response(audit, {"exchange": waiting["exchange"], "plan": None})
             if "routes" in supervised:
                 check_offline_packet(supervised, audit)
+            waiting = audit["waiting"]
+            check_response(audit, {"exchange": waiting["exchange"], "plan": None})
             check_packet_protection(waiting, runtime.protected_values)
             return {**self.status(current), "supervisedRequest": waiting["request"], "exchange": waiting["exchange"]}
 

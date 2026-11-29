@@ -1,5 +1,6 @@
 """The guided checkpoint owns the operator-relayed adaptive exchange."""
 
+from collections import Counter
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
@@ -217,12 +218,75 @@ def check_offline_response(configuration, response):
 
 
 def check_offline_packet(configuration, record):
-    waiting = record["waiting"]
-    envelope = waiting["exchange"]
-    fields = {key: value for key, value in envelope.items() if key != "requestDigest"}
+    """Return the sole pending reservation after validating its ledger and packet."""
     digest = profile_digest(configuration)
-    if (record["profileDigest"] != digest or envelope["requestDigest"] != _digest(
-            (digest, fields, waiting["binding"], waiting["request"]))):
+    if (not isinstance(record, dict) or record.get("profileDigest") != digest or record.get("hold")
+            or record.get("routes") != sorted(route["scopeId"] for route in configuration["routes"])):
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+    waiting = record.get("waiting")
+    attempts = record.get("attempts")
+    if (not isinstance(waiting, dict) or not isinstance(attempts, list)
+            or not 1 <= len(attempts) <= OFFLINE_ROLE_CALLS * len(ROLES)):
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+    envelope = waiting.get("exchange")
+    request = waiting.get("request")
+    identity = {"enterpriseId": configuration["enterpriseId"], "repositoryId": configuration["repositoryId"],
+                "commit": configuration["commit"]}
+    if (not isinstance(envelope, dict)
+            or envelope.keys() != identity.keys() | {"sessionId", "role", "destination", "attempt", "expiresAt",
+                                                       "scopeId", "routeAttempt", "requestDigest"}
+            or not isinstance(envelope["sessionId"], str) or not envelope["sessionId"]
+            or not isinstance(waiting.get("binding"), str) or not isinstance(request, dict)
+            or not isinstance(request.get("feedback"), list)):
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+    identity["sessionId"] = envelope["sessionId"]
+    fields = {key: value for key, value in envelope.items() if key != "requestDigest"}
+    try:
+        expected = {**envelope, "outcome": "WAITING", "measurement": "UNKNOWN", "reservedTokens": RESERVED_TOKENS,
+                    "sourceExcerptBytes": _source_bytes(request["feedback"]), "payloadBytes": _wire_size(request),
+                    "requestBytes": _wire_size({"exchange": envelope, "supervisedRequest": request})}
+        packet_digest = _digest((digest, fields, waiting["binding"], request))
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE") from None
+    final = attempts[-1]
+    if (envelope["requestDigest"] != packet_digest or not isinstance(final, dict) or final != expected
+            or any(type(final[key]) is not type(value) for key, value in expected.items())):
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+    _check_offline_sequence(configuration, attempts, identity)
+    return final
+
+
+def _check_offline_sequence(configuration, attempts, identity):
+    roles = configuration["destinations"]
+    scopes = {route["scopeId"] for route in configuration["routes"]}
+    ordinals, role_attempts, role_bytes = Counter(), Counter(), Counter()
+    digests = set()
+    for number, row in enumerate(attempts, 1):
+        outcome = "WAITING" if number == len(attempts) else "ACCEPTED"
+        if (not isinstance(row, dict) or row.get("outcome") != outcome
+                or any(row.get(key) != value for key, value in identity.items())):
+            raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+        role, route = row.get("role"), row.get("scopeId")
+        request_digest = row.get("requestDigest")
+        if (not isinstance(role, str) or role not in roles or row.get("destination") != roles[role]
+                or not isinstance(route, str) or route not in scopes
+                or not isinstance(request_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", request_digest)
+                or request_digest in digests):
+            raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+        digests.add(request_digest)
+        role_attempts[role] += 1
+        ordinals[role, route] += 1
+        bounds = {"attempt": (number, number), "routeAttempt": (ordinals[role, route], ordinals[role, route]),
+                  "reservedTokens": (RESERVED_TOKENS, RESERVED_TOKENS), "expiresAt": (1, configuration["expiresAt"]),
+                  "payloadBytes": (1, WIRE_BYTES), "requestBytes": (1, WIRE_BYTES),
+                  "sourceExcerptBytes": (0, OFFLINE_PACKET_SOURCE_BYTES)}
+        if (ordinals[role, route] > ROLE_CALLS or role_attempts[role] > OFFLINE_ROLE_CALLS
+                or any(type(row.get(key)) is not int or not low <= row[key] <= high
+                       for key, (low, high) in bounds.items())
+                or not row["sourceExcerptBytes"] <= row["payloadBytes"] < row["requestBytes"]):
+            raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+        role_bytes[role] += row["sourceExcerptBytes"]
+    if any(value > OFFLINE_ROLE_SOURCE_BYTES for value in role_bytes.values()):
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
 
 
@@ -278,11 +342,12 @@ class SupervisedExchange:
             "profileDigest": profile_digest(configuration), "attempts": [],
             **({"routes": sorted(self.routes)} if self.routes else {}),
         })
-        if self.record["profileDigest"] != profile_digest(configuration):
+        if not isinstance(self.record, dict) or self.record.get("profileDigest") != profile_digest(configuration):
             raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
-        attempts = self.record["attempts"]
-        if attempts and attempts[-1]["outcome"] == "CONSUMED":
-            raise RegistryError("SUPERVISED_ATTEMPT_INTERRUPTED")
+        if not (self.routes and "waiting" in self.record):
+            attempts = self.record["attempts"]
+            if attempts and attempts[-1]["outcome"] == "CONSUMED":
+                raise RegistryError("SUPERVISED_ATTEMPT_INTERRUPTED")
 
     def tool_options(self, scope_id):
         if self.routes:
@@ -347,16 +412,18 @@ class SupervisedExchange:
 
     def consume(self, role, binding, save):
         self.authorize(role)
+        offline_pending = self.routes and "waiting" in self.record
+        attempt = check_offline_packet(self.configuration, self.record) if offline_pending else None
         check_response(self.record, self.response)
         waiting = self.record["waiting"]
         check_packet_protection(waiting, self.protected_values)
         if waiting["binding"] != binding or waiting["exchange"]["role"] != role:
             raise RegistryError("SUPERVISED_RESPONSE_MISMATCH")
-        attempt = self.record["attempts"][-1]
         if self.routes:
-            check_offline_packet(self.configuration, self.record)
             check_offline_response(self.configuration, self.response)
             attempt.update(responseBytes=_wire_size(self.response), planBytes=_wire_size(self.response["plan"]))
+        else:
+            attempt = self.record["attempts"][-1]
         attempt["outcome"] = "CONSUMED"
         self.record.pop("waiting")
         plan, self.response = self.response["plan"], None
