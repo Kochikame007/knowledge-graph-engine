@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R bounded offline qualification profile · held on reservation integrity.** The exact three-route offline profile reproduced the approved graph with zero source reads. Developer is correcting inconsistent pending checkpoint handling before independent acceptance. A broader live run remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--pending-reservation-integrity)
+**BENCH-02R bounded offline qualification profile · held on session identity.** QE verified the reservation correction and reproduced the approved graph with zero query source reads. Developer is binding saved exchanges to the current guided session before independent acceptance. A broader live run remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--guided-session-identity)
 
 #### Prerequisites and prior dispositions
 
