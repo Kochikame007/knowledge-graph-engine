@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 synthetic Ollama run · incomplete at acquisition cap.** Two valid investigation plans exhausted the approved calls before source feedback reached the model. Next review aligns the role-visible and enforced budgets. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#architect-disposition--fixture-stopped-at-acquisition)
+**INT-01 effective role budget and first-read correction.** The Owner approved the scoped budget and guidance fix and an independent rerun on the same two-file Ollama fixture. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#active-handoff--effective-role-budget-and-first-read)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
