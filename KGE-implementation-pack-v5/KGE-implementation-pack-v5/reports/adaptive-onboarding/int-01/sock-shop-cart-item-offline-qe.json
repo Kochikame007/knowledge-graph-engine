@@ -1,0 +1,155 @@
+{
+  "engine": "860b1a40cd816c3c3bf0862c3e1d1a7e55b25567",
+  "referenceHash": "1d37b2d4482e3fefb5da0dde1ab088765f27d40941432107912cbe7bce6f3516",
+  "referenceFactRows": 9,
+  "disposition": "HOLD_REAL_SOURCE_AND_CRITICAL_PROOF_PATH",
+  "providerDispatches": 0,
+  "typedHttpMapping": "INVALID_SCOPE",
+  "sourceDeniedChecks": [
+    {
+      "check": "sourceApproval",
+      "status": "BLOCKED",
+      "reason": "ACCESS_DENIED"
+    },
+    {
+      "check": "source",
+      "repositoryId": "repo:sock-shop-carts",
+      "status": "BLOCKED",
+      "reason": "SOURCE_SCOPE_REQUIRED"
+    },
+    {
+      "check": "source",
+      "repositoryId": "repo:sock-shop-front-end",
+      "status": "PASS"
+    },
+    {
+      "check": "source",
+      "repositoryId": "repo:sock-shop-microservices-demo",
+      "status": "PASS"
+    }
+  ],
+  "earlyPublishDenied": "APPROVAL_REQUIRED",
+  "governedOfflineGraph": {
+    "revision": "rev:b6aa46ff86c5e8bbeff95a4e69a1b217a6633a70fca243dd496ac0b3cb86685c",
+    "concepts": 46,
+    "assertions": 43,
+    "apiNodes": 3,
+    "cartRoutes": [
+      [
+        "api:242ce57af9b5891ad4309fe711a5278d5a11e8125a1a83fa1d4425f25c1f18d6",
+        "repo:sock-shop-carts",
+        {
+          "method": "DELETE",
+          "path": "/carts/{customerId}",
+          "version": ""
+        }
+      ],
+      [
+        "api:621e3cc807954a70869504b178ca4b05a062071cfd6af3c353b3920ddcc4d82b",
+        "repo:sock-shop-carts",
+        {
+          "method": "DELETE",
+          "path": "/carts/{customerId:.*}/items/{itemId:.*}",
+          "version": ""
+        }
+      ],
+      [
+        "api:8b01dc825615c90e90ad177d697dc4caba627a1c449fff63f034a96b027623e5",
+        "repo:sock-shop-carts",
+        {
+          "method": "GET",
+          "path": "/carts/{customerId}/merge",
+          "version": ""
+        }
+      ]
+    ],
+    "addToCartDiscovery": [],
+    "graphOnlyTraversals": [
+      {
+        "seed": "repo:sock-shop-front-end",
+        "direction": "outgoing",
+        "concepts": 1,
+        "assertions": 0,
+        "truncated": false,
+        "otherRepositoryReached": false
+      },
+      {
+        "seed": "repo:sock-shop-front-end",
+        "direction": "incoming",
+        "concepts": 1,
+        "assertions": 0,
+        "truncated": false,
+        "otherRepositoryReached": false
+      },
+      {
+        "seed": "repo:sock-shop-carts",
+        "direction": "outgoing",
+        "concepts": 9,
+        "assertions": 8,
+        "truncated": false,
+        "otherRepositoryReached": false
+      },
+      {
+        "seed": "repo:sock-shop-carts",
+        "direction": "incoming",
+        "concepts": 1,
+        "assertions": 0,
+        "truncated": false,
+        "otherRepositoryReached": false
+      }
+    ],
+    "querySourceReads": 0,
+    "bindingCount": 0,
+    "mappingControls": {
+      "none": "unresolved",
+      "exact": "carts",
+      "wrong": "unresolved",
+      "duplicate": "ambiguous"
+    },
+    "springStatus": "UNSUPPORTED_ROUTE_DECLARATION",
+    "springNativeFacts": [
+      {
+        "kind": "api.operation",
+        "method": "DELETE",
+        "path": "/carts/{customerId:.*}/items/{itemId:.*}",
+        "handler": "removeItem",
+        "routeOwner": "works.weave.socks.cart.controllers.ItemsController",
+        "routeOwnerName": "ItemsController",
+        "routeOwnerKind": "controller"
+      }
+    ],
+    "typedImpactEdges": {
+      "INVOKES": 0,
+      "CONFIGURED_TARGET": 0,
+      "SELECTS_WORKLOAD": 0,
+      "DEPLOYS_IMAGE": 0,
+      "HANDLED_BY": 3
+    }
+  },
+  "manifestProofControl": {
+    "declaredTargetPort": 80,
+    "namespace": "sock-shop",
+    "wrongPortWithheld": true,
+    "sameLabelOmittedNamespaceWithheld": true,
+    "envBasedConfiguredTargetWithheld": true
+  },
+  "readOnlyHost": {
+    "Administrator": false,
+    "WfpUserModeLibrary": true,
+    "profiles": [
+      {
+        "Name": "Domain",
+        "Outbound": "Allow"
+      },
+      {
+        "Name": "Private",
+        "Outbound": "Allow"
+      },
+      {
+        "Name": "Public",
+        "Outbound": "Allow"
+      }
+    ],
+    "ollamaOutbound": []
+  }
+}

@@ -1,0 +1,221 @@
+{
+  "schema": "sock-shop-cart-item-reference/1",
+  "pins": {
+    "front-end": [
+      "52dee656f4423be041619bbb090205f912e00113",
+      "c6af37e72e9194d926f433fdb9162ac4dfd7562c"
+    ],
+    "carts": [
+      "f4e80051668c6a83359c41b03a27baefa590adc8",
+      "719295945b54ceb23df335590a4c39fc584209ca"
+    ],
+    "microservices-demo": [
+      "9dff06fae4981921caec6a62393a6ebfce4b3e3f",
+      "176646b694c35ce328b0949f7acd0001bbc7a6e3"
+    ]
+  },
+  "question": "Which declared deployment service and workloads and which inbound caller are affected by changing the carts add-item HTTP contract?",
+  "operation": {
+    "method": "POST",
+    "frontendRoute": "/cart",
+    "clientRoute": "/carts/{customerId}/items",
+    "nativeSpringRoute": "/carts/{customerId:.*}/items",
+    "normalization": "Canonical parameter name is customerId. Preserve the Spring .* route constraint separately.",
+    "callerSite": "api/cart/index.js:90",
+    "handler": "works.weave.socks.cart.controllers.ItemsController.addToCart"
+  },
+  "mapping": {
+    "serviceKey": "carts",
+    "protocol": "http",
+    "namespace": "sock-shop",
+    "repository": "carts",
+    "authority": "QA mapping proposal, separate approval required"
+  },
+  "facts": [
+    {
+      "id": "frontend-route",
+      "expected": "front-end declares POST /cart, exported by the mounted cart module",
+      "citations": [
+        {
+          "repo": "front-end",
+          "path": "api/cart/index.js",
+          "startLine": 64,
+          "endLine": 75,
+          "contentDigest": "0109ec4545b9ed4e6d95c07b777f25e24cc8648218cb36e2431256484b15769e"
+        },
+        {
+          "repo": "front-end",
+          "path": "server.js",
+          "startLine": 9,
+          "endLine": 14,
+          "contentDigest": "9bd5da8dd92dfefe089a774cf1d9cf8d45db781aea2c563bb4ee4d2252563a6e"
+        },
+        {
+          "repo": "front-end",
+          "path": "server.js",
+          "startLine": 47,
+          "endLine": 51,
+          "contentDigest": "160c83a202e7bdd4c6574fd263bf3ef0bbd489431b7a2b1aaba944a495e0a327"
+        }
+      ]
+    },
+    {
+      "id": "caller",
+      "expected": "POST /cart waterfall callback constructs POST and calls request(options), site api/cart/index.js:90",
+      "citations": [
+        {
+          "repo": "front-end",
+          "path": "api/cart/index.js",
+          "startLine": 82,
+          "endLine": 96,
+          "contentDigest": "93bea313ba803d2e5916f5b34922cc76e968a27a258c17599b6e794807517349"
+        }
+      ]
+    },
+    {
+      "id": "endpoint",
+      "expected": "endpoints.cartsUrl declares http://carts/carts with empty domain, optional --domain suffix",
+      "citations": [
+        {
+          "repo": "front-end",
+          "path": "api/endpoints.js",
+          "startLine": 1,
+          "endLine": 20,
+          "contentDigest": "a72274c57f4b37c3b8a4e4c976a46235dbb238b3b605e1fbe3e1d60158814246"
+        },
+        {
+          "repo": "front-end",
+          "path": "api/cart/index.js",
+          "startLine": 3,
+          "endLine": 9,
+          "contentDigest": "56180749a63001b62f9feca3a396ec905e8fc9d7690fb1d9a6986ffc81ce97e9"
+        },
+        {
+          "repo": "front-end",
+          "path": "api/cart/index.js",
+          "startLine": 73,
+          "endLine": 90,
+          "contentDigest": "8ae4560487b5fadba268d1917a655afe0e02ec2e3c03ecace77100e96287365e"
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "expected": "works.weave.socks.cart.controllers.ItemsController.addToCart accepts POST under the class path, consumes JSON and declares HTTP 201",
+      "citations": [
+        {
+          "repo": "carts",
+          "path": "src/main/java/works/weave/socks/cart/controllers/ItemsController.java",
+          "startLine": 20,
+          "endLine": 22,
+          "contentDigest": "40e79e53ca8ed5603bbcd12f7c15c2ef7c90efb630178b1afda17b69bd5c6a8c"
+        },
+        {
+          "repo": "carts",
+          "path": "src/main/java/works/weave/socks/cart/controllers/ItemsController.java",
+          "startLine": 44,
+          "endLine": 46,
+          "contentDigest": "5bbce516a976540c5141a63a3a7646c496010d7c3ea47b9db4bb64d589ed1f87"
+        }
+      ]
+    },
+    {
+      "id": "carts-item-shape",
+      "expected": "Caller constructs itemId/unitPrice; handler receives the declared Item type; no runtime schema compatibility claim",
+      "citations": [
+        {
+          "repo": "front-end",
+          "path": "api/cart/index.js",
+          "startLine": 83,
+          "endLine": 90,
+          "contentDigest": "e4d553d1372c610177b16ca98f575ea4005475ff726fb9ebd7b2ca4f9d7ff9b0"
+        },
+        {
+          "repo": "carts",
+          "path": "src/main/java/works/weave/socks/cart/controllers/ItemsController.java",
+          "startLine": 44,
+          "endLine": 46,
+          "contentDigest": "5bbce516a976540c5141a63a3a7646c496010d7c3ea47b9db4bb64d589ed1f87"
+        },
+        {
+          "repo": "carts",
+          "path": "src/main/java/works/weave/socks/cart/entities/Item.java",
+          "startLine": 9,
+          "endLine": 22,
+          "contentDigest": "6bf92297f1562faeb8cf933b629500f533487c0e6a5877a5be49340b37ceb39a"
+        }
+      ]
+    },
+    {
+      "id": "frontend-deployment",
+      "expected": "Declared sock-shop front-end Deployment uses weaveworksdemos/front-end:0.3.12, container port 8079",
+      "citations": [
+        {
+          "repo": "microservices-demo",
+          "path": "deploy/kubernetes/manifests/09-front-end-dep.yaml",
+          "startLine": 3,
+          "endLine": 31,
+          "contentDigest": "3a0919b2cd2bb14a231b52b334921ca7fae1a7eab9c9d9564a46c5dbd95c39d8"
+        }
+      ]
+    },
+    {
+      "id": "carts-service",
+      "expected": "Declared sock-shop carts Service selects name=carts, port 80 to targetPort 80, TCP by default",
+      "citations": [
+        {
+          "repo": "microservices-demo",
+          "path": "deploy/kubernetes/manifests/02-carts-svc.yml",
+          "startLine": 3,
+          "endLine": 17,
+          "contentDigest": "0e05b11a683243277a4257ae5a06ab8b551bcbce6e2e18d408de0ff4c9148c3f"
+        }
+      ]
+    },
+    {
+      "id": "carts-workload",
+      "expected": "Declared sock-shop carts Deployment has matching template label, weaveworksdemos/carts:0.4.8 and container port 80",
+      "citations": [
+        {
+          "repo": "microservices-demo",
+          "path": "deploy/kubernetes/manifests/01-carts-dep.yaml",
+          "startLine": 3,
+          "endLine": 33,
+          "contentDigest": "9642825c9cedd6eb4542f0a17c230464a2ba56631b7dc40732b66e7b8c7174dd"
+        }
+      ]
+    },
+    {
+      "id": "carts-port-config",
+      "expected": "Source defaults server.port to 8081 and Dockerfile launcher supplies port 80",
+      "citations": [
+        {
+          "repo": "carts",
+          "path": "src/main/resources/application.properties",
+          "startLine": 1,
+          "endLine": 1,
+          "contentDigest": "a9c1b0d66380f72ba1fd613b5443c6debec40e4597909858635f2e6f443cf3c5"
+        },
+        {
+          "repo": "carts",
+          "path": "Dockerfile",
+          "startLine": 1,
+          "endLine": 6,
+          "contentDigest": "2716a7ba15d9a349e5ee94c916034e1f3d1231001fdda863c49bbab43b6ba941"
+        }
+      ]
+    }
+  ],
+  "acceptance": [
+    "approved exact owner mapping and forward and reverse caller/handler impact",
+    "declared Kubernetes Service selector and exact target port in sock-shop",
+    "line-level citations, with no source reads during graph queries"
+  ],
+  "excluded": [
+    "GET/PATCH/DELETE method neighbors",
+    "other provider sharing the carts name",
+    "custom --domain without proof",
+    "Helm/Compose/complete-demo and live cluster inference",
+    "deployed image tag as proof of identity with exact source commit"
+  ]
+}
