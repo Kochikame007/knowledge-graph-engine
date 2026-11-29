@@ -196,6 +196,12 @@ def _port(value):
     return None
 
 
+def _namespaces_may_overlap(first, second):
+    # An omitted namespace uses the ambient namespace of this base deployment.
+    # It can overlap an explicit declaration without establishing colocation.
+    return first is None or second is None or first == second
+
+
 def configured_service(manifests, caller, container, key):
     """Resolve the literal caller address to one same-namespace TCP Service port."""
     if container.keys() & {"command", "args"}:
@@ -210,10 +216,13 @@ def configured_service(manifests, caller, container, key):
     match = _ADDRESS.fullmatch(address)
     if not match or not _NAME.fullmatch(match[1]) or int(match[2]) > 65535:
         return None
-    services = [item for item in manifests.services if (item.namespace, item.name) == (caller.namespace, match[1])]
+    services = [item for item in manifests.services if item.name == match[1]
+                and _namespaces_may_overlap(item.namespace, caller.namespace)]
     if len(services) != 1:
         return None
     service, = services
+    if service.namespace != caller.namespace:
+        return None
     port = int(match[2])
     ports = service.spec.get("ports")
     if (service.spec.get("type", "ClusterIP") != "ClusterIP" or "externalName" in service.spec
@@ -227,9 +236,9 @@ def configured_service(manifests, caller, container, key):
 def selected_service_port(manifests, service, port, workload, container):
     """Verify a unique selected pod template and a literal target container port."""
     selector = _labels(service.spec.get("selector"))
-    if not selector:
+    if not selector or workload.namespace != service.namespace:
         return None
-    selected = [item for item in manifests.deployments if item.namespace == service.namespace
+    selected = [item for item in manifests.deployments if _namespaces_may_overlap(item.namespace, service.namespace)
                 and all(_deployment(item)[0].get(key) == value for key, value in selector.items())]
     if selected != [workload]:
         return None

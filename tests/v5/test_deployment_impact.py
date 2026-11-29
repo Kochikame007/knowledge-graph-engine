@@ -127,6 +127,17 @@ class DeploymentProofTests(unittest.TestCase):
         selection = selected_service_port(manifests, endpoint[0], endpoint[2], server, worker) if endpoint else None
         return endpoint, selection
 
+    @staticmethod
+    def namespace(text, name):
+        return text.replace("  namespace: accounts\n", "" if name is None else f"  namespace: {name}\n")
+
+    def namespaced_endpoints(self, caller, service, server, competitor=""):
+        self.blobs["cluster/frontend.yaml"] = self.namespace(FRONTEND, caller)
+        self.blobs["cluster/internal.yaml"] = (
+            self.namespace(BACKEND, server) + "---\n" + self.namespace(SERVICE, service) + competitor
+        )
+        return self.endpoints()
+
     def test_distinct_builds_and_exact_namespace_selector_ports(self):
         units = build_units(self.config, "skaffold.yaml", {"client", "backend"}, self.blobs.get)
         self.assertEqual({(item.context, item.image) for item in units},
@@ -168,6 +179,38 @@ class DeploymentProofTests(unittest.TestCase):
         self.assertIsNone(self.endpoints()[1])
         self.blobs["cluster/frontend.yaml"] = FRONTEND.replace("ledger-api:7100", "wrong-name:7100")
         self.assertIsNone(self.endpoints()[0])
+
+    def test_short_name_checks_potential_namespace_competitors(self):
+        for primary, competing in (("accounts", None), (None, "accounts")):
+            with self.subTest(primary=primary, competing=competing):
+                extra = self.namespace(SERVICE.replace("port: 7100", "port: 7101"), competing)
+                self.assertEqual(self.namespaced_endpoints(primary, primary, primary, "---\n" + extra), (None, None))
+                self.assertEqual(self.namespaced_endpoints(primary, competing, primary), (None, None))
+        for competing, name in (("isolated", "ledger-api"), (None, "unrelated")):
+            with self.subTest(competing=competing, name=name):
+                extra = self.namespace(SERVICE.replace("name: ledger-api", f"name: {name}"), competing)
+                endpoint, selection = self.namespaced_endpoints("accounts", "accounts", "accounts", "---\n" + extra)
+                self.assertEqual(endpoint[0].namespace, "accounts")
+                self.assertEqual(selection, 7200)
+
+    def test_selector_checks_potential_namespace_competitors(self):
+        for primary, competing in (("accounts", None), (None, "accounts")):
+            with self.subTest(primary=primary, competing=competing):
+                extra = WORKLOAD.format(name="standby", label="private", image="different-image")
+                endpoint, selection = self.namespaced_endpoints(
+                    primary, primary, primary, "---\n" + self.namespace(extra, competing))
+                self.assertEqual(endpoint[0].namespace, primary)
+                self.assertIsNone(selection)
+                endpoint, selection = self.namespaced_endpoints(primary, primary, competing)
+                self.assertEqual(endpoint[0].namespace, primary)
+                self.assertIsNone(selection)
+        for competing, label in (("isolated", "private"), (None, "unrelated")):
+            with self.subTest(competing=competing, label=label):
+                extra = WORKLOAD.format(name="standby", label=label, image="different-image")
+                endpoint, selection = self.namespaced_endpoints(
+                    "accounts", "accounts", "accounts", "---\n" + self.namespace(extra, competing))
+                self.assertEqual(endpoint[0].namespace, "accounts")
+                self.assertEqual(selection, 7200)
 
     def test_go_address_must_reach_the_verified_call_connection(self):
         path = "client/application.go"
