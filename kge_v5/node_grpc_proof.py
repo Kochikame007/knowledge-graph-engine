@@ -40,6 +40,7 @@ class _Code:
     ends: dict
     breaks_before: frozenset
     local_functions: frozenset
+    local_classes: frozenset
 
     def top(self, start, stop):
         while start < stop:
@@ -111,7 +112,9 @@ def _parse(text):
         return None
     local_functions = frozenset(name for keyword, name, opening in zip(tokens, tokens[1:], tokens[2:])
                                 if keyword == "function" and opening == "(" and re.fullmatch(_NAME, name))
-    return _Code(tuple(tokens), tuple(lines), ends, frozenset(breaks_before), local_functions)
+    local_classes = frozenset(name for keyword, name in zip(tokens, tokens[1:])
+                              if keyword == "class" and re.fullmatch(_NAME, name))
+    return _Code(tuple(tokens), tuple(lines), ends, frozenset(breaks_before), local_functions, local_classes)
 
 
 def _one(values):
@@ -159,6 +162,20 @@ def _constructors_supported(code, start, stop, imports):
     return True
 
 
+def _static_initializer(class_pattern, member_pattern):
+    return rf"{class_pattern} \. {member_pattern} = (?:[0-9]+|{_LITERAL}|process \. env \. {_NAME}) ;"
+
+
+def _class_references_supported(code, start, stop, export_class=None):
+    tokens = code.tokens[start:stop]
+    if not code.local_classes.intersection(tokens):
+        return True
+    if export_class is None:
+        return False
+    return (tokens == ("module", ".", "exports", "=", export_class, ";")
+            or re.fullmatch(_static_initializer(re.escape(export_class), _NAME), code.text(start, stop)) is not None)
+
+
 def _if_end(code, start, stop, depth, imports, startup_module):
     tokens = code.tokens
     if start + 1 >= stop or tokens[start + 1] != "(":
@@ -166,6 +183,7 @@ def _if_end(code, start, stop, depth, imports, startup_module):
     condition_end = code.ends[start + 1]
     branch = condition_end + 1
     if (branch >= stop or tokens[branch] != "{" or not _linear_expression(code, start + 2, condition_end)
+            or not _class_references_supported(code, start + 2, condition_end)
             or not _constructors_supported(code, start + 2, condition_end, imports)):
         return None
     end = code.ends[branch] + 1
@@ -181,7 +199,7 @@ def _if_end(code, start, stop, depth, imports, startup_module):
     return end
 
 
-def _module_statements(code, start, stop, depth=0, imports=(), startup_module=None):
+def _module_statements(code, start, stop, depth=0, imports=(), startup_module=None, export_class=None):
     """Read ordered direct statements through fallthrough or a bare module return."""
     if depth >= 8:
         return {}, False
@@ -212,7 +230,8 @@ def _module_statements(code, start, stop, depth=0, imports=(), startup_module=No
                         end = code.ends[body] + 1
         elif token not in _CONTROL:
             end = _simple_statement_end(code, start, stop)
-            if end is not None and not _constructors_supported(code, start, end, imports):
+            if end is not None and (not _class_references_supported(code, start, end, export_class)
+                                    or not _constructors_supported(code, start, end, imports)):
                 end = None
             if end is not None and (binding := _CONSTRUCTOR_IMPORT.fullmatch(code.text(start, end))):
                 module = binding[2][1:-1]
@@ -403,7 +422,7 @@ def registration(documents, anchor, attrs):
     first, last = anchor["startLine"], anchor["endLine"]
     if anchor["text"] != "\n".join(full["text"].split("\n")[first - 1:last]):
         return None
-    statements, complete = _module_statements(code, 0, len(code.tokens))
+    statements, complete = _module_statements(code, 0, len(code.tokens), export_class=class_name)
     if not complete:
         return None
     class_at = _one([index for index in statements if code.tokens[index:index + 3] == ("class", class_name, "{")])
@@ -432,11 +451,10 @@ def registration(documents, anchor, attrs):
     (load, literal), handlers, slots, class_uses = mapped
     label = re.escape(class_name)
     if default := re.search(rf" = {label} \. ({_NAME})$", methods["constructor"][0]):
-        if default[1] in methods or default[1] == "prototype":
+        if default[1] in methods or default[1] in {"prototype", "__proto__", "name", "length", "caller", "arguments"}:
             return None
         class_uses += 1
-        initializers = _module_matches(code, statements, rf"{label} \. {re.escape(default[1])} = "
-                                      rf"(?:[0-9]+|{_LITERAL}|process \. env \. {_NAME}) ;")
+        initializers = _module_matches(code, statements, _static_initializer(label, re.escape(default[1])))
         if len(initializers) > 1 or any(not class_at < index < exports[0] for index, _ in initializers):
             return None
         class_uses += len(initializers)

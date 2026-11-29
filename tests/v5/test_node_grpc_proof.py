@@ -278,6 +278,25 @@ const description = `dollar $ sign and ${quoted}`;
         self.assertIsNone(SourceProof(documents).check(impl))
         self.assertIn("0", bind(documents, impl, operation)[0])
 
+    def test_module_proof_withholds_executable_uses_of_local_classes(self):
+        definition = "class Guard { static stop() { throw new Error('stop'); } }\n"
+        for use in ("Guard.stop();", "const Alias = Guard;\nAlias.stop();", "note(Guard);",
+                    "if (Guard.stop()) { note(); }", "if (process.env.LOG) { Guard.stop(); }"):
+            prelude = definition + use + "\n"
+            for options in ({"entry": prelude + ENTRY},
+                            {"server": SERVER.replace("module.exports", prelude + "module.exports")}):
+                with self.subTest(use=use, options=options):
+                    documents, impl, operation = fixture(**options)
+                    self.assertIsNotNone(SourceProof(documents).check(impl))
+                    self.assertEqual(bind(documents, impl, operation), ({}, {}))
+
+    def test_exact_export_and_supported_static_default_preserve_binding(self):
+        server = SERVER.replace("constructor(root)", "constructor(root, port = Bridge.PORT)")
+        server = server.replace("module.exports", "Bridge.PORT = 8000;\nmodule.exports")
+        documents, impl, operation = fixture(server=server)
+        self.assertIsNone(SourceProof(documents).check(impl))
+        self.assertIn("0", bind(documents, impl, operation)[0])
+
     def test_shared_signature_mismatch_and_ambiguous_occurrences_supply_no_binding(self):
         for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other("),
                        PROTO.replace("string value", "uint32 value"),
