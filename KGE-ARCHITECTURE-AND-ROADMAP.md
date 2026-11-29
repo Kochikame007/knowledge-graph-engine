@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 Qwen end-to-end qualification.** The fabricated Protobuf scenario passed a fresh live Ollama run with 10/10 graph facts. Sock Shop across three separately pinned public repositories remains held on guided provider uniqueness and host source containment. The Owner authorized the real run once qualified. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#next-milestone--real-multi-repository-qwen-qualification)
+**INT-01 Sock Shop local benchmark profile.** The synthetic Qwen run passed live at 10/10, and guided Sock Shop HTTP proof passed independently offline at `88202a6`. The next task is the scoped local run profile and remaining third-repository deployment proof design. The live run also needs a verified host source boundary. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#active-next-task--sock-shop-local-benchmark-profile)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
