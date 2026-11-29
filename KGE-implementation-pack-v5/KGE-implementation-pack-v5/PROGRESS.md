@@ -502,3 +502,7 @@ Frozen correction `2e1347bcc7364e9f7a15ee526bbaaffaae908a36` carries the engine 
 ### Ollama socket-send deadline correction
 
 Frozen correction `a2a9b9a7fb181208921b8ec874836762ce5b8d6f` prevents late socket writes for both roles after a delayed connect. The intact and separately dispatched in-flight controls passed, as did all 46 focused engine tests. The capture-first helper preserved the synthetic outcome and telemetry when access-log parsing failed. Independent offline QE and retest preparation are pending. Renewed live and source-bearing work remain held. [Developer evidence and reproduction](reports/adaptive-onboarding/int-01/OLLAMA-SOCKET-SEND-DEADLINE.md)
+
+### Ollama effective role budget and first read
+
+Frozen correction `2138baf4665d88b010bb2986c84b5ffe1e5949f1` applies the opt-in two-call cap to both roles and advertises two then one even across checkpoint restart. The offline transport double completed both direct-read and final-submission sequences, and approved publication exposed the ten fabricated facts with both snapshot readers blocked. All 54 focused engine, 31 profile compatibility and 20 comparator tests passed. Independent QE and the separately authorized synthetic-only retest are pending. [Developer evidence and reproduction](reports/adaptive-onboarding/int-01/OLLAMA-ROLE-BUDGET-AND-FIRST-READ.md)
