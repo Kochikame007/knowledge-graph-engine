@@ -181,9 +181,11 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**GATE-01 declared deployment impact · held on namespace overlap.** QE reproduced the pinned published path and rollback with zero query-time source reads. Developer is correcting false uniqueness when relevant explicit and omitted namespaces can overlap, then QE will rerun the proof and graph-only trace. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/GATE-01-deployment-impact.md)
+**BENCH-02R multi-scope readiness.** Developer will rehearse the existing governed adaptive flow offline and identify the smallest remaining blocker to a broader live Online Boutique run. QE will independently replay the offline evidence. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--multi-scope-readiness)
 
 #### Prerequisites and prior dispositions
+
+**GATE-01 declared deployment impact accepted offline at `8a55af9`.** The namespace correction preserved the exact pinned graph and the independently verified Charge and ChargeRequest paths with zero source reads. The scoped static payment-impact path is complete. Broader live qualification remains open. [Architect disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/GATE-01-deployment-impact.md#architect-acceptance--declared-deployment)
 
 **BENCH-02R semantic comparator · ACCEPTED offline at `0ff08bc`.** QE passed 14 tests, independently excluded invalid reference proof from recall and reproduced the historical 79/376 for both archived modes. Only the documented semantic families enter the new comparable scope. [Architect disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--denominator-correction) · [Independent QE](KGE-implementation-pack-v5/KGE-implementation-pack-v5/reports/adaptive-onboarding/bench-02r/QE.md)
 
@@ -201,7 +203,7 @@ The Architect accepted diagnostics-only code at `44c844b5eccf74289cd2f4e2e95ee06
 | P0 fixture qualification | Qualify live acquisition and independent verification through normal publication using a bounded profile and separate role grants. | Scoped supervised semantic gate accepted at `9219daf`. Automated isolation and provider usage qualification remain held. |
 | BENCH-02R scoring prerequisite | Validate the versioned comparator and prove reference eligibility independently of graph predictions. Preserve archived scores and report unsupported semantic classes explicitly. | Comparator v2 accepted offline at `65d6f4c`. |
 | P0 BENCH-02R | Run blind adaptive acquisition on approved Online Boutique scope, publish through normal gates, and score with the independently accepted comparator. | Supervised one-file pilot accepted at 6/6. Full benchmark open. |
-| P0 adaptive GATE-01 | Published-knowledge-only payment contract impact across operation, schema, implementation, consumers and deployment. | Live one-file pilot accepted for contract and schemas. Scoped handler and checkout caller accepted offline. Declared deployment impact remains open. |
+| P0 adaptive GATE-01 | Published-knowledge-only payment contract impact across operation, schema, implementation, consumers and deployment. | Live one-file pilot accepted for contract and schemas. The complete scoped payment path passed offline with scripted roles. Broader live qualification remains open. |
 | P0 roadmap review | Attribute missing facts to recognition, tools, budgets, candidate semantics, proof, identity, correlation, publication or query. Revise next task using evidence, not speculative features. | After benchmark |
 | AR05-V2-CDE | Proposed method discovery, independent rule validation and governed strategy selection and continuation. Use live evidence to decide scope. | Held. Do not start without separate owner authorization. |
 | P0 V2 improvement / reuse qualification | First encounter without installed rules → proposal → independent approval → restart → unrelated repository automatic reuse → new construct gap and versioned improvement → revoked/incompatible rejection. Real-model and held-out tests. | Pending |
