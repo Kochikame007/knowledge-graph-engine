@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 Ollama deadline correction · accepted offline at `a2a9b9a`.** Independent QE closed the socket deadline and verified capture-first diagnostics offline. One fresh source-free acquisition and verification check awaits Owner approval. The synthetic end-to-end run remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#architect-acceptance--offline-socket-deadline)
+**INT-01 Ollama smoke and conditional fixture.** The Owner approved one fresh 120-second source-free call per role with zero retries. QE will run the synthetic end-to-end fixture only if both diagnostics pass and source-bearing admission qualifies. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#active-handoff--approved-ollama-smoke-and-conditional-fixture)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
