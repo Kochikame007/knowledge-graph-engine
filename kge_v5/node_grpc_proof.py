@@ -5,12 +5,20 @@ from pathlib import PurePosixPath
 import re
 
 
-_NAME = r"[A-Za-z_$][\w$]*"
+_NAME = r"[A-Za-z_$][A-Za-z0-9_$]*"
 _QUALIFIED = rf"{_NAME}(?: \. {_NAME})*"
 _LITERAL = r"""(?:"[A-Za-z0-9_@./-]+"|'[A-Za-z0-9_@./-]+')"""
-_TOKEN = re.compile(r"""(?P<space>\s+)|(?P<comment>//[^\n]*|/\*[\s\S]*?\*/)|
-    "(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|
-    [A-Za-z_$][\w$]*|[0-9]+|[^\s]""", re.VERBOSE)
+_TOKEN = re.compile(rf"""(?P<space>[ \t\n]+)|(?P<comment>//[^\r\n\u2028\u2029]*|/\*[\s\S]*?\*/)|
+    "(?:\\[^\r\n\u2028\u2029]|[^"\\\r\n\u2028\u2029])*"|'(?:\\[^\r\n\u2028\u2029]|[^'\\\r\n\u2028\u2029])*'|
+    (?P<template>`(?:\\[\s\S]|[^`\\])*`)|{_NAME}|[0-9]+|(?P<legacy_comment><!--|-->)|
+    [{{}}()[\].,;:=!|&?+*%<>~-]|(?P<unsupported>[\s\S])""",
+    re.VERBOSE)
+_TEMPLATE_PART = re.compile(r"\\[\s\S]|\$\{(?P<value>[^{}]*)\}|[^\\$]+|\$(?!\{)")
+_GAP = r"[ \t\n]*"
+_TEMPLATE_VALUE = re.compile(
+    rf"(?:{_NAME}|JSON{_GAP}\.{_GAP}stringify{_GAP}\({_GAP}{_NAME}(?:{_GAP}\.{_GAP}{_NAME})*{_GAP}\))"
+)
+_VALUE_TOKEN = re.compile(rf"{_NAME}|[.()]")
 _CLOSE = {"(": ")", "[": "]", "{": "}"}
 
 
@@ -40,6 +48,25 @@ class _Code:
         return sum(1 for _ in self.references(pattern))
 
 
+def _template_tokens(token):
+    # Keep template text inert and expose the bounded interpolation syntax to the
+    # same reference checks as ordinary code. The group has no proof statement form.
+    parts = ["(", "<template>"]
+    offset, stop = 1, len(token) - 1
+    while offset < stop:
+        fragment = _TEMPLATE_PART.match(token, offset, stop)
+        if not fragment:
+            return None
+        if fragment["value"] is not None:
+            value = fragment["value"].strip(" \t\n")
+            if not _TEMPLATE_VALUE.fullmatch(value):
+                return None
+            parts.extend(_VALUE_TOKEN.findall(value))
+            parts.append(";")
+        offset = fragment.end()
+    return (*parts, ")")
+
+
 def _parse(text):
     if len(text.encode("utf-8")) > 32 * 1024:
         return None
@@ -47,18 +74,22 @@ def _parse(text):
     line = 1
     for match in _TOKEN.finditer(text):
         token = match[0]
+        if match.lastgroup in {"unsupported", "legacy_comment"}:
+            return None
         if match.lastgroup not in {"space", "comment"}:
-            if token in {"'", '"', "`", "/"} or len(tokens) >= 4096:
+            parts = _template_tokens(token) if match.lastgroup == "template" else (token,)
+            if parts is None or len(tokens) + len(parts) > 4096:
                 return None
-            if token in _CLOSE:
-                delimiters.append((len(tokens), _CLOSE[token]))
-            elif token in _CLOSE.values():
-                if not delimiters or delimiters[-1][1] != token:
-                    return None
-                first, _ = delimiters.pop()
-                ends[first] = len(tokens)
-            tokens.append(token)
-            lines.append(line)
+            for part in parts:
+                if part in _CLOSE:
+                    delimiters.append((len(tokens), _CLOSE[part]))
+                elif part in _CLOSE.values():
+                    if not delimiters or delimiters[-1][1] != part:
+                        return None
+                    first, _ = delimiters.pop()
+                    ends[first] = len(tokens)
+                tokens.append(part)
+                lines.append(line)
         line += token.count("\n")
     return None if delimiters else _Code(tuple(tokens), tuple(lines), ends)
 

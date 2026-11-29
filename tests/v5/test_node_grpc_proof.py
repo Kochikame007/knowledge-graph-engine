@@ -128,6 +128,42 @@ class StaticNodeGrpcProofTests(unittest.TestCase):
                 documents, impl, _ = fixture(**options)
                 self.assertIsNotNone(SourceProof(documents).check(impl))
 
+    def test_unsupported_lexical_forms_supply_no_native_witness_or_binding(self):
+        controls = (
+            {"entry": r"mod\u0075le.require = substitute;" + "\n" + ENTRY},
+            {"entry": r"requ\u{69}re = substitute;" + "\n" + ENTRY},
+            {"server": SERVER + r"Br\u0069dge.handleJob = Bridge.helper;"},
+            {"server": SERVER.replace(".loadSync(", r".load\u0053ync(")},
+            {"entry": "const café = 1;\n" + ENTRY},
+            {"entry": "// note\u2028module.require = substitute;\n" + ENTRY},
+            {"entry": ENTRY.replace("const Worker", "<!-- const Worker")},
+            {"server": SERVER.replace("module.exports", "--> module.exports")},
+            {"entry": "const note = `text ${module.require = substitute}`;\n" + ENTRY},
+            {"entry": r"const note = `text \\${module.require = substitute}`;" + "\n" + ENTRY},
+            {"server": SERVER + "const note = `text ${JSON.stringify(module.require)}`;"},
+            {"server": SERVER + "const note = `text ${module}`;"},
+            {"server": SERVER + "const note = `text ${`inner ${descriptor}`}`;"},
+            {"entry": ENTRY + "const expression = /unproved/;"},
+        )
+        for variant in controls:
+            with self.subTest(variant=variant):
+                documents, impl, operation = fixture(**variant)
+                self.assertIsNotNone(SourceProof(documents).check(impl))
+                self.assertEqual(bind(documents, impl, operation), ({}, {}))
+
+    def test_inert_text_and_supported_template_values_preserve_the_binding(self):
+        text = r'''// mod\u0075le.require = substitute;
+/* requ\u{69}re, <!-- and ${module} are comment text. */
+const quoted = "mod\u0075le.require = substitute";
+const escaped = `literal \${module.require = substitute}`;
+const description = `dollar $ sign and ${quoted}`;
+'''
+        server = SERVER.replace("callback(null, {});",
+                                "callback(null, `${JSON.stringify(call.request)}`);", 1)
+        documents, impl, operation = fixture(entry=text + ENTRY, server=server)
+        self.assertIsNone(SourceProof(documents).check(impl))
+        self.assertIn("0", bind(documents, impl, operation)[0])
+
     def test_shared_signature_mismatch_and_ambiguous_occurrences_supply_no_binding(self):
         for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other("),
                        PROTO.replace("string value", "uint32 value"),
