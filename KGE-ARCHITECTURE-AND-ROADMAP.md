@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R multi-scope readiness.** Developer will rehearse the existing governed adaptive flow offline and identify the smallest remaining blocker to a broader live Online Boutique run. QE will independently replay the offline evidence. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--multi-scope-readiness)
+**BENCH-02R bounded offline qualification profile.** The readiness rehearsal confirmed that the existing guided profile stops after root API and that checkout separately exceeds the excerpt cap. Developer will implement an opt-in profile for the exact three-route offline replay, then QE will verify scope, restart, usage accounting and publication. A broader live run remains held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--bounded-offline-qualification-profile)
 
 #### Prerequisites and prior dispositions
 
