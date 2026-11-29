@@ -182,12 +182,14 @@ def _module_statements(code, start, stop, depth=0):
         elif token in {"class", "function"}:
             if start + 2 < stop and re.fullmatch(_NAME, tokens[start + 1]):
                 body = start + 2
-                if token == "function" and tokens[body] == "(":
-                    args_end = code.ends[body]
-                    if _PARAMETERS.fullmatch(code.text(body + 1, args_end)):
-                        body = args_end + 1
-                if body < stop and tokens[body] == "{" and (token == "class" or body > start + 2):
+                if token == "class" and tokens[body] == "{" and _methods(code, body) is not None:
                     end = code.ends[body] + 1
+                elif token == "function" and tokens[body] == "(":
+                    args_end = code.ends[body]
+                    body = args_end + 1
+                    if (body < stop and tokens[body] == "{"
+                            and _PARAMETERS.fullmatch(code.text(start + 3, args_end))):
+                        end = code.ends[body] + 1
         elif token not in _CONTROL:
             end = _simple_statement_end(code, start, stop)
         if end is None:
@@ -224,20 +226,21 @@ def _require(code, statements, module):
 
 
 def _methods(code, opening):
+    """Accept only identifier-named ordinary methods, which are inert at class definition."""
     methods = {}
     index = opening + 1
     while index < code.ends[opening]:
         is_static = code.tokens[index] == "static"
         name_index = index + is_static
         if name_index + 1 >= code.ends[opening]:
-            return {}
+            return None
         name, delimiter = code.tokens[name_index:name_index + 2]
         args = name_index + 1
         if not re.fullmatch(_NAME, name) or delimiter != "(" or name in methods:
-            return {}
+            return None
         body = code.ends[args] + 1
         if body >= code.ends[opening] or code.tokens[body] != "{":
-            return {}
+            return None
         methods[name] = (code.text(args + 1, body - 1), body + 1, code.ends[body],
                          (code.lines[index], code.lines[body]), is_static)
         index = code.ends[body] + 1
@@ -380,6 +383,8 @@ def registration(documents, anchor, attrs):
             or code.tokens.count("exports") != 1 or code.uses("module") != 1):
         return None
     methods = _methods(code, class_at + 2)
+    if methods is None:
+        return None
     method = methods.get(handler)
     if not method or not method[4] or method[3] != (anchor["startLine"], anchor["endLine"]):
         return None

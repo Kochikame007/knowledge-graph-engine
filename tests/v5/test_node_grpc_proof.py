@@ -218,6 +218,37 @@ const description = `dollar $ sign and ${quoted}`;
         self.assertIsNone(SourceProof(documents).check(impl))
         self.assertIn("0", bind(documents, impl, operation)[0])
 
+    def test_module_proof_rejects_unsupported_class_definition_elements(self):
+        definitions = (
+            "class Guard { static { throw Error('stop'); } }",
+            "class Guard { static ready = stop(); }",
+            "class Guard { ready = stop(); }",
+            "class Guard { [stop()]() {} }",
+            "class Guard extends stop() {}",
+            "class Guard { get ready() { return true; } }",
+        )
+        for definition in definitions:
+            for options in (
+                {"entry": definition + "\n" + ENTRY},
+                {"entry": f"if (process.env.LOG) {{ {definition} }}\n" + ENTRY},
+                {"server": SERVER.replace("module.exports", definition + "\nmodule.exports")},
+            ):
+                with self.subTest(definition=definition, options=options):
+                    documents, impl, operation = fixture(**options)
+                    self.assertIsNotNone(SourceProof(documents).check(impl))
+                    self.assertEqual(bind(documents, impl, operation), ({}, {}))
+
+    def test_plain_classes_and_inert_ordinary_methods_preserve_reachability(self):
+        prelude = ("class Empty {}\n"
+                   "class Guard {\n"
+                   "  constructor() { throw Error('unused constructor'); }\n"
+                   "  check(value = stop()) { return value; }\n"
+                   "  static unused() { throw Error('unused method'); }\n"
+                   "}\n")
+        documents, impl, operation = fixture(entry=prelude + ENTRY, server=prelude + SERVER)
+        self.assertIsNone(SourceProof(documents).check(impl))
+        self.assertIn("0", bind(documents, impl, operation)[0])
+
     def test_shared_signature_mismatch_and_ambiguous_occurrences_supply_no_binding(self):
         for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other("),
                        PROTO.replace("string value", "uint32 value"),
