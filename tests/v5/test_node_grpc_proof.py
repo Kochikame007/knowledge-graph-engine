@@ -1,0 +1,150 @@
+import unittest
+
+from kge_v5.adaptive_verification import NATIVE_VERIFIER, _grpc_bindings, _witness_key
+from kge_v5.reconcile import _assertion
+from kge_v5.semantic import project_review
+from kge_v5.source_witness import SourceProof
+
+
+ENTRY = """const paths = require('path');
+const Worker = require('./worker');
+const root = paths.join(__dirname, 'idl');
+const worker = new Worker(root);
+worker.listen();
+"""
+SERVER = """const paths = require('path');
+const grpc = require('@grpc/grpc-js');
+const descriptor = require('@grpc/proto-loader');
+class Bridge {
+  constructor(root) {
+    this.packages = { core: this.load(paths.join(root, 'work.proto')) };
+    this.server = new grpc.Server();
+    this.register(root);
+  }
+  static handleJob(call, callback) {
+    callback(null, {});
+  }
+  static helper(call, callback) {
+    callback(null, {});
+  }
+  register(root) {
+    const api = this.packages.core.depot.rpc;
+    this.server.addService(api.Worker.service, { deliver: Bridge.handleJob.bind(this) });
+  }
+  load(file) {
+    const definition = descriptor.loadSync(file);
+    return grpc.loadPackageDefinition(definition);
+  }
+  listen() {}
+}
+module.exports = Bridge;
+"""
+PROTO = """syntax = "proto3";
+package depot.rpc;
+service Worker { rpc Deliver(Parcel) returns (Receipt); }
+message Parcel { string id = 1; }
+message Receipt { bool ok = 1; }
+"""
+SERVICE = {"namespace": "depot.rpc", "name": "Worker", "version": "", "operation": "Deliver"}
+
+
+def doc(key, path, text, *, line=None):
+    return {"evidenceId": key, "path": path, "text": text, "startLine": line, "endLine": line}
+
+
+def fixture(*, entry=ENTRY, server=SERVER, local=PROTO, shared=PROTO, symbol="Bridge.handleJob"):
+    anchor, = [(line, text) for line, text in enumerate(server.splitlines(), 1)
+               if f"static {symbol.split('.')[1]}(" in text]
+    documents = [doc("entry", "worker/boot.js", entry), doc("server", "worker/worker.js", server),
+                 doc("anchor", "worker/worker.js", anchor[1], line=anchor[0]),
+                 doc("local", "worker/idl/work.proto", local), doc("shared", "idl/work.proto", shared)]
+    implementation = {"kind": "implementation", "attributes": {**SERVICE, "symbol": symbol}, "occurrence": 0,
+                      "anchorEvidenceId": "anchor", "evidenceIds": ["entry", "server", "anchor", "local"]}
+    operation = {"kind": "operation", "attributes": SERVICE, "occurrence": 0,
+                 "anchorEvidenceId": "shared", "evidenceIds": ["shared"]}
+    return documents, implementation, operation
+
+
+def bind(documents, *witnesses):
+    keys = {_witness_key(witness): str(index) for index, witness in enumerate(witnesses)}
+    return _grpc_bindings(documents, witnesses, {key: {NATIVE_VERIFIER} for key in keys}, keys)
+
+
+class StaticNodeGrpcProofTests(unittest.TestCase):
+    def test_independent_occurrences_join_with_explicit_differently_named_handler(self):
+        documents, impl, operation = fixture(shared="// shared copy\n" + PROTO)
+        source = SourceProof(documents)
+        self.assertIsNone(source.check(impl))
+        self.assertEqual(bind(documents, impl, operation),
+                         ({"0": {"operationCandidateId": "1", "localDescriptorPath": "worker/idl/work.proto"}}, {}))
+
+    def test_registration_startup_and_declaration_fail_closed(self):
+        call = "    this.server.addService(api.Worker.service, { deliver: Bridge.handleJob.bind(this) });"
+        controls = {
+            "absent registration": {"server": SERVER.replace(call, "")},
+            "commented registration": {"server": SERVER.replace(call, "//" + call)},
+            "wrong mapping key": {"server": SERVER.replace("deliver:", "receive:")},
+            "wrong registered service": {"server": SERVER.replace("api.Worker.service", "api.Other.service")},
+            "duplicate registration": {"server": SERVER.replace(call, call + "\n" + call)},
+            "duplicate mapping": {"server": SERVER.replace("deliver:", "deliver: Bridge.helper.bind(this), deliver:")},
+            "unbound helper": {"symbol": "Bridge.helper"},
+            "dynamic loader": {"server": SERVER.replace("loadSync(file)", "loadSync(process.env.PROTO)")},
+            "different loaded path": {"server": SERVER.replace("'work.proto'", "'unrelated.proto'")},
+            "missing startup": {"entry": ENTRY.replace("worker.listen();", "")},
+            "wrong startup import": {"entry": ENTRY.replace("'./worker'", "'./helper'")},
+            "conditional export": {"server": SERVER.replace("module.exports", "if (false) module.exports")},
+            "rewritten handler": {"server": SERVER + "Bridge.handleJob = Bridge.helper;\n"},
+            "wrong declaration": {"local": PROTO.replace("rpc Deliver", "rpc Other")},
+            "duplicate declaration": {"local": PROTO.replace("; }", "; rpc Deliver(Parcel) returns (Receipt); }", 1)},
+        }
+        for name, options in controls.items():
+            with self.subTest(name=name):
+                documents, impl, _ = fixture(**options)
+                self.assertIsNotNone(SourceProof(documents).check(impl))
+
+    def test_shared_signature_mismatch_and_ambiguous_occurrences_supply_no_binding(self):
+        for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other(")):
+            documents, impl, operation = fixture(shared=shared)
+            self.assertEqual(bind(documents, impl, operation), ({}, {"0": "GRPC_TARGET_UNPROVED"}))
+        documents, impl, operation = fixture()
+        documents.append(doc("another", "idl/duplicate.proto", PROTO))
+        other = {**operation, "anchorEvidenceId": "another", "evidenceIds": ["another"]}
+        self.assertEqual(bind(documents, impl, operation, other), ({}, {"0": "GRPC_TARGET_AMBIGUOUS"}))
+        documents[-1]["text"] = PROTO.replace("bool ok", "string ok")
+        self.assertEqual(bind(documents, impl, operation, other), ({}, {"0": "GRPC_TARGET_AMBIGUOUS"}))
+
+    def test_unavailable_citation_and_inconsistent_anchor_supply_no_witness(self):
+        documents, impl, _ = fixture()
+        self.assertEqual(SourceProof(documents[:-2]).check(impl), "SEMANTIC_OBSERVATION_UNAVAILABLE")
+        documents[2]["text"] += " // inconsistent anchor"
+        self.assertIsNotNone(SourceProof(documents).check(impl))
+
+    def test_projection_requires_approved_module_ownership_and_preserves_binding_gaps(self):
+        documents, impl, operation = fixture()
+        targets, _ = bind(documents, impl, operation)
+        interface = {**operation, "kind": "interface",
+                     "attributes": {key: value for key, value in SERVICE.items() if key != "operation"}}
+        review = {"repositoryId": "repo:worker", "evidence": {item["evidenceId"]: item for item in documents},
+                  "candidates": [{**witness, "id": str(index), "outcome": "supported"}
+                                 for index, witness in enumerate((impl, operation, interface))],
+                  "verificationProvenance": {"grpcImplementationTargets": targets}}
+
+        def project(owners):
+            return project_review(review, _assertion, registered_modules=owners)
+
+        for owners in ({}, {"worker": "module:worker", "worker/idl": "module:other"}):
+            with self.subTest(owners=owners):
+                _, edges, _, gaps = project(owners)
+                self.assertNotIn("IMPLEMENTS_OPERATION", {row["type"] for row in edges.values()})
+                self.assertIn("GRPC_OWNERSHIP_UNPROVED", gaps)
+        nodes, edges, _, gaps = project({"worker": "module:worker"})
+        edge, = [row for row in edges.values() if row["type"] == "IMPLEMENTS_OPERATION"]
+        self.assertEqual(nodes[edge["from"]]["ownerId"], "module:worker")
+        self.assertEqual(nodes[nodes[edge["to"]]["ownerId"]]["ownerId"], "repo:worker")
+        self.assertFalse(gaps)
+
+        review["candidates"][0]["outcome"] = "insufficient"
+        review["verificationProvenance"] = {"grpcBindingGaps": {"0": "GRPC_TARGET_AMBIGUOUS"}}
+        _, edges, _, gaps = project({"worker": "module:worker"})
+        self.assertNotIn("IMPLEMENTS_OPERATION", {row["type"] for row in edges.values()})
+        self.assertIn("GRPC_TARGET_AMBIGUOUS", gaps)

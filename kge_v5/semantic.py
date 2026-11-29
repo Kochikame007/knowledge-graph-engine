@@ -219,23 +219,32 @@ def _position(record):
     return record["path"], record["startLine"], record["endLine"]
 
 
-def project_review(review, make_assertion, *, module_owners=None, legacy_symbols=None, legacy_evidence=None):
+def project_review(review, make_assertion, *, module_owners=None, registered_modules=None,
+                   legacy_symbols=None, legacy_evidence=None):
     """Project verified ownership and local assertions, with references for approved global binding."""
     repository = review["repositoryId"]
     candidates = [row for row in review["candidates"] if row["outcome"] == "supported"]
-    schema_version = 2 if module_owners or any(_shared_candidate(row) for row in candidates) else 1
+    provenance = review.get("verificationProvenance", {})
+    grpc_targets = provenance.get("grpcImplementationTargets", {})
+    schema_version = 2 if module_owners or grpc_targets or any(_shared_candidate(row) for row in candidates) else 1
     modules = sorted((module_owners or {}).items(), key=lambda row: (-len(PurePosixPath(row[0]).parts), row[0]))
+    registered = sorted((registered_modules or {}).items(),
+                        key=lambda row: (-len(PurePosixPath(row[0]).parts), row[0]))
     legacy_symbols, legacy_evidence = legacy_symbols or {}, legacy_evidence or {}
     nodes, edges = {}, {}
     gaps = {"SEMANTIC_WITNESS_INSUFFICIENT"} if len(candidates) != len(review["candidates"]) else set()
+    gaps.update(provenance.get("grpcBindingGaps", {}).values())
 
     def anchor(row):
         return review["evidence"][row["anchorEvidenceId"]]
 
-    def top_owner(row):
-        path = PurePosixPath(anchor(row)["path"])
-        return next((module for scope, module in modules if scope == "." or PurePosixPath(scope) in path.parents),
+    def path_owner(path, owners):
+        path = PurePosixPath(path)
+        return next((module for scope, module in owners if scope == "." or PurePosixPath(scope) in path.parents),
                     repository)
+
+    def top_owner(row):
+        return path_owner(anchor(row)["path"], modules)
 
     equivalences = {}
     for row in candidates:
@@ -307,12 +316,23 @@ def project_review(review, make_assertion, *, module_owners=None, legacy_symbols
                     edge(identity, relation, target, proof)
                 else:
                     gaps.add("DATA_CONTRACT_DECLARATION_REQUIRED")
+    approved_operations = {row["id"]: row for row in candidates if row["kind"] == "operation"}
     for row in candidates:
         kind, attrs, proof = row["kind"], row["attributes"], row["evidenceIds"]
         if kind not in {"implementation", "invoke", "publish", "subscribe", "representation"}:
             continue
         owner = top_owner(row)
-        if kind == "implementation":
+        if kind == "implementation" and (binding := grpc_targets.get(row["id"])):
+            owner = path_owner(anchor(row)["path"], registered)
+            operation = approved_operations.get(binding["operationCandidateId"])
+            if (operation is None or owner == repository
+                    or path_owner(binding["localDescriptorPath"], registered) != owner
+                    or path_owner(anchor(operation)["path"], registered) != repository):
+                gaps.add("GRPC_OWNERSHIP_UNPROVED")
+                continue
+            target = asset_id("operation", repository, operation["attributes"])
+            proof = sorted(set(proof) | set(operation["evidenceIds"]))
+        elif kind == "implementation":
             target = (asset_id("reference", repository, {**attrs, "protocol": "rpc"}) if "serviceKey" in attrs
                       else asset_id("operation", owner, attrs))
         else:

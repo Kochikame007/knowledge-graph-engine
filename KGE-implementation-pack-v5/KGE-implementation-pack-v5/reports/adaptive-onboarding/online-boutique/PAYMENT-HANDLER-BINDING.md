@@ -1,0 +1,49 @@
+# GATE-01 Developer evidence for payment handler binding
+
+The implementation checkpoint containing this report is based on `65d6f4c11ad9db486b590538806ad3f34a79465d`. The [approved task](../../../tasks/GATE-01-payment-handler-binding.md) requires independent QE on the implementation checkpoint before the Architect records a disposition.
+
+## Implementation
+
+Native independent verification establishes the CommonJS startup import, static descriptor loader, explicit gRPC registration and cited handler declaration. It requires an independently verified operation on a distinct shared descriptor and compares the namespace, service, unary RPC signature, Protobuf syntax and request and response message bodies. Multiple candidate occurrences or an unproved correspondence leave a coverage gap. Reconciliation uses the approved registry paths to verify the handler and local descriptor belong to the same module and the target declaration belongs to repository scope. The normal verification ledger binds those inputs to the same repository and snapshot.
+
+The contribution uses the existing semantic ontology 1.2. Reconciliation gives the participating registry module its repository technical owner while retaining its approved application membership. The canonical contract, operation and schema identifiers are preserved.
+
+## Offline publication and query
+
+- Public source commit `c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712`, tree `a74a104f4f41aad8d50bbb479c1313f4b08dfbbc`.
+- Approved registry revision `2cc0e060be9b88b224dca4a915b2866aa90600dfeb70983fd78dae431cb6c636`.
+- Published graph revision `rev:f5ebad9f5cde52d94b17a771bba44b3193b72c5840d49647b9251aef0f3cb34b`.
+- Early publication returned `APPROVAL_REQUIRED`. A separate reviewer approved the staged digest, and the publisher activated it.
+- Graph-only discovery of `Charge` returned `semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1`. One incoming `IMPLEMENTS_OPERATION` hop returned `HipsterShopServer.ChargeServiceHandler`, `semantic-symbol:c46463e1097074985a13ab1f0c14b6655da3deb56e07d57d95c5693f11860293`, owned by `module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e`. The edge points from handler to operation and has ID `assert:fab6a08321bbee33481b35e25a6e22ffadc9086fcfde504a3bde87394ea5699b`.
+- Discovery and traversal ran with snapshot reads intercepted and recorded zero calls. The request and response schema edges still point to `ChargeRequest` and `ChargeResponse`. The existing BENCH-02R comparator matched all six frozen payment facts against the published graph.
+
+The replay independently rehashes all five edge citations outside the graph query against the pinned Git blobs, using LF-normalized UTF-8.
+
+- `protos/demo.proto`, whole file, `b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884`
+- `src/paymentservice/proto/demo.proto`, whole file, `850feb8b21f5e40adc72d86f85f0c978f460e7d6e0735994ea3dff08228ea57a`
+- `src/paymentservice/index.js`, whole file, `d80c28bb507bead5518bcbba8189aec35b0a515a0a31ac20430ee6b80cef30c7`
+- `src/paymentservice/server.js`, whole file, `5a343b700277f070977293f9dc5ff359405b8a8979478abaa957c60ca95a204d`
+- `src/paymentservice/server.js`, line 41, `851f22e9239357b9f42a1755ef3ef4ba0812e694b2d5426d8c7a5ab1ac853f85`
+
+## Replay
+
+From the KGE checkout root, use Python 3.14 and the already available clean public checkout and approved registry. The script creates a fresh temporary KGE workspace. The frozen payment reference stays outside both scripted role exchanges.
+
+```powershell
+$pack = 'KGE-implementation-pack-v5/KGE-implementation-pack-v5'
+$source = 'demo-output/qa-2026-11-28/online-boutique'
+$registry = 'demo-output/online-boutique-supervised-qe/deterministic/knowledge/config/scope.json'
+$reference = "$pack/reports/adaptive-onboarding/bench-02r/online-boutique-payment-reference.json"
+$env:GIT_CONFIG_COUNT = '0'
+$env:PYTHONPATH = '.'
+python -B -m unittest discover -s tests/v5 -p test_node_grpc_proof.py
+python -B "$pack/reports/adaptive-onboarding/online-boutique/payment_handler_replay.py" $source $registry --reference $reference
+```
+
+The approved registry file SHA-256 is `94b0805ba0556a9ef3c2664e662ec53187f68c7e1ecc8eaadad385d804fa3510`. The frozen reference file SHA-256 is `70874b3dc2cd3f7426d09ee49bd37cf62daab7c555ef5689db039c995e00c3fd`.
+
+## Controls and limits
+
+All five focused tests passed. The synthetic `depot.rpc.Worker.Deliver` control binds explicitly to `Bridge.handleJob`. Absent, commented, wrong and duplicate registrations, a similar unbound helper, a rewritten handler, conditional export, dynamic or mismatched loader paths, missing startup, a mismatched or repeated RPC, conflicting shared occurrences, unapproved ownership and invalid citations supply no passing binding. The published-handler replay rejected a stale snapshot citation with `EVIDENCE_CHANGED` and revoked read authority with `ACCESS_DENIED`, both before reading a blob.
+
+The recognizer supports the bounded static CommonJS and local unary Protobuf registration shape exercised here. Dynamic registration, indirect loaders and general JavaScript or Protobuf resolution are outside the qualified shape. Scripted roles exercise KGE intake, verification and publication offline. Independent QE and Architect disposition are pending.

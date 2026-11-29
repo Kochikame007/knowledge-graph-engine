@@ -20,7 +20,7 @@ def _assertion(source, relation, target, **fields):
             "from": source, "type": relation, "to": target, **fields}
 
 
-def _registry_graph(registry, structural=None):
+def _registry_graph(registry, structural=None, semantic_owners=()):
     structural = structural or {}
     pending = {record["ownership"][field] for record in registry.get("structuralProvenance", {}).values()
                for field in record["ownership"].keys() & {"applicationId", "moduleId"}} - structural.keys()
@@ -41,7 +41,8 @@ def _registry_graph(registry, structural=None):
             concepts.append({"id": item_id, "kind": kinds[collection],
                              "name": record.get("name", record.get("code", item_id)), "properties": attributes,
                              **({"ownerId": record["repositoryId"]} if collection == "modules"
-                                and record.get("ownershipMode") == "independent" else {}),
+                                and (record.get("ownershipMode") == "independent" or item_id in semantic_owners)
+                                else {}),
                              **provenance})
             for field in ("parentId", "appCodeId", "repositoryId", "applicationId"):
                 if field in record:
@@ -54,6 +55,11 @@ def _registry_graph(registry, structural=None):
             assertions.extend(_assertion(item_id, "USES", target, legacy=True)
                               for target in record.get("legacyAppCodeRefs", []))
     return concepts, assertions
+
+
+def _registered_modules(registry, repository_id):
+    return {item["sourcePath"]: item["id"] for item in registry.get("modules", ())
+            if item["repositoryId"] == repository_id and "sourcePath" in item}
 
 
 def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None,
@@ -270,6 +276,7 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
         semantic_modules = independent_modules(registry or {}, repository_id)
         typed_nodes, typed_edges, typed_evidence, gaps = project_review(
             semantic_review, _assertion, module_owners=semantic_modules,
+            registered_modules=_registered_modules(registry or {}, repository_id),
             legacy_symbols=concepts, legacy_evidence=evidence)
         if concepts.keys() & typed_nodes.keys() or assertions.keys() & typed_edges.keys():
             raise ModelError("CONTRIBUTION_CONFLICT")
@@ -368,6 +375,7 @@ def _check_attestation(contribution, ledger, registry):
             raise ModelError("UNAPPROVED_SEMANTIC_OWNER")
         legacy = {item["id"]: item for item in contribution["concepts"] if not item.get("semanticSchema")}
         nodes, edges, proof, _ = project_review(review, _assertion, module_owners=modules,
+                                               registered_modules=_registered_modules(registry, contribution["repositoryId"]),
                                                legacy_symbols=legacy, legacy_evidence=contribution["evidence"])
         if typed != [nodes, edges] or any(contribution["evidence"].get(key) != value for key, value in proof.items()):
             raise ModelError("VERIFICATION_MISMATCH")
@@ -388,7 +396,9 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
                     for key in citations):
                 raise ModelError("VERIFICATION_MISMATCH", entity)
             structural[entity] = citations
-    registry_concepts, registry_assertions = _registry_graph(registry, structural)
+    semantic_owners = {item["ownerId"] for contribution in contributions.values() for item in contribution["concepts"]
+                       if item["kind"] == "CodeSymbol" and item.get("semanticSchema") == 2}
+    registry_concepts, registry_assertions = _registry_graph(registry, structural, semantic_owners)
     concepts = {item["id"]: item for item in registry_concepts}
     assertions = {item["id"]: item for item in registry_assertions}
     if any(item.get("entryGroupingVersion") == 1 for item in contributions.values()) and (

@@ -279,6 +279,32 @@ def _independent_witnesses(reader, requirement, result):
     return documents, witnesses, rejections
 
 
+def _grpc_bindings(documents, witnesses, methods, candidate_ids):
+    """Join independent approved-scope witnesses only after proving both descriptor occurrences."""
+    native = [(witness, _witness_key(witness)) for witness in witnesses
+              if NATIVE_VERIFIER in methods[_witness_key(witness)]]
+    implementations = [(witness, key) for witness, key in native
+                       if witness["kind"] == "implementation" and key in candidate_ids]
+    if not implementations:
+        return {}, {}
+    source = SourceProof(documents)
+    operations = [(witness, candidate_ids[key]) for witness, key in native
+                  if witness["kind"] == "operation" and key in candidate_ids]
+    bindings, gaps = {}, {}
+    for witness, key in implementations:
+        if local := source.grpc_implementation(witness):
+            target_key = {field: value for field, value in witness["attributes"].items() if field != "symbol"}
+            occurrences = {identity: operation for operation, identity in operations
+                           if source.documents[operation["anchorEvidenceId"]]["path"] != local[0]
+                           and all(operation["attributes"].get(field) == value for field, value in target_key.items())}
+            identity = candidate_ids[key]
+            if len(occurrences) == 1 and source.grpc_target(local, next(iter(occurrences.values()))):
+                bindings[identity] = {"operationCandidateId": next(iter(occurrences)), "localDescriptorPath": local[0]}
+            else:
+                gaps[identity] = "GRPC_TARGET_AMBIGUOUS" if len(occurrences) > 1 else "GRPC_TARGET_UNPROVED"
+    return bindings, gaps
+
+
 def review_adaptive(reader, extraction, investigations, *, producer, ledger, actor, policy,
                     verifier_id="static-registration", max_reads=64, max_bytes=4 * 1024 * 1024,
                     independent=None, model_role=None):
@@ -378,6 +404,12 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
                         witnesses.append(witness)
             admitted = witnesses[:128]
             candidate_ids = {key: identity for scope in requested.values() for key, (identity, _) in scope.items()}
+            bindings, gaps = _grpc_bindings(documents, admitted, methods, candidate_ids)
+            if bindings:
+                provenance["grpcImplementationTargets"] = bindings
+            if gaps:
+                provenance["grpcBindingGaps"] = gaps
+                admitted = [witness for witness in admitted if candidate_ids.get(_witness_key(witness)) not in gaps]
             provenance["witnessStrategies"] = {candidate_ids[key]: sorted(methods[key])
                                                 for key in sorted({_witness_key(witness) for witness in admitted}
                                                                   & candidate_ids.keys())}

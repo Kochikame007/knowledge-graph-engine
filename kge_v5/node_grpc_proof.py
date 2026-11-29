@@ -1,0 +1,225 @@
+"""Recognize a bounded CommonJS gRPC registration without evaluating JavaScript."""
+
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+import re
+
+
+_NAME = r"[A-Za-z_$][\w$]*"
+_QUALIFIED = rf"{_NAME}(?: \. {_NAME})*"
+_LITERAL = r"""(?:"[A-Za-z0-9_@./-]+"|'[A-Za-z0-9_@./-]+')"""
+_TOKEN = re.compile(r"""(?P<space>\s+)|(?P<comment>//[^\n]*|/\*[\s\S]*?\*/)|
+    "(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|
+    [A-Za-z_$][\w$]*|[0-9]+|[^\s]""", re.VERBOSE)
+_CLOSE = {"(": ")", "[": "]", "{": "}"}
+
+
+@dataclass(frozen=True)
+class _Code:
+    tokens: tuple
+    lines: tuple
+    ends: dict
+
+    def top(self, start, stop):
+        while start < stop:
+            yield start
+            start = self.ends.get(start, start) + 1
+
+    def text(self, start, stop):
+        return " ".join(self.tokens[start:stop])
+
+    def direct(self, pattern, start, stop):
+        return [match for index in self.top(start, stop)
+                if (match := re.match(pattern, self.text(index, stop)))]
+
+
+def _parse(text):
+    if len(text.encode("utf-8")) > 32 * 1024:
+        return None
+    tokens, lines, delimiters, ends = [], [], [], {}
+    line = 1
+    for match in _TOKEN.finditer(text):
+        token = match[0]
+        if match.lastgroup not in {"space", "comment"}:
+            if token in {"'", '"', "`", "/"} or len(tokens) >= 4096:
+                return None
+            if token in _CLOSE:
+                delimiters.append((len(tokens), _CLOSE[token]))
+            elif token in _CLOSE.values():
+                if not delimiters or delimiters[-1][1] != token:
+                    return None
+                first, _ = delimiters.pop()
+                ends[first] = len(tokens)
+            tokens.append(token)
+            lines.append(line)
+        line += token.count("\n")
+    return None if delimiters else _Code(tuple(tokens), tuple(lines), ends)
+
+
+def _one(values):
+    return values[0] if len(values) == 1 else None
+
+
+def _require(code, module):
+    pattern = rf"""const ({_NAME}) = require \( (?:'{re.escape(module)}'|"{re.escape(module)}") \) ;"""
+    match = _one(code.direct(pattern, 0, len(code.tokens)))
+    return re.escape(match[1]) if match else None
+
+
+def _methods(code, class_name):
+    methods = {}
+    class_starts = [index + 2 for index in code.top(0, len(code.tokens))
+                    if code.tokens[index:index + 3] == ("class", class_name, "{")]
+    opening = _one(class_starts)
+    if opening is None:
+        return {}
+    index = opening + 1
+    while index < code.ends[opening]:
+        is_static = code.tokens[index] == "static"
+        name_index = index + is_static
+        if name_index + 1 >= code.ends[opening]:
+            return {}
+        name, delimiter = code.tokens[name_index:name_index + 2]
+        args = name_index + 1
+        if not re.fullmatch(_NAME, name) or delimiter != "(" or name in methods:
+            return {}
+        body = code.ends[args] + 1
+        if body >= code.ends[opening] or code.tokens[body] != "{":
+            return {}
+        methods[name] = (code.text(args + 1, body - 1), body + 1, code.ends[body],
+                         (code.lines[index], code.lines[body]), is_static)
+        index = code.ends[body] + 1
+    return methods
+
+
+def _relative(literal):
+    relative = PurePosixPath(literal[1:-1].strip("/"))
+    if relative.parts and ".." not in relative.parts:
+        return relative
+    return None
+
+
+def _startup(code, module):
+    path_alias = _require(code, "path")
+    aliases = [_require(code, spelling) for spelling in (module, module + ".js")]
+    server_alias = _one([alias for alias in aliases if alias])
+    if not path_alias or not server_alias:
+        return None
+    roots = code.direct(rf"const ({_NAME}) = {path_alias} \. join \( __dirname , ({_LITERAL}) \) ;",
+                        0, len(code.tokens))
+    matches = []
+    for root in roots:
+        start = (rf"const ({_NAME}) = new {server_alias} \( {re.escape(root[1])}(?: , {_NAME})? \) ; "
+                 rf"\1 \. listen \( \) ;")
+        matches.extend(_relative(root[2]) for _ in code.direct(start, 0, len(code.tokens)))
+    return _one(matches)
+
+
+def _registration(code, methods, class_name, namespace, service, method):
+    path_alias, grpc, loader = (_require(code, name) for name in ("path", "@grpc/grpc-js", "@grpc/proto-loader"))
+    if not all((path_alias, grpc, loader)) or "constructor" not in methods:
+        return None
+    args, first, last, _, static = methods["constructor"]
+    root = re.fullmatch(rf"({_NAME})(?: , {_QUALIFIED}(?: = {_QUALIFIED})?)?", args)
+    if not root or static:
+        return None
+    factory = re.fullmatch(
+        rf"(?:this \. {_NAME} = {_QUALIFIED} ; )?this \. packages = \{{ (.+) \}} ; "
+        rf"this \. server = new {grpc} \. Server \( \) ; this \. ({_NAME}) \( {re.escape(root[1])} \) ;",
+        code.text(first, last))
+    if not factory or factory[2] not in methods:
+        return None
+    slot_pattern = rf"({_NAME}) : this \. ({_NAME}) \( {path_alias} \. join \( {re.escape(root[1])} , ({_LITERAL}) \) \)"
+    slots = re.findall(slot_pattern, factory[1])
+    if not re.fullmatch(rf"{slot_pattern}(?: , {slot_pattern})*(?: ,)?", factory[1]):
+        return None
+    packages = {slot: (name, path) for slot, name, path in slots}
+    if len(packages) != len(slots):
+        return None
+    _, first, last, _, static = methods[factory[2]]
+    if static:
+        return None
+    namespace_aliases, registrations = {}, []
+    # The registration body accepts only package aliases and direct addService calls.
+    index, calls = first, 0
+    while index < last:
+        assignment = re.match(rf"const ({_NAME}) = this \. packages \. ({_NAME}) \. ({_QUALIFIED}) ;",
+                              code.text(index, last))
+        if assignment:
+            alias, slot, name = assignment.groups()
+            if alias in namespace_aliases or slot not in packages:
+                return None
+            namespace_aliases[alias] = (slot, name.replace(" ", ""))
+            index += len(assignment[0].split())
+            continue
+        entry = rf"{_NAME} : {re.escape(class_name)} \. {_NAME} \. bind \( this \)"
+        call = re.match(rf"this \. server \. addService \( ({_NAME}) \. ({_NAME}) \. service , "
+                        rf"\{{ ({entry}(?: , {entry})*(?: ,)?) \}} \) ;", code.text(index, last))
+        if not call or call[1] not in namespace_aliases:
+            return None
+        calls += 1
+        slot, name = namespace_aliases[call[1]]
+        if name == namespace and call[2] == service:
+            handlers = re.findall(rf"({_NAME}) : {re.escape(class_name)} \. ({_NAME}) \. bind \( this \)", call[3])
+            registrations.append((slot, handlers))
+        index += len(call[0].split())
+    if sum(token.strip("\"'") == "addService" for token in code.tokens) != calls:
+        return None
+    match = _one(registrations)
+    if not match:
+        return None
+    slot, handlers = match
+    if _one([handler for key, handler in handlers if key == method[0].lower() + method[1:]]) is None:
+        return None
+    return packages[slot], handlers
+
+
+def registration(documents, anchor, attrs):
+    """Return the exact loaded proto path when the cited handler has one static registration."""
+    path = PurePosixPath(anchor["path"])
+    class_name, _, handler = attrs["symbol"].partition(".")
+    full = _one([item for item in documents if item["path"] == anchor["path"] and item["startLine"] is None])
+    code = _parse(full["text"]) if full else None
+    if not code or not handler:
+        return None
+    first, last = anchor["startLine"], anchor["endLine"]
+    if anchor["text"] != "\n".join(full["text"].split("\n")[first - 1:last]):
+        return None
+    methods = _methods(code, class_name)
+    method = methods.get(handler)
+    if not method or not method[4] or method[3] != (anchor["startLine"], anchor["endLine"]):
+        return None
+    exports = [match for index in code.top(0, len(code.tokens))
+               if (index == 0 or code.tokens[index - 1] in {";", "}"})
+               and (match := re.match(rf"module \. exports = ({_NAME}) ;",
+                                      code.text(index, len(code.tokens))))]
+    external = code.direct(rf"{re.escape(class_name)} \. ({_NAME})", 0, len(code.tokens))
+    if (len(exports) != 1 or exports[0][1] != class_name or code.tokens.count("exports") != 1
+            or any(match[1] == "prototype" or match[1] in methods for match in external)):
+        return None
+    mapped = _registration(code, methods, class_name, attrs["namespace"], attrs["name"], attrs["operation"])
+    if not mapped:
+        return None
+    (load, literal), handlers = mapped
+    key = attrs["operation"][0].lower() + attrs["operation"][1:]
+    if (key, handler) not in handlers or load not in methods:
+        return None
+    param, first, last, _, static = methods[load]
+    grpc, loader = (_require(code, name) for name in ("@grpc/grpc-js", "@grpc/proto-loader"))
+    if static or not re.fullmatch(_NAME, param) or not re.fullmatch(
+            rf"const ({_NAME}) = {loader} \. loadSync \( {re.escape(param)}"
+            rf"(?: , \{{ (?:{_NAME} : {_NAME}(?: , )?)+ \}})? \) ; "
+            rf"return {grpc} \. loadPackageDefinition \( \1 \) ;", code.text(first, last)):
+        return None
+    roots = []
+    for document in documents:
+        sibling = PurePosixPath(document["path"])
+        if sibling == path or sibling.parent != path.parent or sibling.suffix != ".js" or document["startLine"] is not None:
+            continue
+        if entry := _parse(document["text"]):
+            if root := _startup(entry, "./" + path.stem):
+                roots.append(root)
+    root, local = _one(roots), _relative(literal)
+    if root and local and local.suffix == ".proto":
+        return (path.parent / root / local).as_posix()
+    return None

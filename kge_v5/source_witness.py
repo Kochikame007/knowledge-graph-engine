@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 import re
 
+from kge_v5.node_grpc_proof import registration
+
 
 KINDS = frozenset({"interface", "schema", "operation", "implementation"})
 _HEADS = {"interface": {"interface", "service", "contract"}, "schema": {"message", "record", "struct"}}
@@ -122,6 +124,50 @@ class SourceProof:
         return [(source, row) for source in self.sources if source.namespace == namespace for row in source.statements
                 if row.body is not None and len(row.head) >= 2 and row.head[0] in _HEADS[kind] and row.head[1] == name]
 
+    def _grpc_signature(self, witness, path):
+        if PurePosixPath(path).suffix != ".proto":
+            return None
+        attrs = witness["attributes"]
+        citations = set(witness["evidenceIds"])
+        sources = [source for source in self.sources if source.path == path and source.namespace == attrs["namespace"]
+                   and source.evidence_id in citations]
+        if len(sources) != 1:
+            return None
+        source, = sources
+        service_head = ("service", attrs["name"])
+        services = [row for row in source.statements if row.head[:2] == service_head]
+        if len(services) != 1 or services[0].head != service_head or services[0].body is None:
+            return None
+        service, = services
+        syntax = [row.head for row in source.statements if row.head[0] == "syntax"]
+        rpcs = [row for row in _statements(service.body) if row.head[:2] == ("rpc", attrs["operation"])]
+        if (len(rpcs) != 1 or len(rpcs[0].head) != 9 or not (signature := _signature(rpcs[0]))
+                or len(syntax) != 1 or len(syntax[0]) != 3 or syntax[0][1] != "="
+                or not re.fullmatch(r"""["']proto[23]["']""", syntax[0][2])):
+            return None
+        schemas = []
+        for name in signature[1:]:
+            head = ("message", name)
+            declarations = [row for row in source.statements if row.head[:2] == head]
+            if len(declarations) != 1 or declarations[0].head != head or declarations[0].body is None:
+                return None
+            schemas.append(tuple(token for token, _ in declarations[0].body))
+        return attrs["namespace"], attrs["name"], signature, syntax[0][2][1:-1], tuple(schemas)
+
+    def grpc_implementation(self, witness):
+        anchor = self.documents[witness["anchorEvidenceId"]]
+        if anchor["startLine"] is None or PurePosixPath(anchor["path"]).suffix != ".js":
+            return None
+        documents = [self.documents[key] for key in witness["evidenceIds"]]
+        if path := registration(documents, anchor, witness["attributes"]):
+            if signature := self._grpc_signature(witness, path):
+                return path, signature
+        return None
+
+    def grpc_target(self, local, witness):
+        path = self.documents[witness["anchorEvidenceId"]]["path"]
+        return path != local[0] and self._grpc_signature(witness, path) == local[1]
+
     def check(self, witness):
         kind, attrs = witness["kind"], witness["attributes"]
         if kind not in KINDS:
@@ -132,6 +178,8 @@ class SourceProof:
         anchor = self.documents.get(witness["anchorEvidenceId"])
         if anchor is None or anchor["evidenceId"] not in citations or citations - self.documents.keys():
             return "SEMANTIC_OBSERVATION_UNAVAILABLE"
+        if kind == "implementation" and self.grpc_implementation(witness):
+            return None
         namespace = attrs["namespace"]
         matches = self._declarations(namespace, attrs["name"], "schema" if kind == "schema" else "interface")
         if len(matches) > 1:
