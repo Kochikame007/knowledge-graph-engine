@@ -3,13 +3,13 @@
 from copy import deepcopy
 from hashlib import sha256
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from kge_v5.providers.supervised_exchange import (
     ExchangeWaiting, LIVE_DESTINATIONS, LIVE_VERSION, WIRE_BYTES, SupervisedExchange, validate_profile,
 )
-from kge_v5.providers.supervised_relay import canonical_reply, claim_send, outgoing_message
-from kge_v5.sources.registry import RegistryError
+from kge_v5.providers.supervised_relay import canonical_reply, claim_send, outgoing_message, require_window
+from kge_v5.sources.registry import RegistryError, _digest
 import test_offline_qualification
 
 
@@ -67,3 +67,76 @@ class SupervisedRelayTests(unittest.TestCase):
         record["relay"]["claims"].clear()
         with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
             self.claim(record)
+
+    def consume_with_observer(self, change):
+        clock = self.approval["expiresAt"] - 1200
+        denied = None
+
+        def authorize():
+            if denied:
+                raise RegistryError(denied)
+            require_window(self.approval)
+
+        with (patch("kge_v5.providers.supervised_exchange.time", side_effect=lambda: clock),
+              patch("kge_v5.providers.supervised_relay.time", side_effect=lambda: clock)):
+            requirement = {**self.fixture.request()["requirement"], "requirementId": "fixture"}
+            ledger = self.issue(requirement=requirement)
+            packet = ledger["waiting"]["exchange"]
+            self.assertLess(packet["expiresAt"], self.approval["expiresAt"])
+            self.claim(ledger)
+            before = deepcopy(ledger)
+            response = {"exchange": deepcopy(packet), "plan": {"requirementId": "fixture", "status": "CONTINUE",
+                        "actions": [{"tool": "read", "args": {"path": "root.proto"}}]}}
+
+            def observe(staged):
+                nonlocal clock, denied
+                receipt = {"replyId": "dummy:reply"}
+                staged["relay"]["replies"]["1"] = receipt
+                staged["attempts"][-1]["replyReceiptDigest"] = _digest(receipt)
+                if change == "packet":
+                    clock = packet["expiresAt"]
+                elif change == "run":
+                    clock = self.approval["expiresAt"]
+                else:
+                    denied = change
+                return None
+
+            state = {"supervisedUsage": ledger}
+            exchange_args = (self.configuration, state, self.fixture.SESSION_ID, self.fixture.scope.enterprise)
+            options = {"relay_authorize": authorize, "relay_accept": observe, "relay_digest": self.digest}
+            exchange = SupervisedExchange(*exchange_args, response, None, Mock(), (), **options)
+            if change:
+                error = "SUPERVISED_EXPIRED" if change in ("packet", "run") else change
+                save = Mock()
+                with self.assertRaisesRegex(RegistryError, error):
+                    exchange.consume("generation", "fixture-binding", save)
+                save.assert_not_called()
+                self.assertEqual(ledger, before)
+                self.assertIs(exchange.response, response)
+                with self.assertRaisesRegex(RegistryError, error):
+                    exchange.require_current("generation")
+                clock = packet["expiresAt"] - 1
+                with self.assertRaisesRegex(RegistryError, "SUPERVISED_SEND_ALREADY_CLAIMED"):
+                    self.claim(ledger)
+            else:
+                class Interrupted(Exception):
+                    pass
+
+                def save_then_interrupt():
+                    self.assertEqual(ledger["attempts"][-1]["outcome"], "CONSUMED")
+                    self.assertIn("1", ledger["relay"]["replies"])
+                    self.assertNotIn("waiting", ledger)
+                    raise Interrupted
+
+                with self.assertRaises(Interrupted):
+                    exchange.consume("generation", "fixture-binding", save_then_interrupt)
+                with self.assertRaisesRegex(RegistryError, "SUPERVISED_ATTEMPT_INTERRUPTED"):
+                    SupervisedExchange(*exchange_args, response, None, Mock(), (), **options)
+
+    def test_reply_lookup_cannot_outlast_authority_or_packet_window(self):
+        for change in ("packet", "run", "ACCESS_DENIED", "SUPERVISED_APPROVAL_MISMATCH"):
+            with self.subTest(change=change):
+                self.consume_with_observer(change)
+
+    def test_validly_consumed_reply_preserves_restart_interruption(self):
+        self.consume_with_observer(None)

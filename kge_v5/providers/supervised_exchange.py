@@ -1,6 +1,7 @@
 """The guided checkpoint owns the operator-relayed adaptive exchange."""
 
 from collections import Counter
+from copy import deepcopy
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
@@ -472,7 +473,13 @@ class SupervisedExchange:
         if self.routes:
             check_offline_response(self.configuration, self.response)
             if self.live:
-                self.usage = self.relay_accept(self.record)
+                # A host lookup can outlast its approval. Stage its receipt away from the active ledger.
+                observed = deepcopy(self.record)
+                usage = self.relay_accept(observed)
+                self.require_current(role)
+                self.record.update(observed)
+                attempt = self.record["attempts"][-1]
+                self.usage = usage
             attempt.update(responseBytes=_wire_size(self.response), planBytes=_wire_size(self.response["plan"]))
         else:
             attempt = self.record["attempts"][-1]

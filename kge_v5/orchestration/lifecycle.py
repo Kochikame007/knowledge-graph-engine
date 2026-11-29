@@ -484,18 +484,24 @@ class GuidedSessions:
                         if live:
                             check_reply(runtime.supervised_authority, supervised, saved, approval,
                                         approval_digest, supervised_response)
+                            approval, _ = authorize_relay()
+                            require_window(approval, packet=saved["waiting"]["exchange"])
                     elif saved.get("waiting"):
                         return self._supervised_packet(current, next_job, runtime, actor, policy)
                 else:
                     attempts[repo] = attempts.get(repo, 0) + 1
                     if attempts[repo] > 3:
                         raise RegistryError("RETRY_LIMIT")
-                current = self.update(current, actor=actor, policy=policy, state="RUNNING",
-                                      attempts=attempts, failure=None)
+                applying_live_reply = live and supervised_response is not None
+                if not applying_live_reply:
+                    current = self.update(current, actor=actor, policy=policy, state="RUNNING",
+                                          attempts=attempts, failure=None)
                 checkpoint = {}
                 try:
                     scope, binding = runtime.onboarding.resume(next_job["approvalId"], actor=actor, policy=policy)
                     _authorize(actor, policy, "stage_change", (self.enterprise, repo, scope.commit))
+                    if applying_live_reply:
+                        _guided_roles(runtime, scope, current["intake"], actor, policy)
                     if next_job["action"] in {"REUSE", "RECONCILE_ONLY"}:
                         candidate = existing[repo]
                         runtime.store.verification_ledger.check_contribution(candidate)
@@ -543,6 +549,12 @@ class GuidedSessions:
                 except ExchangeWaiting:
                     return self._supervised_packet(current, next_job, runtime, actor, policy)
                 except (ModelError, RegistryError) as error:
+                    if applying_live_reply and current["state"] == "WAITING_FOR_RESPONSE" and error.code in {
+                            "ACCESS_DENIED", "REGISTRY_STALE_BASE", "SUPERVISED_EXPIRED",
+                            "MODEL_EGRESS_DENIED", "VERIFICATION_EGRESS_DENIED",
+                            "SUPERVISED_NOT_YET_AUTHORIZED", "SUPERVISED_APPROVAL_REQUIRED",
+                            "SUPERVISED_APPROVAL_MISMATCH"}:
+                        raise
                     self.update(current, actor=actor, policy=policy, state="FAILED",
                                 failure={"repositoryId": repo, "reason": error.code},
                                 jobFailures={**current.get("jobFailures", {}), repo: error.code})
