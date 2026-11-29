@@ -32,6 +32,10 @@ class _Code:
         return [match for index in self.top(start, stop)
                 if (match := re.match(pattern, self.text(index, stop)))]
 
+    def uses(self, pattern):
+        return sum(re.fullmatch(pattern, token) is not None and (index == 0 or self.tokens[index - 1] != ".")
+                   for index, token in enumerate(self.tokens))
+
 
 def _parse(text):
     if len(text.encode("utf-8")) > 32 * 1024:
@@ -62,6 +66,8 @@ def _one(values):
 
 def _require(code, module):
     pattern = rf"""const ({_NAME}) = require \( (?:'{re.escape(module)}'|"{re.escape(module)}") \) ;"""
+    if sum(token in {f"'{module}'", f'"{module}"'} for token in code.tokens) != 1:
+        return None
     match = _one(code.direct(pattern, 0, len(code.tokens)))
     return re.escape(match[1]) if match else None
 
@@ -101,9 +107,12 @@ def _relative(literal):
 
 def _startup(code, module):
     path_alias = _require(code, "path")
+    spellings = {quote + name + quote for quote in ("'", '"') for name in (module, module + ".js")}
+    if sum(token in spellings for token in code.tokens) != 1:
+        return None
     aliases = [_require(code, spelling) for spelling in (module, module + ".js")]
     server_alias = _one([alias for alias in aliases if alias])
-    if not path_alias or not server_alias:
+    if not path_alias or not server_alias or code.uses(path_alias) != 2 or code.uses(server_alias) != 2:
         return None
     roots = code.direct(rf"const ({_NAME}) = {path_alias} \. join \( __dirname , ({_LITERAL}) \) ;",
                         0, len(code.tokens))
@@ -111,13 +120,14 @@ def _startup(code, module):
     for root in roots:
         start = (rf"const ({_NAME}) = new {server_alias} \( {re.escape(root[1])}(?: , {_NAME})? \) ; "
                  rf"\1 \. listen \( \) ;")
-        matches.extend(_relative(root[2]) for _ in code.direct(start, 0, len(code.tokens)))
+        if code.uses(re.escape(root[1])) == 2:
+            matches.extend(_relative(root[2]) for call in code.direct(start, 0, len(code.tokens))
+                           if code.uses(re.escape(call[1])) == 2)
     return _one(matches)
 
 
-def _registration(code, methods, class_name, namespace, service, method):
-    path_alias, grpc, loader = (_require(code, name) for name in ("path", "@grpc/grpc-js", "@grpc/proto-loader"))
-    if not all((path_alias, grpc, loader)) or "constructor" not in methods:
+def _registration(code, methods, class_name, namespace, service, method, path_alias, grpc):
+    if "constructor" not in methods:
         return None
     args, first, last, _, static = methods["constructor"]
     root = re.fullmatch(rf"({_NAME})(?: , {_QUALIFIED}(?: = {_QUALIFIED})?)?", args)
@@ -141,7 +151,7 @@ def _registration(code, methods, class_name, namespace, service, method):
         return None
     namespace_aliases, registrations = {}, []
     # The registration body accepts only package aliases and direct addService calls.
-    index, calls = first, 0
+    index, calls, class_uses = first, 0, 0
     while index < last:
         assignment = re.match(rf"const ({_NAME}) = this \. packages \. ({_NAME}) \. ({_QUALIFIED}) ;",
                               code.text(index, last))
@@ -158,6 +168,7 @@ def _registration(code, methods, class_name, namespace, service, method):
         if not call or call[1] not in namespace_aliases:
             return None
         calls += 1
+        class_uses += len(re.findall(entry, call[3]))
         slot, name = namespace_aliases[call[1]]
         if name == namespace and call[2] == service:
             handlers = re.findall(rf"({_NAME}) : {re.escape(class_name)} \. ({_NAME}) \. bind \( this \)", call[3])
@@ -171,7 +182,7 @@ def _registration(code, methods, class_name, namespace, service, method):
     slot, handlers = match
     if _one([handler for key, handler in handlers if key == method[0].lower() + method[1:]]) is None:
         return None
-    return packages[slot], handlers
+    return packages[slot], handlers, len(slots), class_uses
 
 
 def registration(documents, anchor, attrs):
@@ -189,27 +200,50 @@ def registration(documents, anchor, attrs):
     method = methods.get(handler)
     if not method or not method[4] or method[3] != (anchor["startLine"], anchor["endLine"]):
         return None
+    if "listen" not in methods or methods["listen"][4]:
+        return None
     exports = [match for index in code.top(0, len(code.tokens))
                if (index == 0 or code.tokens[index - 1] in {";", "}"})
                and (match := re.match(rf"module \. exports = ({_NAME}) ;",
                                       code.text(index, len(code.tokens))))]
-    external = code.direct(rf"{re.escape(class_name)} \. ({_NAME})", 0, len(code.tokens))
-    if (len(exports) != 1 or exports[0][1] != class_name or code.tokens.count("exports") != 1
-            or any(match[1] == "prototype" or match[1] in methods for match in external)):
+    if len(exports) != 1 or exports[0][1] != class_name or code.tokens.count("exports") != 1:
         return None
-    mapped = _registration(code, methods, class_name, attrs["namespace"], attrs["name"], attrs["operation"])
+    path_alias, grpc, loader = (_require(code, name) for name in ("path", "@grpc/grpc-js", "@grpc/proto-loader"))
+    if not all((path_alias, grpc, loader)) or code.uses(loader) != 2:
+        return None
+    mapped = _registration(code, methods, class_name, attrs["namespace"], attrs["name"], attrs["operation"],
+                           path_alias, grpc)
     if not mapped:
         return None
-    (load, literal), handlers = mapped
+    (load, literal), handlers, slots, class_uses = mapped
+    label = re.escape(class_name)
+    if default := re.search(rf" = {label} \. ({_NAME})$", methods["constructor"][0]):
+        if default[1] in methods or default[1] == "prototype":
+            return None
+        class_uses += 1
+        initializers = code.direct(rf"{label} \. {re.escape(default[1])} = (?:[0-9]+|{_LITERAL}|"
+                                   rf"process \. env \. {_NAME}) ;", 0, len(code.tokens))
+        if len(initializers) > 1:
+            return None
+        class_uses += len(initializers)
+    # The class value may only be declared, registered, exported, or used for that static default.
+    if code.uses(label) != class_uses + 2:
+        return None
     key = attrs["operation"][0].lower() + attrs["operation"][1:]
     if (key, handler) not in handlers or load not in methods:
         return None
     param, first, last, _, static = methods[load]
-    grpc, loader = (_require(code, name) for name in ("@grpc/grpc-js", "@grpc/proto-loader"))
     if static or not re.fullmatch(_NAME, param) or not re.fullmatch(
             rf"const ({_NAME}) = {loader} \. loadSync \( {re.escape(param)}"
             rf"(?: , \{{ (?:{_NAME} : {_NAME}(?: , )?)+ \}})? \) ; "
             rf"return {grpc} \. loadPackageDefinition \( \1 \) ;", code.text(first, last)):
+        return None
+    _, first, last, _, _ = methods["listen"]
+    credentials = (".", "ServerCredentials", ".", "createInsecure", "(", ")")
+    credential_uses = sum(re.fullmatch(grpc, code.tokens[index]) is not None
+                          and code.tokens[index + 1:index + 7] == credentials for index in range(first, last))
+    if (code.uses(grpc) != 3 + credential_uses
+            or code.uses(path_alias) != 1 + slots + 2 * bool(re.fullmatch(path_alias, param))):
         return None
     roots = []
     for document in documents:

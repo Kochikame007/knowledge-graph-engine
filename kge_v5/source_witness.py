@@ -11,6 +11,10 @@ KINDS = frozenset({"interface", "schema", "operation", "implementation"})
 _HEADS = {"interface": {"interface", "service", "contract"}, "schema": {"message", "record", "struct"}}
 _METHODS = {"operation", "rpc", "method", "fn"}
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+_PROTO_SCALARS = frozenset("double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 "
+                           "sfixed32 sfixed64 bool string bytes".split())
+_PROTO_FIELD = re.compile(r"(?:(?:optional|required|repeated) )?([A-Za-z_][\w]*) [A-Za-z_][\w]*"
+                          r" = [1-9][0-9]*(?: \[ .+ \])?")
 _TOKEN = re.compile(r'''(?P<comment>//[^\n]*|/\*[\s\S]*?\*/)|
     (?P<string>"(?:\\[^\n]|[^"\\\n])*"|'(?:\\[^\n]|[^'\\\n])*')|
     (?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)|->|
@@ -112,6 +116,32 @@ def _signature(row):
     return names if all(_NAME.fullmatch(name) for name in names) else None
 
 
+def _grpc_messages(source, names):
+    """Check the local message definitions reachable through regular Protobuf fields."""
+    pending, schemas = list(names), {}
+    while pending:
+        name = pending.pop()
+        if name in schemas:
+            continue
+        head = ("message", name)
+        declarations = [row for row in source.statements if row.head[:2] == head]
+        if len(declarations) != 1 or declarations[0].head != head or declarations[0].body is None:
+            return None
+        body = declarations[0].body
+        fields = _statements(body)
+        tokens = tuple(token for token, _ in body)
+        if tuple(token for row in fields for token in (*row.head, ";")) != tokens:
+            return None
+        schemas[name] = tokens
+        for field in fields:
+            match = _PROTO_FIELD.fullmatch(" ".join(field.head))
+            if not match:
+                return None
+            if match[1] not in _PROTO_SCALARS:
+                pending.append(match[1])
+    return tuple(sorted(schemas.items()))
+
+
 class SourceProof:
     """Check bounded declarations of any format without executing source or inferring runtime behavior."""
 
@@ -145,14 +175,10 @@ class SourceProof:
                 or len(syntax) != 1 or len(syntax[0]) != 3 or syntax[0][1] != "="
                 or not re.fullmatch(r"""["']proto[23]["']""", syntax[0][2])):
             return None
-        schemas = []
-        for name in signature[1:]:
-            head = ("message", name)
-            declarations = [row for row in source.statements if row.head[:2] == head]
-            if len(declarations) != 1 or declarations[0].head != head or declarations[0].body is None:
-                return None
-            schemas.append(tuple(token for token, _ in declarations[0].body))
-        return attrs["namespace"], attrs["name"], signature, syntax[0][2][1:-1], tuple(schemas)
+        schemas = _grpc_messages(source, signature[1:])
+        if schemas is not None:
+            return attrs["namespace"], attrs["name"], signature, syntax[0][2][1:-1], schemas
+        return None
 
     def grpc_implementation(self, witness):
         anchor = self.documents[witness["anchorEvidenceId"]]

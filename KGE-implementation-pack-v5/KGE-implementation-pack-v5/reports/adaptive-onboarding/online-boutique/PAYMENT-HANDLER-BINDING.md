@@ -1,10 +1,12 @@
 # GATE-01 Developer evidence for payment handler binding
 
-The implementation checkpoint containing this report is based on `65d6f4c11ad9db486b590538806ad3f34a79465d`. The [approved task](../../../tasks/GATE-01-payment-handler-binding.md) requires independent QE on the implementation checkpoint before the Architect records a disposition.
+The implementation checkpoints are based on `65d6f4c11ad9db486b590538806ad3f34a79465d`. The [approved task](../../../tasks/GATE-01-payment-handler-binding.md) requires independent QE on the final implementation checkpoint before the Architect records a disposition.
 
 ## Implementation
 
-Native independent verification establishes the CommonJS startup import, static descriptor loader, explicit gRPC registration and cited handler declaration. It requires an independently verified operation on a distinct shared descriptor and compares the namespace, service, unary RPC signature, Protobuf syntax and request and response message bodies. Multiple candidate occurrences or an unproved correspondence leave a coverage gap. Reconciliation uses the approved registry paths to verify the handler and local descriptor belong to the same module and the target declaration belongs to repository scope. The normal verification ledger binds those inputs to the same repository and snapshot.
+Native independent verification establishes the CommonJS startup import, static descriptor loader, explicit gRPC registration and cited handler declaration. It requires an independently verified operation on a distinct shared descriptor and compares the namespace, service, unary RPC signature, Protobuf syntax and message definitions reachable from the request and response. Multiple candidate occurrences or an unproved correspondence leave a coverage gap. Reconciliation uses the approved registry paths to verify the handler and local descriptor belong to the same module and the target declaration belongs to repository scope. The normal verification ledger binds those inputs to the same repository and snapshot.
+
+Independent QE's first review at `a7fb90804f04a60519081b2bfa78e75f76fa110b` showed that reassignment through the server class, descriptor loader or startup import could survive the proof. The correction restricts uses of those values to the recognized static statements. It also checks the recursively referenced local Protobuf message definitions. Developer replay of QE's original synthetic probes produced one passing binding for the unchanged positive and zero edges for each of the six negative controls.
 
 The contribution uses the existing semantic ontology 1.2. Reconciliation gives the participating registry module its repository technical owner while retaining its approved application membership. The canonical contract, operation and schema identifiers are preserved.
 
@@ -38,12 +40,15 @@ $env:GIT_CONFIG_COUNT = '0'
 $env:PYTHONPATH = '.'
 python -B -m unittest discover -s tests/v5 -p test_node_grpc_proof.py
 python -B "$pack/reports/adaptive-onboarding/online-boutique/payment_handler_replay.py" $source $registry --reference $reference
+python -B -m unittest discover -s "$pack/reports/adaptive-onboarding/bench-02r" -p test_compare.py
+$env:PYTHONPATH = 'tests/v5;.'
+python -B -m unittest test_node_grpc_proof test_adaptive_verification test_adaptive_source_witness test_semantic_foundation test_shared_ownership test_evidence
 ```
 
 The approved registry file SHA-256 is `94b0805ba0556a9ef3c2664e662ec53187f68c7e1ecc8eaadad385d804fa3510`. The frozen reference file SHA-256 is `70874b3dc2cd3f7426d09ee49bd37cf62daab7c555ef5689db039c995e00c3fd`.
 
 ## Controls and limits
 
-All five focused tests passed. The synthetic `depot.rpc.Worker.Deliver` control binds explicitly to `Bridge.handleJob`. Absent, commented, wrong and duplicate registrations, a similar unbound helper, a rewritten handler, conditional export, dynamic or mismatched loader paths, missing startup, a mismatched or repeated RPC, conflicting shared occurrences, unapproved ownership and invalid citations supply no passing binding. The published-handler replay rejected a stale snapshot citation with `EVIDENCE_CHANGED` and revoked read authority with `ACCESS_DENIED`, both before reading a blob.
+All five focused tests passed. The synthetic `depot.rpc.Worker.Deliver` control binds explicitly to `Bridge.handleJob`. Absent, commented, wrong and duplicate registrations, a similar unbound helper, a rewritten handler, conditional export, dynamic or mismatched loader paths, missing startup, a mismatched or repeated RPC, conflicting shared occurrences, unapproved ownership and invalid citations supply no passing binding. The final proof also rejects a missing or differently typed message referenced by an otherwise identical request. The published-handler replay rejected a stale snapshot citation with `EVIDENCE_CHANGED` and revoked read authority with `ACCESS_DENIED`, both before reading a blob.
 
-The recognizer supports the bounded static CommonJS and local unary Protobuf registration shape exercised here. Dynamic registration, indirect loaders and general JavaScript or Protobuf resolution are outside the qualified shape. Scripted roles exercise KGE intake, verification and publication offline. Independent QE and Architect disposition are pending.
+The recognizer supports the bounded static CommonJS and local unary Protobuf registration shape exercised here, with regular fields and top-level message types defined in the same descriptor. Dynamic registration, indirect loaders, imported schemas and general JavaScript or Protobuf resolution are outside the qualified shape. Scripted roles exercise KGE intake, verification and publication offline. Independent QE and Architect disposition are pending.

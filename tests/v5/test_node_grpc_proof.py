@@ -42,7 +42,8 @@ module.exports = Bridge;
 PROTO = """syntax = "proto3";
 package depot.rpc;
 service Worker { rpc Deliver(Parcel) returns (Receipt); }
-message Parcel { string id = 1; }
+message Parcel { Label id = 1; }
+message Label { string value = 1; }
 message Receipt { bool ok = 1; }
 """
 SERVICE = {"namespace": "depot.rpc", "name": "Worker", "version": "", "operation": "Deliver"}
@@ -94,6 +95,12 @@ class StaticNodeGrpcProofTests(unittest.TestCase):
             "wrong startup import": {"entry": ENTRY.replace("'./worker'", "'./helper'")},
             "conditional export": {"server": SERVER.replace("module.exports", "if (false) module.exports")},
             "rewritten handler": {"server": SERVER + "Bridge.handleJob = Bridge.helper;\n"},
+            "rewritten through alias": {"server": SERVER + "const Exported = Bridge; Exported.handleJob = other;"},
+            "rewritten through property API": {"server": SERVER + "Object.defineProperty(Bridge, 'handleJob', {});"},
+            "reassigned descriptor loader": {"server": SERVER + "descriptor.loadSync = other;"},
+            "loader acquired through alternate require": {"server": SERVER + "require('@grpc/proto-loader').loadSync = other;"},
+            "startup rewrites registration": {"entry": ENTRY.replace("const worker", "Worker.prototype.register = other;\nconst worker")},
+            "startup uses a second spelling": {"entry": ENTRY + "require('./worker.js').prototype.register = other;"},
             "wrong declaration": {"local": PROTO.replace("rpc Deliver", "rpc Other")},
             "duplicate declaration": {"local": PROTO.replace("; }", "; rpc Deliver(Parcel) returns (Receipt); }", 1)},
         }
@@ -103,7 +110,9 @@ class StaticNodeGrpcProofTests(unittest.TestCase):
                 self.assertIsNotNone(SourceProof(documents).check(impl))
 
     def test_shared_signature_mismatch_and_ambiguous_occurrences_supply_no_binding(self):
-        for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other(")):
+        for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other("),
+                       PROTO.replace("string value", "uint32 value"),
+                       PROTO.replace("message Label { string value = 1; }", "")):
             documents, impl, operation = fixture(shared=shared)
             self.assertEqual(bind(documents, impl, operation), ({}, {"0": "GRPC_TARGET_UNPROVED"}))
         documents, impl, operation = fixture()
