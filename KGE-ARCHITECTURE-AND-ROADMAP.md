@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R supervised multi-scope candidate · offline accepted at `5147cbf`.** QE verified the reply-acceptance correction and both governed dummy replays. Real host integration and role setup remain unqualified. Live dispatch stays held for separate Owner approval of the exact run. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-acceptance--supervised-candidate-offline)
+**BENCH-02R live setup preflight.** QE will assess the real host and role setup for the candidate accepted offline at `5147cbf`. Live dispatch stays held for separate Owner approval of the exact run. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--live-setup-preflight)
 
 #### Prerequisites and prior dispositions
 
