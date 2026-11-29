@@ -21,6 +21,13 @@ _TEMPLATE_VALUE = re.compile(
 _VALUE_TOKEN = re.compile(rf"{_NAME}|[.()]")
 _CLOSE = {"(": ")", "[": "]", "{": "}"}
 _LINE_TERMINATOR = re.compile(r"[\n\r\u2028\u2029]")
+_GROUP_SHAPE = {"(": r"()", "[": "[]", "{": "{}"}
+_VALUE_SHAPE = rf"(?:(?:new )?(?!(?:const|new)(?: |$)){_NAME}(?: \. {_NAME}| \(\)| \[\])*|<literal>|[0-9]+|\{{\}}|\[\])"
+_SIMPLE_STATEMENT = re.compile(rf"(?:(?:const (?:{_NAME}|\{{\}})|{_QUALIFIED}) = )?{_VALUE_SHAPE}")
+_PARAMETERS = re.compile(rf"(?:{_NAME}(?: , {_NAME})*)?")
+_CONTROL = frozenset(("return", "throw", "break", "continue", "if", "else", "for", "while", "do", "switch",
+                      "try", "catch", "finally", "with", "function", "class", "yield", "await", "import", "export",
+                      "let", "var"))
 
 
 @dataclass(frozen=True)
@@ -29,6 +36,7 @@ class _Code:
     lines: tuple
     ends: dict
     breaks_before: frozenset
+    local_functions: frozenset
 
     def top(self, start, stop):
         while start < stop:
@@ -37,10 +45,6 @@ class _Code:
 
     def text(self, start, stop):
         return " ".join(self.tokens[start:stop])
-
-    def direct(self, pattern, start, stop):
-        return [match for index in self.top(start, stop)
-                if (match := re.match(pattern, self.text(index, stop)))]
 
     def references(self, pattern):
         return (index for index, token in enumerate(self.tokens) if re.fullmatch(pattern, token)
@@ -100,11 +104,102 @@ def _parse(text):
                 tokens.append(part)
                 lines.append(line)
         line += token.count("\n")
-    return None if delimiters else _Code(tuple(tokens), tuple(lines), ends, frozenset(breaks_before))
+    if delimiters:
+        return None
+    local_functions = frozenset(name for keyword, name, opening in zip(tokens, tokens[1:], tokens[2:])
+                                if keyword == "function" and opening == "(" and re.fullmatch(_NAME, name))
+    return _Code(tuple(tokens), tuple(lines), ends, frozenset(breaks_before), local_functions)
 
 
 def _one(values):
     return values[0] if len(values) == 1 else None
+
+
+def _linear_expression(code, start, stop):
+    tokens = code.tokens[start:stop]
+    return not (_CONTROL | code.local_functions).intersection(tokens) and not any(
+        left == "=" and right == ">" for left, right in zip(tokens, tokens[1:]))
+
+
+def _simple_statement_end(code, start, stop):
+    shape = []
+    for index in code.top(start, stop):
+        token = code.tokens[index]
+        if token == ";":
+            return index + 1 if _SIMPLE_STATEMENT.fullmatch(" ".join(shape)) else None
+        # Admit an implicit boundary only before a token that cannot continue
+        # this simple expression. Proof statements still require explicit semicolons.
+        if (index in code.breaks_before and re.fullmatch(_NAME, token)
+                and token not in {"in", "instanceof"} and _SIMPLE_STATEMENT.fullmatch(" ".join(shape))):
+            return index
+        if not _linear_expression(code, index, code.ends.get(index, index) + 1):
+            return None
+        if token[0] in "\"'" or token == "(" and code.tokens[index + 1] == "<template>":
+            shape.append("<literal>")
+        else:
+            shape.append(_GROUP_SHAPE.get(token, token))
+    return stop if _SIMPLE_STATEMENT.fullmatch(" ".join(shape)) else None
+
+
+def _if_end(code, start, stop, depth):
+    tokens = code.tokens
+    if start + 1 >= stop or tokens[start + 1] != "(":
+        return None
+    condition_end = code.ends[start + 1]
+    branch = condition_end + 1
+    if branch >= stop or tokens[branch] != "{" or not _linear_expression(code, start + 2, condition_end):
+        return None
+    end = code.ends[branch] + 1
+    if not _module_statements(code, branch + 1, end - 1, depth + 1)[1]:
+        return None
+    if end < stop and tokens[end] == "else":
+        branch = end + 1
+        if branch >= stop or tokens[branch] != "{":
+            return None
+        end = code.ends[branch] + 1
+        if not _module_statements(code, branch + 1, end - 1, depth + 1)[1]:
+            return None
+    return end
+
+
+def _module_statements(code, start, stop, depth=0):
+    """Read ordered direct statements through fallthrough or a bare module return."""
+    if depth >= 8:
+        return {}, False
+    statements = {}
+    tokens = code.tokens
+    while start < stop:
+        token = tokens[start]
+        if token == "return" and depth == 0:
+            next_index = start + 1
+            bare = next_index == stop or tokens[next_index] == ";" or next_index in code.breaks_before
+            return statements, bare
+        end = None
+        if token == ";":
+            end = start + 1
+        elif token == "if":
+            end = _if_end(code, start, stop, depth)
+        elif token in {"class", "function"}:
+            if start + 2 < stop and re.fullmatch(_NAME, tokens[start + 1]):
+                body = start + 2
+                if token == "function" and tokens[body] == "(":
+                    args_end = code.ends[body]
+                    if _PARAMETERS.fullmatch(code.text(body + 1, args_end)):
+                        body = args_end + 1
+                if body < stop and tokens[body] == "{" and (token == "class" or body > start + 2):
+                    end = code.ends[body] + 1
+        elif token not in _CONTROL:
+            end = _simple_statement_end(code, start, stop)
+        if end is None:
+            return statements, False
+        statements[start] = end
+        start = end
+    return statements, True
+
+
+def _module_matches(code, statements, pattern):
+    return [(start, match) for start, end in statements.items()
+            if (match := re.fullmatch(pattern, code.text(start, end)))]
 
 
 def _static_requires(code):
@@ -120,21 +215,16 @@ def _static_requires(code):
                for index in code.references("require"))
 
 
-def _require(code, module):
+def _require(code, statements, module):
     pattern = rf"""const ({_NAME}) = require \( (?:'{re.escape(module)}'|"{re.escape(module)}") \) ;"""
     if sum(token in {f"'{module}'", f'"{module}"'} for token in code.tokens) != 1:
         return None
-    match = _one(code.direct(pattern, 0, len(code.tokens)))
-    return re.escape(match[1]) if match else None
+    match = _one(_module_matches(code, statements, pattern))
+    return (match[0], re.escape(match[1][1])) if match else None
 
 
-def _methods(code, class_name):
+def _methods(code, opening):
     methods = {}
-    class_starts = [index + 2 for index in code.top(0, len(code.tokens))
-                    if code.tokens[index:index + 3] == ("class", class_name, "{")]
-    opening = _one(class_starts)
-    if opening is None:
-        return {}
     index = opening + 1
     while index < code.ends[opening]:
         is_static = code.tokens[index] == "static"
@@ -164,23 +254,34 @@ def _relative(literal):
 def _startup(code, module):
     if not _static_requires(code) or code.uses("__dirname") != 1 or code.uses("module"):
         return None
-    path_alias = _require(code, "path")
+    statements, complete = _module_statements(code, 0, len(code.tokens))
+    if not complete:
+        return None
+    path_import = _require(code, statements, "path")
     spellings = {quote + name + quote for quote in ("'", '"') for name in (module, module + ".js")}
     if sum(token in spellings for token in code.tokens) != 1:
         return None
-    aliases = [_require(code, spelling) for spelling in (module, module + ".js")]
-    server_alias = _one([alias for alias in aliases if alias])
-    if not path_alias or not server_alias or code.uses(path_alias) != 2 or code.uses(server_alias) != 2:
+    aliases = [_require(code, statements, spelling) for spelling in (module, module + ".js")]
+    server_import = _one([alias for alias in aliases if alias])
+    if not path_import or not server_import:
         return None
-    roots = code.direct(rf"const ({_NAME}) = {path_alias} \. join \( __dirname , ({_LITERAL}) \) ;",
-                        0, len(code.tokens))
+    path_at, path_alias = path_import
+    server_at, server_alias = server_import
+    if code.uses(path_alias) != 2 or code.uses(server_alias) != 2:
+        return None
+    roots = _module_matches(code, statements,
+                            rf"const ({_NAME}) = {path_alias} \. join \( __dirname , ({_LITERAL}) \) ;")
     matches = []
-    for root in roots:
-        start = (rf"const ({_NAME}) = new {server_alias} \( {re.escape(root[1])}(?: , {_NAME})? \) ; "
-                 rf"\1 \. listen \( \) ;")
-        if code.uses(re.escape(root[1])) == 2:
-            matches.extend(_relative(root[2]) for call in code.direct(start, 0, len(code.tokens))
-                           if code.uses(re.escape(call[1])) == 2)
+    for root_at, root in roots:
+        if root_at <= path_at or code.uses(re.escape(root[1])) != 2:
+            continue
+        constructor = rf"const ({_NAME}) = new {server_alias} \( {re.escape(root[1])}(?: , {_NAME})? \) ;"
+        for init_at, init in _module_matches(code, statements, constructor):
+            listen_at = statements[init_at]
+            if (init_at > max(root_at, server_at) and listen_at in statements
+                    and code.uses(re.escape(init[1])) == 2
+                    and code.tokens[listen_at:statements[listen_at]] == (init[1], ".", "listen", "(", ")", ";")):
+                matches.append(_relative(root[2]))
     return _one(matches)
 
 
@@ -270,21 +371,25 @@ def registration(documents, anchor, attrs):
     first, last = anchor["startLine"], anchor["endLine"]
     if anchor["text"] != "\n".join(full["text"].split("\n")[first - 1:last]):
         return None
-    methods = _methods(code, class_name)
+    statements, complete = _module_statements(code, 0, len(code.tokens))
+    if not complete:
+        return None
+    class_at = _one([index for index in statements if code.tokens[index:index + 3] == ("class", class_name, "{")])
+    exports = _one(_module_matches(code, statements, rf"module \. exports = {re.escape(class_name)} ;"))
+    if (class_at is None or exports is None or class_at >= exports[0]
+            or code.tokens.count("exports") != 1 or code.uses("module") != 1):
+        return None
+    methods = _methods(code, class_at + 2)
     method = methods.get(handler)
     if not method or not method[4] or method[3] != (anchor["startLine"], anchor["endLine"]):
         return None
     if "listen" not in methods or methods["listen"][4]:
         return None
-    exports = [match for index in code.top(0, len(code.tokens))
-               if (index == 0 or code.tokens[index - 1] in {";", "}"})
-               and (match := re.match(rf"module \. exports = ({_NAME}) ;",
-                                      code.text(index, len(code.tokens))))]
-    if (len(exports) != 1 or exports[0][1] != class_name or code.tokens.count("exports") != 1
-            or code.uses("module") != 1):
+    imports = [_require(code, statements, name) for name in ("path", "@grpc/grpc-js", "@grpc/proto-loader")]
+    if any(item is None or item[0] >= exports[0] for item in imports):
         return None
-    path_alias, grpc, loader = (_require(code, name) for name in ("path", "@grpc/grpc-js", "@grpc/proto-loader"))
-    if not all((path_alias, grpc, loader)) or code.uses(loader) != 2:
+    path_alias, grpc, loader = (item[1] for item in imports)
+    if code.uses(loader) != 2:
         return None
     mapped = _registration(code, methods, class_name, attrs["namespace"], attrs["name"], attrs["operation"],
                            path_alias, grpc)
@@ -296,9 +401,9 @@ def registration(documents, anchor, attrs):
         if default[1] in methods or default[1] == "prototype":
             return None
         class_uses += 1
-        initializers = code.direct(rf"{label} \. {re.escape(default[1])} = (?:[0-9]+|{_LITERAL}|"
-                                   rf"process \. env \. {_NAME}) ;", 0, len(code.tokens))
-        if len(initializers) > 1:
+        initializers = _module_matches(code, statements, rf"{label} \. {re.escape(default[1])} = "
+                                      rf"(?:[0-9]+|{_LITERAL}|process \. env \. {_NAME}) ;")
+        if len(initializers) > 1 or any(not class_at < index < exports[0] for index, _ in initializers):
             return None
         class_uses += len(initializers)
     # The class value may only be declared, registered, exported, or used for that static default.

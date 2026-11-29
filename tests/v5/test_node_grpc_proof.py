@@ -184,6 +184,40 @@ const description = `dollar $ sign and ${quoted}`;
                 self.assertIsNone(SourceProof(documents).check(impl))
                 self.assertIn("0", bind(documents, impl, operation)[0])
 
+    def test_module_proof_requires_ordered_reachable_statements(self):
+        imports = "const paths = require('path');\nconst Worker = require('./worker');"
+        root = "const root = paths.join(__dirname, 'idl');"
+        controls = (
+            {"entry": "return;\n" + ENTRY},
+            {"entry": "return\n" + ENTRY},
+            {"entry": "if (process.env.SKIP) { return; }\n" + ENTRY},
+            {"entry": "if (process.env.SKIP) { note(); } else { throw Error('stop'); }\n" + ENTRY},
+            {"entry": "while (true) { note(); }\n" + ENTRY},
+            {"entry": "function halt() { throw Error('stop'); }\nhalt();\n" + ENTRY},
+            {"entry": "halt();\n" + ENTRY + "function halt() { return; }"},
+            {"entry": ENTRY.replace("worker.listen();", "return;\nworker.listen();")},
+            {"entry": ENTRY.replace("worker.listen();", "if (process.env.ENABLE) { worker.listen(); }")},
+            {"entry": ENTRY.replace(imports + "\n" + root, root + "\n" + imports)},
+            {"server": SERVER.replace("module.exports = Bridge;", "return;\nmodule.exports = Bridge;")},
+            {"server": SERVER.replace("module.exports = Bridge;", "if (process.env.SKIP) { return; }\nmodule.exports = Bridge;")},
+            {"server": "module.exports = Bridge;\n" + SERVER.replace("module.exports = Bridge;", "")},
+            {"server": SERVER + "throw Error('export does not complete');"},
+        )
+        for variant in controls:
+            with self.subTest(variant=variant):
+                documents, impl, operation = fixture(**variant)
+                self.assertIsNotNone(SourceProof(documents).check(impl))
+                self.assertEqual(bind(documents, impl, operation), ({}, {}))
+
+    def test_nested_return_and_module_return_after_proof_preserve_binding(self):
+        prelude = ("function helper() { return; }\n"
+                   "if (process.env.LOG) { const logger = require('./logger'); logger.info('start') }\n"
+                   "else { const message = 'start'; }\n")
+        documents, impl, operation = fixture(entry=prelude + ENTRY + "return;\n",
+                                             server=prelude + SERVER + "return;\n")
+        self.assertIsNone(SourceProof(documents).check(impl))
+        self.assertIn("0", bind(documents, impl, operation)[0])
+
     def test_shared_signature_mismatch_and_ambiguous_occurrences_supply_no_binding(self):
         for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other("),
                        PROTO.replace("string value", "uint32 value"),
