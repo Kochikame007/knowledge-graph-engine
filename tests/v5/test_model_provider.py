@@ -156,6 +156,86 @@ class ModelProviderTests(TestCase):
                     self.provider.adapter().run_until(self.payload, engine_deadline)
                 self.assertEqual([item.args[1] for item in send.call_args_list], [109.0, 109.0])
 
+    def test_standard_http_client_respects_deadline_at_socket_writes(self):
+        for role in ("generation", "verification"):
+            for delay, expected in (
+                    (None, ["GET", "POST", "body"]),
+                    ("connect", ["GET"]),
+                    ("socket_timeout", ["GET"]),
+                    ("body", ["GET", "POST"]),
+                    ("response", ["GET", "POST", "body"])):
+                with self.subTest(role=role, delay=delay):
+                    self.check_socket_deadline(role, delay, expected)
+
+    def check_socket_deadline(self, role, delay, expected):
+        now, deadline = 100.0, 101.0
+        request = diagnostic_request(role)
+        sockets, writes, timeouts = [], [], []
+
+        class Socket:
+            def __init__(self, chat):
+                self.chat = chat
+                self.closed = False
+
+            def setsockopt(self, *args):
+                pass
+
+            def settimeout(self, remaining):
+                nonlocal now
+                timeouts.append(remaining)
+                if self.chat and delay == "socket_timeout":
+                    now = deadline
+
+            def sendall(self, data):
+                nonlocal now
+                method = "body"
+                if data.startswith((b"GET ", b"POST ")):
+                    method = data.partition(b" ")[0].decode("ascii")
+                if method == "body":
+                    chat = json.loads(data)
+                    if json.loads(chat["messages"][1]["content"]) != request:
+                        raise AssertionError("Unexpected chat request")
+                writes.append((method, now))
+                if method == "POST" and delay == "body":
+                    now = deadline
+
+            def close(self):
+                self.closed = True
+
+        def connect(address, timeout, source_address):
+            nonlocal now
+            self.assertEqual(address, ("127.0.0.1", 11434))
+            self.assertEqual(timeout, deadline - now)
+            sock = Socket(chat=bool(sockets))
+            sockets.append(sock)
+            if sock.chat and delay == "connect":
+                now = deadline + 0.125
+            return sock
+
+        def receive():
+            nonlocal now
+            if len(sockets) == 1:
+                return http_response(200, self.listing)
+            if delay == "response":
+                now = deadline
+            return http_response(200, response(request["planFields"]))
+
+        with (patch("socket.create_connection", side_effect=connect),
+              patch("http.client.HTTPConnection.getresponse", side_effect=receive) as getresponse,
+              patch("kge_v5.model_ollama.monotonic", side_effect=lambda: now)):
+            adapter = self.provider.adapter()
+            if delay is None:
+                self.assertEqual(adapter.run_until(request, deadline), AdaptiveReply(request["planFields"], 18, 11, 7))
+            else:
+                with self.assertRaisesRegex(RegistryError, "MODEL_TIMEOUT"):
+                    adapter.run_until(request, deadline)
+        self.assertEqual([method for method, _ in writes], expected)
+        self.assertTrue(all(sent < deadline for _, sent in writes))
+        self.assertEqual(getresponse.call_count, 2 if delay in (None, "response") else 1)
+        self.assertTrue(timeouts and all(0 < value <= 1 for value in timeouts))
+        self.assertEqual(len(sockets), 2)
+        self.assertTrue(all(sock.closed for sock in sockets))
+
     def test_model_mismatch_blocks_source_transfer(self):
         for item in ({"digest": "b" * 64}, {"remote_host": "unapproved.example"}, {"model": "something:else"}):
             with self.subTest(item=item), patch.object(self.provider, "_request",

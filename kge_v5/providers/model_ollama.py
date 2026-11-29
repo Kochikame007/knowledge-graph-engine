@@ -51,6 +51,22 @@ def _remaining(deadline):
     return remaining
 
 
+class _DeadlineSocket:
+    """Guard each HTTP write, including separate headers and body."""
+
+    def __init__(self, socket, deadline):
+        self._socket = socket
+        self._deadline = deadline
+
+    def __getattr__(self, name):
+        return getattr(self._socket, name)
+
+    def sendall(self, data):
+        self._socket.settimeout(_remaining(self._deadline))
+        _remaining(self._deadline)
+        self._socket.sendall(data)
+
+
 def _plan_schema(claims, requirement_id, tools, kinds):
     string = {"type": "string"}
     object_fields = {"type": "object", "additionalProperties": True}
@@ -120,6 +136,9 @@ class OllamaProvider:
         connection = http.client.HTTPConnection(self.host, self.port, timeout=_remaining(deadline))
         try:
             connection.timeout = _remaining(deadline)
+            connection.connect()
+            _remaining(deadline)
+            connection.sock = _DeadlineSocket(connection.sock, deadline)
             connection.request(method, path, *args)
             with connection.getresponse() as response:
                 status = response.status
