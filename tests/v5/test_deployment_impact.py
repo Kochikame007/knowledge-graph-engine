@@ -183,6 +183,8 @@ class DeploymentProofTests(unittest.TestCase):
                          ("worker.endpoint)", "other.endpoint)"),
                          ("api.RegisterFrontServer(server, worker)", "api.RegisterFrontServer(server, replacement)"),
                          ("worker := new(Handler)", 'os.Setenv("BILLING_ENDPOINT", "elsewhere:7100")\n    worker := new(Handler)'),
+                         ("worker := new(Handler)", "return\n    worker := new(Handler)"),
+                         ("api.RegisterFrontServer(server, worker)", "return\n    api.RegisterFrontServer(server, worker)"),
                          ("os.Getenv(key)", 'os.Getenv("OTHER")'),
                          ("worker := new(Handler)", "allocate := other\n    worker := new(Handler)")):
             with self.subTest(old=old, new=new):

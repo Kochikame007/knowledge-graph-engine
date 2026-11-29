@@ -425,10 +425,15 @@ def connection_environment(text, anchor, symbol, paths):
         register = rf"{call['alias']} \. Register{_NAME}Server \( {_NAME} , {receiver} \)"
         report = rf'{_NAME} \. Infof \( "[^"]*" , {receiver} \)'
         after = statements[connected + 1:]
+        boundary = next((i for i, row in enumerate(after) if re.fullmatch(register, row)), None)
         if (any(not re.fullmatch(rf"{load_row}|{connect_row}", row) for row in initialized)
                 or any(re.search(rf"\b(?:{loader}|{constructor}|{call['alias']})\b", row)
                        for row in statements[:index])
-                or sum(bool(re.fullmatch(register, row)) for row in after) != 1
+                or boundary is None or sum(bool(re.fullmatch(register, row)) for row in after) != 1
+                or any(re.search(r"\b(?:return|goto)\b|\. (?:Exit|Fatal|Fatalf|Fatalln) \(", row)
+                       for row in statements[:index])
+                or any(re.match(r"^(?:return|goto)\b|^\w+ \. (?:Exit|Fatal|Fatalf|Fatalln) \(", row)
+                       for row in after[:boundary])
                 or any(re.search(rf"\b{receiver}\b", row) and not re.fullmatch(rf"{register}|{report}", row)
                        for row in after)
                 or not _environment_loader(code, loader, os_package)
