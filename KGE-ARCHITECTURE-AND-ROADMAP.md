@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 local Ollama evaluation · held on diagnostic and deadline.** The installed 8K model loaded but the 30-second source-free diagnostic timed out. QE reproduced the known late-dispatch defect independently. The synthetic end-to-end run awaits a corrected, qualified local profile. The Codex integration remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#architect-disposition--local-smoke-timed-out)
+**INT-01 Ollama deadline correction and bounded retest.** The Owner approved the deadline fix and an independent source-free retest at 120 seconds per role. The synthetic end-to-end run depends on the smoke and source-bearing admission checks. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#active-handoff--ollama-deadline-fix-and-bounded-retest)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
