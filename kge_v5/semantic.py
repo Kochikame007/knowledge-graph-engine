@@ -5,8 +5,8 @@ from pathlib import PurePosixPath
 import re
 from typing import Callable
 
-from kge_v5.evidence import EvidenceRegistry, reject_sensitive_intake
-from kge_v5.registry import RegistryError, _authorize, _digest
+from kge_v5.sources.evidence import EvidenceRegistry, reject_sensitive_intake
+from kge_v5.sources.registry import RegistryError, _authorize, _digest
 
 
 SEMANTIC_VERSION = "1.1"

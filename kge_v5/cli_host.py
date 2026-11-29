@@ -15,10 +15,10 @@ from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.acquisition.adaptive_execution import adaptive_role, adaptive_verifier_role
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory, diagnostic_request
-from kge_v5.inventory import FixtureInventory, GitHubInventory
+from kge_v5.sources.inventory import FixtureInventory, GitHubInventory
 from kge_v5.providers.model_ollama import OllamaProvider
 from kge_v5.providers.model_codex import CodexProvider
-from kge_v5.registry import RegistryError, _authorize, _valid_id
+from kge_v5.sources.registry import RegistryError, _authorize, _valid_id
 
 
 def read_json(path):

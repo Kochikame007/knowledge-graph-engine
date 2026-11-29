@@ -8,9 +8,9 @@ import re
 from time import time
 
 from kge_v5.acquisition.adaptive import AdaptiveReply
-from kge_v5.evidence import Locator, reject_sensitive_intake
+from kge_v5.sources.evidence import Locator, reject_sensitive_intake
 from kge_v5.providers.fixture_qualification import ROLES, ReportedUsage, _source_bytes, _totals
-from kge_v5.registry import RegistryError, _authorize, _digest
+from kge_v5.sources.registry import RegistryError, _authorize, _digest
 
 
 ROLE_CALLS = 2

@@ -6,9 +6,9 @@ from threading import BoundedSemaphore, Thread
 from time import monotonic
 
 from kge_v5.agents import RoleAdapter, RoleBudget, _budget, run_roles, validate_roles
-from kge_v5.evidence import Locator
+from kge_v5.sources.evidence import Locator
 from kge_v5.providers.fixture_qualification import FixtureQualification, ROLES
-from kge_v5.registry import RegistryError, _authorize
+from kge_v5.sources.registry import RegistryError, _authorize
 
 
 class ModelProviderError(RegistryError):

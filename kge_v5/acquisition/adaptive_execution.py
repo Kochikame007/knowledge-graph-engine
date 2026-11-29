@@ -12,11 +12,11 @@ from kge_v5.proof.adaptive_verification import (
     NATIVE_VERIFIER, needs_independent_review, review_adaptive, verifier_contract,
 )
 from kge_v5.agents import validate_role_declarations
-from kge_v5.evidence import reject_sensitive_intake
+from kge_v5.sources.evidence import reject_sensitive_intake
 from kge_v5.providers.fixture_qualification import FixtureAttempts, ReportedUsage, fixture_usage_report
 from kge_v5.acquisition.ingestion_plan import publication_assessment
 from kge_v5.acquisition.investigation import InvestigationTools, TOOL_VERSION
-from kge_v5.registry import RegistryError, _authorize, _digest
+from kge_v5.sources.registry import RegistryError, _authorize, _digest
 from kge_v5.semantic import valid_name
 from kge_v5.providers.supervised_exchange import (
     ROLE_CALLS, RESERVED_TOKENS, TOOLS, SupervisedExchange, profile_digest, roles_for,

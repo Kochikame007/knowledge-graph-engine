@@ -5,8 +5,8 @@ import json
 import re
 from time import monotonic, time
 
-from kge_v5.evidence import Locator
-from kge_v5.registry import RegistryError, _authorize, _digest
+from kge_v5.sources.evidence import Locator
+from kge_v5.sources.registry import RegistryError, _authorize, _digest
 
 
 _MAXIMUMS = {

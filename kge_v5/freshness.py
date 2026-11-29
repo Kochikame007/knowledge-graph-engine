@@ -3,12 +3,12 @@
 from pathlib import Path, PurePosixPath
 import re
 
-from kge_v5.evidence import Locator
+from kge_v5.sources.evidence import Locator
 from kge_v5.acquisition.extraction import extract_snapshot
-from kge_v5.publication import _atomic, _locked, _read
-from kge_v5.reconcile import prepare_contribution, stage_contribution
-from kge_v5.registry import RegistryError, _authorize, _load
-from kge_v5.source import LocalBinding, SourceScope, _checkout_root, _checked_commit, _excluded, _git
+from kge_v5.graph.publication import _atomic, _locked, _read
+from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
+from kge_v5.sources.registry import RegistryError, _authorize, _load
+from kge_v5.sources.source import LocalBinding, SourceScope, _checkout_root, _checked_commit, _excluded, _git
 
 
 def _changed_paths(raw, max_paths):

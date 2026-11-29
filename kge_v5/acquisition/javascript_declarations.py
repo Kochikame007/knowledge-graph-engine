@@ -5,9 +5,9 @@ import re
 
 from kge_v5.acquisition import angular
 from kge_v5.acquisition.declaration_support import _json_object, _safe_definition, _unambiguous_routes
-from kge_v5.evidence import Locator
+from kge_v5.sources.evidence import Locator
 from kge_v5.acquisition.mechanisms import PartialInspection
-from kge_v5.registry import RegistryError
+from kge_v5.sources.registry import RegistryError
 
 
 def _angular_config(path, text):

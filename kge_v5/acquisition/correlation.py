@@ -5,7 +5,7 @@ from copy import deepcopy
 
 from kge_v5.acquisition.mechanisms import CorrelationResult, CoverageGap
 from kge_v5.observations import producer, source_observation
-from kge_v5.registry import RegistryError, _digest
+from kge_v5.sources.registry import RegistryError, _digest
 
 
 def _validate(result, mechanism, eligible, evidence, coverage_by_source):

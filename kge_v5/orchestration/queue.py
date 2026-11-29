@@ -3,9 +3,9 @@
 from pathlib import Path
 
 from kge_v5.acquisition.ingestion_plan import plan_ingestion
-from kge_v5.ontology import ModelError
-from kge_v5.publication import _atomic, _file, _locked, _read
-from kge_v5.registry import RegistryError, _authorize, _digest, _load
+from kge_v5.graph.ontology import ModelError
+from kge_v5.graph.publication import _atomic, _file, _locked, _read
+from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load
 
 
 class IngestionQueue:

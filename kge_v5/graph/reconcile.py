@@ -1,0 +1,570 @@
+"""Stage repository contributions and resolve approved references."""
+
+from copy import deepcopy
+from pathlib import PurePosixPath
+import re
+
+from kge_v5.graph.engineering import engineering_projection
+from kge_v5.sources.evidence import Locator
+from kge_v5.graph.ontology import ModelError, build_model
+from kge_v5.sources.registry import (
+    COLLECTIONS, OPTIONAL_SCOPE_VERSION, _digest, independent_modules, repository_ownership,
+)
+from kge_v5.semantic import SEMANTIC_VERSION, SHARED_VERSION, asset_id, project_review, reference_key, target_key
+
+
+def _id(prefix, *parts):
+    return f"{prefix}:" + _digest(parts)
+
+
+def _assertion(source, relation, target, **fields):
+    return {"id": _id("assert", source, relation, target, fields.get("contributionId"), fields.get("callSite")),
+            "from": source, "type": relation, "to": target, **fields}
+
+
+def _registry_graph(registry, structural=None, semantic_owners=()):
+    structural = structural or {}
+    pending = {record["ownership"][field] for record in registry.get("structuralProvenance", {}).values()
+               for field in record["ownership"].keys() & {"applicationId", "moduleId"}} - structural.keys()
+    concepts = []
+    assertions = []
+    kinds = {
+        "journeys": "Journey", "discoveries": "Discovery", "appCodes": "AppCode",
+        "applications": "Application", "repositories": "Repository", "modules": "Module",
+    }
+    for collection in COLLECTIONS:
+        for record in registry.get(collection, []):
+            item_id = record["id"]
+            if item_id in pending or record.get("applicationId") in pending:
+                continue
+            provenance = {"evidenceIds": structural[item_id]} if structural.get(item_id) else {}
+            attributes = {name: record[name] for name in ("code", "purpose", "providerHost", "providerId")
+                          if name in record}
+            concepts.append({"id": item_id, "kind": kinds[collection],
+                             "name": record.get("name", record.get("code", item_id)), "properties": attributes,
+                             **({"ownerId": record["repositoryId"]} if collection == "modules"
+                                and (record.get("ownershipMode") == "independent" or item_id in semantic_owners)
+                                else {}),
+                             **provenance})
+            for field in ("parentId", "appCodeId", "repositoryId", "applicationId"):
+                if field in record:
+                    proof = provenance if field in {"repositoryId", "applicationId"} else {}
+                    assertions.append(_assertion(record[field], "CONTAINS", item_id, **proof))
+            if (pinned := record.get("technicalApplicationId")) and pinned not in pending:
+                assertions.append(_assertion(item_id, "CONTAINS", pinned))
+            assertions.extend(_assertion(item_id, "PARTICIPATES", target) for target in
+                              (*record.get("discoveryRefs", []), *record.get("appCodeRefs", [])))
+            assertions.extend(_assertion(item_id, "USES", target, legacy=True)
+                              for target in record.get("legacyAppCodeRefs", []))
+    return concepts, assertions
+
+
+def _registered_modules(registry, repository_id):
+    return {item["sourcePath"]: item["id"] for item in registry.get("modules", ())
+            if item["repositoryId"] == repository_id and "sourcePath" in item}
+
+
+def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None,
+                         module_applications=None, ledger=None, repository_scope=False, semantic_review=None,
+                         registry=None):
+    """Convert a supported subset of extracted and reviewed candidate facts to graph records."""
+    evidence = dict(extraction["evidence"])
+    snapshot_id = extraction["snapshotId"]
+    if (reviewed is not None or semantic_review is not None) and ledger is None:
+        raise ModelError("VERIFICATION_REQUIRED")
+    if ledger is not None:
+        extraction_record = ledger.check_extraction(extraction, repository_id)
+        if reviewed is not None:
+            receipt = ledger.check_review(reviewed, repository_id, snapshot_id)
+            if any(receipt[field] != extraction_record[field] for field in ("commit", "registryRevision")):
+                raise ModelError("VERIFICATION_MISMATCH")
+    facts = list(extraction["candidates"])
+    configured = []
+    for prefix, application in (module_applications or {}).items():
+        parts = () if prefix == "." else PurePosixPath(Locator(prefix).path).parts
+        if not isinstance(application, str) or not application:
+            raise ModelError("INVALID_CONTRIBUTION")
+        configured.append((parts, application))
+    configured.sort(key=lambda item: (-len(item[0]), item[0]))
+    if reviewed is not None:
+        accepted = {item["candidateId"]: item for item in reviewed["verification"] if item["outcome"] == "supported"}
+        evidence.update(reviewed["evidence"])
+        for candidate in reviewed["candidates"]:
+            if verification := accepted.get(candidate["id"]):
+                kind = "config.binding" if candidate["kind"] == "configuration.binding" else candidate["kind"]
+                reviewed_fact = {key: value for key, value in candidate["fact"].items()
+                                 if kind != "config.binding" or key not in {"adapter", "symbol"}}
+                facts.append({**reviewed_fact, "kind": kind, "evidenceIds": candidate["evidenceIds"],
+                              **({"callerEvidenceIds": verification["callerEvidenceIds"]}
+                                 if kind == "call.observed" else {})})
+    concepts = {}
+    assertions = {}
+    diagnostics = set()
+    applications = {application_id} if application_id is not None else set()
+    scoped_facts = []
+    exposure_groups = {}
+    operation_facts = {}
+    test_requests = []
+    contract_operations = []
+
+    def node(item_id, kind, fact, properties=None, owner=None):
+        item = {"id": item_id, "kind": kind, "contributionId": repository_id,
+                "evidenceIds": sorted(set(fact["evidenceIds"])), "properties": properties or {}}
+        if owner is not None:
+            item["ownerId"] = owner
+        previous = concepts.get(item_id)
+        if previous is not None:
+            if previous["properties"] != item["properties"] or previous["kind"] != kind:
+                raise ModelError("CANDIDATE_CONFLICT", item_id)
+            item["evidenceIds"] = sorted(set(item["evidenceIds"]) | set(previous["evidenceIds"]))
+        concepts[item_id] = item
+        return item_id
+
+    def relationship(source, relation, target, fact, **attributes):
+        item = _assertion(source, relation, target, contributionId=repository_id,
+                          evidenceIds=sorted(set(fact["evidenceIds"])), **attributes)
+        previous = assertions.get(item["id"])
+        if previous is not None:
+            item["evidenceIds"] = sorted(set(item["evidenceIds"]) | set(previous["evidenceIds"]))
+        assertions[item["id"]] = item
+
+    for fact in facts:
+        citations = fact.get("evidenceIds")
+        if (not isinstance(citations, list) or not citations or any(
+                item not in evidence or evidence[item].get("snapshotId") != snapshot_id
+                or evidence[item].get("repositoryId") != repository_id for item in citations)):
+            raise ModelError("EVIDENCE_MISSING")
+        kind = fact["kind"]
+        ownership = set()
+        for citation in citations:
+            path = PurePosixPath(evidence[citation]["path"]).parts
+            ownership.add(next((app for prefix, app in configured if path[:len(prefix)] == prefix),
+                               application_id if application_id is not None or not repository_scope else repository_id))
+        if len(ownership) != 1 or None in ownership:
+            diagnostics.add("MODULE_OWNERSHIP_UNRESOLVED")
+            continue
+        owner = ownership.pop()
+        if owner != repository_id:
+            applications.add(owner)
+        scoped_facts.append({**fact, "applicationId": owner if owner != repository_id else None}
+                            if fact["kind"].startswith(("build.", "config.", "dependency.", "pipeline."))
+                            and "coverageReport" in extraction else fact)
+        if kind == "test.declared":
+            symbol = fact.get("symbol")
+            if not isinstance(symbol, str) or not symbol.strip():
+                diagnostics.add("INCOMPLETE_TEST_CANDIDATE")
+                continue
+            evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
+            node(_id("test", repository_id, evidence_paths, symbol), "Test", fact,
+                 {"symbol": symbol, "status": "declared"}, owner=owner)
+        elif kind == "api.contract-test":
+            test_requests.append((owner, fact))
+        elif kind in {"api.operation", "api.reference"}:
+            method, path = fact.get("method"), fact.get("path")
+            if not method or not path:
+                diagnostics.add("INCOMPLETE_API_CANDIDATE")
+                continue
+            properties = {"method": method, "path": path, "version": fact.get("version", "")}
+            if kind == "api.reference":
+                service_key = fact.get("serviceKey")
+                if not service_key:
+                    diagnostics.add("INCOMPLETE_API_CANDIDATE")
+                    continue
+                properties["serviceKey"] = service_key
+                node(_id("ref", repository_id, service_key, method, path, properties["version"]),
+                     "ExternalReference", fact, properties)
+                continue
+            operation = node(_id("api", owner, method, path, properties["version"]),
+                             "APIOperation", fact, properties, owner=owner)
+            source = fact
+            implementation_ids = fact.get("controllerEvidenceIds", fact.get("implementationEvidenceIds"))
+            if implementation_ids is not None:
+                if not implementation_ids or not set(implementation_ids) <= set(citations):
+                    raise ModelError("EVIDENCE_MISSING")
+                source = {**fact, "evidenceIds": implementation_ids}
+                if "controllerEvidenceIds" in fact:
+                    contract_operations.append((owner, operation, fact))
+            if (extraction.get("entryGroupingVersion") == 1 and isinstance(group_name := fact.get("routeOwner"), str)
+                    and group_name and fact.get("routeOwnerKind") in {"controller", "router", "application"}):
+                scope = PurePosixPath(evidence[source["evidenceIds"][0]]["path"])
+                if fact["routeOwnerKind"] == "controller":
+                    scope = next((PurePosixPath(*prefix) for prefix, _ in configured
+                                  if scope.parts[:len(prefix)] == prefix), scope)
+                group = node(_id("entry-group", repository_id, owner, str(scope), group_name),
+                             "EntryPointGroup", source,
+                             {"symbol": group_name, "subtype": fact["routeOwnerKind"]}, owner=owner)
+                concepts[group]["name"] = fact.get("routeOwnerName", group_name)
+                relationship(owner, "CONTAINS", group, source)
+                exposure_groups.setdefault(operation, set()).add(group)
+            operation_facts.setdefault(operation, []).append(fact)
+            if handler := fact.get("handler"):
+                evidence_paths = sorted({evidence[item_id]["path"] for item_id in source["evidenceIds"]})
+                symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
+                              source, {"symbol": handler}, owner=owner)
+                attributes = {"properties": {"claimClass": "declared"}} if fact.get("declaredContract") else {}
+                relationship(operation, "HANDLED_BY", symbol, fact, **attributes)
+        elif kind == "call.observed":
+            handler, service_key, method, path, site = (
+                fact.get(field) for field in ("handler", "serviceKey", "method", "path", "callSite")
+            )
+            if not all(isinstance(value, str) and value for value in (handler, service_key, method, path, site)):
+                diagnostics.add("INCOMPLETE_CALL_CANDIDATE")
+                continue
+            version = fact.get("version", "")
+            caller_citations = fact.get("callerEvidenceIds", citations)
+            evidence_paths = sorted({evidence[item_id]["path"] for item_id in caller_citations})
+            symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
+                          {**fact, "evidenceIds": caller_citations}, {"symbol": handler}, owner=owner)
+            ref = node(_id("ref", repository_id, service_key, method, path, version), "ExternalReference", fact,
+                       {"serviceKey": service_key, "method": method, "path": path, "version": version})
+            condition = fact.get("condition")
+            attributes = {"properties": {"condition": condition}} if isinstance(condition, str) else {}
+            relationship(symbol, "INVOKES", ref, fact, callSite=site, **attributes)
+        elif kind in {"fallback.observed", "condition.observed"}:
+            fallback = kind == "fallback.observed"
+            handler = fact.get("handler")
+            condition = fact.get("condition")
+            outcome = fact.get("fallback" if fallback else "outcome")
+            if not all(isinstance(value, str) and value for value in (handler, condition, outcome)):
+                diagnostics.add("INCOMPLETE_BEHAVIOR_CANDIDATE")
+                continue
+            evidence_paths = sorted({evidence[item_id]["path"] for item_id in citations})
+            symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
+                          fact, {"symbol": handler}, owner=owner)
+            rule = node(_id("rule", repository_id, handler, condition), "BusinessRule", fact,
+                        {"condition": condition, "outcome": outcome, "claimClass": "observed"})
+            relationship(symbol, "HAS_FALLBACK" if fallback else "IMPLEMENTS", rule, fact)
+    for operation, declarations in operation_facts.items():
+        groups = exposure_groups.get(operation, set())
+        if len(groups) > 1:
+            diagnostics.add("ENTRY_POINT_GROUP_AMBIGUOUS")
+        owner = next(iter(groups)) if len(groups) == 1 else concepts[operation]["ownerId"]
+        for declaration in declarations:
+            attributes = ({"properties": {"claimClass": "declared"}}
+                          if all(fact.get("declaredContract") for fact in declarations) else {})
+            relationship(owner, "EXPOSES", operation, declaration, **attributes)
+    for owner, test_fact in test_requests:
+        paths = sorted({evidence[key]["path"] for key in test_fact["evidenceIds"]})
+        test_id = _id("test", repository_id, paths, test_fact["testSymbol"])
+        if test_id not in concepts:
+            continue
+        relevant = [(operation, fact) for route_owner, operation, fact in contract_operations
+                    if route_owner == owner and fact["routeOwner"] == test_fact["controller"]]
+        for method, path in test_fact["requests"]:
+            matches = {}
+            exact = set()
+            for operation, fact in relevant:
+                if method != fact["method"]:
+                    continue
+                route = fact["routePrefix"] + fact["path"]
+                template = re.sub(r"\\\{[A-Za-z0-9_.\\-]+\\\}", "[^/]+", re.escape(route))
+                if route == path:
+                    exact.add(operation)
+                if re.fullmatch(template, path):
+                    matches[operation] = fact
+            selected = exact or matches.keys()
+            if len(selected) == 1:
+                operation, = selected
+                citations = sorted(set(matches[operation]["evidenceIds"] + test_fact["evidenceIds"]))
+                relationship(operation, "COVERED_BY_TEST", test_id, {"evidenceIds": citations},
+                             properties={"claimClass": "declared"})
+    coverage = extraction["coverage"]
+    report = extraction.get("coverageReport")
+    semantic_modules = {}
+    if semantic_review is not None:
+        ledger.check_semantic_review(semantic_review, repository_id, snapshot_id)
+        if semantic_review["extractionReceiptId"] != extraction["receiptId"]:
+            raise ModelError("VERIFICATION_MISMATCH")
+        semantic_modules = independent_modules(registry or {}, repository_id)
+        typed_nodes, typed_edges, typed_evidence, gaps = project_review(
+            semantic_review, _assertion, module_owners=semantic_modules,
+            registered_modules=_registered_modules(registry or {}, repository_id),
+            legacy_symbols=concepts, legacy_evidence=evidence)
+        if concepts.keys() & typed_nodes.keys() or assertions.keys() & typed_edges.keys():
+            raise ModelError("CONTRIBUTION_CONFLICT")
+        concepts.update(typed_nodes)
+        assertions.update(typed_edges)
+        evidence.update(typed_evidence)
+        diagnostics.update(gaps)
+    contribution = {"repositoryId": repository_id, "applicationId": application_id, "snapshotId": snapshot_id,
+            "applicationIds": sorted(applications),
+            "complete": report is None and bool(coverage) and not extraction["truncated"]
+            and all(item["state"] == "INSPECTED" for item in coverage) and not diagnostics,
+            "concepts": list(concepts.values()), "assertions": list(assertions.values()), "evidence": evidence,
+            "engineeringCandidates": scoped_facts if report is not None else facts,
+            "diagnostics": sorted(diagnostics)}
+    for field in ("correlationCoverage", "mechanismFingerprint", "acquisitionObservations"):
+        if field in extraction:
+            contribution[field] = extraction[field]
+    if report is not None:
+        contribution["coverageReport"] = {**report, "snapshotId": snapshot_id, "diagnostics": sorted(diagnostics)}
+        if extraction.get("engineeringSchemaVersion") == 1:
+            contribution["engineeringSchemaVersion"] = 1
+        if extraction.get("entryGroupingVersion") == 1:
+            contribution["entryGroupingVersion"] = 1
+    if ledger is not None:
+        contribution["extractionReceipts"] = [extraction["receiptId"]]
+        contribution["verificationAudit"] = [deepcopy(reviewed)] if reviewed is not None else []
+        if semantic_review is not None:
+            contribution["semanticReview"] = deepcopy(semantic_review)
+        if semantic_modules:
+            contribution["semanticModuleOwners"] = semantic_modules
+        return ledger._seal_contribution(contribution)
+    return contribution
+
+
+def _binding_candidates(concepts, mappings, *, witnessed_targets=None):
+    by_route = {}
+    for concept in concepts.values():
+        if concept.get("semanticSchema") and concept["kind"] in {"InterfaceOperation", "MessageChannel", "DataContract"}:
+            owner = concept["ownerId"]
+            if concept["kind"] == "InterfaceOperation":
+                owner = concepts.get(owner, {}).get("ownerId")
+            for scope in {concept["contributionId"], owner} - {None}:
+                by_route.setdefault((scope, *target_key(concept)), []).append(concept["id"])
+        elif concept["kind"] == "APIOperation":
+            properties = concept["properties"]
+            provider = properties.get("providerId", concept.get("ownerId"))
+            key = (provider, properties.get("method"), properties.get("path"), properties.get("version", ""))
+            by_route.setdefault(key, []).append(concept["id"])
+    by_service = {}
+    for mapping in mappings:
+        if not mapping.get("approvalId"):
+            raise ModelError("MAPPING_APPROVAL_REQUIRED")
+        selection = (mapping["serviceKey"], mapping.get("protocol"), mapping.get("namespace"))
+        owner = mapping.get("applicationId", mapping.get("repositoryId", mapping.get("moduleId")))
+        by_service.setdefault(selection, {}).setdefault(owner, set()).add(mapping["approvalId"])
+    bindings, unresolved = [], []
+    for reference in concepts.values():
+        if reference["kind"] != "ExternalReference":
+            continue
+        properties = reference.get("properties", {})
+        typed = bool(reference.get("semanticSchema"))
+        selection = (properties.get("serviceKey"), properties["protocol"] if typed else None,
+                     properties["namespace"] if typed else None)
+        providers = by_service.get(selection, {})
+        if len(providers) == 1:
+            (provider, approvals), = providers.items()
+            key = ((provider, *reference_key(properties)) if typed else
+                   (provider, properties.get("method"), properties.get("path"), properties.get("version", "")))
+            matches = by_route.get(key, [])
+            allowed = (witnessed_targets or {}).get(reference["id"])
+            if len(matches) == 1 and (allowed is None or allowed == {matches[0]}):
+                target = matches[0]
+                proof = ({"targetId": target, "evidenceIds": sorted(set(reference["evidenceIds"])
+                                                                    | set(concepts[target]["evidenceIds"]))}
+                         if typed else {"apiId": target})
+                bindings.append({"id": _id("binding", reference["id"]), "referenceId": reference["id"],
+                                 **proof, "approvalId": sorted(approvals)[0]})
+                continue
+        unresolved.append({"referenceId": reference["id"], "state": "ambiguous" if len(providers) > 1 else "unresolved"})
+    return bindings, sorted(unresolved, key=lambda item: item["referenceId"])
+
+
+def _verified_rpc_targets(contributions):
+    targets = {}
+    for repo, contribution in contributions.items():
+        review = contribution.get("semanticReview", {})
+        approved = {row["id"]: row for row in review.get("candidates", ()) if row["outcome"] == "supported"}
+        for identity, binding in review.get("verificationProvenance", {}).get("grpcConsumerTargets", {}).items():
+            caller = approved.get(identity)
+            operation = approved.get(binding["operationCandidateId"])
+            if caller is None or operation is None or caller["kind"] != "reference":
+                continue
+            reference = asset_id("reference", repo, caller["attributes"])
+            targets.setdefault(reference, set()).add(asset_id("operation", repo, operation["attributes"]))
+    return targets
+
+
+def _check_attestation(contribution, ledger, registry):
+    if ledger is not None:
+        ledger.check_contribution(contribution)
+    elif "attestation" in contribution or "verificationAudit" in contribution:
+        raise ModelError("VERIFICATION_REQUIRED")
+    typed = [{item["id"]: item for item in contribution[group] if item.get("semanticSchema")}
+             for group in ("concepts", "assertions")]
+    review = contribution.get("semanticReview")
+    if any(typed) or review is not None:
+        if ledger is None or not review:
+            raise ModelError("VERIFICATION_REQUIRED")
+        approved = independent_modules(registry, contribution["repositoryId"])
+        modules = contribution.get("semanticModuleOwners", {})
+        if any(approved.get(path) != owner for path, owner in modules.items()):
+            raise ModelError("UNAPPROVED_SEMANTIC_OWNER")
+        legacy = {item["id"]: item for item in contribution["concepts"] if not item.get("semanticSchema")}
+        nodes, edges, proof, _ = project_review(review, _assertion, module_owners=modules,
+                                               registered_modules=_registered_modules(registry, contribution["repositoryId"]),
+                                               legacy_symbols=legacy, legacy_evidence=contribution["evidence"])
+        if typed != [nodes, edges] or any(contribution["evidence"].get(key) != value for key, value in proof.items()):
+            raise ModelError("VERIFICATION_MISMATCH")
+
+
+def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
+    """Build a candidate graph from canonical scope and current repository contributions."""
+    structural = {}
+    approved = {record["ownership"][field]: record["repositoryId"]
+                for record in registry.get("structuralProvenance", {}).values()
+                for field in record["ownership"].keys() & {"applicationId", "moduleId"}}
+    for repo, contribution in contributions.items():
+        _check_attestation(contribution, ledger, registry)
+        for entity, citations in contribution.get("structuralEvidence", {}).items():
+            if ledger is None or approved.get(entity) != repo or any(
+                    contribution["evidence"].get(key, {}).get("repositoryId") != repo
+                    or contribution["evidence"][key].get("snapshotId") != contribution["snapshotId"]
+                    for key in citations):
+                raise ModelError("VERIFICATION_MISMATCH", entity)
+            structural[entity] = citations
+    semantic_owners = {item["ownerId"] for contribution in contributions.values() for item in contribution["concepts"]
+                       if item["kind"] == "CodeSymbol" and item.get("semanticSchema") == 2}
+    registry_concepts, registry_assertions = _registry_graph(registry, structural, semantic_owners)
+    concepts = {item["id"]: item for item in registry_concepts}
+    assertions = {item["id"]: item for item in registry_assertions}
+    if any(item.get("entryGroupingVersion") == 1 for item in contributions.values()) and (
+            registry.get("schemaVersion") != OPTIONAL_SCOPE_VERSION or registry.get("journeys")):
+        enterprise = registry["enterpriseId"]
+        concepts[enterprise] = {"id": enterprise, "kind": "Enterprise", "name": enterprise.split(":", 1)[-1]}
+        for journey in registry.get("journeys", []):
+            edge = _assertion(enterprise, "CONTAINS", journey["id"])
+            assertions[edge["id"]] = edge
+    evidence = {}
+    aliases = list(registry.get("aliases", []))
+    tombstones = []
+    repositories = {item["id"] for item in registry.get("repositories", [])}
+    if ledger is not None and ledger.enterprise != registry.get("enterpriseId"):
+        raise ModelError("INVALID_SCOPE")
+    for repository_id, contribution in sorted(contributions.items()):
+        applications = contribution.get("applicationIds", [contribution["applicationId"]])
+        if repository_id != contribution["repositoryId"] or repository_id not in repositories:
+            raise ModelError("INVALID_CONTRIBUTION", repository_id)
+        _, allowed_apps, modules = repository_ownership(registry, repository_id)
+        if not set(applications) <= allowed_apps | set(modules.values()):
+            raise ModelError("INVALID_CONTRIBUTION", repository_id)
+        for bucket, records in ((concepts, contribution["concepts"]), (assertions, contribution["assertions"])):
+            for item in records:
+                if item.get("contributionId") != repository_id or item["id"] in bucket:
+                    raise ModelError("CONTRIBUTION_CONFLICT", item["id"])
+                if not item.get("evidenceIds"):
+                    raise ModelError("EVIDENCE_MISSING", item["id"])
+                for citation in item["evidenceIds"]:
+                    if contribution["evidence"].get(citation, {}).get("repositoryId") != repository_id:
+                        raise ModelError("EVIDENCE_MISSING", item["id"])
+                bucket[item["id"]] = item
+        for evidence_id, record in contribution["evidence"].items():
+            if evidence_id in evidence and evidence[evidence_id] != record:
+                raise ModelError("EVIDENCE_CONFLICT", evidence_id)
+            evidence[evidence_id] = record
+        owned = {item["id"] for item in contribution["concepts"]}
+        for alias in contribution.get("aliases", []):
+            if alias.get("conceptId") not in owned:
+                raise ModelError("CONTRIBUTION_CONFLICT", alias.get("alias"))
+            aliases.append(alias)
+        for retired in contribution.get("tombstones", []):
+            if retired.get("contributionId") != repository_id:
+                raise ModelError("CONTRIBUTION_CONFLICT", retired.get("id"))
+            tombstones.append(retired)
+    reviewed_mappings = registry.get("providerMappings", [])
+    for mapping in reviewed_mappings:
+        approval = registry.get("approvals", {}).get(mapping["approvalId"].removeprefix("approval:"), {})
+        pair = {key: value for key, value in mapping.items() if key != "approvalId"}
+        if pair not in approval.get("changes", {}).get("providerMappings", []):
+            raise ModelError("MAPPING_APPROVAL_REQUIRED")
+    scoped = list(provider_mappings) or reviewed_mappings
+    if any(mapping not in reviewed_mappings for mapping in scoped):
+        raise ModelError("MAPPING_APPROVAL_REQUIRED")
+    bindings, unresolved = _binding_candidates(concepts, scoped, witnessed_targets=_verified_rpc_targets(contributions))
+    engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
+    schemas = {item.get("semanticSchema") for item in (*concepts.values(), *assertions.values())}
+    version = ({"ontology_version": SHARED_VERSION} if 2 in schemas else
+               {"ontology_version": SEMANTIC_VERSION} if 1 in schemas else {})
+    model = build_model(concepts.values(), assertions.values(), aliases=aliases,
+                        bindings=bindings, tombstones=tombstones, **version)
+    reports = {repo: item["coverageReport"] for repo, item in contributions.items() if "coverageReport" in item}
+    return {**model, "evidence": dict(sorted(evidence.items())), "unresolvedReferences": unresolved,
+            "engineering": engineering,
+            "coverage": {repo: reports[repo]["state"] if repo in reports else
+                         "complete" if item["complete"] else "partial" for repo, item in sorted(contributions.items())},
+            **({"coverageReports": reports, "coverageModules": {
+                module["id"]: {"repositoryId": module["repositoryId"], "sourcePath": module["sourcePath"]}
+                for module in registry.get("modules", []) if "sourcePath" in module
+                and module["id"] in model["concepts"]
+                and module["repositoryId"] in reports
+                and module["sourcePath"] in reports[module["repositoryId"]]["modules"]
+            }} if reports else {})}
+
+
+def stage_contribution(registry, existing, candidate, *, provider_mappings=(), retired_paths=None, ledger=None,
+                       incomplete_changes=False):
+    """Stage a single repository update and retain older facts on partial coverage."""
+    repository = candidate["repositoryId"]
+    _check_attestation(candidate, ledger, registry)
+    before = reconcile(registry, existing, provider_mappings=provider_mappings, ledger=ledger)
+    updated = deepcopy(candidate)
+    if previous := existing.get(repository):
+        if not candidate["complete"]:
+            retired = {evidence_id for evidence_id, record in previous["evidence"].items()
+                       if record.get("path") in (retired_paths or ())}
+            if (ledger is not None and (retired_paths is None or incomplete_changes)
+                    and previous["snapshotId"] != candidate["snapshotId"]):
+                # Without a complete change list, previous model evidence cannot prove source is unchanged.
+                retired.update(witness["evidenceId"] for review in previous["verificationAudit"]
+                               for result in review["verification"] if result["outcome"] == "supported"
+                               for witness in result["witnesses"])
+            protected = {endpoint for item in previous["assertions"]
+                         if item.get("properties", {}).get("claimClass") == "normative"
+                         for endpoint in (item["from"], item["to"])}
+
+            def retain(item):
+                if item.get("semanticSchema"):
+                    return False
+                citations = set(item.get("evidenceIds", []))
+                expired = bool(citations & retired) if ledger is not None else bool(citations) and citations <= retired
+                return (item.get("id") in protected or not expired
+                        or item.get("properties", {}).get("claimClass") == "normative")
+
+            for group in ("concepts", "assertions"):
+                entries = {item["id"]: item for item in previous[group] if retain(item)}
+                entries.update({item["id"]: item for item in candidate[group]})
+                updated[group] = list(entries.values())
+            retained_concepts = {item["id"] for item in updated["concepts"]}
+            previous_concepts = {item["id"] for item in previous["concepts"]}
+            removed = previous_concepts - retained_concepts
+            updated["assertions"] = [item for item in updated["assertions"]
+                                     if item["from"] not in removed and item["to"] not in removed]
+            engineering = [item for item in previous["engineeringCandidates"] if retain(item)]
+            merged = {_digest(item): item for item in (*engineering, *candidate["engineeringCandidates"])}
+            updated["engineeringCandidates"] = list(merged.values())
+            updated["evidence"] = {**previous["evidence"], **candidate["evidence"]}
+            if ledger is not None:
+                for field, key in (("verificationAudit", "receiptId"), ("extractionReceipts", None)):
+                    by_id = {value[key] if key else value: value
+                             for value in (*previous[field], *candidate[field])}
+                    updated[field] = [by_id[item] for item in sorted(by_id)]
+            updated["applicationIds"] = sorted(set(
+                previous.get("applicationIds", [previous["applicationId"]])
+            ) | set(candidate.get("applicationIds", [candidate["applicationId"]])))
+        active_ids = {item["id"] for item in updated["concepts"]}
+        old_aliases = {item["alias"]: item for item in previous.get("aliases", [])}
+        for alias in updated.get("aliases", []):
+            if alias["conceptId"] not in active_ids or old_aliases.setdefault(alias["alias"], alias) != alias:
+                raise ModelError("INVALID_ALIAS", alias["alias"])
+        updated["aliases"] = [alias for alias in old_aliases.values() if alias["conceptId"] in active_ids]
+        retired = {item["id"]: item for item in previous.get("tombstones", [])}
+        for item in previous["concepts"]:
+            if item["id"] not in active_ids:
+                retired[item["id"]] = {"id": item["id"], "kind": item["kind"], "contributionId": repository}
+        for alias in old_aliases.values():
+            if alias["conceptId"] not in active_ids:
+                retired[alias["alias"]] = {"id": alias["alias"], "kind": "Alias", "contributionId": repository}
+        if retired:
+            updated["tombstones"] = list(retired.values())
+    staged = {**existing, repository: ledger._seal_contribution(updated) if ledger is not None else updated}
+    after = reconcile(registry, staged, provider_mappings=provider_mappings, ledger=ledger)
+    diff = {}
+    for group in ("concepts", "assertions", "bindings", "aliases", "tombstones"):
+        old, new = before.get(group, {}), after.get(group, {})
+        diff[group] = {
+            "added": sorted(new.keys() - old.keys()), "retired": sorted(old.keys() - new.keys()),
+            "updated": sorted(key for key in old.keys() & new.keys() if old[key] != new[key]),
+        }
+    return {"contributions": staged, "model": after, "diff": diff,
+            "diagnostics": candidate["diagnostics"], "complete": candidate["complete"]}

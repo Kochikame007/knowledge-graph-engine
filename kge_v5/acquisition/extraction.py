@@ -4,12 +4,12 @@ from pathlib import PurePosixPath
 from xml.etree.ElementTree import ParseError
 
 from kge_v5.acquisition.correlation import correlate as _correlate
-from kge_v5.evidence import EvidenceRegistry, Locator
+from kge_v5.sources.evidence import EvidenceRegistry, Locator
 from kge_v5.acquisition.java_spring import _java  # Compatibility for existing callers.
 from kge_v5.acquisition.mechanism_catalog import BUILTINS, MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.acquisition.mechanisms import Adapter, MechanismRegistry, PartialInspection
 from kge_v5.observations import ObservationBatch, conflicts, declaration_locator, producer, source_observation
-from kge_v5.registry import RegistryError, _digest
+from kge_v5.sources.registry import RegistryError, _digest
 
 
 def _category(fact, adapter):

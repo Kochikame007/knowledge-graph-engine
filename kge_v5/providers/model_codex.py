@@ -12,7 +12,7 @@ from time import monotonic
 from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import ModelProviderError, diagnostic_request
-from kge_v5.registry import _digest
+from kge_v5.sources.registry import _digest
 from kge_v5.semantic import valid_name
 
 

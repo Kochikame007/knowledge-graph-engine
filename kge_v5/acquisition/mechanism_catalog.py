@@ -12,7 +12,7 @@ from kge_v5.acquisition.mechanisms import (
 from kge_v5.observations import OBSERVATION_SCHEMA
 from kge_v5.acquisition.openapi_declarations import _openapi
 from kge_v5.acquisition.python_declarations import _python_project, _python_source, tomllib
-from kge_v5.registry import _digest
+from kge_v5.sources.registry import _digest
 
 
 _STATIC = ("STATIC_DECLARATIONS_ONLY",)

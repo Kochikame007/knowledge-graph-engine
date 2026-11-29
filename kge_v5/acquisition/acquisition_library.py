@@ -5,9 +5,9 @@ from pathlib import Path
 import re
 
 from kge_v5.agents import _check_size
-from kge_v5.evidence import reject_sensitive_intake
-from kge_v5.publication import _file, _immutable, _locked, _read
-from kge_v5.registry import RegistryError, _authorize, _digest, _valid_id
+from kge_v5.sources.evidence import reject_sensitive_intake
+from kge_v5.graph.publication import _file, _immutable, _locked, _read
+from kge_v5.sources.registry import RegistryError, _authorize, _digest, _valid_id
 
 
 VERSION = 1

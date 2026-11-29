@@ -1,6 +1,7 @@
 """Compatibility of canonical subsystem modules and their original import paths."""
 
 import importlib
+from pathlib import Path
 import pickle
 import subprocess
 import sys
@@ -22,6 +23,11 @@ MODULES = {
         "adaptive_verification", "go_grpc_proof", "node_grpc_proof", "source_witness", "verification",
     ),
     "providers": ("fixture_qualification", "model_codex", "model_ollama", "supervised_exchange"),
+    "graph": (
+        "compiler", "context", "engineering", "explorer", "git_audit", "knowledge_layout",
+        "ontology", "publication", "query", "reconcile", "traces",
+    ),
+    "sources": ("evidence", "inventory", "onboarding", "registry", "source", "structure"),
 }
 
 
@@ -97,8 +103,47 @@ from kge_v5.proof import verification
 from kge_v5.providers import model_codex, model_ollama, supervised_exchange
 
 assert "kge_v5.publication" not in sys.modules
+assert "kge_v5.graph.publication" not in sys.modules
 assert "kge_v5.orchestration.runtime" not in sys.modules
 assert "kge_v5.cli_host" not in sys.modules
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_graph_and_source_legacy_patches_and_class_lookup(self):
+        from kge_v5.graph import ontology, publication
+        from kge_v5.sources import evidence, registry, source
+
+        with patch("kge_v5.evidence._git") as read:
+            self.assertIs(evidence._git, read)
+        self.assertIs(source.RegistryError, registry.RegistryError)
+        self.assertIs(publication.RegistryError, registry.RegistryError)
+        self.assertIs(pickle.loads(b"ckge_v5.ontology\nModelError\n."), ontology.ModelError)
+        self.assertIs(pickle.loads(b"ckge_v5.source\nSourceScope\n."), source.SourceScope)
+        self.assertIs(pickle.loads(b"ckge_v5.publication\nRevisionStore\n."), publication.RevisionStore)
+
+    def test_explorer_loads_the_existing_root_template_through_both_paths(self):
+        from kge_v5.graph import explorer
+
+        legacy = importlib.import_module("kge_v5.explorer")
+        resource = Path(__file__).resolve().parents[2] / "kge_v5" / "explorer.html"
+        self.assertEqual(legacy._TEMPLATE.resolve(), resource)
+        expected = resource.read_text(encoding="utf-8").replace(
+            "__KGE_EXPLORER_DATA__", explorer.render_data({}), 1)
+        self.assertEqual(explorer.render_explorer({}), expected)
+        with patch("kge_v5.explorer._TEMPLATE") as template:
+            template.read_text.return_value = "__KGE_EXPLORER_DATA__"
+            self.assertEqual(explorer.render_explorer({}), explorer.render_data({}))
+
+    def test_publication_loads_verification_on_store_construction(self):
+        script = """
+import sys
+from kge_v5.graph.publication import RevisionStore
+
+assert "kge_v5.proof.verification" not in sys.modules
+store = RevisionStore(".", "enterprise:fixture")
+from kge_v5.proof.verification import VerificationLedger
+assert type(store.verification_ledger) is VerificationLedger
 """
         result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

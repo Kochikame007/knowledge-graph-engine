@@ -4,9 +4,9 @@ from dataclasses import dataclass
 import re
 from typing import Callable
 
-from kge_v5.evidence import Locator
+from kge_v5.sources.evidence import Locator
 from kge_v5.observations import DECLARATION_STRATEGIES
-from kge_v5.registry import RegistryError
+from kge_v5.sources.registry import RegistryError
 
 
 @dataclass(frozen=True)

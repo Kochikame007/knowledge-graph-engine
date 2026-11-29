@@ -2,18 +2,18 @@
 
 from pathlib import PurePosixPath
 
-from kge_v5 import structure
+from kge_v5.sources import structure
 from kge_v5.acquisition.adaptive_execution import execute_adaptive_job
 from kge_v5.agents import RoleBudget
 from kge_v5.acquisition.declarative import execute_declarative_job
-from kge_v5.evidence import SnapshotReader
+from kge_v5.sources.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
 from kge_v5.acquisition.extraction import extract_snapshot
 from kge_v5.freshness import refresh_inputs, refresh_proposal
 from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
-from kge_v5.reconcile import prepare_contribution, stage_contribution
-from kge_v5.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
+from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
+from kge_v5.sources.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
 
 
 def _ownership(registry, repository_id):

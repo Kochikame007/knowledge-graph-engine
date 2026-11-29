@@ -2,7 +2,7 @@
 
 import re
 
-from kge_v5.registry import _digest
+from kge_v5.sources.registry import _digest
 
 
 def _json_object(pairs):

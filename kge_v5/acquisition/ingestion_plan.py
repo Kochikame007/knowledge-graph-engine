@@ -3,10 +3,10 @@
 from pathlib import PurePosixPath
 import re
 
-from kge_v5 import structure
-from kge_v5.ontology import binding_target
-from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id
-from kge_v5.source import SourceScope
+from kge_v5.sources import structure
+from kge_v5.graph.ontology import binding_target
+from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load, _valid_id
+from kge_v5.sources.source import SourceScope
 
 
 def plan_ingestion(workspace, enterprise, scopes, *, actor, policy, settings=None):

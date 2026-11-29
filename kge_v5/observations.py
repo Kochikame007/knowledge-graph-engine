@@ -3,8 +3,8 @@
 from copy import deepcopy
 import json
 
-from kge_v5.evidence import Locator, reject_sensitive_intake
-from kge_v5.registry import RegistryError, _digest
+from kge_v5.sources.evidence import Locator, reject_sensitive_intake
+from kge_v5.sources.registry import RegistryError, _digest
 
 
 OBSERVATION_SCHEMA = 1

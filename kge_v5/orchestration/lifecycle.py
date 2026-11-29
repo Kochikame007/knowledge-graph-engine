@@ -9,13 +9,13 @@ import re
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from kge_v5 import structure
+from kge_v5.sources import structure
 from kge_v5.acquisition.adaptive_execution import (
     adaptive_contract, adaptive_role, adaptive_verifier_role, verification_capabilities,
 )
 from kge_v5.agents import RoleBudget, validate_role_declarations
 from kge_v5.acquisition.declarative import ACQUISITION_CATEGORIES, available_capabilities, capability_refs
-from kge_v5.evidence import SnapshotReader, reject_sensitive_intake
+from kge_v5.sources.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
 from kge_v5.providers.fixture_qualification import fixture_usage_report
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
@@ -23,11 +23,13 @@ from kge_v5.acquisition.ingestion_plan import (
     DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT, acquisition_requirements, assess_acquisition,
     interpret_objective, objective_readiness, publication_assessment, requirement_id, summarize_assessment,
 )
-from kge_v5.ontology import ModelError
-from kge_v5.publication import _atomic, _file, _locked, _read
-from kge_v5.reconcile import reconcile
-from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id, independent_modules, repository_ownership
-from kge_v5.source import _checkout_root, _checked_commit, snapshot_identity
+from kge_v5.graph.ontology import ModelError
+from kge_v5.graph.publication import _atomic, _file, _locked, _read
+from kge_v5.graph.reconcile import reconcile
+from kge_v5.sources.registry import (
+    RegistryError, _authorize, _digest, _load, _valid_id, independent_modules, repository_ownership,
+)
+from kge_v5.sources.source import _checkout_root, _checked_commit, snapshot_identity
 from kge_v5.providers.supervised_exchange import (
     ExchangeWaiting, check_packet_protection, check_response, profile_digest, roles_for, usage_report, validate_profile,
 )

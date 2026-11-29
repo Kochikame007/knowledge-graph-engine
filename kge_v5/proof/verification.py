@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from kge_v5.registry import RegistryError, _digest
+from kge_v5.sources.registry import RegistryError, _digest
 
 
 VERSION = 1
@@ -36,7 +36,7 @@ class VerificationLedger:
         self.enterprise = enterprise
 
     def _record(self, namespace, payload):
-        from kge_v5.publication import _file, _immutable, _locked
+        from kge_v5.graph.publication import _file, _immutable, _locked
 
         record = {"schemaVersion": VERSION, "enterpriseId": self.enterprise, **payload}
         key = namespace + ":" + _digest(record)
@@ -45,7 +45,7 @@ class VerificationLedger:
         return key
 
     def _get(self, namespace, key):
-        from kge_v5.publication import _file, _read
+        from kge_v5.graph.publication import _file, _read
 
         try:
             record = _read(_file(self.directory / namespace, key, namespace), missing="VERIFICATION_REQUIRED")

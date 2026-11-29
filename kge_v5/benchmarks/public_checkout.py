@@ -7,11 +7,11 @@ from time import perf_counter
 
 from kge_v5.acquisition.extraction import extract_snapshot
 from kge_v5.benchmarks.benchmark import score_cases
-from kge_v5.compiler import compile_graph
-from kge_v5.evidence import Locator, SnapshotReader
-from kge_v5.reconcile import prepare_contribution, reconcile
-from kge_v5.registry import approve_registry, setup
-from kge_v5.source import LocalBinding, approve_source_scope, propose_source_scope
+from kge_v5.graph.compiler import compile_graph
+from kge_v5.sources.evidence import Locator, SnapshotReader
+from kge_v5.graph.reconcile import prepare_contribution, reconcile
+from kge_v5.sources.registry import approve_registry, setup
+from kge_v5.sources.source import LocalBinding, approve_source_scope, propose_source_scope
 
 
 def _source_facts(reader, sample):
