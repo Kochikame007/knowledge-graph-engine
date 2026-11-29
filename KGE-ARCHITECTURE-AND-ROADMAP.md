@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 effective role budget and first-read correction.** The Owner approved the scoped budget and guidance fix and an independent rerun on the same two-file Ollama fixture. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#active-handoff--effective-role-budget-and-first-read)
+**INT-01 Qwen end-to-end qualification.** Developer and QE are closing the synthetic repeat while preparing Sock Shop across three separately pinned public repositories. The Owner authorized the real run once the source boundary and benchmark are qualified. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#next-milestone--real-multi-repository-qwen-qualification)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
