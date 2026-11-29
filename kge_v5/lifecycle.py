@@ -27,7 +27,7 @@ from kge_v5.reconcile import reconcile
 from kge_v5.registry import RegistryError, _authorize, _digest, _load, _valid_id, independent_modules, repository_ownership
 from kge_v5.source import _checkout_root, _checked_commit, snapshot_identity
 from kge_v5.supervised_exchange import (
-    ExchangeWaiting, check_response, profile_digest, roles_for, usage_report, validate_profile,
+    ExchangeWaiting, check_packet_protection, check_response, profile_digest, roles_for, usage_report, validate_profile,
 )
 
 
@@ -454,6 +454,7 @@ class GuidedSessions:
                     saved = current.get("adaptiveCheckpoints", {}).get(repo, {}).get("supervisedUsage", {})
                     if supervised_response is not None:
                         check_response(saved, supervised_response)
+                        check_packet_protection(saved["waiting"], runtime.protected_values)
                     elif saved.get("waiting"):
                         return self._supervised_packet(current, next_job, runtime, actor, policy)
                 else:
@@ -529,6 +530,7 @@ class GuidedSessions:
             audit = current["adaptiveCheckpoints"][job["repositoryId"]]["supervisedUsage"]
             waiting = audit["waiting"]
             check_response(audit, {"exchange": waiting["exchange"], "plan": None})
+            check_packet_protection(waiting, runtime.protected_values)
             return {**self.status(current), "supervisedRequest": waiting["request"], "exchange": waiting["exchange"]}
 
     def _review_batch(self, current, ready, runtime, existing, *, actor, policy):

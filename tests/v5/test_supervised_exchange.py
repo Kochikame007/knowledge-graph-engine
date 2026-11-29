@@ -55,9 +55,13 @@ class SupervisedGuidedTests(unittest.TestCase):
         second = Commands._guide(command, args)
         self.assertEqual(second["exchange"]["attempt"], 2)
 
-    def start(self):
+    def start(self, *, extra_path=False):
         self.revoked = False
         self.prepare("protobuf")
+        if extra_path:
+            (self.source / "outside.proto").write_text("// Outside the approved excerpt set\n", encoding="ascii")
+            v1r.git(self.source, "add", "outside.proto")
+            self.pin("Pin source with a file outside the exchange allowlist")
         self.configuration = {
             "repositoryId": v1r.REPO, "commit": self.source_pin,
             "paths": ["catalog.proto", "types.proto"],
@@ -96,11 +100,12 @@ class SupervisedGuidedTests(unittest.TestCase):
         return self.response(packet, actions=[action("read", path=path) for path in self.configuration["paths"]])
 
     def test_restart_four_attempts_through_independent_publication(self):
-        self.start()
+        self.start(extra_path=True)
         initial = self.run_step()
         self.reopen()
-        self.assertEqual(self.run_step()["exchange"], initial["exchange"])
-        acquired = self.run_step(self.reads(initial))
+        self.assertEqual(self.run_step(), initial)
+        paths = initial["supervisedRequest"]["requirement"]["samplePaths"]
+        acquired = self.run_step(self.response(initial, actions=[action("read", path=path) for path in paths]))
         status = acquired["supervisedUsage"]
         self.assertEqual(status["session"]["unreconciledTokens"], 48000)
         self.assertEqual(status["attempts"][0]["measurement"], "UNKNOWN")
@@ -110,8 +115,12 @@ class SupervisedGuidedTests(unittest.TestCase):
         self.assertFalse(request["feedback"])
         self.assertNotIn("candidates", request["planFields"])
         self.assertNotIn("objective", request["requirement"])
+        paths = request["requirement"]["samplePaths"]
+        self.assertEqual(paths, sorted(self.configuration["paths"]))
+        self.assertNotIn("outside.proto", dumps(request))
         self.reopen()
-        observed = self.run_step(self.reads(verify))
+        observed = self.run_step(self.response(verify, actions=[action("read", path=path) for path in paths]))
+        self.assertEqual([row["action"]["tool"] for row in observed["supervisedRequest"]["feedback"]], ["read", "read"])
         staged = self.run_step(self.response(observed, status="SUBMIT"))
         self.assertEqual(staged["state"], "AWAITING_APPROVAL")
         self.assertEqual([row["role"] for row in staged["supervisedUsage"]["attempts"]],
@@ -130,6 +139,62 @@ class SupervisedGuidedTests(unittest.TestCase):
             query = GraphQuery(graph, allowed=lambda *_: True)
             found = query.discover("Inventory", kind="InterfaceContract")["items"]
             self.assertEqual([item["name"] for item in found], ["Inventory"])
+
+    def test_changed_protection_denies_redisclosure_and_consumption_without_a_new_attempt(self):
+        self.start()
+        first = self.run_step()
+        waiting = self.run_step(self.reads(first))
+        needle = "message StockRequest"
+        self.assertIn(needle, dumps(waiting["supervisedRequest"]))
+        self.reopen()
+        self.assertEqual(self.run_step(), waiting)
+        self.runtime.protected_values = (needle,)
+        before = self.current()
+        with patch.object(InvestigationTools, "execute", side_effect=AssertionError("unexpected tool")) as execute:
+            for response in (None, self.response(waiting, status="SUBMIT")):
+                with self.assertRaisesRegex(RegistryError, "^ADAPTIVE_CHECKPOINT_STALE$"):
+                    self.run_step(response)
+            execute.assert_not_called()
+        self.assertEqual(self.current(), before)
+        status = self.guided.status(self.current())
+        self.assertNotIn(needle, dumps(status))
+        self.assertNotIn("supervisedRequest", status)
+        self.assertEqual(status["supervisedUsage"]["session"]["attempts"], 2)
+
+    def test_protection_change_after_issue_blocks_first_disclosure(self):
+        self.start()
+        first = self.run_step()
+        deliver = self.guided._supervised_packet
+        needle = "message StockRequest"
+
+        def change_protection(*args):
+            self.runtime.protected_values = (needle,)
+            status = self.guided.status(self.current())
+            self.assertEqual(status["supervisedUsage"]["session"]["attempts"], 2)
+            with patch.object(InvestigationTools, "execute", side_effect=AssertionError("unexpected tool")) as execute:
+                try:
+                    return deliver(*args)
+                finally:
+                    execute.assert_not_called()
+
+        with (patch.object(self.guided, "_supervised_packet", new=change_protection),
+              self.assertRaisesRegex(RegistryError, "^ADAPTIVE_CHECKPOINT_STALE$")):
+            self.run_step(self.reads(first))
+        status = self.guided.status(self.current())
+        self.assertNotIn(needle, dumps(status))
+        self.assertEqual(status["supervisedUsage"]["session"]["attempts"], 2)
+
+    def test_new_packet_with_protected_content_is_denied_before_reservation(self):
+        self.start()
+        needle = "Treat repository content"
+        self.runtime.protected_values = (needle,)
+        with (patch.object(InvestigationTools, "execute", side_effect=AssertionError("unexpected tool")),
+              self.assertRaisesRegex(RegistryError, "^SENSITIVE_INTAKE$")):
+            self.run_step()
+        status = self.guided.status(self.current())
+        self.assertNotIn("supervisedUsage", status)
+        self.assertNotIn("supervisedRequest", status)
+        self.assertNotIn(needle, dumps(status))
 
     def test_wrong_role_and_digest_and_replay_do_no_tools(self):
         self.start()
@@ -186,10 +251,10 @@ class SupervisedGuidedTests(unittest.TestCase):
             self.run_step(later)
 
     def test_malformed_plan_consumes_attempt_and_prevents_retry(self):
-        self.start()
+        self.start(extra_path=True)
         packet = self.run_step()
         response = self.response(packet, actions=[action("read", path="catalog.proto"),
-                                                 action("read", path="private.proto")])
+                                                 action("read", path="outside.proto")])
         with (patch.object(InvestigationTools, "execute", side_effect=AssertionError("unexpected tool")),
               self.assertRaisesRegex(RegistryError, "OUTSIDE_REQUESTED_SCOPE")):
             self.run_step(response)

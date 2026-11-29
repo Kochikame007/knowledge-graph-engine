@@ -8,7 +8,7 @@ import re
 from time import time
 
 from kge_v5.adaptive import AdaptiveReply
-from kge_v5.evidence import Locator
+from kge_v5.evidence import Locator, reject_sensitive_intake
 from kge_v5.fixture_qualification import ROLES, ReportedUsage, _source_bytes, _totals
 from kge_v5.registry import RegistryError, _authorize, _digest
 
@@ -105,6 +105,18 @@ def check_response(record, response):
         raise RegistryError("SUPERVISED_EXPIRED")
 
 
+def check_packet_protection(waiting, protected_values):
+    if waiting.get("protectionDigest") != _digest(sorted(set(protected_values))):
+        raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
+    reject_sensitive_intake(waiting["exchange"], protected_values)
+    request = waiting["request"]
+    reject_sensitive_intake({key: value for key, value in request.items() if key != "tools"}, protected_values)
+    for tool in request["tools"]:
+        # Tool contracts use "authorization" for a list of public policy operation names.
+        reject_sensitive_intake({key: value for key, value in tool.items() if key != "authorization"}, protected_values)
+        reject_sensitive_intake(tool["authorization"], protected_values)
+
+
 def usage_report(record):
     attempts = record["attempts"]
     return {"profileDigest": record["profileDigest"], "hold": record.get("hold"),
@@ -115,13 +127,14 @@ def usage_report(record):
 
 
 class SupervisedExchange:
-    def __init__(self, configuration, state, session, enterprise, response, usage, authorize):
+    def __init__(self, configuration, state, session, enterprise, response, usage, authorize, protected_values):
         self.configuration = configuration
         self.session = session
         self.enterprise = enterprise
         self.response = response
         self.usage = usage
         self.authorize = authorize
+        self.protected_values = protected_values
         self.record = state.setdefault("supervisedUsage", {
             "profileDigest": profile_digest(configuration), "attempts": [],
         })
@@ -149,9 +162,12 @@ class SupervisedExchange:
                   "role": role, "destination": self.configuration["destinations"][role],
                   "attempt": len(attempts) + 1, "expiresAt": expires_at}
         fields["requestDigest"] = _digest((self.record["profileDigest"], fields, binding, request))
+        waiting = {"exchange": fields, "request": request, "binding": binding,
+                   "protectionDigest": _digest(sorted(set(self.protected_values)))}
+        check_packet_protection(waiting, self.protected_values)
         attempts.append({**fields, "outcome": "WAITING", "measurement": "UNKNOWN", "reservedTokens": RESERVED_TOKENS,
                          "payloadBytes": len(encoded), "sourceExcerptBytes": source_bytes})
-        self.record["waiting"] = {"exchange": fields, "request": request, "binding": binding}
+        self.record["waiting"] = waiting
         save()
         raise ExchangeWaiting
 
@@ -159,6 +175,7 @@ class SupervisedExchange:
         self.authorize(role)
         check_response(self.record, self.response)
         waiting = self.record["waiting"]
+        check_packet_protection(waiting, self.protected_values)
         if waiting["binding"] != binding or waiting["exchange"]["role"] != role:
             raise RegistryError("SUPERVISED_RESPONSE_MISMATCH")
         attempt = self.record["attempts"][-1]

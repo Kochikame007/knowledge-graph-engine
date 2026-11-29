@@ -188,6 +188,8 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
                                    allowed_paths=(exchange.configuration["paths"] if exchange else
                                                   fixture.profile.paths if fixture else None))
         scope = {field: request[field] for field in ("requirementId", "scope", "scopeId", "category", "format")}
+        if exchange:
+            scope["samplePaths"] = [path for path in exchange.configuration["paths"] if tools._visible(path)]
 
         def persist(record):
             saved[key] = record
@@ -253,7 +255,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             reader.authorize(supervised["destinations"][name])
 
         exchange = SupervisedExchange(supervised, state, session, reader._scope.enterprise, response, trusted_usage,
-                                      authorize_exchange)
+                                      authorize_exchange, reader._protected_values)
         exchange.require_open()
     if qualification:
         qualification.authorize(reader._scope, actor, policy)
