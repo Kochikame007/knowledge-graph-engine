@@ -164,6 +164,26 @@ const description = `dollar $ sign and ${quoted}`;
         self.assertIsNone(SourceProof(documents).check(impl))
         self.assertIn("0", bind(documents, impl, operation)[0])
 
+    def test_line_terminators_before_loader_operand_supply_no_proof_or_binding(self):
+        for terminator in ("\n", "\r\n", "\r", "\u2028", "\u2029"):
+            for gap in (terminator, f" /* before{terminator}after */ ", f" // comment{terminator}"):
+                with self.subTest(gap=gap):
+                    server = SERVER.replace("return grpc.", f"return{gap}grpc.")
+                    documents, impl, operation = fixture(server=server)
+                    self.assertIsNotNone(SourceProof(documents).check(impl))
+                    self.assertEqual(bind(documents, impl, operation), ({}, {}))
+
+    def test_same_line_return_and_continuation_line_breaks_preserve_binding(self):
+        for expression in (
+            r"return /* inert \n */ grpc.loadPackageDefinition(definition);",
+            "return /* same line */ grpc\n      .loadPackageDefinition(\n        definition\n      );",
+        ):
+            with self.subTest(expression=expression):
+                server = SERVER.replace("return grpc.loadPackageDefinition(definition);", expression)
+                documents, impl, operation = fixture(server=server)
+                self.assertIsNone(SourceProof(documents).check(impl))
+                self.assertIn("0", bind(documents, impl, operation)[0])
+
     def test_shared_signature_mismatch_and_ambiguous_occurrences_supply_no_binding(self):
         for shared in (PROTO.replace("bool ok", "string ok"), PROTO.replace("Deliver(", "Other("),
                        PROTO.replace("string value", "uint32 value"),

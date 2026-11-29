@@ -20,6 +20,7 @@ _TEMPLATE_VALUE = re.compile(
 )
 _VALUE_TOKEN = re.compile(rf"{_NAME}|[.()]")
 _CLOSE = {"(": ")", "[": "]", "{": "}"}
+_LINE_TERMINATOR = re.compile(r"[\n\r\u2028\u2029]")
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class _Code:
     tokens: tuple
     lines: tuple
     ends: dict
+    breaks_before: frozenset
 
     def top(self, start, stop):
         while start < stop:
@@ -71,15 +73,22 @@ def _parse(text):
     if len(text.encode("utf-8")) > 32 * 1024:
         return None
     tokens, lines, delimiters, ends = [], [], [], {}
+    breaks_before = set()
+    trivia_has_break = False
     line = 1
     for match in _TOKEN.finditer(text):
         token = match[0]
         if match.lastgroup in {"unsupported", "legacy_comment"}:
             return None
-        if match.lastgroup not in {"space", "comment"}:
+        if match.lastgroup in {"space", "comment"}:
+            trivia_has_break |= bool(_LINE_TERMINATOR.search(token))
+        else:
             parts = _template_tokens(token) if match.lastgroup == "template" else (token,)
             if parts is None or len(tokens) + len(parts) > 4096:
                 return None
+            if trivia_has_break:
+                breaks_before.add(len(tokens))
+                trivia_has_break = False
             for part in parts:
                 if part in _CLOSE:
                     delimiters.append((len(tokens), _CLOSE[part]))
@@ -91,7 +100,7 @@ def _parse(text):
                 tokens.append(part)
                 lines.append(line)
         line += token.count("\n")
-    return None if delimiters else _Code(tuple(tokens), tuple(lines), ends)
+    return None if delimiters else _Code(tuple(tokens), tuple(lines), ends, frozenset(breaks_before))
 
 
 def _one(values):
@@ -236,6 +245,20 @@ def _registration(code, methods, class_name, namespace, service, method, path_al
     return packages[slot], handlers, len(slots), class_uses
 
 
+def _returns_package(code, method, loader, grpc):
+    param, first, last, _, static = method
+    if static or not re.fullmatch(_NAME, param):
+        return False
+    # The load declaration must end explicitly. A line terminator in trivia
+    # after return invokes ASI, even when the next token starts the expected call.
+    return_at = next((index + 1 for index in code.top(first, last) if code.tokens[index] == ";"), last)
+    loaded = re.fullmatch(
+        rf"const ({_NAME}) = {loader} \. loadSync \( {re.escape(param)}"
+        rf"(?: , \{{ (?:{_NAME} : {_NAME}(?: , )?)+ \}})? \) ;", code.text(first, return_at))
+    return bool(loaded and return_at + 1 not in code.breaks_before and re.fullmatch(
+        rf"return {grpc} \. loadPackageDefinition \( {re.escape(loaded[1])} \) ;", code.text(return_at, last)))
+
+
 def registration(documents, anchor, attrs):
     """Return the exact loaded proto path when the cited handler has one static registration."""
     path = PurePosixPath(anchor["path"])
@@ -284,12 +307,9 @@ def registration(documents, anchor, attrs):
     key = attrs["operation"][0].lower() + attrs["operation"][1:]
     if (key, handler) not in handlers or load not in methods:
         return None
-    param, first, last, _, static = methods[load]
-    if static or not re.fullmatch(_NAME, param) or not re.fullmatch(
-            rf"const ({_NAME}) = {loader} \. loadSync \( {re.escape(param)}"
-            rf"(?: , \{{ (?:{_NAME} : {_NAME}(?: , )?)+ \}})? \) ; "
-            rf"return {grpc} \. loadPackageDefinition \( \1 \) ;", code.text(first, last)):
+    if not _returns_package(code, methods[load], loader, grpc):
         return None
+    param = methods[load][0]
     _, first, last, _, _ = methods["listen"]
     credentials = (".", "ServerCredentials", ".", "createInsecure", "(", ")")
     credential_uses = sum(re.fullmatch(grpc, code.tokens[index]) is not None
