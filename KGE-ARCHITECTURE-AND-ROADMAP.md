@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 Ollama smoke passed · fixture held on deployment egress.** Both source-free roles returned valid plans inside their independent 120-second limits. QE could not clear outbound restrictions for the local daemon and runner. The synthetic fixture stays held and Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#architect-disposition--source-free-pass-and-fixture-hold)
+**INT-01 Owner-directed synthetic Ollama run.** Both source-free roles passed. The Owner directed one run of the fabricated Protobuf fixture using cloud-disabled loopback. The independent outbound deployment qualification remains open for other source. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#active-handoff--owner-directed-synthetic-ollama-run)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
