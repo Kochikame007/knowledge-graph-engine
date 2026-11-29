@@ -171,3 +171,35 @@ class GoGrpcProofTests(unittest.TestCase):
         matches, gaps = bind(docs, witnesses, read_source=lambda _: full)
         self.assertEqual(matches, {})
         self.assertEqual(gaps, {"0": "GRPC_TARGET_UNPROVED", "1": "GRPC_TARGET_UNPROVED"})
+
+    def test_test_only_and_ignored_source_paths_cannot_establish_ordinary_calls(self):
+        for ordinary in ("console/main.go", "console/wire/service_grpc.pb.go"):
+            parent, name = ordinary.rsplit("/", 1)
+            for replacement in (name.removesuffix(".go") + "_test.go", "_" + name, "." + name):
+                with self.subTest(ordinary=ordinary, replacement=replacement):
+                    docs, witnesses, full = fixture()
+                    for item in docs:
+                        if item["path"] == ordinary:
+                            item["path"] = f"{parent}/{replacement}"
+                    self.assert_no_consumer(docs, witnesses, full)
+
+    def test_build_directives_remain_outside_ordinary_source_proof(self):
+        for directive in ("//go:build integration", "// +build integration"):
+            with self.subTest(directive=directive, placement="caller"):
+                docs, witnesses, full = fixture(caller=directive + "\n\n" + CALLER)
+                anchor = docs[1]
+                anchor["startLine"] += 2
+                anchor["endLine"] += 2
+                anchor["text"] = docs[0]["text"].splitlines()[anchor["startLine"] - 1]
+                self.assert_no_consumer(docs, witnesses, full)
+            with self.subTest(directive=directive, placement="stub"):
+                docs, witnesses, full = fixture(header=directive + "\n\n" + HEADER)
+                self.assert_no_consumer(docs, witnesses, full)
+
+    def assert_no_consumer(self, docs, witnesses, full):
+        source = SourceProof(docs, read_source=lambda _: full)
+        for witness in witnesses[:2]:
+            self.assertEqual(source.check(witness), "GRPC_CONSUMER_UNPROVED")
+        matches, gaps = bind(docs, witnesses, read_source=lambda _: full)
+        self.assertEqual(matches, {})
+        self.assertEqual(gaps, {})

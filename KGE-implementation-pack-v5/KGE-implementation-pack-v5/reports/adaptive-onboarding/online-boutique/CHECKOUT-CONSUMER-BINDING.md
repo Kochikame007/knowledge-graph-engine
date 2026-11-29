@@ -10,6 +10,8 @@ The host rereads the full pinned generated stub within the existing local verifi
 
 The historic fixture registry has no provider mapping for this reference. The authorized replay creates one mapping in a disposable registry, using different proposer and reviewer roles. It uses `hipstershop.PaymentService` with protocol `rpc`, namespace `hipstershop` and provider repository `repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580`. The normal resolution code requires the exact operation and version and also checks the operation against the independently witnessed target. The replay exercises the same reference with no mapping and attempts an unauthorized activation.
 
+QE's review at `2a23787e6ca2152c3e658f55c9e9ddd38d8f3fd5` found that a caller or generated stub in a `_test.go` file could establish a false ordinary invocation. A shared check now admits ordinary `.go` filenames and excludes test files, leading-dot and leading-underscore names, and files containing recognized build-constraint directives. It applies to the full caller, stub header and trusted stub reread before the proof can establish either a reference or an invocation. [Independent QE](CHECKOUT-CONSUMER-QE.md)
+
 ## Reproduction
 
 Use the KGE checkout root and Python 3.14. Supply the already available public checkout, approved fixture registry, and frozen reference. The script creates a fresh temporary workspace and preserves its baseline revision when it publishes the checkout revision. The frozen reference is used only in scoring.
@@ -26,6 +28,8 @@ python -B "$reports/online-boutique/checkout_consumer_replay.py" $source $regist
 $env:PYTHONPATH = 'tests/v5;.'
 python -B -m unittest test_go_grpc_proof test_node_grpc_proof test_adaptive_verification test_adaptive_source_witness test_semantic_foundation test_shared_ownership test_evidence test_reconcile
 python -B -m unittest discover -s "$reports/bench-02r" -p test_compare.py
+python -B demo-output/payconsumerqe/go-file-scope.py
+python -B demo-output/payconsumerqe/independent-negatives.py
 ```
 
 The approved registry file SHA-256 is `94b0805ba0556a9ef3c2664e662ec53187f68c7e1ecc8eaadad385d804fa3510`. The frozen reference file SHA-256 is `70874b3dc2cd3f7426d09ee49bd37cf62daab7c555ef5689db039c995e00c3fd`.
@@ -36,7 +40,8 @@ The approved registry file SHA-256 is `94b0805ba0556a9ef3c2664e662ec53187f68c7e1
 - The fixture-only registry revision and proposal digest are `25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15`. The approval receipt is `approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15`. The unapproved activation returned `ACCESS_DENIED`. Without the mapping the same verified reference was unresolved.
 - An incoming traversal from the accepted root-owned `Charge` found invocation `semantic-site:06039e180b1113cbb33c1ebe6879ba4315cb6b42441ca9479c89661339106071` and the checkout-owned caller `semantic-symbol:43fa257352162e0b2e4d01fa385b49542597f3bb30b427705f72eefc39fbea87`. The stored invocation points to the declared reference. Its authorized binding targets `semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1`. The outgoing traversal from the invocation returned the same edge and resolved target.
 - Both snapshot-reader entry points were blocked during querying and recorded zero calls. The payment handler remained discoverable, `REQUEST_SCHEMA` still pointed to `ChargeRequest`, `RESPONSE_SCHEMA` still pointed to `ChargeResponse`, and all six frozen payment facts matched. Stale and revoked caller evidence returned `EVIDENCE_CHANGED` and `ACCESS_DENIED` before blob reads.
-- The 44-test targeted regression run and 20 comparator tests passed. The synthetic tests exercise a different Go service and caller, wrong or ambiguous imports, a shadowed or different client, missing call, wrong method or message signature, a modified or inert stub fragment, conflicting targets and missing or unauthorized resolution.
+- The 46-test targeted regression run and 20 comparator tests passed. The synthetic tests exercise a different Go service and caller, wrong or ambiguous imports, a shadowed or different client, missing call, wrong method or message signature, a modified or inert stub fragment, conflicting targets and missing or unauthorized resolution.
+- QE's unchanged file-scope probe preserved one typed invocation and one resolved operation for the ordinary pair. Both test-file placements yielded zero trusted bindings, typed invocation edges and resolved ordinary consumer paths. The earlier QE negatives still passed. Dedicated tests cover both filename placements and classic and modern build directives on either side.
 
 The replay independently rehashes the six checkout invocation citations against the pinned Git blobs. The normalized SHA-256 results were:
 
@@ -49,4 +54,4 @@ The replay independently rehashes the six checkout invocation citations against 
 
 ## Limits
 
-The proof supports a direct first-statement call through an explicitly bound Go package and the conservative generated unary method shape exercised here. The supported module resolution excludes replacement directives, enclosing workspaces, and a nested module under the imported package. Conditional builds, generated variants outside the supported shape, indirect control flow, deployment routes and actual traffic are outside this proof. The Go request and response references are checked at the signature and declared package level. The proof does not execute Go, fetch modules, or test codecs.
+The proof supports a direct first-statement call through an explicitly bound Go package and the conservative generated unary method shape exercised here. The supported module resolution excludes replacement directives, enclosing workspaces, and a nested module under the imported package. The eligibility check covers the listed name and directive exclusions. Platform-specific filename suffixes and full Go build selection remain outside the proof. Generated variants outside the supported shape, indirect control flow, deployment routes and actual traffic are also outside the proof. The Go request and response references are checked at the signature and declared package level. The proof does not execute Go, fetch modules, or test codecs.
