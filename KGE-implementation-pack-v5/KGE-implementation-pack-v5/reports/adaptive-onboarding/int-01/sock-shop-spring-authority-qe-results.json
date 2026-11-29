@@ -1,0 +1,44 @@
+{
+  "engine": "fc5316363428d40029353ca2acb1c31126efcac8",
+  "disposition": "HOLD_INCREMENTAL_RESTORE",
+  "testsPassed": 45,
+  "pinnedPositive": {
+    "crossRepositoryBinding": false,
+    "evidenceDigest": "5655d2a9b1b7d1fbbd7381badfe28f1c18d3dd37b79c5d0f2319ce85976b1918",
+    "handler": "symbol:10ab583419647d7d0f2ef2eadbf1a13c241e32b1d6fc95cb2d9d10b26e219a42",
+    "operation": "api:c8d898289adf0527adee39fd18234da862ba833649a4450eae5c1533ca713d0e",
+    "revision": "rev:f36dca672046d68c88dbe4e3cac8601af20cd6d91e76a91a5cc4c0691ab1bb90"
+  },
+  "restorationControl": [
+    {
+      "controller": "Good.java",
+      "graphSourceReads": 0,
+      "revision": "rev:d564837cb959fc72d3848c4d2d569d1933b0a490e18e286e4ffcf2e8fa0fc95a",
+      "routeAndHandler": true
+    },
+    {
+      "graphSourceReads": 0,
+      "refreshRemovedRouteAndHandler": true,
+      "revision": "rev:24df3e3ead45ce84b005e67a6b61ee27fd6b97d30d011957801849d43f689f35"
+    },
+    {
+      "cleanTreeIdentical": true,
+      "graphSourceReads": 0,
+      "restoredRouteAndHandler": false,
+      "revision": "rev:a35b2cd2299a00c8dbda0e36ea60163054d3b10455f038be2376ed122c819812"
+    },
+    {
+      "freshRouteAndHandler": true,
+      "graphSourceReads": 0,
+      "revision": "rev:5924409774641e0ad3a1fe0ffbfb08d885ce7c66005f39051d33227aaa3cc479",
+      "sameRestoredPin": "3684c84d961947333fa69e20ecc67a95a3acf098"
+    },
+    {
+      "controller": "Shadowed.java",
+      "graphSourceReads": 0,
+      "revision": "rev:ff6abd5ccd8bdc88c0b5f5f1e32e8cc3391c3d41ebf927215a934fbf12ac2b40",
+      "routeAndHandler": false
+    }
+  ],
+  "providerCalls": 0
+}
