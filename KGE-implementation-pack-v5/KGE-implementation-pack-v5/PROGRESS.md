@@ -454,3 +454,7 @@ The benchmark, orchestration and acquisition implementations were grouped at `f3
 ## Subsystem packages · proof and providers
 
 Nine proof and provider implementations were grouped at `a7403696cc23f9f90566d48e95e732e5e980902c`. Both legacy import orders, pending generation and verification exchanges, and governed graph byte parity passed. Across frozen Windows discovery selections, 268 of 269 V5 tests passed in the managed sandbox. The temporary junction case passed separately with fixture permission on both pins. The 88 targeted proof and provider tests and 20 comparator tests passed on both pins. Independent QE is pending. [Developer reproduction and evidence](reports/adaptive-onboarding/PACKAGE-BOUNDARIES-PROOF-PROVIDERS.md)
+
+## Subsystem packages · graph and sources
+
+Seventeen graph and source modules were grouped at `7836d9d21754038ba68b4ad357d431f1e0013fd7`. Both import orders, baseline registry, source approvals, guided checkpoints and pending exchange recovery passed. Both governed Online Boutique revisions, the graph-only result and generated explorer HTML matched byte for byte. Windows frozen discovery passed 271 of 272 tests in the sandbox, and the junction case passed separately with fixture permission on both pins. All 59 focused tests and 20 comparator tests passed on both pins. Independent QE is pending. [Developer reproduction and evidence](reports/adaptive-onboarding/PACKAGE-BOUNDARIES-GRAPH-SOURCES.md)
