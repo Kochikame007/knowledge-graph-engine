@@ -81,6 +81,42 @@ class ModelProviderTests(TestCase):
             unmeasured = self.provider.invoke({**self.payload, "role": "adaptive-verifier"})
         self.assertEqual(unmeasured, plan("witnesses"))
 
+    def test_explicit_thinking_changes_only_the_chat_top_level_field(self):
+        for role, field in (("adaptive-planner", "candidates"), ("adaptive-verifier", "witnesses")):
+            request = {**self.payload, "role": role}
+            bodies = []
+            for setting in ({}, {"think": False}, {"think": True}):
+                with (self.subTest(role=role, setting=setting),
+                      patch("kge_v5.model_ollama.http.client.HTTPConnection") as http):
+                    transport = http.return_value
+                    transport.getresponse.side_effect = [http_response(200, self.listing),
+                                                         http_response(200, response(plan(field)))]
+                    provider = OllamaProvider({**SETTINGS, **setting})
+                    self.assertEqual(provider.invoke(request), AdaptiveReply(plan(field), 18, 11, 7))
+                    admission, dispatch = transport.request.call_args_list
+                    self.assertEqual(admission.args, ("GET", "/api/tags"))
+                    self.assertEqual(dispatch.args[:2], ("POST", "/api/chat"))
+                    bodies.append(json.loads(dispatch.args[2]))
+            legacy, disabled, enabled = bodies
+            self.assertNotIn("think", legacy)
+            self.assertEqual(disabled, {**legacy, "think": False})
+            self.assertIs(disabled["think"], False)
+            self.assertEqual(enabled, {**legacy, "think": True})
+            self.assertIs(enabled["think"], True)
+
+    def test_thinking_boolean_validation_and_legacy_versions(self):
+        legacy = ("1", "127.0.0.1", 11434, MODEL, DIGEST, 8192, 9)
+        for budget in ({}, {"adaptiveRoleCalls": 2}):
+            settings = {**SETTINGS, **budget}
+            fingerprint = (*legacy, budget) if budget else legacy
+            expected = hashlib.sha256(json.dumps(fingerprint, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            self.assertEqual(OllamaProvider(settings).version, "ollama:" + expected)
+            self.assertEqual(len({OllamaProvider({**settings, **setting}).version
+                                  for setting in ({}, {"think": False}, {"think": True})}), 3)
+        for value in (None, 0, 1, "false", "low", [], {}):
+            with self.subTest(value=value), self.assertRaisesRegex(RegistryError, "INVALID_HOST_CONFIG"):
+                OllamaProvider({**SETTINGS, "think": value})
+
     def test_role_deadline_reaches_http_dispatch_boundary(self):
         for role in ("generation", "verification"):
             for boundary, expected in (

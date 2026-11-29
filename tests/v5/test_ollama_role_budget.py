@@ -30,10 +30,12 @@ class OllamaRoleBudgetTests(unittest.TestCase):
 
     def reopen(self):
         native.NativeGuidedTests.reopen(self, model=False)
-        roles = {role: (lambda role=role: OllamaProvider(
-            {**SETTINGS, "identity": "ollama-" + role, "destination": role,
-             "adaptiveRoleCalls": 2, "timeoutSeconds": 120}).adapter())
-            for role in ("generation", "verification")}
+        def adapter(role):
+            config = {**SETTINGS, "identity": "ollama-" + role, "destination": role,
+                      "adaptiveRoleCalls": 2, "timeoutSeconds": 120}
+            return OllamaProvider({**config, **getattr(self, "thinking", {}).get(role, {})}).adapter()
+
+        roles = {role: (lambda role=role: adapter(role)) for role in ("generation", "verification")}
         self.runtime = IngestionRuntime(self.onboarding, self.queue, self.store,
                                         adapter_factory=AdapterFactory({"fixture": roles}))
 
@@ -134,6 +136,36 @@ class OllamaRoleBudgetTests(unittest.TestCase):
         requirement, = contribution["adaptiveAssessment"]["requirements"]
         self.assertEqual((requirement["reason"], requirement["metrics"]["modelCalls"]), ("MODEL_LIMIT", 2))
         self.assertFalse(contribution.get("semanticReview"))
+
+    def test_saved_checkpoint_rejects_a_changed_thinking_profile_before_dispatch(self):
+        for role, changed in (("generation", {"think": True}), ("verification", {})):
+            with self.subTest(role=role, changed=changed):
+                self.thinking = {name: {"think": False} for name in ("generation", "verification")}
+                self.prepare("protobuf")
+                session, ready = self.preflight()
+                self.assertTrue(ready["readyForGeneration"])
+                original_update = GuidedSessions.update
+
+                def interrupt(guided, current, **kwargs):
+                    saved = original_update(guided, current, **kwargs)
+                    checkpoint = saved.get("adaptiveCheckpoints", {}).get(native.REPO, {})
+                    if any(scope.get("pending") for scope in checkpoint.get("scopes", {}).values()):
+                        raise Interrupted("saved")
+                    return saved
+
+                with (patch.object(GuidedSessions, "update", new=interrupt),
+                      patch.object(OllamaProvider, "_request", autospec=True, side_effect=self.reply),
+                      patch("http.client.HTTPConnection", side_effect=AssertionError("unexpected network")),
+                      self.assertRaisesRegex(Interrupted, "saved")):
+                    self.run_step(session, ready)
+                self.assertEqual(len(self.calls), 1)
+                self.thinking[role] = changed
+                self.reopen()
+                saved = self.guided.read(session["id"], **self.auth)
+                with (patch.object(OllamaProvider, "_request") as transport,
+                      self.assertRaisesRegex(RegistryError, "PLAN_STALE")):
+                    self.run_step(saved, ready)
+                transport.assert_not_called()
 
     def test_opt_in_rejects_outside_read_before_tool_access(self):
         self.prepare("protobuf")
