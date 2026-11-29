@@ -13,6 +13,7 @@ from kge_v5.graph.query import GraphQuery
 from kge_v5.graph.reconcile import _binding_candidates
 from kge_v5.orchestration.queue import IngestionQueue
 from kge_v5.orchestration.runtime import IngestionRuntime
+from kge_v5.proof.node_http_proof import DefaultAuthority, PostOptions, default_authority, post_options
 from kge_v5.sources.evidence import EvidenceRegistry, Locator, SnapshotReader
 from kge_v5.sources.onboarding import SourceOnboarding
 from kge_v5.sources.registry import RegistryError, approve_registry, setup
@@ -70,6 +71,14 @@ def capture_caller_witnesses(reader):
         if first == 82:
             assert 'uri: endpoints.cartsUrl + "/" + custId + "/items"' in text and "method: 'POST'" in text
         print("caller witness", path, first, last, record["contentDigest"])
+
+    callback_record = records.record(reader, Locator("api/cart/index.js", 82, 97))
+    endpoint_record = records.record(reader, Locator("api/endpoints.js"))
+    options = post_options(records.read_verified(reader, callback_record))
+    assert options == PostOptions("request", "endpoints", "cartsUrl", "custId", "items"), options
+    authority = default_authority(records.read_verified(reader, endpoint_record), options.endpoint_member)
+    assert authority == DefaultAuthority("carts", "/carts"), authority
+    print("native declaration checks", callback_record["contentDigest"], endpoint_record["contentDigest"])
 
 
 def test_legacy_boundary(operation, other_operation, mapping, ontology_version):
