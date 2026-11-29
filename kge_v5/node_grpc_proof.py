@@ -68,9 +68,15 @@ def _one(values):
 
 
 def _static_requires(code):
+    # These inputs rely on the default CommonJS loader. Only process.env accesses are
+    # within the shape, since process can also expose the built-in module loader.
+    if (code.uses(r"global(?:This)?") or {"eval", "Function"}.intersection(code.tokens)
+            or any(code.tokens[index + 1:index + 3] != (".", "env") for index in code.references("process"))):
+        return False
     return all(index + 3 < len(code.tokens) and code.tokens[index + 1] == "("
+               and code.tokens[index + 2][1:-1].removeprefix("node:") != "module"
                and re.fullmatch(_LITERAL, code.tokens[index + 2])
-               and code.tokens[index + 2][1:-1] != "module" and code.tokens[index + 3] == ")"
+               and code.tokens[index + 3] == ")"
                for index in code.references("require"))
 
 

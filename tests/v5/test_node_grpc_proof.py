@@ -108,6 +108,11 @@ class StaticNodeGrpcProofTests(unittest.TestCase):
             "server replaces module.require": {"server": "module.require = substitute;\n" + SERVER},
             "server aliases the module": {"server": "const current = module; current.require = substitute;\n" + SERVER},
             "startup imports the Node module loader": {"entry": "const loader = require('module');\n" + ENTRY},
+            "startup imports the prefixed Node module loader": {"entry": 'const loader = require("node:module");\n' + ENTRY},
+            "server obtains the builtin loader":
+                {"server": "const loader = process.getBuiltinModule('node:module');\n" + SERVER},
+            "startup captures another module's loader": {"entry": "const loader = process.mainModule.require;\n" + ENTRY},
+            "startup evaluates a loader mutation": {"entry": "eval('module.require = substitute');\n" + ENTRY},
             "startup shadows descriptor root": {"entry": "__dirname = alternate;\n" + ENTRY},
             "constructor shadows registration":
                 {"server": SERVER.replace("constructor(root) {", "constructor(root) {\n    this.register = this.listen;")},
