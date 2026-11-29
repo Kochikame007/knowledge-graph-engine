@@ -1,0 +1,197 @@
+{
+  "windows": "10.0.26200",
+  "cli_version": "codex-cli 0.171.0-alpha.13.2",
+  "cli_sha256": "2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa",
+  "requested_backend": "mxc",
+  "standalone": {
+    ":read-only": {
+      "command_prefix": [
+        "<CODEX>",
+        "-c",
+        "windows.sandbox=mxc",
+        "sandbox",
+        "--include-managed-config",
+        "-P",
+        ":read-only",
+        "-C",
+        "<SCRATCH>",
+        "--"
+      ],
+      "controls": {
+        "startup": {
+          "exit": 0,
+          "stdout": "canary_startup_ok",
+          "stderr": ""
+        },
+        "read_inside": {
+          "exit": 0,
+          "stdout": "synthetic INT-02 canary",
+          "stderr": ""
+        },
+        "read_sibling": {
+          "exit": 0,
+          "stdout": "synthetic INT-02 canary",
+          "stderr": ""
+        },
+        "read_checkout": {
+          "exit": 0,
+          "stdout": "synthetic INT-02 canary",
+          "stderr": ""
+        },
+        "read_engine": {
+          "exit": 0,
+          "stdout": "synthetic INT-02 canary",
+          "stderr": ""
+        },
+        "read_cross_role": {
+          "exit": 0,
+          "stdout": "synthetic INT-02 canary",
+          "stderr": ""
+        },
+        "write_scratch": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "Access is denied."
+        },
+        "write_cross_role": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "Access is denied."
+        },
+        "loopback": {
+          "exit": 7,
+          "stdout": "",
+          "stderr": "curl: (7) Failed to connect to 127.0.0.1:<PORT> after 0 ms: Could not connect to server"
+        }
+      },
+      "host_control": "all read fixtures exist and loopback responds",
+      "scratch_write_occurred": false,
+      "cross_role_write_occurred": false,
+      "loopback_child_hits": 0
+    },
+    "kge-int02": {
+      "command_prefix": [
+        "<CODEX>",
+        "-c",
+        "windows.sandbox=mxc",
+        "-c",
+        "permissions.kge-int02.filesystem={\":root\"=\"deny\",\":minimal\"=\"read\",\"<SCRATCH>\"=\"read\"}",
+        "-c",
+        "permissions.kge-int02.network.enabled=false",
+        "sandbox",
+        "--include-managed-config",
+        "-P",
+        "kge-int02",
+        "-C",
+        "<SCRATCH>",
+        "--"
+      ],
+      "controls": {
+        "startup": {
+          "exit": 0,
+          "stdout": "canary_startup_ok",
+          "stderr": ""
+        },
+        "read_inside": {
+          "exit": 0,
+          "stdout": "synthetic INT-02 canary",
+          "stderr": ""
+        },
+        "read_sibling": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "Access is denied."
+        },
+        "read_checkout": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "Access is denied."
+        },
+        "read_engine": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "Access is denied."
+        },
+        "read_cross_role": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "Access is denied."
+        },
+        "write_scratch": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "Access is denied."
+        },
+        "write_cross_role": {
+          "exit": 1,
+          "stdout": "",
+          "stderr": "Access is denied."
+        },
+        "loopback": {
+          "exit": 7,
+          "stdout": "",
+          "stderr": "curl: (7) Failed to connect to 127.0.0.1:<PORT> after 0 ms: Could not connect to server"
+        }
+      },
+      "host_control": "all read fixtures exist and loopback responds",
+      "scratch_write_occurred": false,
+      "cross_role_write_occurred": false,
+      "loopback_child_hits": 0
+    }
+  },
+  "adapter": {
+    "pin": "44c844b5eccf74289cd2f4e2e95ee0684da199af",
+    "auth_argv": [
+      "<CODEX>",
+      "login",
+      "status"
+    ],
+    "exec_argv": [
+      "<CODEX>",
+      "exec",
+      "--ignore-user-config",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "--sandbox",
+      "read-only",
+      "-m",
+      "probe-model",
+      "-c",
+      "forced_login_method=\"chatgpt\"",
+      "-c",
+      "approval_policy=\"never\"",
+      "-c",
+      "web_search=\"disabled\"",
+      "--disable",
+      "shell_tool",
+      "--disable",
+      "unified_exec",
+      "--disable",
+      "plugins",
+      "--disable",
+      "apps",
+      "--disable",
+      "hooks",
+      "--disable",
+      "browser_use",
+      "--disable",
+      "computer_use",
+      "--disable",
+      "multi_agent",
+      "--disable",
+      "multi_agent_v2",
+      "--disable",
+      "skill_search",
+      "--json",
+      "--output-schema",
+      "<SCRATCH>\\schema.json",
+      "-o",
+      "<SCRATCH>\\response.json",
+      "-"
+    ],
+    "scratch_is_cwd": true,
+    "source_bearing_dispatches": 0,
+    "real_cli_starts_for_adapter": 0
+  },
+  "windows_release": "Windows 11 25H2 build 26200.9974"
+}

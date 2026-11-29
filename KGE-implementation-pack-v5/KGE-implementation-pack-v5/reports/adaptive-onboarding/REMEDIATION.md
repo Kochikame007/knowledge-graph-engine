@@ -1,5 +1,8 @@
 # Phase 1 gap register and proposed remediation
 
+> **Superseded planning · 28 November 2026.** Historical reference only. Use the [active roadmap and current task](../../../../KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) for work sequencing.
+
+
 The changes below are proposed for approval. Findings A1–H1 refer to the [compliance report](ARCHITECTURE-COMPLIANCE.md). The work extends existing V5 tasks, contracts and authority.
 
 ## First priority · Protect and adapt the onboarding boundary

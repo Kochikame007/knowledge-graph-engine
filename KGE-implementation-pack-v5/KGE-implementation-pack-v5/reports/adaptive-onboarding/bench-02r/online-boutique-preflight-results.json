@@ -1,0 +1,855 @@
+{
+  "engine": "9219daf43c834081a9ad5fa38d24a47f7a321608",
+  "comparator": "0ff08bcd5b1b0a08875c98b0496dde4f0907d9a1",
+  "disposition": "hold-full-live;pilot-scoring-dependency",
+  "liveInference": false,
+  "sourceRelayed": false,
+  "workflowDispatched": false,
+  "preflight": {
+    "engineDigest": "1222e64300df40323251c2962516e97938791a0553feab40bad3a556dabde606",
+    "source": {
+      "url": "https://github.com/GoogleCloudPlatform/microservices-demo",
+      "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "tree": "a74a104f4f41aad8d50bbb479c1313f4b08dfbbc",
+      "tracked": 364,
+      "files": {
+        "kubernetes-manifests/checkoutservice.yaml": {
+          "bytes": 2474,
+          "sha256": "84441514b468118abfcef95d5042e956db3ebce2f41ec8d3a0118d8950be0f9b",
+          "blob": "c7dc5a0d9d8ca9bce77b321e41758dd53d8ca66d"
+        },
+        "kubernetes-manifests/paymentservice.yaml": {
+          "bytes": 2018,
+          "sha256": "8499a5f215e74ea0fa12cc37ff77b74aca55d14a59a8ae69a55fd7011174205f",
+          "blob": "a0a1526f073918d8a3785ba00dcb2dd57a326f3c"
+        },
+        "protos/demo.proto": {
+          "bytes": 6155,
+          "sha256": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884",
+          "blob": "af3209754a05a8396fa463abbe9d3d7b402976e5"
+        },
+        "skaffold.yaml": {
+          "bytes": 3412,
+          "sha256": "04ce2acc42fdcdc3378fdeda1e9a5769a307663e8d22306c1eb5d081c6627b08",
+          "blob": "9a13f5f2ee79de043999ed6519a8bfb60082b527"
+        },
+        "src/checkoutservice/genproto/demo_grpc.pb.go": {
+          "bytes": 47595,
+          "sha256": "70bb93b42e93399bf30d9971b6568244d0fa2eb1cb4757f967354810601dc916",
+          "blob": "e99e6d6bc85499f678b67ba5af9b99390f60fa83"
+        },
+        "src/checkoutservice/main.go": {
+          "bytes": 12496,
+          "sha256": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645",
+          "blob": "7f97142be887d2f44c42e01d8a51f3011da9ca9d"
+        },
+        "src/frontend/handlers.go": {
+          "bytes": 19992,
+          "sha256": "eb52a7173055e3a838587f706feab54c75fd519a2922c71d6504d1d03158fd51",
+          "blob": "33c94d8e21de3b58b12bfdd1efd5c9800861d30c"
+        },
+        "src/paymentservice/charge.js": {
+          "bytes": 2821,
+          "sha256": "c6b075b07c784844d7c95a7f29a2055aeb6266eac05643ebe8432a4387258bf4",
+          "blob": "ffeae340b689c736a5b38a8a295de40af8d6b2f7"
+        },
+        "src/paymentservice/index.js": {
+          "bytes": 2159,
+          "sha256": "d80c28bb507bead5518bcbba8189aec35b0a515a0a31ac20430ee6b80cef30c7",
+          "blob": "77f0516263d7342aacdd9aa5bb541884be22b150"
+        },
+        "src/paymentservice/proto/demo.proto": {
+          "bytes": 6069,
+          "sha256": "850feb8b21f5e40adc72d86f85f0c978f460e7d6e0735994ea3dff08228ea57a",
+          "blob": "969392863ee61289bf3dbf581eafc96c5f8bb06c"
+        },
+        "src/paymentservice/server.js": {
+          "bytes": 2838,
+          "sha256": "5a343b700277f070977293f9dc5ff359405b8a8979478abaa957c60ca95a204d",
+          "blob": "67271e4e7dc0354e3bc42780f378ef2214cfb4b7"
+        }
+      },
+      "allBytes": 108029
+    },
+    "destinations": {
+      "generation": "supervised:bench-02r:online-boutique:generation",
+      "verification": "supervised:bench-02r:online-boutique:verification"
+    },
+    "budget": {
+      "roleCalls": 2,
+      "sourceBytesPerPacket": 16384,
+      "sourceBytesPerSession": 65536,
+      "candidatePerPlan": 8,
+      "toolCallsPerInvestigation": 12
+    },
+    "native": {
+      "rootDeclaration": "SUPPORTED",
+      "rootOperation": "SUPPORTED",
+      "rootInput": "SUPPORTED",
+      "rootOutput": "SUPPORTED",
+      "paymentLocalOperationAlone": "SUPPORTED",
+      "bothCopiesOneProofView": "AMBIGUOUS_DECLARATION",
+      "lineRangeOnly": "DECLARATION_NOT_OBSERVED",
+      "nodeHandler": "IMPLEMENTATION_BINDING_UNESTABLISHED",
+      "availableGenerationKinds": {
+        "api": [
+          "channel",
+          "implementation",
+          "interface",
+          "operation",
+          "reference",
+          "schema"
+        ],
+        "call": [
+          "invoke",
+          "publish",
+          "reference",
+          "subscribe"
+        ],
+        "delivery": []
+      },
+      "availableNativeKinds": {
+        "api": [
+          "implementation",
+          "interface",
+          "operation",
+          "schema"
+        ],
+        "call": [],
+        "delivery": []
+      }
+    },
+    "broad": {
+      "ready": true,
+      "scopeCounts": {
+        "call": 14,
+        "api": 5
+      },
+      "modelAssistedScopes": [
+        {
+          "category": "call",
+          "scope": ".",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/adservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/cartservice/src",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/cartservice/tests",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/checkoutservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/currencyservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/emailservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/frontend",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/loadgenerator",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/paymentservice",
+          "samplesIntersectAllowlist": [
+            "src/paymentservice/charge.js"
+          ]
+        },
+        {
+          "category": "call",
+          "scope": "src/productcatalogservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/recommendationservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/shippingservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "call",
+          "scope": "src/shoppingassistantservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "api",
+          "scope": ".",
+          "samplesIntersectAllowlist": [
+            "protos/demo.proto"
+          ]
+        },
+        {
+          "category": "api",
+          "scope": "src/adservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "api",
+          "scope": "src/cartservice/src",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "api",
+          "scope": "src/currencyservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "api",
+          "scope": "src/paymentservice",
+          "samplesIntersectAllowlist": [
+            "src/paymentservice/proto/demo.proto"
+          ]
+        }
+      ],
+      "firstPacket": {
+        "category": "call",
+        "scope": ".",
+        "samplePaths": [],
+        "feedback": 0,
+        "visibleAuthorizedPaths": [
+          "kubernetes-manifests/checkoutservice.yaml",
+          "kubernetes-manifests/paymentservice.yaml",
+          "protos/demo.proto",
+          "skaffold.yaml"
+        ]
+      },
+      "additionalRoleScopesRequireOwnExchanges": true,
+      "dispatchCalls": 0
+    },
+    "pilot": {
+      "ready": true,
+      "scopeCounts": {
+        "api": 5
+      },
+      "modelAssistedScopes": [
+        {
+          "category": "api",
+          "scope": ".",
+          "samplesIntersectAllowlist": [
+            "protos/demo.proto"
+          ]
+        },
+        {
+          "category": "api",
+          "scope": "src/adservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "api",
+          "scope": "src/cartservice/src",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "api",
+          "scope": "src/currencyservice",
+          "samplesIntersectAllowlist": []
+        },
+        {
+          "category": "api",
+          "scope": "src/paymentservice",
+          "samplesIntersectAllowlist": []
+        }
+      ],
+      "firstPacket": {
+        "category": "api",
+        "scope": ".",
+        "samplePaths": [
+          "protos/demo.proto"
+        ],
+        "feedback": 0,
+        "visibleAuthorizedPaths": [
+          "protos/demo.proto"
+        ]
+      },
+      "additionalRoleScopesRequireOwnExchanges": true,
+      "dispatchCalls": 0,
+      "pilotSecondPacket": {
+        "sourceBytes": 6155,
+        "path": "protos/demo.proto",
+        "attempt": 2
+      },
+      "pilotPublication": {
+        "revision": "rev:acfed423b8025bccb4d99112e914656a77214480f46eacb2d71b020f7f7c8a04",
+        "usage": {
+          "attempts": 4,
+          "measuredAttempts": 0,
+          "reportedTokens": 0,
+          "unreconciledTokens": 96000,
+          "payloadBytes": 32566,
+          "sourceExcerptBytes": 12310
+        },
+        "proof": {
+          "identity": [
+            "supervised-verification",
+            "supervised:1",
+            "supervised:bench-02r:online-boutique:verification"
+          ],
+          "metrics": {
+            "completionTokens": 0,
+            "elapsedMs": 593,
+            "iterations": 2,
+            "measuredCalls": 0,
+            "modelCalls": 2,
+            "promptTokens": 0,
+            "reportedTokens": 0,
+            "sourceBytes": 6155,
+            "sourceReads": 1,
+            "splitMeasuredCalls": 0,
+            "toolCalls": 1,
+            "witnesses": 4
+          },
+          "tokenMeasurement": "UNAVAILABLE_OR_PARTIAL"
+        },
+        "graphSearch": {
+          "InterfaceContract": 1,
+          "InterfaceOperation": 1,
+          "DataContract": 1
+        },
+        "graphSourceReads": 0
+      }
+    }
+  },
+  "proposed": {
+    "pilotFiles": [
+      "protos/demo.proto"
+    ],
+    "model": "gpt-6.2-sol",
+    "thinking": "medium",
+    "sessionSeconds": 1800,
+    "packetSeconds": 900,
+    "maxRoleTurns": 2,
+    "maxSessionTurns": 4,
+    "maxRetries": 0,
+    "sourceBytesPerRole": 6155,
+    "existingSubscriptionOnly": true,
+    "acquisitionChat": "BENCH-02R Online Boutique Acquisition",
+    "verificationChat": "BENCH-02R Online Boutique Verification",
+    "actualDestinations": null,
+    "ownerGrant": null,
+    "broaderLineExtentsForPlanning": {
+      "protos/demo.proto": [
+        {
+          "start": 16,
+          "end": 19,
+          "sha256": "a1bdf445a182d45cb82d8e5506a8c77537763b964e82b2001bee6c7f8e8d8dc4"
+        },
+        {
+          "start": 177,
+          "end": 196,
+          "sha256": "c20acc8f4048eb7cd0bc43753da67671992602d959c27056359667ed7b7fe98a"
+        }
+      ],
+      "src/paymentservice/proto/demo.proto": [
+        {
+          "start": 175,
+          "end": 193,
+          "sha256": "6a27ea4d440649516a57c18bb51b8e4c612999787f9980cb66122dc93309468b"
+        }
+      ],
+      "src/paymentservice/index.js": [
+        {
+          "start": 62,
+          "end": 75,
+          "sha256": "86696ce50b5ee7be2080e88ae260b9f4eb1e1adac9b02bc9b6e03d0de9967024"
+        }
+      ],
+      "src/paymentservice/server.js": [
+        {
+          "start": 17,
+          "end": 32,
+          "sha256": "15fd5ecc745cd04f80e56a6f41b019abf93f9f5c3837399ed0269864f95b24d3"
+        },
+        {
+          "start": 36,
+          "end": 50,
+          "sha256": "c6903f6db35ec3b764e6245337cea8df0c7f9fc9dd60cbb94d7d6714fd4a3646"
+        },
+        {
+          "start": 84,
+          "end": 94,
+          "sha256": "6468181c1379fe25f494a06a12780a8aba77146f0710549117d8f78006e1454e"
+        }
+      ],
+      "src/paymentservice/charge.js": [
+        {
+          "start": 57,
+          "end": 85,
+          "sha256": "bee6221eb5f2c0e8bb4d5ee12620e6c8364c4816ad101b89205392d69bb4030b"
+        }
+      ],
+      "src/checkoutservice/main.go": [
+        {
+          "start": 28,
+          "end": 46,
+          "sha256": "61fc400e656bc2d4fbee97ee4effca85ef2420e1dc35d02858e9a5fde8efd437"
+        },
+        {
+          "start": 112,
+          "end": 125,
+          "sha256": "8cd1b29c30e419efa220bcb9d19f70e238cb1486bece4eb3c1fb5b209797b3db"
+        },
+        {
+          "start": 230,
+          "end": 233,
+          "sha256": "86d3ecb6717c93dd335a4675c6003c1676ca2b6ca5f1c3debb4a0530c1995ebb"
+        },
+        {
+          "start": 247,
+          "end": 267,
+          "sha256": "f705450144089e3517ab18d3325d352c02e15a18cf8c118e9ec0f437a8f66df7"
+        },
+        {
+          "start": 369,
+          "end": 379,
+          "sha256": "3f15fc75254982e394fe706e9a9ef29f0422f06da9d6ad3d7688fa4b3dcdd7fb"
+        }
+      ],
+      "src/checkoutservice/genproto/demo_grpc.pb.go": [
+        {
+          "start": 772,
+          "end": 800,
+          "sha256": "e98c50aeb31be894051ae330c976a3e480807fcfb61b6ef8118adc6c12d8fd2a"
+        }
+      ],
+      "src/frontend/handlers.go": [
+        {
+          "start": 352,
+          "end": 378,
+          "sha256": "9da97eefe74bc2ef9f2c1d78df350b82ad15c19eb373a31db6af74081fcdf7d5"
+        }
+      ],
+      "skaffold.yaml": [
+        {
+          "start": 34,
+          "end": 41,
+          "sha256": "8305a62dee53724cccf52434c57c54456a66d008824ccd97b6e2f9ed3eb74e14"
+        }
+      ],
+      "kubernetes-manifests/checkoutservice.yaml": [
+        {
+          "start": 15,
+          "end": 21,
+          "sha256": "3318277a29247ca279735da8d29f958f5bb9d4bafbde94e69aedea32071dc270"
+        },
+        {
+          "start": 55,
+          "end": 66,
+          "sha256": "f085e6c692097a6006b1cc1fa8f7235d8c01ac97bf45e2f6cef05e9d7666f4ab"
+        }
+      ],
+      "kubernetes-manifests/paymentservice.yaml": [
+        {
+          "start": 15,
+          "end": 34,
+          "sha256": "160fb23024d2e8a8e22557878980f840c06e7c18155a27a0e28097cd2537fd6e"
+        },
+        {
+          "start": 44,
+          "end": 52,
+          "sha256": "f8e9ef62badffb7f511eb7fb0c18ebd0ac884bc5263c285d97c4dec62e73f065"
+        },
+        {
+          "start": 67,
+          "end": 82,
+          "sha256": "4981e6fc4a31e6300ba772120e51076aa2d6404ae14128435501a96939b6ef45"
+        }
+      ]
+    }
+  },
+  "historical": {
+    "modes": {
+      "declarative": {
+        "graphRevision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "historicalMatches": 79,
+        "historicalParity": true,
+        "historicalReference": 376,
+        "semanticFamilies": {
+          "association": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 30,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 30,
+            "unresolved": 0,
+            "unscored": 0
+          },
+          "call": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 19
+          },
+          "contract": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 9,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 9,
+            "unresolved": 0,
+            "unscored": 0
+          },
+          "deployment": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 79
+          },
+          "implementation": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 9
+          },
+          "operation": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 15,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 15,
+            "unresolved": 0,
+            "unscored": 15
+          },
+          "other": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 311
+          },
+          "schema": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 32,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 32,
+            "unresolved": 0,
+            "unscored": 0
+          }
+        }
+      },
+      "deterministic": {
+        "graphRevision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+        "historicalMatches": 79,
+        "historicalParity": true,
+        "historicalReference": 376,
+        "semanticFamilies": {
+          "association": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 30,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 30,
+            "unresolved": 0,
+            "unscored": 0
+          },
+          "call": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 19
+          },
+          "contract": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 9,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 9,
+            "unresolved": 0,
+            "unscored": 0
+          },
+          "deployment": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 79
+          },
+          "implementation": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 9
+          },
+          "operation": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 15,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 15,
+            "unresolved": 0,
+            "unscored": 15
+          },
+          "other": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 0,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": null,
+            "referenceDenominator": 0,
+            "unresolved": 0,
+            "unscored": 311
+          },
+          "schema": {
+            "incorrect": 0,
+            "matched": 0,
+            "missing": 32,
+            "precision": null,
+            "predictionDenominator": 0,
+            "recall": 0.0,
+            "referenceDenominator": 32,
+            "unresolved": 0,
+            "unscored": 0
+          }
+        }
+      }
+    },
+    "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
+  },
+  "historicalGate": {
+    "commands": 20,
+    "historicalQueryParity": true,
+    "graphSourceReads": 0,
+    "revision": "rev:18c747306a7b628c511a7fc1fb8c48253f5073be0dd42761f1bc688ab7732fbc",
+    "bindings": 0
+  },
+  "focusedReferenceScore": {
+    "contract": {
+      "denominator": 1,
+      "pilotMatched": 0,
+      "pilotUnresolved": 1,
+      "pilotMissing": 0,
+      "deterministicMissing": 1,
+      "precision": null
+    },
+    "operation": {
+      "denominator": 1,
+      "pilotMatched": 0,
+      "pilotUnresolved": 1,
+      "pilotMissing": 0,
+      "deterministicMissing": 1,
+      "precision": null
+    },
+    "schema": {
+      "denominator": 2,
+      "pilotMatched": 0,
+      "pilotUnresolved": 2,
+      "pilotMissing": 0,
+      "deterministicMissing": 2,
+      "precision": null
+    },
+    "association": {
+      "denominator": 2,
+      "pilotMatched": 0,
+      "pilotUnresolved": 2,
+      "pilotMissing": 0,
+      "deterministicMissing": 2,
+      "precision": null
+    }
+  },
+  "comparatorDiagnosis": {
+    "actualWholeFile": {
+      "matched": 0,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 6
+    },
+    "inMemoryExplicitRangeCounterfactual": {
+      "matched": 6,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 0
+    },
+    "explicitRangeWithoutPinnedReaderControl": {
+      "matched": 0,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 6
+    },
+    "graphFilesChanged": false
+  },
+  "pilotGate": {
+    "commands": 20,
+    "graphSourceReads": 0,
+    "revision": "rev:acfed423b8025bccb4d99112e914656a77214480f46eacb2d71b020f7f7c8a04",
+    "typedBindings": 0,
+    "relationshipTypes": {
+      "CONTAINS": 39,
+      "DELIVERED_BY": 15,
+      "DEPENDS_ON_LIBRARY": 28,
+      "RESPONSE_SCHEMA": 1,
+      "PRODUCES": 1,
+      "REQUEST_SCHEMA": 1,
+      "NEEDS": 1,
+      "BUILD_DEFINED_BY": 2,
+      "DECLARES_OPERATION": 1
+    },
+    "traversals": [
+      {
+        "command": [
+          "impact",
+          "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+        ],
+        "relation": null,
+        "pathCount": 0,
+        "truncated": false
+      },
+      {
+        "command": [
+          "traverse",
+          "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+        ],
+        "relation": "INVOKES",
+        "pathCount": 0,
+        "truncated": false
+      },
+      {
+        "command": [
+          "traverse",
+          "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+        ],
+        "relation": "CALLS",
+        "pathCount": 0,
+        "truncated": false
+      },
+      {
+        "command": [
+          "traverse",
+          "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+        ],
+        "relation": "CONTAINS",
+        "pathCount": 1,
+        "truncated": true
+      },
+      {
+        "command": [
+          "impact",
+          "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+        ],
+        "relation": null,
+        "pathCount": 0,
+        "truncated": false
+      },
+      {
+        "command": [
+          "traverse",
+          "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+        ],
+        "relation": "INVOKES",
+        "pathCount": 0,
+        "truncated": false
+      },
+      {
+        "command": [
+          "traverse",
+          "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+        ],
+        "relation": "CALLS",
+        "pathCount": 0,
+        "truncated": false
+      },
+      {
+        "command": [
+          "traverse",
+          "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+        ],
+        "relation": "CONTAINS",
+        "pathCount": 1,
+        "truncated": true
+      }
+    ]
+  },
+  "readExtentBudget": {
+    "spanCount": 21,
+    "pathCount": 11,
+    "minimumSourceBytesByReadCount": {
+      "11": 28998,
+      "12": 23360,
+      "13": 21792,
+      "14": 19793,
+      "15": 14155,
+      "16": 12587,
+      "17": 11640,
+      "18": 10856,
+      "19": 10430,
+      "20": 10210,
+      "21": 10169
+    },
+    "minReadsUnder16KiB": 15,
+    "assumptions": "One read per full file or contiguous <=64-line range. All old evidence spans covered. Ignores scopes and proof. Unrestricted source side planning."
+  }
+}

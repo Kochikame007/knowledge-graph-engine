@@ -1,0 +1,9 @@
+# Checkout consumer acceptance replay
+
+Use exact engine `174f7a3903472360a47d57b036c5eec563fc1262` and clean Online Boutique commit `c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712`. The retained scripts come from QE's workspace and the registry input preserves its exact bytes. Their file paths can be resolved from the documentation checkout and passed to an archive of the pinned engine.
+
+From the repository root, pass the approved public checkout, [retained registry](registry.json) and [frozen reference](../../../bench-02r/online-boutique-payment-reference.json) to [the governed replay driver](../../checkout_consumer_replay.py). See the [Developer instructions](../../CHECKOUT-CONSUMER-BINDING.md#reproduction) for CLI and test commands. The retained registry SHA-256 is `94b0805ba0556a9ef3c2664e662ec53187f68c7e1ecc8eaadad385d804fa3510`.
+
+For an independent retained run, copy `retain.py`, `graph-audit.py` and `evidence-audit.py` into an empty scratch directory. Run `retain.py <checkout_consumer_replay.py> <public-checkout> <registry.json> <payment-reference.json>` and capture its UTF-8 JSON output as `replay.json` in the same scratch directory. `retain.py` creates `work/` and `published-graph.json` there. With the pinned engine on `PYTHONPATH`, run `graph-audit.py <scratch-directory> <public-checkout>` and `evidence-audit.py <checkout_consumer_replay.py>`. The graph audit blocks both snapshot readers during traversal and rehashes evidence in a separate step.
+
+Set `PYTHONPATH=tests/v5;.` from the pinned engine root for the standalone synthetic probes. Run `independent-negatives.py`, `go-file-scope.py`, `eligibility-controls.py`, `legacy-build-marker.py` and `full-blob-controls.py`. The probes use the pinned test fixtures and run offline. [Independent QE disposition](../../CHECKOUT-CONSUMER-LEGACY-MARKER-QE.md)

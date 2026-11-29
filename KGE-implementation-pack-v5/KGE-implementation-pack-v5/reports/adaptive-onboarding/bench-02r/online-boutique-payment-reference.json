@@ -1,0 +1,164 @@
+{
+  "semanticReferenceVersion": 1,
+  "sourceScopes": [
+    {
+      "enterpriseId": "enterprise:benchmark",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
+    }
+  ],
+  "completeRelations": [],
+  "scopeNote": "Six root-owned payment Protobuf facts selected from the frozen historical inventory. Hold outside role inputs.",
+  "assertions": [
+    {
+      "id": "interface|hipstershop.PaymentService|protobuf",
+      "kind": "interface",
+      "canonical": {
+        "type": "InterfaceContract",
+        "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "to": "semantic-interface:d07039f5737627228a5ad74bbceadfcb785d384c076cbee733bd7cb272a7eb0e"
+      },
+      "evidence": [
+        {
+          "endLine": 17,
+          "path": "protos/demo.proto",
+          "sha256": "9b709efe13faa27072a5a777ba3a728a8eb6e820294fd2ff8e4517f545822445",
+          "startLine": 17,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "endLine": 177,
+          "path": "protos/demo.proto",
+          "sha256": "210a84a0b73b4d54d6fbe8ed23ae8442c7b83ecd773f56730ff291c94229f4ac",
+          "startLine": 177,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ]
+    },
+    {
+      "id": "operation|hipstershop.PaymentService.Charge|rpc",
+      "kind": "operation",
+      "canonical": {
+        "type": "InterfaceOperation",
+        "from": "semantic-interface:d07039f5737627228a5ad74bbceadfcb785d384c076cbee733bd7cb272a7eb0e",
+        "to": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1"
+      },
+      "evidence": [
+        {
+          "endLine": 17,
+          "path": "protos/demo.proto",
+          "sha256": "9b709efe13faa27072a5a777ba3a728a8eb6e820294fd2ff8e4517f545822445",
+          "startLine": 17,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "endLine": 178,
+          "path": "protos/demo.proto",
+          "sha256": "c764ab15a696b87538cfcd4ba2ddee22191d7f0f4048c58ea7b332cf12a7fffd",
+          "startLine": 178,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ]
+    },
+    {
+      "id": "requestSchema|hipstershop.PaymentService.Charge|hipstershop.ChargeRequest",
+      "kind": "requestSchema",
+      "canonical": {
+        "type": "REQUEST_SCHEMA",
+        "from": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "to": "semantic-schema:a98c2496b9dee1b072095233d9e8f16dd9e27a6d2f52226f9f08ac98052a7837"
+      },
+      "evidence": [
+        {
+          "endLine": 178,
+          "path": "protos/demo.proto",
+          "sha256": "c764ab15a696b87538cfcd4ba2ddee22191d7f0f4048c58ea7b332cf12a7fffd",
+          "startLine": 178,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "endLine": 188,
+          "path": "protos/demo.proto",
+          "sha256": "edde137ac87db297e9277e3f9bd671873641d4ee27a5b2f6ff17b1185de44f3a",
+          "startLine": 188,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ]
+    },
+    {
+      "id": "responseSchema|hipstershop.PaymentService.Charge|hipstershop.ChargeResponse",
+      "kind": "responseSchema",
+      "canonical": {
+        "type": "RESPONSE_SCHEMA",
+        "from": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "to": "semantic-schema:b4bfe013f7636bc166cc47ed15b54a3caa8f5a284c0a74c31c6dcfb8c0ef8170"
+      },
+      "evidence": [
+        {
+          "endLine": 178,
+          "path": "protos/demo.proto",
+          "sha256": "c764ab15a696b87538cfcd4ba2ddee22191d7f0f4048c58ea7b332cf12a7fffd",
+          "startLine": 178,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "endLine": 193,
+          "path": "protos/demo.proto",
+          "sha256": "ebd059c7871522d8f6ad826dd0839effa8c92ee58723b0afd23e4ab07076b181",
+          "startLine": 193,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ]
+    },
+    {
+      "id": "schema|hipstershop.ChargeRequest|protobuf",
+      "kind": "schema",
+      "canonical": {
+        "type": "DataContract",
+        "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "to": "semantic-schema:a98c2496b9dee1b072095233d9e8f16dd9e27a6d2f52226f9f08ac98052a7837"
+      },
+      "evidence": [
+        {
+          "endLine": 17,
+          "path": "protos/demo.proto",
+          "sha256": "9b709efe13faa27072a5a777ba3a728a8eb6e820294fd2ff8e4517f545822445",
+          "startLine": 17,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "endLine": 188,
+          "path": "protos/demo.proto",
+          "sha256": "edde137ac87db297e9277e3f9bd671873641d4ee27a5b2f6ff17b1185de44f3a",
+          "startLine": 188,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ]
+    },
+    {
+      "id": "schema|hipstershop.ChargeResponse|protobuf",
+      "kind": "schema",
+      "canonical": {
+        "type": "DataContract",
+        "from": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "to": "semantic-schema:b4bfe013f7636bc166cc47ed15b54a3caa8f5a284c0a74c31c6dcfb8c0ef8170"
+      },
+      "evidence": [
+        {
+          "endLine": 17,
+          "path": "protos/demo.proto",
+          "sha256": "9b709efe13faa27072a5a777ba3a728a8eb6e820294fd2ff8e4517f545822445",
+          "startLine": 17,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        },
+        {
+          "endLine": 193,
+          "path": "protos/demo.proto",
+          "sha256": "ebd059c7871522d8f6ad826dd0839effa8c92ee58723b0afd23e4ab07076b181",
+          "startLine": 193,
+          "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+        }
+      ]
+    }
+  ]
+}

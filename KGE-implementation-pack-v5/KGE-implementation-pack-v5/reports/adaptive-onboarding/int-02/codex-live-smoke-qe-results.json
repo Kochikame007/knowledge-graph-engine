@@ -1,0 +1,75 @@
+{
+  "engine": "2d841337fac6409d691eb540a68bd6927f9a7463",
+  "engineDigest": "c1f71532fa658f1a65f81294b5e831a9c5631cd4645c8b18a24557fab37edf82",
+  "fixture": {
+    "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+    "tree": "529c3d303ef0a80be9e45a4782c24b15f3529d92",
+    "allowlist": [
+      "catalog.proto",
+      "types.proto"
+    ]
+  },
+  "disposition": "incomplete_default_model_unsupported",
+  "kge": {
+    "state": "WAITING_FOR_RESPONSE",
+    "hasProposal": false,
+    "sessionUsage": {
+      "attempts": 1,
+      "measuredAttempts": 0,
+      "reportedTokens": 0,
+      "unreconciledTokens": 24000,
+      "payloadBytes": 3274,
+      "sourceExcerptBytes": 0
+    },
+    "waiting": {
+      "attempt": 1,
+      "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+      "destination": "supervised:qe-protobuf:generation",
+      "enterpriseId": "enterprise:v1r-fixture",
+      "expiresAt": 1795918430,
+      "repositoryId": "repo:v1r-source",
+      "requestDigest": "f7f8ea8bba37c568eb5aae873f7163c7385c93794cc505b5b2912c7b5e2e17b2",
+      "role": "generation",
+      "sessionId": "session:8be8655126be8b215c269928d4d5a595c0f4b1cd89727aad153372fada12a1a4"
+    },
+    "attempts": [
+      {
+        "attempt": 1,
+        "role": "generation",
+        "measurement": "UNKNOWN",
+        "outcome": "WAITING",
+        "reservedTokens": 24000,
+        "sourceExcerptBytes": 0
+      }
+    ]
+  },
+  "roles": {
+    "generation": {
+      "title": "KGE INT-02 Acquisition",
+      "threadId": "01a22506-fe0a-7273-876c-2b33c42549b3",
+      "hostId": "local",
+      "projectless": true,
+      "turnId": "01a22506-fe61-7d81-bf7b-5e9488b58bc3",
+      "start": 1795917545,
+      "end": 1795917548,
+      "status": "failed",
+      "error": "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.",
+      "assistantReplies": 0,
+      "roleToolCallsObserved": 0,
+      "transcriptItemTypes": [
+        "functionCallOutput"
+      ],
+      "creationReceiptOnly": true,
+      "transcriptPageComplete": true
+    },
+    "verification": {
+      "status": "not_started"
+    }
+  },
+  "sourceExcerptsRelayed": 0,
+  "modelRetries": 0,
+  "trustedUsage": "unknown",
+  "published": false,
+  "graphEvaluation": "not_run",
+  "githubWorkflowDispatched": false
+}

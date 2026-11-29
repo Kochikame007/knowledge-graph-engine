@@ -1,0 +1,205 @@
+{
+  "candidate": "65d6f4c11ad9db486b590538806ad3f34a79465d",
+  "parent": "9219daf43c834081a9ad5fa38d24a47f7a321608",
+  "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "comparatorVersion": 2,
+  "semanticReferenceVersion": 1,
+  "disposition": "recommend-offline-comparator-acceptance",
+  "testsPassed": 20,
+  "pilotGraphSha256": "b4d8631ab906b51f7f0fc3601085cc4a13f16cf798f2e3913e30c6344cc57fba",
+  "pilotReferenceSha256": "70874b3dc2cd3f7426d09ee49bd37cf62daab7c555ef5689db039c995e00c3fd",
+  "historical": {
+    "deterministic": {
+      "historicalMatches": 79,
+      "historicalDenominator": 376,
+      "semanticMatches": 0,
+      "semanticDenominator": 86,
+      "pinnedReader": true
+    },
+    "declarative": {
+      "historicalMatches": 79,
+      "historicalDenominator": 376,
+      "semanticMatches": 0,
+      "semanticDenominator": 86,
+      "pinnedReader": true
+    }
+  },
+  "pinnedPilotDeploymentUnresolved": 5,
+  "deploymentUnresolvedExactBaselineParity": true,
+  "independent": {
+    "untouched": {
+      "matched": 6,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 0,
+      "recallDenominator": 6,
+      "precision": null,
+      "proofModes": [
+        "whole_file_coverage"
+      ],
+      "unresolvedReasons": []
+    },
+    "noPinnedReader": {
+      "matched": 0,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 6,
+      "recallDenominator": 6,
+      "precision": null,
+      "proofModes": [],
+      "unresolvedReasons": [
+        "independent proof locator or digest does not match"
+      ]
+    },
+    "badWholeDigest": {
+      "matched": 0,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 6,
+      "recallDenominator": 6,
+      "precision": null,
+      "proofModes": [],
+      "unresolvedReasons": [
+        "missing, stale or invalid graph evidence"
+      ]
+    },
+    "wrongGraphSnapshot": {
+      "matched": 0,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 6,
+      "recallDenominator": 6,
+      "precision": null,
+      "proofModes": [],
+      "unresolvedReasons": [
+        "missing, stale or invalid graph evidence"
+      ]
+    },
+    "wrongGraphRepository": {
+      "matched": 0,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 6,
+      "recallDenominator": 6,
+      "precision": null,
+      "proofModes": [],
+      "unresolvedReasons": [
+        "missing, stale or invalid graph evidence"
+      ]
+    },
+    "verifiedWrongPath": {
+      "matched": 0,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 6,
+      "recallDenominator": 6,
+      "precision": null,
+      "proofModes": [],
+      "unresolvedReasons": [
+        "independent proof locator or digest does not match"
+      ]
+    },
+    "boundedRangeExisting": {
+      "matched": 6,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 0,
+      "recallDenominator": 6,
+      "precision": null,
+      "proofModes": [
+        "bounded_range_coverage"
+      ],
+      "unresolvedReasons": []
+    },
+    "badReferenceDigest": {
+      "matched": 5,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 0,
+      "recallDenominator": 5,
+      "precision": null,
+      "proofModes": [
+        "whole_file_coverage"
+      ],
+      "unresolvedReasons": []
+    },
+    "invalidReversedAnchor": {
+      "matched": 5,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 0,
+      "recallDenominator": 5,
+      "precision": null,
+      "proofModes": [
+        "whole_file_coverage"
+      ],
+      "unresolvedReasons": []
+    },
+    "outOfRangeAnchor": {
+      "matched": 5,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 0,
+      "recallDenominator": 5,
+      "precision": null,
+      "proofModes": [
+        "whole_file_coverage"
+      ],
+      "unresolvedReasons": []
+    },
+    "wrongAnchorRepository": {
+      "matched": 5,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 0,
+      "recallDenominator": 5,
+      "precision": null,
+      "proofModes": [
+        "whole_file_coverage"
+      ],
+      "unresolvedReasons": []
+    },
+    "reverseRelationship": {
+      "matched": 5,
+      "requestMatch": false,
+      "associationReferenceDenominator": 2,
+      "associationUnresolved": 1,
+      "associationMissing": 1
+    },
+    "wrongRelationship": {
+      "matched": 5,
+      "requestMatch": false,
+      "associationReferenceDenominator": 2,
+      "associationUnresolved": 0,
+      "associationMissing": 1
+    },
+    "detachedPrimaryEvidence": {
+      "matched": 5,
+      "requestMatch": false,
+      "associationReferenceDenominator": 2,
+      "associationUnresolved": 1,
+      "associationMissing": 0
+    },
+    "proofModePredicateAdmission": {
+      "APIOperation": null,
+      "CALLS": null,
+      "DECLARES_OPERATION": null,
+      "DELIVERED_BY": null,
+      "DataContract": "whole_file_coverage",
+      "HANDLED_BY": null,
+      "IMPLEMENTS_OPERATION": null,
+      "INVOKES": null,
+      "InterfaceContract": "whole_file_coverage",
+      "InterfaceOperation": "whole_file_coverage",
+      "PRODUCES": null,
+      "REQUEST_SCHEMA": "whole_file_coverage",
+      "RESPONSE_SCHEMA": "whole_file_coverage"
+    },
+    "existingExactAnchor": "exact_anchor",
+    "referenceV2Rejected": true
+  },
+  "liveInference": false,
+  "pilotGrant": null,
+  "fullPublicQualification": "held",
+  "workflowDispatched": false
+}

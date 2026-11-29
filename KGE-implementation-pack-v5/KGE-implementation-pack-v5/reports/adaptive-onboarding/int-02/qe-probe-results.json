@@ -1,0 +1,90 @@
+{
+  "transcript": {
+    "valid": {
+      "expected": "ACCEPTED",
+      "observed": "ACCEPTED"
+    },
+    "no starts": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "message after completion": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "duplicate thread": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "duplicate turn start": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "duplicate completed message": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "duplicate completion": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "reversed starts": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "no completion": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "truncated completion": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "post-completion reasoning": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    },
+    "unexpected tool": {
+      "expected": "MODEL_TOOL_EVENT_DENIED",
+      "observed": "MODEL_TOOL_EVENT_DENIED"
+    },
+    "malformed nonstandard JSON constant": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "ACCEPTED"
+    },
+    "missing usage": {
+      "expected": "MODEL_USAGE_UNAVAILABLE",
+      "observed": "MODEL_USAGE_UNAVAILABLE"
+    },
+    "malformed usage": {
+      "expected": "INVALID_TRANSPORT_USAGE",
+      "observed": "INVALID_TRANSPORT_USAGE"
+    },
+    "usage reaches limit": {
+      "expected": "REPORTED_TOKEN_LIMIT",
+      "observed": "REPORTED_TOKEN_LIMIT"
+    },
+    "final plan mismatch": {
+      "expected": "MODEL_RESPONSE_INVALID",
+      "observed": "MODEL_RESPONSE_INVALID"
+    }
+  },
+  "host": {
+    "syntheticRoleTurns": 2,
+    "negativeHostControls": {
+      "same identity": "INDEPENDENT_VERIFICATION_REQUIRED",
+      "same destination": "INDEPENDENT_VERIFICATION_REQUIRED",
+      "ungranted profile": "ACCESS_DENIED",
+      "direct source-bearing request": "MODEL_SOURCE_ISOLATION_UNVERIFIED",
+      "wrong role request": "MODEL_SOURCE_ISOLATION_UNVERIFIED",
+      "guided source-bearing admission": "MODEL_SOURCE_ISOLATION_UNVERIFIED"
+    },
+    "negativeDispatches": 0,
+    "syntheticRoleUsage": {
+      "input": 17,
+      "output": 4,
+      "total": 21
+    },
+    "liveInferenceCalls": 0
+  }
+}

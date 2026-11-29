@@ -1,0 +1,127 @@
+{
+  "evidenceCommit": "318e61ad65fbcf312aae902fc16617ceeba23620",
+  "engineCommit": "2d841337fac6409d691eb540a68bd6927f9a7463",
+  "cliVersion": "codex-cli 0.171.0-alpha.13.2",
+  "disposition": "hold-source-bearing",
+  "probe": {
+    "windows": "10.0.26200",
+    "cliDigest": "2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa",
+    "fixture": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+    "tree": "529c3d303ef0a80be9e45a4782c24b15f3529d92",
+    "hostLoopbackPositive": true,
+    "roles": {
+      "generation": {
+        "stockJob": {
+          "cliVersionExit": 0,
+          "cliVersionPrinted": true,
+          "fixtureReads": {
+            "catalog.proto": true,
+            "types.proto": true
+          },
+          "ownScratchRead": true,
+          "ownAuthStandInRead": true,
+          "outsideRead": true,
+          "peerFixtureRead": true,
+          "peerScratchRead": true,
+          "peerAuthStandInRead": true,
+          "fixtureWrite": true,
+          "localCommandStarted": true,
+          "stdinEchoed": true,
+          "loopbackExit": 0,
+          "loopbackHits": 1
+        },
+        "outerMxcOffline": {
+          "cliVersionExit": 0,
+          "cliVersionPrinted": true,
+          "fixtureReads": {
+            "catalog.proto": true,
+            "types.proto": true
+          },
+          "ownScratchRead": true,
+          "ownAuthStandInRead": true,
+          "outsideRead": false,
+          "peerFixtureRead": false,
+          "peerScratchRead": false,
+          "peerAuthStandInRead": false,
+          "fixtureWrite": false,
+          "localCommandStarted": true,
+          "stdinEchoed": true,
+          "loopbackExit": 7,
+          "loopbackHits": 0
+        },
+        "managedNetworkWithLoopbackDenied": {
+          "exit": 1,
+          "childStarted": false,
+          "reportedBidirectionalLoopbackRequirement": true
+        }
+      },
+      "verification": {
+        "stockJob": {
+          "cliVersionExit": 0,
+          "cliVersionPrinted": true,
+          "fixtureReads": {
+            "catalog.proto": true,
+            "types.proto": true
+          },
+          "ownScratchRead": true,
+          "ownAuthStandInRead": true,
+          "outsideRead": true,
+          "peerFixtureRead": true,
+          "peerScratchRead": true,
+          "peerAuthStandInRead": true,
+          "fixtureWrite": true,
+          "localCommandStarted": true,
+          "stdinEchoed": true,
+          "loopbackExit": 0,
+          "loopbackHits": 1
+        },
+        "outerMxcOffline": {
+          "cliVersionExit": 0,
+          "cliVersionPrinted": true,
+          "fixtureReads": {
+            "catalog.proto": true,
+            "types.proto": true
+          },
+          "ownScratchRead": true,
+          "ownAuthStandInRead": true,
+          "outsideRead": false,
+          "peerFixtureRead": false,
+          "peerScratchRead": false,
+          "peerAuthStandInRead": false,
+          "fixtureWrite": false,
+          "localCommandStarted": true,
+          "stdinEchoed": true,
+          "loopbackExit": 7,
+          "loopbackHits": 0
+        },
+        "managedNetworkWithLoopbackDenied": {
+          "exit": 1,
+          "childStarted": false,
+          "reportedBidirectionalLoopbackRequirement": true
+        }
+      }
+    }
+  },
+  "listenerAudit": {
+    "paths": [
+      "/host",
+      "/generation-stock",
+      "/verification-stock"
+    ],
+    "managedCalls": [
+      {
+        "exit": 1,
+        "childStarted": false,
+        "listenerHitsAdded": 0
+      },
+      {
+        "exit": 1,
+        "childStarted": false,
+        "listenerHitsAdded": 0
+      }
+    ]
+  },
+  "focusedTestsPassed": 11,
+  "liveInference": false,
+  "workflowDispatched": false
+}

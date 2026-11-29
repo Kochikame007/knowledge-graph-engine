@@ -1,4 +1,7 @@
 # Implementation guide and developer runbook
+
+> **Planning references superseded · 28 November 2026.** Keep the applicable execution and role contracts below. Use [shared agent instructions](../../AGENTS.md) and the [active roadmap](../../KGE-ARCHITECTURE-AND-ROADMAP.md) to select work.
+
 ## Before T01
 Extract this pack outside authoritative knowledge. Create development branch; inspect actual KGE files, runtime, tests, registry schema and graph authority. Record existing capabilities and migrations in task handoff. Reuse existing implementation (Python baseline, no mandated rewrite). Choose dependencies only with portability and security review. Establish local test runner and Windows smoke tests. Do not grant source or model egress access by default. Do not change current folder layout.
 

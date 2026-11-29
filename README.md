@@ -1,6 +1,8 @@
 # Knowledge Graph Engine V5
 
-The V5 implementation starts with enterprise registration and onboarding. See the [V5 implementation pack](KGE-implementation-pack-v5/KGE-implementation-pack-v5/README.md) and [T01 progress](KGE-implementation-pack-v5/KGE-implementation-pack-v5/PROGRESS.md) for scope and test evidence.
+KGE acquires evidence from approved, pinned Git sources and publishes a versioned knowledge graph for authorized queries. Project agents start with [AGENTS.md](AGENTS.md) and the [current roadmap and task](KGE-ARCHITECTURE-AND-ROADMAP.md#current-task).
+
+Use the [documentation index](docs/README.md) for architecture, tasks and benchmark evidence. The [decision register](KGE-ARCHITECTURE-DECISIONS.md) records rationale. The [documentation inventory](KGE-DOCUMENTATION-HANDOFF.md#document-migration-inventory) indexes retained contracts and historical plans.
 
 Use Python 3.11 or later and Git. Run the offline V5 suite from the repository root.
 
@@ -8,7 +10,7 @@ Use Python 3.11 or later and Git. Run the offline V5 suite from the repository r
 python -B -m unittest discover -s tests/v5 -v
 ```
 
-The onboarding library accepts a manifest and a policy callback from the trusted host. `setup` returns a proposed delta for review. `approve_registry` verifies the reviewed digest and base revision before writing the accepted registry to `config/scope.json` in the selected knowledge workspace. The current metadata provider uses synthetic fixtures.
+The onboarding library accepts a manifest and a policy callback from the trusted host. `setup` returns a proposed delta for review. `approve_registry` verifies the reviewed digest and base revision before writing the accepted registry to `config/scope.json` in the selected knowledge workspace.
 
 Local source discovery requires a separate approval for the exact repository and commit, a host-supplied checkout binding, and permission to use that binding. It returns bounded tracked-file metadata and candidate module roots. Git is required for local source discovery and its tests.
 

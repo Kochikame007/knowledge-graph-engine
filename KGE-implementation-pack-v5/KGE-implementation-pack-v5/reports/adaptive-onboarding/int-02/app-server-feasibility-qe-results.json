@@ -1,0 +1,252 @@
+{
+  "cliVersion": "codex-cli 0.171.0-alpha.13.2",
+  "cliSha256": "2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa",
+  "schemaFileCount": 483,
+  "methodCount": 189,
+  "methodReferences": {
+    "thread/start": "#/definitions/ThreadStartParams",
+    "turn/start": "#/definitions/TurnStartParams",
+    "thread/settings/update": "#/definitions/ThreadSettingsUpdateParams",
+    "turn/settings/update": "#/definitions/TurnSettingsUpdateParams",
+    "config/mcpServer/reload": [],
+    "account/login/start": "#/definitions/LoginAccountParams",
+    "account/read": "#/definitions/GetAccountParams",
+    "turn/interrupt": "#/definitions/TurnInterruptParams",
+    "server/diagnostics": "#/definitions/ServerDiagnosticsParams",
+    "environment/info": "#/definitions/EnvironmentInfoParams",
+    "environment/status": "#/definitions/EnvironmentStatusParams",
+    "modelProvider/capabilities/read": "#/definitions/ModelProviderCapabilitiesReadParams",
+    "app/installed": "#/definitions/AppsInstalledParams",
+    "thread/read": "#/definitions/ThreadReadParams"
+  },
+  "fields": {
+    "ThreadStartResponse": [
+      "activePermissionProfile",
+      "approvalPolicy",
+      "approvalsReviewer",
+      "cwd",
+      "disabledPluginIds",
+      "instructionSources",
+      "model",
+      "modelProvider",
+      "multiAgentMode",
+      "reasoningEffort",
+      "runtimeWorkspaceRoots",
+      "sandbox",
+      "serviceTier",
+      "thread"
+    ],
+    "WindowsSandboxReadinessResponse": [
+      "status"
+    ],
+    "PermissionProfileListResponse": [
+      "data",
+      "nextCursor"
+    ],
+    "ListMcpServerStatusParams": [
+      "cursor",
+      "detail",
+      "environmentId",
+      "limit",
+      "serverName",
+      "threadId"
+    ],
+    "ListMcpServerStatusResponse": [
+      "data",
+      "nextCursor"
+    ],
+    "ThreadSettingsUpdateParams": [
+      "approvalPolicy",
+      "approvalsReviewer",
+      "collaborationMode",
+      "cwd",
+      "disabledPluginIds",
+      "effort",
+      "environments",
+      "model",
+      "multiAgentMode",
+      "permissions",
+      "personality",
+      "sandboxPolicy",
+      "serviceTier",
+      "summary",
+      "threadId"
+    ],
+    "TurnStartParams": [
+      "additionalContext",
+      "approvalPolicy",
+      "approvalsReviewer",
+      "clientUserMessageId",
+      "collaborationMode",
+      "cwd",
+      "cyberAccessProgram",
+      "disabledPluginIds",
+      "effort",
+      "environments",
+      "input",
+      "model",
+      "multiAgentMode",
+      "outputSchema",
+      "parentTurnId",
+      "permissions",
+      "personality",
+      "responsesapiClientMetadata",
+      "responsesapiClientMetadataPatch",
+      "rootTurnId",
+      "runtimeWorkspaceRoots",
+      "sandboxPolicy",
+      "serviceTier",
+      "serviceTierForTurn",
+      "summary",
+      "threadId",
+      "toolOutput",
+      "turnTrigger"
+    ],
+    "GetAccountParams": [
+      "refreshToken"
+    ],
+    "GetAccountResponse": [
+      "account",
+      "requiresOpenaiAuth",
+      "userId",
+      "workspaceRouting"
+    ],
+    "ThreadTokenUsageUpdatedNotification": [
+      "threadId",
+      "tokenUsage",
+      "turnId"
+    ],
+    "TurnCompletedNotification": [
+      "threadId",
+      "turn"
+    ],
+    "TurnInterruptParams": [
+      "threadId",
+      "turnId"
+    ]
+  },
+  "activePermissionProfileFields": [
+    "extends",
+    "id"
+  ],
+  "readOnlySandboxFields": [
+    "networkAccess",
+    "type"
+  ],
+  "windowsReadinessValues": [
+    "ready",
+    "notConfigured",
+    "updateRequired"
+  ],
+  "savedDisabledPluginIdsDescription": "Saved list of disabled plugin IDs. Does not yet filter plugin capabilities.",
+  "managedChatgptLoginFields": [
+    "appBrand",
+    "codexStreamlinedLogin",
+    "type",
+    "useHostedLoginSuccessPage"
+  ],
+  "externalChatgptLoginAdvertised": true,
+  "chatgptAccountFields": [
+    "email",
+    "planType",
+    "type",
+    "workspaceName"
+  ],
+  "usageTotalsFields": [
+    "last",
+    "modelContextWindow",
+    "total"
+  ],
+  "usageBreakdownFields": [
+    "cacheWriteInputTokens",
+    "cachedInputTokens",
+    "inputTokens",
+    "outputTokens",
+    "reasoningOutputTokens",
+    "totalTokens"
+  ],
+  "additionalNearbySchemaFields": {
+    "EnvironmentInfoParams": [
+      "environmentId"
+    ],
+    "EnvironmentInfoResponse": [
+      "cwd",
+      "shell"
+    ],
+    "EnvironmentStatusParams": [
+      "environmentId"
+    ],
+    "EnvironmentStatusResponse": [
+      "error",
+      "status"
+    ],
+    "ModelProviderCapabilitiesReadParams": [],
+    "ModelProviderCapabilitiesReadResponse": [
+      "imageGeneration",
+      "webSearch"
+    ],
+    "ServerDiagnosticsParams": [],
+    "ServerDiagnosticsResponse": [
+      "gauges",
+      "process"
+    ],
+    "ThreadReadResponse": [
+      "readState",
+      "thread"
+    ]
+  },
+  "serverDiagnosticsDetails": {
+    "gauges": "",
+    "process": ""
+  },
+  "serverDiagnosticsDefinitionFields": {
+    "ServerDiagnosticsGauge": [
+      "name",
+      "value"
+    ],
+    "ServerDiagnosticsProcess": [
+      "id",
+      "physicalFootprintBytes",
+      "residentMemoryBytes"
+    ]
+  },
+  "threadReadThreadFields": [
+    "agentNickname",
+    "agentRole",
+    "attachedToThreadId",
+    "canAcceptDirectInput",
+    "cliVersion",
+    "createdAt",
+    "cwd",
+    "daybreakEnabled",
+    "daybreakProgramPropagationEnrolled",
+    "environments",
+    "ephemeral",
+    "extra",
+    "forkedFromId",
+    "gitInfo",
+    "historyMode",
+    "id",
+    "model",
+    "modelProvider",
+    "name",
+    "originator",
+    "parentThreadId",
+    "path",
+    "preview",
+    "projectId",
+    "reasoningEffort",
+    "recencyAt",
+    "section",
+    "sectionEnteredAt",
+    "sessionId",
+    "source",
+    "status",
+    "threadSource",
+    "turns",
+    "updatedAt"
+  ],
+  "serverStarted": false,
+  "accountRequestSent": false,
+  "inferenceRequests": 0
+}

@@ -1,0 +1,122 @@
+{
+  "candidate": "1391028c4b49255540cf51458251f173c43eee85",
+  "parent": "318e61ad65fbcf312aae902fc16617ceeba23620",
+  "originalCaptureEngine": "2d841337fac6409d691eb540a68bd6927f9a7463",
+  "disposition": "recommend-scoped-offline-acceptance",
+  "original": {
+    "engineDigest": "c1f71532fa658f1a65f81294b5e831a9c5631cd4645c8b18a24557fab37edf82",
+    "changedRequestFields": [
+      [],
+      [],
+      [],
+      []
+    ],
+    "sourceWitnesses": 6,
+    "withheldReasons": [
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS"
+    ],
+    "matched": 0,
+    "expected": 10,
+    "graphSourceReads": 0,
+    "usage": {
+      "attempts": 4,
+      "measuredAttempts": 0,
+      "reportedTokens": 0,
+      "unreconciledTokens": 96000,
+      "payloadBytes": 16480,
+      "sourceExcerptBytes": 1150
+    }
+  },
+  "correctedWithOriginalPlans": {
+    "engineDigest": "d04fa54b03df1f29225ba48297ecdefa0d578c0986e6a0d3fe6bbb746aa64879",
+    "changedRequestFields": [
+      [
+        "instructions"
+      ],
+      [
+        "instructions"
+      ],
+      [
+        "instructions"
+      ],
+      [
+        "instructions"
+      ]
+    ],
+    "sourceWitnesses": 6,
+    "withheldReasons": [
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS",
+      "NO_INDEPENDENT_WITNESS"
+    ],
+    "matched": 0,
+    "expected": 10,
+    "graphSourceReads": 0,
+    "usage": {
+      "attempts": 4,
+      "measuredAttempts": 0,
+      "reportedTokens": 0,
+      "unreconciledTokens": 96000,
+      "payloadBytes": 19372,
+      "sourceExcerptBytes": 1150
+    }
+  },
+  "independentScriptedPositive": {
+    "fixtureCommit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+    "verificationPaths": [
+      "catalog.proto",
+      "types.proto"
+    ],
+    "verifierInitialFeedbackCount": 0,
+    "usedOnlyPacketPathsAndOwnFeedback": true,
+    "usage": {
+      "attempts": 4,
+      "measuredAttempts": 0,
+      "reportedTokens": 0,
+      "unreconciledTokens": 96000,
+      "payloadBytes": 19372,
+      "sourceExcerptBytes": 1150
+    },
+    "graphSourceReads": 0,
+    "matched": 10,
+    "missing": 0,
+    "incorrect": 0,
+    "graphOnlyDiscovery": [
+      "Inventory"
+    ],
+    "publicationRevision": "rev:62828a0825b464e099951171f13543d4ab09c6a6343791b7f1399bfa026af387"
+  },
+  "resumedPreCorrectionCheckpoint": {
+    "legacyPacketReturnedExactly": true,
+    "legacyRetrieveChangedState": false,
+    "attemptsAfterRetrieval": 1,
+    "legacyBindingAccepted": true,
+    "successorAttempt": 2,
+    "successorUsesCorrectedInstructions": true,
+    "freshCandidateQualification": false
+  },
+  "tests": {
+    "focusedPassed": 47,
+    "targetedPassed": 6,
+    "explicitVersionGaps": [
+      "declaration",
+      "schema",
+      "dependent operation"
+    ],
+    "nestedMismatches": {
+      "request": "SEMANTIC_SIGNATURE_MISMATCH",
+      "response": "SEMANTIC_SIGNATURE_MISMATCH"
+    },
+    "fullSuiteRun": false
+  },
+  "liveTurns": 0,
+  "workflowDispatched": false
+}

@@ -1,0 +1,107 @@
+{
+  "probe": {
+    "admission": {
+      "exactQualificationGrant": true,
+      "wrongPinDenied": true,
+      "sameCallbackDenied": true,
+      "unregisteredFixtureDenied": true,
+      "jsonCannotActivateFixture": true,
+      "codexGuards": [
+        "MODEL_SOURCE_ISOLATION_UNVERIFIED",
+        "MODEL_SOURCE_ISOLATION_UNVERIFIED"
+      ],
+      "realDispatches": 0
+    },
+    "sharedMeter": {
+      "attempts": 2,
+      "measuredAttempts": 2,
+      "reportedTokens": 48000,
+      "unreconciledTokens": 0,
+      "payloadBytes": 178,
+      "sourceExcerptBytes": 10
+    },
+    "failures": {
+      "unmeasured": {
+        "hold": "MODEL_USAGE_UNAVAILABLE",
+        "attempts": 1,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 24000,
+        "payloadBytes": 89,
+        "sourceExcerptBytes": 5
+      },
+      "invalid": {
+        "hold": "INVALID_TRANSPORT_USAGE",
+        "attempts": 1,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 24000,
+        "payloadBytes": 89,
+        "sourceExcerptBytes": 5
+      },
+      "rejected": {
+        "hold": "MODEL_RESPONSE_INVALID",
+        "attempts": 1,
+        "measuredAttempts": 1,
+        "reportedTokens": 10,
+        "unreconciledTokens": 0,
+        "payloadBytes": 89,
+        "sourceExcerptBytes": 5
+      },
+      "over-limit": {
+        "hold": "FIXTURE_REPORTED_TOKEN_LIMIT",
+        "attempts": 1,
+        "measuredAttempts": 1,
+        "reportedTokens": 24001,
+        "unreconciledTokens": 0,
+        "payloadBytes": 89,
+        "sourceExcerptBytes": 5
+      }
+    },
+    "lateDispatch": {
+      "sessionDeadline": 103.0,
+      "dispatchMonotonic": 104.0,
+      "workerDeadline": 107.0,
+      "outcome": "ACCEPTED",
+      "reportedTokens": 2,
+      "expectedDispatches": 0,
+      "observedDispatches": 1
+    }
+  },
+  "guidedRecovery": {
+    "beforeUsageReconciliation": {
+      "outcomeAtInterruption": "RESERVED",
+      "hold": "FIXTURE_ATTEMPT_INTERRUPTED",
+      "subsequentDispatches": 0,
+      "session": {
+        "attempts": 1,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 24000,
+        "payloadBytes": 3645,
+        "sourceExcerptBytes": 0
+      }
+    },
+    "beforePlanValidation": {
+      "outcomeAtInterruption": "AWAITING_VALIDATION",
+      "hold": "FIXTURE_ATTEMPT_INTERRUPTED",
+      "subsequentDispatches": 0,
+      "session": {
+        "attempts": 1,
+        "measuredAttempts": 1,
+        "reportedTokens": 13725,
+        "unreconciledTokens": 0,
+        "payloadBytes": 3645,
+        "sourceExcerptBytes": 0
+      }
+    }
+  },
+  "wallDeadline": {
+    "simulatedPauseSeconds": 1.1,
+    "observedDispatches": 1,
+    "millisecondsAfterSessionDeadline": 94.0,
+    "workerDeadlineMillisecondsAfterSessionDeadline": 1094.0,
+    "returnedMeasuredTokens": 2,
+    "liveDispatches": 0
+  }
+}

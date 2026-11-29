@@ -1,4 +1,7 @@
 # Delivery plan and task governance
+
+> **Superseded planning · 28 November 2026.** Historical reference only. Use the [active roadmap and current task](../../KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) for work sequencing.
+
 ## Decision on ongoing agent
 Do not ask the agent to abandon its findings. The previous prompt was investigation-first and remains valid. Ask for a safe checkpoint now: complete current investigation or atomic change, capture findings and branch/tree state, map each to existing requirements/F tasks/G labels, and stop before new significant changes. If only investigating, finish report; if already implementing, isolate in branch/commit or preserve diff according to owner-approved workflow. Never revert or overwrite work blindly. Review G00 first; then use this addendum as the single remaining-work sequence after owner approval. Reuse valid fixes and tests, mark verified/reported/blocked distinctly. No concurrent agents editing overlapping contracts.
 

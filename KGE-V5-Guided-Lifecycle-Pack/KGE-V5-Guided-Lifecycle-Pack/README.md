@@ -1,4 +1,7 @@
 # KGE V5 — Guided onboarding and composable lifecycle addendum
+
+> **Historical delivery sequence · 28 November 2026.** The original G00–G08 plan below documents the guided baseline. Follow [shared agent instructions](../../AGENTS.md) and the [active roadmap](../../KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) for current work. Retain verified requirements and contracts within this addendum’s scope.
+
 **Product owner decision package | Proposed for approval | Baseline: candidate 97e7962, evidence follow-up 2b8ee3a (as reported)**
 
 ## Start here

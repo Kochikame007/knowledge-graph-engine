@@ -1,4 +1,7 @@
 # Progress handoff template (append to existing PROGRESS.md)
+
+> **Superseded planning · 28 November 2026.** Historical reference only. Use the [active roadmap and current task](../../KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) for work sequencing.
+
 Task/G label and mapped F/T/R/AT: ...
 Candidate commit / dirty tree / branch: ...
 Status: investigating / ready for review / blocked (only owner accepts)

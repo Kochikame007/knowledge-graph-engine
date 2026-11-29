@@ -1,0 +1,90 @@
+{
+  "archiveMutation": {
+    "oldL4Before": 0,
+    "oldL4After": 0,
+    "newSchemaMatched": 1,
+    "newSchemaReferenceDenominator": 32,
+    "proof": "verified_digest"
+  },
+  "controls": {
+    "same schema key with different version rejected": {
+      "matched": 1,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 1,
+      "unscored": 0,
+      "referenceDenominator": 2,
+      "predictionDenominator": 1,
+      "precision": 1.0,
+      "recall": 0.5
+    },
+    "reversed local call plus unproved binding": {
+      "matched": 0,
+      "missing": 2,
+      "incorrect": 1,
+      "unresolved": 1,
+      "unscored": 0,
+      "referenceDenominator": 2,
+      "predictionDenominator": 1,
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "duplicate prediction excluded from precision": {
+      "matched": 1,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 1,
+      "unscored": 0,
+      "referenceDenominator": 2,
+      "predictionDenominator": 1,
+      "precision": 1.0,
+      "recall": 0.5
+    },
+    "open CALLS match contributes only to recall": {
+      "matched": 2,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 0,
+      "unscored": 0,
+      "referenceDenominator": 2,
+      "predictionDenominator": 1,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "stale prediction proof excluded from scored predictions": {
+      "matched": 0,
+      "missing": 0,
+      "incorrect": 0,
+      "unresolved": 1,
+      "unscored": 0,
+      "referenceDenominator": 1,
+      "predictionDenominator": 0,
+      "precision": null,
+      "recall": 0.0
+    }
+  },
+  "anomalies": {
+    "incorrect reference digest": {
+      "matched": 0,
+      "missing": 1,
+      "incorrect": 0,
+      "unresolved": 0,
+      "unscored": 0,
+      "referenceDenominator": 1,
+      "predictionDenominator": 0,
+      "precision": null,
+      "recall": 0.0
+    },
+    "reference range beyond the blob": {
+      "matched": 0,
+      "missing": 1,
+      "incorrect": 0,
+      "unresolved": 0,
+      "unscored": 0,
+      "referenceDenominator": 1,
+      "predictionDenominator": 0,
+      "precision": null,
+      "recall": 0.0
+    }
+  }
+}

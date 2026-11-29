@@ -1,0 +1,96 @@
+{
+  "cliVersion": "codex-cli 0.171.0-alpha.13.2",
+  "cliSha256": "2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa",
+  "parserControls": {
+    "exec": {
+      "returnCode": 2,
+      "relevantLines": [
+        "error: unexpected argument '--print-startup-config' found"
+      ]
+    },
+    "login status": {
+      "returnCode": 2,
+      "relevantLines": [
+        "error: unexpected argument '--print-startup-config' found"
+      ]
+    },
+    "app-server": {
+      "returnCode": 0,
+      "relevantLines": [
+        "--print-startup-config"
+      ]
+    }
+  },
+  "schemaFileCount": 483,
+  "clientRequests": [
+    "config/read",
+    "configRequirements/read",
+    "mcpServerStatus/list",
+    "permissionProfile/list",
+    "thread/start",
+    "turn/start",
+    "windowsSandbox/readiness"
+  ],
+  "threadStartFields": {
+    "activePermissionProfile": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ActivePermissionProfile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Named or implicit built-in profile that produced the active permissions, when known."
+    },
+    "sandbox": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/SandboxPolicy"
+        }
+      ],
+      "description": "Legacy sandbox policy retained for compatibility. Experimental clients should prefer `activePermissionProfile` for profile provenance."
+    },
+    "runtimeWorkspaceRoots": {
+      "default": [],
+      "description": "Thread-scoped runtime workspace roots used to materialize `:workspace_roots`.",
+      "items": {
+        "$ref": "#/definitions/AbsolutePathBuf"
+      },
+      "type": "array"
+    },
+    "disabledPluginIds": {
+      "default": [],
+      "description": "Saved list of disabled plugin IDs. Does not yet filter plugin capabilities.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "turnStartRequired": [
+    "input",
+    "threadId"
+  ],
+  "turnStartPolicyFields": [
+    "cwd",
+    "model",
+    "permissions",
+    "sandboxPolicy"
+  ],
+  "startedServer": false,
+  "sentPrompt": false,
+  "admission": {
+    "exactQualificationGrant": true,
+    "wrongPinDenied": true,
+    "sameCallbackDenied": true,
+    "unregisteredFixtureDenied": true,
+    "jsonCannotActivateFixture": true,
+    "codexGuards": [
+      "MODEL_SOURCE_ISOLATION_UNVERIFIED",
+      "MODEL_SOURCE_ISOLATION_UNVERIFIED"
+    ],
+    "realDispatches": 0
+  }
+}

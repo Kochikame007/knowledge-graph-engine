@@ -1,5 +1,7 @@
 # G00 · V5 guided lifecycle checkpoint
 
+> **Historical checkpoint and superseded planning.** The G00 observations and proposed G01–G08 sequence below describe that checkpoint. Use the [active roadmap and current task](../../../../KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) for current work.
+
 **Ready for product-owner review. No G01–G08 implementation started.** G00 reconciles the original V5 contracts, existing F01–F10 remediation, the retained Phase 1 investigation and all 24 files in the supplied Guided Lifecycle Pack. The addendum was read beginning with its README, including the requirements, architecture, contracts, onboarding, roles, validation, delivery plan, simulated review, baseline evidence, handoff, progress template, nine tasks and three examples. It remains a proposed V5 clarification. Its examples and contracts are not current CLI behavior.
 
 ## Git and preserved work

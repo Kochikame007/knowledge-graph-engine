@@ -1,4 +1,7 @@
 # Knowledge Graph Engine (KGE) — v5 MVP implementation baseline
+
+> **Historical implementation sequence · 28 November 2026.** The original T01–T14 plan below documents the V5 baseline. Follow [shared agent instructions](../../AGENTS.md) and the [active roadmap](../../KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) for current work. The applicable contracts and acceptance criteria in this pack remain available.
+
 Status: specification frozen for implementation review; no engine implementation or acceptance test results are implied. Supersedes v4; 14 task IDs retained. Existing physical knowledge repository layout remains unchanged. This pack is a development aid, not a replacement knowledge repository.
 
 ## Start here

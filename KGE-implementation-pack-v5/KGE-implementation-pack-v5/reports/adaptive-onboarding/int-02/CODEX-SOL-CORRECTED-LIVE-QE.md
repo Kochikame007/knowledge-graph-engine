@@ -1,0 +1,26 @@
+# INT-02 corrected live confirmation
+
+**Shared version rule confirmed on the fixture. Full semantic acceptance failed.** On engine `1391028`, both live roles used the empty contract version, including on nested schema references. KGE published **4 of 10** expected facts. Both operation claims and the four dependent request and response relationships stayed absent. Graph-only discovery found `Inventory` with zero source reads. [Sanitized results](codex-sol-corrected-live-qe-results.json)
+
+## Run and review controls
+
+On 28 November 2026 QE verified the owner's fresh grant and used engine `1391028c4b49255540cf51458251f173c43eee85` with normalized Python digest `d04fa54b03df1f29225ba48297ecdefa0d578c0986e6a0d3fe6bbb746aa64879`. The source was clean at `87de748bcc1ed1e2183c6f31fa783c85ffd4c38b`, tree `529c3d303ef0a80be9e45a4782c24b15f3529d92`, with only `catalog.proto` and `types.proto` allowed. KGE issued all four requests from a fresh guided session. All four carried the corrected version instructions. Both roles explicitly used `gpt-6.2-sol` with `medium` reasoning under normal Codex permissions. [Approved scope](../../../tasks/INT-02-codex-cli-provider.md#live-gpt-62-sol-disposition-and-semantic-correction-handoff)
+
+- **Acquisition.** QE mapped `supervised:qe-protobuf:generation` to new projectless chat `01a22519-ca55-7c80-b3ba-940aa262f91a`. Its two turns ran between 21:19:37 EST and 21:20:21 EST. It requested two read actions for KGE to execute, then submitted six candidates.
+- **Verification.** QE mapped `supervised:qe-protobuf:verification` to separate projectless chat `01a2251a-aebe-74f2-9be6-e8b9f08861f9`. Its two turns ran between 21:20:35 EST and 21:21:12 EST. Its first request carried approved paths and zero source text, drafts, or generation context. It requested its own two KGE reads and submitted six witnesses.
+- **Relay and accounting.** Both actual chat IDs were bound before role excerpts were sent. All four completed turns were audited. There were zero observed role tool calls and zero retries. KGE relayed 575 excerpt bytes per role and accepted four exchange envelopes. Usage stayed unknown on all four, leaving 96,000 unreconciled reserved tokens. That figure is an accounting reservation. No separate API, purchases, settings change, automated CLI adapter, production edit, or GitHub workflow was used.
+- **Publication and evidence.** Publication before approval was rejected with `APPROVAL_REQUIRED`. The separately authorized synthetic reviewer approved the exact proposal digest and the synthetic publisher published revision `rev:7ec2dd620f30433b0012c37ecc844f61cfbadcc2a8f2f332f0b35103dbea8770`. The four relay excerpt digests matched the pinned Git blobs. All claim evidence references belonged to the respective role's own feedback. Both stored semantic citation digests matched the pin, and each of the four scored graph concepts linked to one of those citations.
+
+## First failing stage
+
+The previous live run failed exact witness matching because acquisition used `proto3` as the contract version. In this run both roles used empty versions throughout. Both roles also supplied a nested `namespace` on each operation's request and response schema reference. The engine accepts a local reference with exactly `name` and `version`, or a qualified reference with `namespace`, `name`, `version`, and `serviceKey`. The live replies supplied the three-field shape. The packet advertises the optional `request` and `response` fields and describes versions, but does not enumerate either accepted object shape. The fixed relay framing requested schema name and version and did not supply reference answers. [Semantic validation](../../../../../kge_v5/semantic.py#L38) · [Prior live run](CODEX-SOL-LIVE-SMOKE-QE.md)
+
+KGE rejected both operation candidates and both operation witnesses with `INVALID_SEMANTIC_ATTRIBUTES`, before witness matching. Four verifier witnesses passed source proof. QE ran an offline parser control on copies of the exact four operation attribute objects. Removing only the request namespace or only the response namespace still failed. Removing both namespaces passed the attribute gate in all four objects. No edited reply was submitted to the live guided session, and no model turn was retried.
+
+## Published graph
+
+- **Matched.** Interfaces `Inventory` and `Health`, and schemas `StockRequest` and `StockResult`.
+- **Missing.** Operations `Inventory.Lookup` and `Health.Check`, and each operation's typed request and response relationships.
+- **Scored result.** 4 correct, 6 missing and 0 incorrect. Precision was 100% across four published in-scope predictions, and recall was 40% across ten expected facts. The independent reference stayed outside both role chats. Query-time source reads were disabled.
+
+This run confirms the version correction for the tested fixture and model and leaves full semantic acceptance open at the nested attribute contract. Hard isolation, unattended CLI integration, and public benchmark qualification remain open. The scoped packets, original replies, proposal, and graph are retained locally in `demo-output/live-sol-corrected-qe`. The sanitized evidence contains no source excerpts. For offline reproduction run `python -B <scratch>/audit.py` from the pinned archive with `GIT_CONFIG_COUNT=0` and `PYTHONPATH=.;tests/v5`.

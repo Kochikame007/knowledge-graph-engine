@@ -1,0 +1,173 @@
+{
+  "engine": "b4da26bdd13be3c994acebe326ddbf43eb8513a4",
+  "parent": "1b76c87a4c9169bdb8abb517c644639b49f8e2e9",
+  "qualification": "offline-scripted",
+  "disposition": "hold",
+  "fullSuite": {
+    "modules": 36,
+    "passed": 232,
+    "failures": 0,
+    "moduleResults": [
+      "test_adaptive_source_witness 0 4",
+      "test_acquisition_library 0 7",
+      "test_adaptive_planning 0 6",
+      "test_adaptive_tools 0 4",
+      "test_adaptive_verification 0 3",
+      "test_adaptive_guided 0 3",
+      "test_compiler 0 5",
+      "test_context 0 8",
+      "test_adaptive_v1r 0 6",
+      "test_agents 0 6",
+      "test_evidence 0 5",
+      "test_explorer 0 8",
+      "test_declarative_acquisition 0 4",
+      "test_fixture_qualification 0 13",
+      "test_freshness 0 4",
+      "test_ingestion_plan 0 6",
+      "test_knowledge_layout 0 1",
+      "test_extraction 0 24",
+      "test_model_codex 0 8",
+      "test_model_provider 0 7",
+      "test_observation_volume 0 3",
+      "test_observations 0 4",
+      "test_onboarding 0 16",
+      "test_ontology 0 8",
+      "test_publication 0 8",
+      "test_query 0 5",
+      "test_reconcile 0 7",
+      "test_end_to_end 0 6",
+      "test_semantic_foundation 0 2",
+      "test_source 0 10",
+      "test_structure 0 4",
+      "test_shared_ownership 0 1",
+      "test_unfamiliar_benchmark 0 1",
+      "test_supervised_exchange 0 13",
+      "test_cli 0 10",
+      "test_large_acquisition 0 2"
+    ]
+  },
+  "dedicatedTests": 13,
+  "focusedTests": 36,
+  "positive": {
+    "result": {
+      "committedBeforeFirstDisclosure": [
+        1
+      ],
+      "restartedExactPacket": true,
+      "wrongDestinationToolCalls": 0,
+      "usage": {
+        "attempts": 4,
+        "measuredAttempts": 1,
+        "reportedTokens": 13725,
+        "unreconciledTokens": 72000,
+        "payloadBytes": 16388,
+        "sourceExcerptBytes": 1150
+      },
+      "roleAttempts": [
+        "generation",
+        "generation",
+        "verification",
+        "verification"
+      ],
+      "publishBeforeApproval": "APPROVAL_REQUIRED",
+      "publishedKeys": [
+        "approvedBy",
+        "enterpriseId",
+        "previousPublicationId",
+        "proposalId",
+        "publicationId",
+        "publishedBy",
+        "revision",
+        "source"
+      ],
+      "graphSourceReads": 0,
+      "semanticAssertions": 10,
+      "fixtureAssertionPrecision": 1.0,
+      "fixtureAssertionRecall": 1.0,
+      "graphOnlyDiscovery": [
+        "Inventory"
+      ]
+    },
+    "fixture": {
+      "enterpriseId": "enterprise:v1r-fixture",
+      "repositoryId": "repo:v1r-source",
+      "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+      "tree": "529c3d303ef0a80be9e45a4782c24b15f3529d92",
+      "paths": [
+        "catalog.proto",
+        "types.proto"
+      ],
+      "sha256": {
+        "catalog.proto": "69ea217351bbf4e8918dabe8fe8b028352d2e9c5575537e6e4657bc95f04883b",
+        "types.proto": "e6d65dbc6f8a738944dc75668d8ddd46ede9d9c6d75c798cf769d351ce4caa8c"
+      },
+      "proposedDestinations": {
+        "generation": "supervised:qe-protobuf:generation",
+        "verification": "supervised:qe-protobuf:verification"
+      }
+    },
+    "normalizedPythonDigest": "1403425bfd0febcad6d1013daa914c75bead2cc129c5f9d03243633c94fd9a39"
+  },
+  "blind": {
+    "firstVerifierRequirementFields": [
+      "category",
+      "format",
+      "requirementId",
+      "scope",
+      "scopeId"
+    ],
+    "firstVerifierFeedbackCount": 0,
+    "firstVerifierHadFileNames": false,
+    "firstVerifierScope": ".",
+    "pathsLearnedFromListOnly": [
+      "catalog.proto",
+      "types.proto"
+    ],
+    "feedbackToolsAtSecondPacket": [
+      "list"
+    ],
+    "thirdVerifierPacket": false,
+    "stagedState": "AWAITING_APPROVAL",
+    "verificationScopes": {
+      "0acc5c347d43749ab1ebe0fb9b22c0291fb2f7573e6508555090318e4056c11a": {
+        "metrics": {
+          "completionTokens": 0,
+          "elapsedMs": 654,
+          "iterations": 2,
+          "measuredCalls": 0,
+          "modelCalls": 2,
+          "promptTokens": 0,
+          "reportedTokens": 0,
+          "sourceBytes": 575,
+          "sourceReads": 2,
+          "splitMeasuredCalls": 0,
+          "toolCalls": 3
+        },
+        "reason": "MODEL_LIMIT",
+        "status": "DEFERRED"
+      }
+    },
+    "checkpointKeys": [
+      "binding",
+      "scopes",
+      "supervisedUsage",
+      "verificationScopes"
+    ]
+  },
+  "protectionChange": {
+    "previouslyDisclosedCanary": true,
+    "redisclosureAfterRedactionChange": {
+      "code": "RETURNED",
+      "canaryDisclosed": true,
+      "sameRequest": true
+    },
+    "consumeAfterRedactionChange": {
+      "code": "ADAPTIVE_CHECKPOINT_STALE",
+      "canaryDisclosed": false
+    },
+    "returnExpected": "block before disclosing the old request"
+  },
+  "liveInference": false,
+  "liveRelay": false,
+  "workflowDispatched": false
+}

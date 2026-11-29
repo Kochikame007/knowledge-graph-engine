@@ -1,0 +1,136 @@
+{
+  "engine": "2d841337fac6409d691eb540a68bd6927f9a7463",
+  "parent": "b4da26bdd13be3c994acebe326ddbf43eb8513a4",
+  "normalizedPythonDigest": "c1f71532fa658f1a65f81294b5e831a9c5631cd4645c8b18a24557fab37edf82",
+  "qualification": "offline-scripted",
+  "disposition": "recommend-scoped-offline-acceptance",
+  "tests": {
+    "supervised": 16,
+    "focused": 36,
+    "parentFullSuite": 232,
+    "candidateFullSuiteRun": false
+  },
+  "originalRedactionProbe": {
+    "previouslyDisclosedCanary": true,
+    "redisclosureAfterRedactionChange": {
+      "code": "ADAPTIVE_CHECKPOINT_STALE",
+      "canaryDisclosed": false
+    },
+    "consumeAfterRedactionChange": {
+      "code": "ADAPTIVE_CHECKPOINT_STALE",
+      "canaryDisclosed": false
+    },
+    "returnExpected": "block before disclosing the old request"
+  },
+  "originalPositiveProbe": {
+    "committedBeforeFirstDisclosure": [
+      1
+    ],
+    "restartedExactPacket": true,
+    "wrongDestinationToolCalls": 0,
+    "usage": {
+      "attempts": 4,
+      "measuredAttempts": 1,
+      "reportedTokens": 13725,
+      "unreconciledTokens": 72000,
+      "payloadBytes": 16480,
+      "sourceExcerptBytes": 1150
+    },
+    "roleAttempts": [
+      "generation",
+      "generation",
+      "verification",
+      "verification"
+    ],
+    "publishBeforeApproval": "APPROVAL_REQUIRED",
+    "publishedKeys": [
+      "approvedBy",
+      "enterpriseId",
+      "previousPublicationId",
+      "proposalId",
+      "publicationId",
+      "publishedBy",
+      "revision",
+      "source"
+    ],
+    "graphSourceReads": 0,
+    "semanticAssertions": 10,
+    "fixtureAssertionPrecision": 1.0,
+    "fixtureAssertionRecall": 1.0,
+    "graphOnlyDiscovery": [
+      "Inventory"
+    ]
+  },
+  "correctionProbe": {
+    "protectedResume": {
+      "unchangedRestartExact": true,
+      "redisclosure": "ADAPTIVE_CHECKPOINT_STALE",
+      "consume": "ADAPTIVE_CHECKPOINT_STALE",
+      "deniedToolCalls": 0,
+      "newReservations": 0,
+      "statusBodySuppressed": true
+    },
+    "freshProtectedIssue": {
+      "freshIssue": "SENSITIVE_INTAKE",
+      "newReservations": 0,
+      "deniedToolCalls": 0
+    },
+    "protectionChangesBeforeFirstDisclosure": {
+      "firstDisclosure": "ADAPTIVE_CHECKPOINT_STALE",
+      "secondReservationRetained": true,
+      "deniedToolCalls": 0
+    },
+    "blind": {
+      "fixtureCommit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+      "verificationPaths": [
+        "catalog.proto",
+        "types.proto"
+      ],
+      "verifierInitialFeedbackCount": 0,
+      "usedOnlyPacketPathsAndOwnFeedback": true,
+      "usage": {
+        "attempts": 4,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 96000,
+        "payloadBytes": 16480,
+        "sourceExcerptBytes": 1150
+      },
+      "graphSourceReads": 0,
+      "matched": 10,
+      "missing": 0,
+      "incorrect": 0,
+      "graphOnlyDiscovery": [
+        "Inventory"
+      ],
+      "publicationRevision": "rev:62828a0825b464e099951171f13543d4ab09c6a6343791b7f1399bfa026af387"
+    },
+    "outsideAllowlist": {
+      "trackedOutsideFile": true,
+      "outsidePathAdvertised": false,
+      "verifierResponse": "OUTSIDE_REQUESTED_SCOPE",
+      "toolsExecuted": 0
+    }
+  },
+  "proposedFixture": {
+    "enterpriseId": "enterprise:v1r-fixture",
+    "repositoryId": "repo:v1r-source",
+    "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+    "tree": "529c3d303ef0a80be9e45a4782c24b15f3529d92",
+    "paths": [
+      "catalog.proto",
+      "types.proto"
+    ],
+    "sha256": {
+      "catalog.proto": "69ea217351bbf4e8918dabe8fe8b028352d2e9c5575537e6e4657bc95f04883b",
+      "types.proto": "e6d65dbc6f8a738944dc75668d8ddd46ede9d9c6d75c798cf769d351ce4caa8c"
+    },
+    "proposedDestinations": {
+      "generation": "supervised:qe-protobuf:generation",
+      "verification": "supervised:qe-protobuf:verification"
+    }
+  },
+  "liveInference": false,
+  "liveRelay": false,
+  "workflowDispatched": false
+}

@@ -1,0 +1,180 @@
+{
+  "sourcePin": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+  "runtimeObserved": false,
+  "facts": [
+    {
+      "category": "contract",
+      "claim": "hipstershop.PaymentService declares Charge with ChargeRequest and ChargeResponse.",
+      "evidence": [
+        {
+          "path": "protos/demo.proto",
+          "startLine": 17,
+          "endLine": 17,
+          "sha256": "9b709efe13faa27072a5a777ba3a728a8eb6e820294fd2ff8e4517f545822445"
+        },
+        {
+          "path": "protos/demo.proto",
+          "startLine": 177,
+          "endLine": 179,
+          "sha256": "744337ca9b052d90c5f9e92c52bec350094977fd3680c79af6542abbb9cb48ae"
+        }
+      ]
+    },
+    {
+      "category": "schema",
+      "claim": "The shared and provider-local ChargeRequest declarations agree on the two field types and numbers.",
+      "evidence": [
+        {
+          "path": "protos/demo.proto",
+          "startLine": 188,
+          "endLine": 191,
+          "sha256": "13be9a418b08ea89eb723ce5a9b0b91905844578afffe0a2461f25edc66ef21c"
+        },
+        {
+          "path": "src/paymentservice/proto/demo.proto",
+          "startLine": 176,
+          "endLine": 189,
+          "sha256": "640ed9e2bb65315b526266a6f1764b2cf82c9feacf39cdce4a6e72dbbdd0d468"
+        },
+        {
+          "path": "src/paymentservice/index.js",
+          "startLine": 70,
+          "endLine": 74,
+          "sha256": "2e078231502cdd3822e8c13c83a9fa1b2353febe9b180ebf951e39862df78135"
+        },
+        {
+          "path": "src/paymentservice/server.js",
+          "startLine": 24,
+          "endLine": 32,
+          "sha256": "4f5375785ab50808e8500317eca1c4231f70d9c6b1eb56eaaf0a9654d9eb7559"
+        }
+      ]
+    },
+    {
+      "category": "implementation",
+      "claim": "Payment registers ChargeServiceHandler and forwards the request to the charge helper.",
+      "evidence": [
+        {
+          "path": "src/paymentservice/server.js",
+          "startLine": 17,
+          "endLine": 21,
+          "sha256": "8ef0eedf0c543a518daefe8c4f8f56f5a45497ff981dadf0a2639312ccc98b49"
+        },
+        {
+          "path": "src/paymentservice/server.js",
+          "startLine": 41,
+          "endLine": 49,
+          "sha256": "0862e7643f2137036ce6495add2f7a36d9873908ac1ee9000a8975b8dbc24ea8"
+        },
+        {
+          "path": "src/paymentservice/server.js",
+          "startLine": 84,
+          "endLine": 93,
+          "sha256": "394d60d412448d6976d38201aed7184a07e4efb8bfee973ddd07e0eebf42c439"
+        },
+        {
+          "path": "src/paymentservice/charge.js",
+          "startLine": 61,
+          "endLine": 64,
+          "sha256": "317404ad3136a69d454c6f32b5299e8fc5fec131b2582b14d559b3961b0f7e91"
+        }
+      ]
+    },
+    {
+      "category": "consumer",
+      "claim": "Checkout constructs a ChargeRequest and calls PaymentService.Charge from chargeCard.",
+      "evidence": [
+        {
+          "path": "src/checkoutservice/main.go",
+          "startLine": 248,
+          "endLine": 257,
+          "sha256": "7a8249550a465071cdba29867c97fb571b267499548a030d4ec2349295be1cea"
+        },
+        {
+          "path": "src/checkoutservice/main.go",
+          "startLine": 369,
+          "endLine": 377,
+          "sha256": "5e47e2a79440a474b2c05faaaf17ae3d167eec2252310b0bf5a6b9ce18e4c05a"
+        }
+      ]
+    },
+    {
+      "category": "module-ownership",
+      "claim": "Skaffold declares separate build contexts for the affected checkout and payment modules.",
+      "evidence": [
+        {
+          "path": "skaffold.yaml",
+          "startLine": 36,
+          "endLine": 39,
+          "sha256": "73d42dbdace3533c0a5aabf42562d303c811832e05d3825a22921feb9c2e0dbd"
+        },
+        {
+          "path": "skaffold.yaml",
+          "startLine": 36,
+          "endLine": 39,
+          "sha256": "73d42dbdace3533c0a5aabf42562d303c811832e05d3825a22921feb9c2e0dbd"
+        }
+      ]
+    },
+    {
+      "category": "deployment",
+      "claim": "The checkout Deployment configures a connection to the payment Service, which selects the payment Deployment pods.",
+      "evidence": [
+        {
+          "path": "src/checkoutservice/main.go",
+          "startLine": 113,
+          "endLine": 125,
+          "sha256": "56cf0e79128e9d45f553f78515a47b2134cb40f0e241b12a6de0d2b3eab4f510"
+        },
+        {
+          "path": "src/checkoutservice/main.go",
+          "startLine": 113,
+          "endLine": 125,
+          "sha256": "56cf0e79128e9d45f553f78515a47b2134cb40f0e241b12a6de0d2b3eab4f510"
+        },
+        {
+          "path": "kubernetes-manifests/checkoutservice.yaml",
+          "startLine": 15,
+          "endLine": 19,
+          "sha256": "92b684e726890419d4c477363cb3cd74e4ca9c004369f01ed02a9f29de5b948b"
+        },
+        {
+          "path": "kubernetes-manifests/checkoutservice.yaml",
+          "startLine": 60,
+          "endLine": 64,
+          "sha256": "b26be8b0aa18360bf92ff47515711f3e53fe7bc720de7bedf74669fd83074a21"
+        },
+        {
+          "path": "kubernetes-manifests/paymentservice.yaml",
+          "startLine": 15,
+          "endLine": 34,
+          "sha256": "160fb23024d2e8a8e22557878980f840c06e7c18155a27a0e28097cd2537fd6e"
+        },
+        {
+          "path": "kubernetes-manifests/paymentservice.yaml",
+          "startLine": 23,
+          "endLine": 34,
+          "sha256": "07dd1e53b0a05a9961e75efd9f096f9d47cab16c4f5a3143cb4cb3b587020d39"
+        },
+        {
+          "path": "kubernetes-manifests/paymentservice.yaml",
+          "startLine": 68,
+          "endLine": 81,
+          "sha256": "3974acecf51cfd8d8b41b2ad2b099fd7f48c9b7702e9894d4a85e871a228043a"
+        },
+        {
+          "path": "kubernetes-manifests/paymentservice.yaml",
+          "startLine": 75,
+          "endLine": 81,
+          "sha256": "86e93f9ea6fd2de4e982f3db1c366432c95d876aa56e356f6d11b3760ce1edfc"
+        },
+        {
+          "path": "kubernetes-manifests/paymentservice.yaml",
+          "startLine": 75,
+          "endLine": 81,
+          "sha256": "86e93f9ea6fd2de4e982f3db1c366432c95d876aa56e356f6d11b3760ce1edfc"
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,7 @@
 # Paste into the coding agent now
+
+> **Superseded planning · 28 November 2026.** Historical reference only. Use the [active roadmap and current task](../../KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) for work sequencing.
+
 Please reach a safe checkpoint in your current work. Do not abandon or redo the investigation from my previous prompt. Preserve all findings, reproduction steps, tests, current changes and branch/commit state. If a transaction or atomic change is in progress, complete or safely isolate it before pausing; do not reset, revert, overwrite or push without authorization.
 
 Read the new `KGE-V5-Guided-Lifecycle-Pack` in full, beginning with README, and compare it with the original V5 implementation pack, latest PROGRESS.md and F01–F10 remediation. This is a proposed V5 clarification, not a new architecture. I want a guided onboarding product: one or multiple repositories, optional enterprise context from documents/questions, mandatory preflight before knowledge generation, specialized phase roles with deterministic orchestration, composable knowledge and objective-driven retrieval. No fake app codes or unnecessary user questions. Preserve all approvals, evidence integrity, file-based architecture and existing valid fixes. The future Context Orchestrator is outside KGE scope.

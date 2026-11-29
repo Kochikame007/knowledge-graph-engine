@@ -1,0 +1,490 @@
+{
+  "schemaVersion": "1.1",
+  "enterpriseId": "enterprise:benchmark",
+  "revision": "2cc0e060be9b88b224dca4a915b2866aa90600dfeb70983fd78dae431cb6c636",
+  "approvals": {
+    "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1": {
+      "actor": "reviewer",
+      "proposedBy": "operator",
+      "baseRevision": null,
+      "timestamp": "2026-11-28T22:02:03.982486+00:00",
+      "changes": {
+        "repositories": [
+          {
+            "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "name": "microservices-demo",
+            "ownershipMode": "repository"
+          }
+        ]
+      }
+    },
+    "2cc0e060be9b88b224dca4a915b2866aa90600dfeb70983fd78dae431cb6c636": {
+      "actor": "reviewer",
+      "proposedBy": "operator",
+      "baseRevision": "d8bb3a51c3ff7d180ccd6c613df361712423bdb57e468dec9514830cdb9914f1",
+      "timestamp": "2026-11-28T22:05:34.120580+00:00",
+      "changes": {
+        "applications": [
+          {
+            "id": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "name": "productcatalogservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "name": "cartservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "name": "shippingservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "name": "frontend",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "name": "loadgenerator",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "name": "paymentservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "name": "adservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "name": "currencyservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "name": "recommendationservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "name": "shoppingassistantservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "name": "checkoutservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          },
+          {
+            "id": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "name": "emailservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+          }
+        ],
+        "modules": [
+          {
+            "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "id": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+            "name": "productcatalogservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/productcatalogservice"
+          },
+          {
+            "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "id": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+            "name": "cartservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/cartservice/src"
+          },
+          {
+            "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "id": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+            "name": "shippingservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/shippingservice"
+          },
+          {
+            "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "id": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+            "name": "frontend",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/frontend"
+          },
+          {
+            "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "id": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+            "name": "loadgenerator",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/loadgenerator"
+          },
+          {
+            "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "id": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+            "name": "paymentservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/paymentservice"
+          },
+          {
+            "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+            "name": "adservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/adservice"
+          },
+          {
+            "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "id": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+            "name": "currencyservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/currencyservice"
+          },
+          {
+            "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "id": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+            "name": "recommendationservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/recommendationservice"
+          },
+          {
+            "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "id": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+            "name": "shoppingassistantservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/shoppingassistantservice"
+          },
+          {
+            "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+            "name": "checkoutservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/checkoutservice"
+          },
+          {
+            "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "id": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+            "name": "emailservice",
+            "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+            "sourcePath": "src/emailservice"
+          }
+        ]
+      },
+      "structuralReview": {
+        "bindingDigest": "68a51dbfba17fa0a0541be49a52c938b6d85c5855a01df07f51b764a39681281",
+        "decisions": {
+          "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15": "ACCEPT",
+          "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4": "ACCEPT",
+          "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00": "ACCEPT",
+          "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723": "ACCEPT",
+          "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114": "ACCEPT",
+          "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": "ACCEPT",
+          "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": "ACCEPT",
+          "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30": "ACCEPT",
+          "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050": "ACCEPT",
+          "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341": "ACCEPT",
+          "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": "ACCEPT",
+          "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe": "ACCEPT"
+        },
+        "reportDigest": "12c279a210ab0618b36c8807a2f799e37fe2e06c9713243e22f757a4cacfa5c0",
+        "snapshotId": "snap:a93e4199d8297e48b92b8b731523f11258fa4d6d4e53ae118e37aa1b66205080",
+        "sourceApprovalId": "source:0e1f7f4eb763e8d140d6b8b7af1c8ef11dd11d5ab392d56617ddb61f27fe545a"
+      }
+    }
+  },
+  "journeys": [],
+  "discoveries": [],
+  "appCodes": [],
+  "applications": [
+    {
+      "id": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+      "name": "productcatalogservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+      "name": "cartservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+      "name": "shippingservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+      "name": "frontend",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+      "name": "loadgenerator",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "name": "paymentservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+      "name": "adservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "name": "currencyservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+      "name": "recommendationservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+      "name": "shoppingassistantservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+      "name": "checkoutservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    },
+    {
+      "id": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+      "name": "emailservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580"
+    }
+  ],
+  "repositories": [
+    {
+      "id": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "name": "microservices-demo",
+      "ownershipMode": "repository"
+    }
+  ],
+  "modules": [
+    {
+      "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+      "id": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+      "name": "productcatalogservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/productcatalogservice"
+    },
+    {
+      "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+      "id": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+      "name": "cartservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/cartservice/src"
+    },
+    {
+      "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+      "id": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+      "name": "shippingservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/shippingservice"
+    },
+    {
+      "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+      "id": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+      "name": "frontend",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/frontend"
+    },
+    {
+      "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+      "id": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+      "name": "loadgenerator",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/loadgenerator"
+    },
+    {
+      "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "id": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "name": "paymentservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/paymentservice"
+    },
+    {
+      "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+      "id": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+      "name": "adservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/adservice"
+    },
+    {
+      "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "id": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+      "name": "currencyservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/currencyservice"
+    },
+    {
+      "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+      "id": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+      "name": "recommendationservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/recommendationservice"
+    },
+    {
+      "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+      "id": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+      "name": "shoppingassistantservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/shoppingassistantservice"
+    },
+    {
+      "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+      "id": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+      "name": "checkoutservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/checkoutservice"
+    },
+    {
+      "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+      "id": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+      "name": "emailservice",
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "sourcePath": "src/emailservice"
+    }
+  ],
+  "structuralProvenance": {
+    "structure-candidate:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/productcatalogservice",
+      "name": "productcatalogservice",
+      "fingerprint": "a8d3495ed0f1c55e7ac25e9f4ac2f914d3e5e8ce09af987f1ff76e236c27bea3",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+        "moduleId": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15"
+      }
+    },
+    "structure-candidate:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/cartservice/src",
+      "name": "cartservice",
+      "fingerprint": "676d310faed4622451c9cc1cb080cf1bd6e81e6386eb88da8f380d4aa89848a1",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+        "moduleId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4"
+      }
+    },
+    "structure-candidate:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/shippingservice",
+      "name": "shippingservice",
+      "fingerprint": "638e45af067f5656151de9c0f7d2ff498273611401e67cad1fc675fa05dcdd89",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+        "moduleId": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00"
+      }
+    },
+    "structure-candidate:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/frontend",
+      "name": "frontend",
+      "fingerprint": "667c3c976fc0854a5ac82488038ceeff1edae6e45abaad8f901e7c9f3e0af9c2",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+        "moduleId": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723"
+      }
+    },
+    "structure-candidate:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/loadgenerator",
+      "name": "loadgenerator",
+      "fingerprint": "f207a4daec12921ba26e6e3bbaa2f322988fe0ef812cbbfc40c79f4503c5aa0d",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+        "moduleId": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114"
+      }
+    },
+    "structure-candidate:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/paymentservice",
+      "name": "paymentservice",
+      "fingerprint": "466fbb3e1064c9058d01e9cdca4cf5aecd5c803eeab274ce46eb2b2cca5645ea",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "moduleId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+      }
+    },
+    "structure-candidate:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/adservice",
+      "name": "adservice",
+      "fingerprint": "30088da34496d4847ffc4d8bf34a3fe48938b2a7c0410c220e70f8776200ae42",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+        "moduleId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404"
+      }
+    },
+    "structure-candidate:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/currencyservice",
+      "name": "currencyservice",
+      "fingerprint": "1ced34e01fd2b319fc8efaa2c72551371b31117153fdb7430ff42b53f2cfd17e",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+        "moduleId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30"
+      }
+    },
+    "structure-candidate:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/recommendationservice",
+      "name": "recommendationservice",
+      "fingerprint": "41a27adcf8ca43031f445f7a8bb37db779dcb5032e47e8c352ffa01e91f4b6a8",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+        "moduleId": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050"
+      }
+    },
+    "structure-candidate:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/shoppingassistantservice",
+      "name": "shoppingassistantservice",
+      "fingerprint": "43b9198aa5e949e2f724c18e800fc0c64853e7d06272cb28aaf6f60f5b056621",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+        "moduleId": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341"
+      }
+    },
+    "structure-candidate:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/checkoutservice",
+      "name": "checkoutservice",
+      "fingerprint": "1668116190c72a833883858684b7eda9d9125558334bb0ab1d1e9686fba2345a",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "moduleId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      }
+    },
+    "structure-candidate:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe": {
+      "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "path": "src/emailservice",
+      "name": "emailservice",
+      "fingerprint": "1a3cafcac9a7a9776dfdcb2309e48a5adceb233706295c108cdeb2c902fa2e83",
+      "ownership": {
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "applicationId": "app:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+        "moduleId": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe"
+      }
+    }
+  }
+}

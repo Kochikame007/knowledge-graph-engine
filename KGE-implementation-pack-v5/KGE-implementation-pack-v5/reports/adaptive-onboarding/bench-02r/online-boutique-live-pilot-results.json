@@ -1,0 +1,402 @@
+{
+  "engine": "9219daf43c834081a9ad5fa38d24a47f7a321608",
+  "comparator": "65d6f4c11ad9db486b590538806ad3f34a79465d",
+  "comparatorVersion": 2,
+  "semanticReferenceVersion": 1,
+  "engineDigest": "1222e64300df40323251c2962516e97938791a0553feab40bad3a556dabde606",
+  "source": {
+    "origin": "https://github.com/GoogleCloudPlatform/microservices-demo",
+    "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+    "tree": "a74a104f4f41aad8d50bbb479c1313f4b08dfbbc",
+    "path": "protos/demo.proto",
+    "bytes": 6155,
+    "sha256": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884"
+  },
+  "referenceSha256": "70874b3dc2cd3f7426d09ee49bd37cf62daab7c555ef5689db039c995e00c3fd",
+  "publishedGraphSha256": "42b7c4675b83f31ee3c0e9cde4406a423eab2d28fe88abfd355c0e29809c258a",
+  "ownerGrantItemId": "01a2253d-ea6c-7273-b490-09b3dd208b43",
+  "model": "gpt-6.2-sol",
+  "thinking": "medium",
+  "commonNonOracleObjectiveUsed": true,
+  "roles": {
+    "generation": {
+      "label": "supervised:bench-02r:online-boutique:generation",
+      "chat": "BENCH-02R Online Boutique Acquisition",
+      "id": "01a22541-5644-7ee2-b12b-3cb1418dced8"
+    },
+    "verification": {
+      "label": "supervised:bench-02r:online-boutique:verification",
+      "chat": "BENCH-02R Online Boutique Verification",
+      "id": "01a22542-7fec-7781-bfb0-07fd3f641bc0"
+    }
+  },
+  "turns": [
+    {
+      "attempt": 1,
+      "id": "01a22541-56a8-7383-9ab2-f4f2e83d5263",
+      "status": "completed",
+      "error": null,
+      "start": 1795921368,
+      "end": 1795921374,
+      "threadId": "01a22541-5644-7ee2-b12b-3cb1418dced8",
+      "title": "BENCH-02R Online Boutique Acquisition",
+      "items": [
+        {
+          "type": "functionCallOutput",
+          "name": "create_thread",
+          "namespace": "codex_app"
+        },
+        {
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      ],
+      "badItems": [],
+      "turnCount": 1,
+      "complete": true
+    },
+    {
+      "attempt": 2,
+      "id": "01a22541-d531-7c10-bc09-15ba65e896a6",
+      "status": "completed",
+      "error": null,
+      "start": 1795921401,
+      "end": 1795921423,
+      "threadId": "01a22541-5644-7ee2-b12b-3cb1418dced8",
+      "title": "BENCH-02R Online Boutique Acquisition",
+      "items": [
+        {
+          "type": "functionCallOutput",
+          "name": "send_message_to_thread",
+          "namespace": "codex_app"
+        },
+        {
+          "type": "reasoning"
+        },
+        {
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      ],
+      "badItems": [],
+      "turnCount": 2,
+      "complete": true
+    },
+    {
+      "attempt": 3,
+      "id": "01a22542-8048-7e63-8633-44d9e43dc48e",
+      "status": "completed",
+      "error": null,
+      "start": 1795921444,
+      "end": 1795921449,
+      "threadId": "01a22542-7fec-7781-bfb0-07fd3f641bc0",
+      "title": "BENCH-02R Online Boutique Verification",
+      "items": [
+        {
+          "type": "functionCallOutput",
+          "name": "create_thread",
+          "namespace": "codex_app"
+        },
+        {
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      ],
+      "badItems": [],
+      "turnCount": 1,
+      "complete": true
+    },
+    {
+      "attempt": 4,
+      "id": "01a22542-d973-7483-83c0-6c9a6e7c3c69",
+      "status": "completed",
+      "error": null,
+      "start": 1795921467,
+      "end": 1795921490,
+      "threadId": "01a22542-7fec-7781-bfb0-07fd3f641bc0",
+      "title": "BENCH-02R Online Boutique Verification",
+      "items": [
+        {
+          "type": "functionCallOutput",
+          "name": "send_message_to_thread",
+          "namespace": "codex_app"
+        },
+        {
+          "type": "reasoning"
+        },
+        {
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      ],
+      "badItems": [],
+      "turnCount": 2,
+      "complete": true
+    }
+  ],
+  "packets": [
+    {
+      "attempt": 1,
+      "role": "generation",
+      "roleAttempt": 1,
+      "packetExpiry": 1795922263,
+      "sourceBytes": 0,
+      "feedbackPaths": [],
+      "canonicalBodySha256": "b824a4e6e5433839799819d301191a70169076b09a89b820159cb61d5183275f"
+    },
+    {
+      "attempt": 2,
+      "role": "generation",
+      "roleAttempt": 2,
+      "packetExpiry": 1795922295,
+      "sourceBytes": 6155,
+      "feedbackPaths": [
+        "protos/demo.proto"
+      ],
+      "canonicalBodySha256": "ed750b1bff56df374a21ac635ea1ec118290f5c7b964202a12539fed02e1f407"
+    },
+    {
+      "attempt": 3,
+      "role": "verification",
+      "roleAttempt": 1,
+      "packetExpiry": 1795922341,
+      "sourceBytes": 0,
+      "feedbackPaths": [],
+      "canonicalBodySha256": "4c0fd7229140dbb877d7d9006a14ff32da8e96bad25381dfd621559c7f8e144a"
+    },
+    {
+      "attempt": 4,
+      "role": "verification",
+      "roleAttempt": 2,
+      "packetExpiry": 1795922363,
+      "sourceBytes": 6155,
+      "feedbackPaths": [
+        "protos/demo.proto"
+      ],
+      "canonicalBodySha256": "1289f92c34e4c330547a4d308a1d1ceca7b3238b0f8ec4aa955748234378cd0a"
+    }
+  ],
+  "supervisedUsage": {
+    "profileDigest": "93d3a8905d67437f9b2203755ed7f64f74b565b274426da068f3653105be226b",
+    "hold": null,
+    "waiting": null,
+    "session": {
+      "attempts": 4,
+      "measuredAttempts": 0,
+      "reportedTokens": 0,
+      "unreconciledTokens": 96000,
+      "payloadBytes": 32566,
+      "sourceExcerptBytes": 12310
+    },
+    "roles": {
+      "generation": {
+        "attempts": 2,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 48000,
+        "payloadBytes": 16590,
+        "sourceExcerptBytes": 6155
+      },
+      "verification": {
+        "attempts": 2,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 48000,
+        "payloadBytes": 15976,
+        "sourceExcerptBytes": 6155
+      }
+    },
+    "attempts": [
+      {
+        "attempt": 1,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "supervised:bench-02r:online-boutique:generation",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795922263,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 4735,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestDigest": "f6c5b67ab0049970fc35a587cd083038ce882a507bd0a511ecbc3316a0004c1b",
+        "reservedTokens": 24000,
+        "responseDigest": "2c705e0e72e15d1c206f4cc3135621b66286fbc1925038674598e5c3be4cc347",
+        "role": "generation",
+        "sessionId": "session:3055cb98c4a55ebc309c55a0efbd1dfb1acdbbe042ec9cc2193cbfc6c991619c",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 2,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "supervised:bench-02r:online-boutique:generation",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795922295,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 11855,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestDigest": "7a6b56039b03b5b5b57883374d3e216dd05b558dda9a9dd7b5708425c29259f6",
+        "reservedTokens": 24000,
+        "responseDigest": "50c1e56279867e2e7b818353009637ec93e9b50e93efc61036666a2ac458412f",
+        "role": "generation",
+        "sessionId": "session:3055cb98c4a55ebc309c55a0efbd1dfb1acdbbe042ec9cc2193cbfc6c991619c",
+        "sourceExcerptBytes": 6155
+      },
+      {
+        "attempt": 3,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "supervised:bench-02r:online-boutique:verification",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795922341,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 4428,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestDigest": "6de9211250a8f987743e1da6a0614745a9be347bca566e518d0ab4a7e3c2244c",
+        "reservedTokens": 24000,
+        "responseDigest": "bc573f0333ebcc2a444810aa608fd984a3eeaec96726e7b9bc2bb673ef4cb3d3",
+        "role": "verification",
+        "sessionId": "session:3055cb98c4a55ebc309c55a0efbd1dfb1acdbbe042ec9cc2193cbfc6c991619c",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 4,
+        "commit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+        "destination": "supervised:bench-02r:online-boutique:verification",
+        "enterpriseId": "enterprise:benchmark",
+        "expiresAt": 1795922363,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 11548,
+        "repositoryId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "requestDigest": "a036dbd8d0f075fd0e242fdab79a8a6a70031ef8b8348db2cfab097b70a965cd",
+        "reservedTokens": 24000,
+        "role": "verification",
+        "sessionId": "session:3055cb98c4a55ebc309c55a0efbd1dfb1acdbbe042ec9cc2193cbfc6c991619c",
+        "sourceExcerptBytes": 6155,
+        "responseDigest": "fe0ff372b766d188b7ff48d351caadadf15746c42985b8251ddebcd97c5100de"
+      }
+    ]
+  },
+  "publication": {
+    "revision": "rev:3131c56980905e1831731d8ffd62f227d33988184d77f67b7b31757d089305d2",
+    "publicationId": "pub:858997641ab5cead0dc98d67809aef8c0fb57368d4110a18e2cecd7e4e8326cd",
+    "beforeApproval": "APPROVAL_REQUIRED",
+    "proposalDigest": "04acee312e1584212623862c809a7a3ceb1d178d7ebcdac90c4063f5b9d472df",
+    "approvedBy": "reviewer",
+    "publishedBy": "publisher"
+  },
+  "witnesses": {
+    "submitted": 6,
+    "passedSourceProof": 6,
+    "matched": 6
+  },
+  "score": {
+    "narrowPilot": "passed",
+    "matched": 6,
+    "missing": 0,
+    "incorrect": 0,
+    "inScopeUnresolved": 0,
+    "denominator": 6,
+    "recall": 1,
+    "precision": null,
+    "proofMode": "whole_file_coverage",
+    "familyMatches": {
+      "contract": 1,
+      "operation": 1,
+      "schema": 2,
+      "association": 2
+    },
+    "extraUnscoredSchemas": [
+      "Money",
+      "CreditCardInfo"
+    ],
+    "deploymentUnresolvedPredictions": 5
+  },
+  "gate01": {
+    "revision": "rev:3131c56980905e1831731d8ffd62f227d33988184d77f67b7b31757d089305d2",
+    "commands": 20,
+    "sourceReads": 0,
+    "discoveries": {
+      "PaymentService": 1,
+      "Charge": 1,
+      "ChargeRequest": 1,
+      "ChargeResponse": 1
+    },
+    "paymentSchemaEdges": [
+      {
+        "type": "RESPONSE_SCHEMA",
+        "from": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "to": "semantic-schema:b4bfe013f7636bc166cc47ed15b54a3caa8f5a284c0a74c31c6dcfb8c0ef8170",
+        "evidenceIds": [
+          "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e"
+        ]
+      },
+      {
+        "type": "REQUEST_SCHEMA",
+        "from": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "to": "semantic-schema:a98c2496b9dee1b072095233d9e8f16dd9e27a6d2f52226f9f08ac98052a7837",
+        "evidenceIds": [
+          "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e"
+        ]
+      }
+    ],
+    "bindings": 0,
+    "applicationAndModuleTraversals": [
+      {
+        "type": "INVOKES",
+        "paths": 0,
+        "truncated": false
+      },
+      {
+        "type": "CALLS",
+        "paths": 0,
+        "truncated": false
+      },
+      {
+        "type": "CONTAINS",
+        "paths": 1,
+        "truncated": true
+      },
+      {
+        "type": "INVOKES",
+        "paths": 0,
+        "truncated": false
+      },
+      {
+        "type": "CALLS",
+        "paths": 0,
+        "truncated": false
+      },
+      {
+        "type": "CONTAINS",
+        "paths": 1,
+        "truncated": true
+      }
+    ],
+    "typedSeedPathCounts": {
+      "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1": 0,
+      "semantic-schema:a98c2496b9dee1b072095233d9e8f16dd9e27a6d2f52226f9f08ac98052a7837": 0
+    },
+    "context": [
+      {
+        "outcome": "expand",
+        "reasons": [
+          "ambiguous_objective"
+        ]
+      },
+      {
+        "outcome": "expand",
+        "reasons": [
+          "traversal_budget",
+          "coverage_incomplete",
+          "context_budget"
+        ],
+        "truncated": true
+      }
+    ],
+    "disposition": "full-gate-unresolved"
+  },
+  "toolCallsObserved": 0,
+  "retries": 0,
+  "workflowDispatched": false
+}

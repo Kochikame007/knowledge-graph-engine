@@ -1,0 +1,127 @@
+{
+  "candidate": "9219daf43c834081a9ad5fa38d24a47f7a321608",
+  "parent": "1391028c4b49255540cf51458251f173c43eee85",
+  "disposition": "recommend-scoped-offline-acceptance",
+  "original": {
+    "engineDigest": "d04fa54b03df1f29225ba48297ecdefa0d578c0986e6a0d3fe6bbb746aa64879",
+    "changedRequestFields": [
+      [],
+      [],
+      [],
+      []
+    ],
+    "sourceWitnesses": 4,
+    "withheldReasons": [
+      "INVALID_SEMANTIC_ATTRIBUTES",
+      "INVALID_SEMANTIC_ATTRIBUTES"
+    ],
+    "matched": 4,
+    "expected": 10,
+    "graphSourceReads": 0,
+    "usage": {
+      "attempts": 4,
+      "measuredAttempts": 0,
+      "reportedTokens": 0,
+      "unreconciledTokens": 96000,
+      "payloadBytes": 19372,
+      "sourceExcerptBytes": 1150
+    }
+  },
+  "candidateWithOriginalPlans": {
+    "engineDigest": "1222e64300df40323251c2962516e97938791a0553feab40bad3a556dabde606",
+    "changedRequestFields": [
+      [
+        "semanticKinds",
+        "instructions"
+      ],
+      [
+        "semanticKinds",
+        "instructions"
+      ],
+      [
+        "semanticKinds",
+        "instructions"
+      ],
+      [
+        "semanticKinds",
+        "instructions"
+      ]
+    ],
+    "sourceWitnesses": 4,
+    "withheldReasons": [
+      "INVALID_SEMANTIC_ATTRIBUTES",
+      "INVALID_SEMANTIC_ATTRIBUTES"
+    ],
+    "matched": 4,
+    "expected": 10,
+    "graphSourceReads": 0,
+    "usage": {
+      "attempts": 4,
+      "measuredAttempts": 0,
+      "reportedTokens": 0,
+      "unreconciledTokens": 96000,
+      "payloadBytes": 21716,
+      "sourceExcerptBytes": 1150
+    }
+  },
+  "historicalRejections": {
+    "acquisition": [
+      "INVALID_SEMANTIC_ATTRIBUTES",
+      "INVALID_SEMANTIC_ATTRIBUTES"
+    ],
+    "verification": [
+      "INVALID_SEMANTIC_ATTRIBUTES",
+      "INVALID_SEMANTIC_ATTRIBUTES"
+    ]
+  },
+  "independent": {
+    "freshGraph": {
+      "matched": 10,
+      "missing": 0,
+      "extra": 0,
+      "graphSourceReads": 0,
+      "inheritedNamespaceEdges": [
+        "REQUEST_SCHEMA",
+        "REQUEST_SCHEMA",
+        "RESPONSE_SCHEMA",
+        "RESPONSE_SCHEMA"
+      ],
+      "forecast": "scripted"
+    },
+    "roleProof": {
+      "qualifiedAfterProof": "response-only",
+      "unprovenRegistrationAdvertisedQualified": false,
+      "nativeAdvertisedQualified": false,
+      "exactStaticOutcomes": {
+        "registered": "supported",
+        "unproven-key": "insufficient"
+      },
+      "malformedDenials": {
+        "request.partial": "INVALID_SEMANTIC_ATTRIBUTES",
+        "request.wrongType": "INVALID_SEMANTIC_ATTRIBUTES",
+        "request.missing": "INVALID_SEMANTIC_ATTRIBUTES",
+        "request.extra": "INVALID_SEMANTIC_ATTRIBUTES",
+        "response.partial": "INVALID_SEMANTIC_ATTRIBUTES",
+        "response.wrongType": "INVALID_SEMANTIC_ATTRIBUTES",
+        "response.missing": "INVALID_SEMANTIC_ATTRIBUTES",
+        "response.extra": "INVALID_SEMANTIC_ATTRIBUTES"
+      }
+    }
+  },
+  "resumedPreCorrectionCheckpoint": {
+    "legacyPacketReturnedExactly": true,
+    "legacyRetrieveChangedState": false,
+    "attemptsAfterRetrieval": 1,
+    "legacyBindingAccepted": true,
+    "successorAttempt": 2,
+    "successorUsesCorrectedInstructions": true,
+    "freshCandidateQualification": false
+  },
+  "tests": {
+    "focusedPassed": 50,
+    "targetedPassed": 8,
+    "fullSuiteRun": false
+  },
+  "liveTurns": 0,
+  "workflowDispatched": false
+}

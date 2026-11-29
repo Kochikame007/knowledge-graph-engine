@@ -1,5 +1,7 @@
 # Progress tracker
 
+Use this file for historical implementation and acceptance evidence. The [active roadmap](../../KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) owns the current task and sequencing.
+
 Status values: NOT STARTED / IN PROGRESS / PARTIAL / BLOCKED / READY FOR REVIEW / ACCEPTED. Only reviewer marks ACCEPTED.
 
 | Task | Status | Review / commit |
@@ -440,3 +442,7 @@ Real-model adaptive acquisition remains blocked before investigation. The instal
 ## INT-01 · Governed model provider integration
 
 The existing HTTPS gateway remains the path for frontier-model qualification. The optional native Ollama adapter uses explicitly approved loopback transport, digest-pinned local models and the existing separate role and egress controls. Source-free role diagnostics passed against a controlled loopback fixture, and all 198 V5 regression tests passed on Windows. Real-model qualification remains blocked by the absence of an approved live profile. BENCH-02R and adaptive GATE-01 remain open. [Implementation and configuration](tasks/INT-01-governed-model-provider-integration.md) · [Checkpoint](reports/adaptive-onboarding/int-01/checkpoint.json)
+
+## Architect review
+
+BENCH-02 is accepted as the measured structural baseline. GATE-01 is accepted as a reproduced failing deterministic control. INT-01 is merged and remains blocked for source-bearing local qualification because a delayed model-listing check can allow chat dispatch after the engine deadline. The architecture review records the Developer acceptance criteria, live profile qualification sequence and remaining release evidence. [Architecture review and roadmap](ARCHITECT-REVIEW.md)

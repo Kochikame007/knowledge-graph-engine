@@ -1,0 +1,450 @@
+{
+  "engine": "9219daf43c834081a9ad5fa38d24a47f7a321608",
+  "normalizedPythonDigest": "1222e64300df40323251c2962516e97938791a0553feab40bad3a556dabde606",
+  "ownerGrantItemId": "01a22526-df72-7922-a748-7ad8dc2917ce",
+  "fixture": {
+    "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+    "tree": "529c3d303ef0a80be9e45a4782c24b15f3529d92",
+    "allowlist": [
+      "catalog.proto",
+      "types.proto"
+    ]
+  },
+  "model": "gpt-6.2-sol",
+  "thinking": "medium",
+  "scope": "supervised-synthetic-live-confirmation",
+  "results": {
+    "integration": "completed",
+    "nestedReferenceCorrection": "confirmed-on-this-fixture",
+    "semanticAcceptance": "passed",
+    "fixturePrecision": 1,
+    "fixtureRecall": 1
+  },
+  "destinations": {
+    "generation": {
+      "label": "supervised:qe-protobuf:generation",
+      "threadId": "01a22527-f94f-7c92-89e5-269bcaeba85e",
+      "hostId": "local"
+    },
+    "verification": {
+      "label": "supervised:qe-protobuf:verification",
+      "threadId": "01a22528-ac51-76f3-add2-4eb8a7de9d5a",
+      "hostId": "local"
+    }
+  },
+  "turns": [
+    {
+      "attempt": 1,
+      "id": "01a22527-f9aa-7970-b3c7-c01453eb226d",
+      "status": "completed",
+      "error": null,
+      "start": 1795919706,
+      "end": 1795919713,
+      "threadId": "01a22527-f94f-7c92-89e5-269bcaeba85e",
+      "title": "KGE INT-02 Acquisition",
+      "items": [
+        {
+          "type": "functionCallOutput",
+          "name": "create_thread",
+          "namespace": "codex_app"
+        },
+        {
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      ],
+      "badItems": [],
+      "turnCount": 1,
+      "complete": true
+    },
+    {
+      "attempt": 2,
+      "id": "01a22528-3713-72e2-aac0-3e088d21118f",
+      "status": "completed",
+      "error": null,
+      "start": 1795919722,
+      "end": 1795919743,
+      "threadId": "01a22527-f94f-7c92-89e5-269bcaeba85e",
+      "title": "KGE INT-02 Acquisition",
+      "items": [
+        {
+          "type": "functionCallOutput",
+          "name": "send_message_to_thread",
+          "namespace": "codex_app"
+        },
+        {
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      ],
+      "badItems": [],
+      "turnCount": 2,
+      "complete": true
+    },
+    {
+      "attempt": 3,
+      "id": "01a22528-acab-7631-b233-de344ef443ef",
+      "status": "completed",
+      "error": null,
+      "start": 1795919752,
+      "end": 1795919757,
+      "threadId": "01a22528-ac51-76f3-add2-4eb8a7de9d5a",
+      "title": "KGE INT-02 Verification",
+      "items": [
+        {
+          "type": "functionCallOutput",
+          "name": "create_thread",
+          "namespace": "codex_app"
+        },
+        {
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      ],
+      "badItems": [],
+      "turnCount": 1,
+      "complete": true
+    },
+    {
+      "attempt": 4,
+      "id": "01a22528-e62b-7911-8c6d-13c5a17f6e02",
+      "status": "completed",
+      "error": null,
+      "start": 1795919767,
+      "end": 1795919788,
+      "threadId": "01a22528-ac51-76f3-add2-4eb8a7de9d5a",
+      "title": "KGE INT-02 Verification",
+      "items": [
+        {
+          "type": "functionCallOutput",
+          "name": "send_message_to_thread",
+          "namespace": "codex_app"
+        },
+        {
+          "type": "reasoning"
+        },
+        {
+          "type": "agentMessage",
+          "phase": "final_answer"
+        }
+      ],
+      "badItems": [],
+      "turnCount": 2,
+      "complete": true
+    }
+  ],
+  "session": {
+    "profileDigest": "dc65266985b93a9f0b4854460a5c9ac9fa7edd78d0c2277a799b784333b38dcb",
+    "hold": null,
+    "waiting": null,
+    "session": {
+      "attempts": 4,
+      "measuredAttempts": 0,
+      "reportedTokens": 0,
+      "unreconciledTokens": 96000,
+      "payloadBytes": 21716,
+      "sourceExcerptBytes": 1150
+    },
+    "roles": {
+      "generation": {
+        "attempts": 2,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 48000,
+        "payloadBytes": 11092,
+        "sourceExcerptBytes": 575
+      },
+      "verification": {
+        "attempts": 2,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 48000,
+        "payloadBytes": 10624,
+        "sourceExcerptBytes": 575
+      }
+    },
+    "attempts": [
+      {
+        "attempt": 1,
+        "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+        "destination": "supervised:qe-protobuf:generation",
+        "enterpriseId": "enterprise:v1r-fixture",
+        "expiresAt": 1795920602,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 4614,
+        "repositoryId": "repo:v1r-source",
+        "requestDigest": "4d9be21fac850918b803e52e9713ae8c3db80ec457e1aa4725014a53a1d1fef4",
+        "reservedTokens": 24000,
+        "responseDigest": "fd0cae9a41625bb968204e5600e9b99766433d1774d66ca4370efd12ede46da8",
+        "role": "generation",
+        "sessionId": "session:54a45ca4d2a0fefef1f4e8e316eb1fd53c07231ce6e6ef57695a1605cff19eec",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 2,
+        "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+        "destination": "supervised:qe-protobuf:generation",
+        "enterpriseId": "enterprise:v1r-fixture",
+        "expiresAt": 1795920618,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 6478,
+        "repositoryId": "repo:v1r-source",
+        "requestDigest": "5efbd88b9356babd22ad8ddb7fb39376579be6969c666f70d01a200337789d62",
+        "reservedTokens": 24000,
+        "responseDigest": "68d7b565457aeb2765b07699c0d8ff6f82ddb8c29bd6d3e79bdf14a19b0e0029",
+        "role": "generation",
+        "sessionId": "session:54a45ca4d2a0fefef1f4e8e316eb1fd53c07231ce6e6ef57695a1605cff19eec",
+        "sourceExcerptBytes": 575
+      },
+      {
+        "attempt": 3,
+        "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+        "destination": "supervised:qe-protobuf:verification",
+        "enterpriseId": "enterprise:v1r-fixture",
+        "expiresAt": 1795920648,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 4380,
+        "repositoryId": "repo:v1r-source",
+        "requestDigest": "0eca469726764812205e95aabc393609d080ef3079cbe62929c3ca3838fd03f8",
+        "reservedTokens": 24000,
+        "responseDigest": "042553734569cda935f9f9d543b5681f3731de5a95cc8d732166591675a3f36f",
+        "role": "verification",
+        "sessionId": "session:54a45ca4d2a0fefef1f4e8e316eb1fd53c07231ce6e6ef57695a1605cff19eec",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 4,
+        "commit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+        "destination": "supervised:qe-protobuf:verification",
+        "enterpriseId": "enterprise:v1r-fixture",
+        "expiresAt": 1795920662,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 6244,
+        "repositoryId": "repo:v1r-source",
+        "requestDigest": "3eecab60456161a12ca0e309a373c24888b1c2de22370fb2ed8129a6c8a8cbd5",
+        "reservedTokens": 24000,
+        "role": "verification",
+        "sessionId": "session:54a45ca4d2a0fefef1f4e8e316eb1fd53c07231ce6e6ef57695a1605cff19eec",
+        "sourceExcerptBytes": 575,
+        "responseDigest": "ed42cbf39054687295c1664cb4ec5807de8fbc7b3b7e579e8775c2a9ff2207ff"
+      }
+    ]
+  },
+  "proposalId": "kcp:45df6a884ddded00e5d33e33a57904a1f7a40159d3efde5196d07b35d9641bc6",
+  "audit": {
+    "acquisitionClaims": 6,
+    "verifierClaims": 6,
+    "acquisitionVersions": [
+      ""
+    ],
+    "verificationVersions": [
+      ""
+    ],
+    "claimPairsIdenticalWhenIgnoringVersions": 6,
+    "verifiedFeedbackBlobDigests": 4,
+    "verifiedSemanticCitations": 2,
+    "publishedScoredConceptsWithVerifiedCitations": 6,
+    "semanticCitationPaths": [
+      "catalog.proto",
+      "types.proto"
+    ],
+    "allClaimObservationsBoundToOwnFeedback": true,
+    "liveOperationReferenceShapes": [
+      {
+        "role": "generation",
+        "operation": "Inventory.Lookup",
+        "attributeStatus": "ACCEPTED",
+        "request": {
+          "name": "StockRequest",
+          "version": ""
+        },
+        "response": {
+          "name": "StockResult",
+          "version": ""
+        }
+      },
+      {
+        "role": "generation",
+        "operation": "Health.Check",
+        "attributeStatus": "ACCEPTED",
+        "request": {
+          "name": "StockRequest",
+          "version": ""
+        },
+        "response": {
+          "name": "StockResult",
+          "version": ""
+        }
+      },
+      {
+        "role": "verification",
+        "operation": "Inventory.Lookup",
+        "attributeStatus": "ACCEPTED",
+        "request": {
+          "name": "StockRequest",
+          "version": ""
+        },
+        "response": {
+          "name": "StockResult",
+          "version": ""
+        }
+      },
+      {
+        "role": "verification",
+        "operation": "Health.Check",
+        "attributeStatus": "ACCEPTED",
+        "request": {
+          "name": "StockRequest",
+          "version": ""
+        },
+        "response": {
+          "name": "StockResult",
+          "version": ""
+        }
+      }
+    ],
+    "publishedSchemaLinks": [
+      {
+        "operation": "Inventory.Lookup",
+        "type": "REQUEST_SCHEMA",
+        "schema": "StockRequest",
+        "namespace": "inventory.catalog",
+        "verifiedCitations": [
+          "ev:36a8883cf00d0c18c2d186a7db6005397765cb4e139fe5330e80d27c9ef34496",
+          "ev:d52163f2050502b1c1cc617b8ae6d4e4fc7414c33b0002d61392f0b8a8373b72"
+        ]
+      },
+      {
+        "operation": "Health.Check",
+        "type": "RESPONSE_SCHEMA",
+        "schema": "StockResult",
+        "namespace": "inventory.catalog",
+        "verifiedCitations": [
+          "ev:36a8883cf00d0c18c2d186a7db6005397765cb4e139fe5330e80d27c9ef34496",
+          "ev:d52163f2050502b1c1cc617b8ae6d4e4fc7414c33b0002d61392f0b8a8373b72"
+        ]
+      },
+      {
+        "operation": "Inventory.Lookup",
+        "type": "RESPONSE_SCHEMA",
+        "schema": "StockResult",
+        "namespace": "inventory.catalog",
+        "verifiedCitations": [
+          "ev:36a8883cf00d0c18c2d186a7db6005397765cb4e139fe5330e80d27c9ef34496",
+          "ev:d52163f2050502b1c1cc617b8ae6d4e4fc7414c33b0002d61392f0b8a8373b72"
+        ]
+      },
+      {
+        "operation": "Health.Check",
+        "type": "REQUEST_SCHEMA",
+        "schema": "StockRequest",
+        "namespace": "inventory.catalog",
+        "verifiedCitations": [
+          "ev:36a8883cf00d0c18c2d186a7db6005397765cb4e139fe5330e80d27c9ef34496",
+          "ev:d52163f2050502b1c1cc617b8ae6d4e4fc7414c33b0002d61392f0b8a8373b72"
+        ]
+      }
+    ],
+    "acquisitionRejections": [],
+    "independentWitnesses": {
+      "passedSourceProof": 6,
+      "rejections": [],
+      "submitted": 6
+    },
+    "requirementStatus": "VERIFIED_AWAITING_PUBLICATION",
+    "supportedCandidates": 6,
+    "unverified": [],
+    "evaluation": {
+      "revision": "rev:a7c1fcd924bfb9e21f5991744cf49e106ede881c6db10d1210430d630e43a2c2",
+      "publicationId": "pub:fa5a91612ea7483755399d180195e47179f3969efcaa276775eba15bacb24a68",
+      "approvedBy": "reviewer",
+      "publishedBy": "publisher",
+      "proposalDigest": "45df6a884ddded00e5d33e33a57904a1f7a40159d3efde5196d07b35d9641bc6",
+      "graphSourceReads": 0,
+      "discoverInventory": [
+        "Inventory"
+      ],
+      "matched": [
+        [
+          "interface",
+          "Health"
+        ],
+        [
+          "interface",
+          "Inventory"
+        ],
+        [
+          "operation",
+          "Health.Check"
+        ],
+        [
+          "operation",
+          "Inventory.Lookup"
+        ],
+        [
+          "request",
+          "Health.Check:StockRequest"
+        ],
+        [
+          "request",
+          "Inventory.Lookup:StockRequest"
+        ],
+        [
+          "response",
+          "Health.Check:StockResult"
+        ],
+        [
+          "response",
+          "Inventory.Lookup:StockResult"
+        ],
+        [
+          "schema",
+          "StockRequest"
+        ],
+        [
+          "schema",
+          "StockResult"
+        ]
+      ],
+      "missing": [],
+      "incorrect": [],
+      "verification": {
+        "identity": [
+          "supervised-verification",
+          "supervised:1",
+          "supervised:qe-protobuf:verification"
+        ],
+        "metrics": {
+          "completionTokens": 0,
+          "elapsedMs": 514,
+          "iterations": 2,
+          "measuredCalls": 0,
+          "modelCalls": 2,
+          "promptTokens": 0,
+          "reportedTokens": 0,
+          "sourceBytes": 575,
+          "sourceReads": 2,
+          "splitMeasuredCalls": 0,
+          "toolCalls": 2,
+          "witnesses": 6
+        },
+        "tokenMeasurement": "UNAVAILABLE_OR_PARTIAL"
+      },
+      "usage": {
+        "attempts": 4,
+        "measuredAttempts": 0,
+        "reportedTokens": 0,
+        "unreconciledTokens": 96000,
+        "payloadBytes": 21716,
+        "sourceExcerptBytes": 1150
+      }
+    }
+  },
+  "roleToolsObserved": 0,
+  "retries": 0,
+  "workflowDispatched": false
+}

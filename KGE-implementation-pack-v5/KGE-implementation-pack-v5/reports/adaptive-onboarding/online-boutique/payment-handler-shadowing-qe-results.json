@@ -1,0 +1,320 @@
+{
+  "engine": "714862fa8cddfa36e6d4f26ef533c81c2144fe99",
+  "parent": "4577edb0962c21a49a7960d584cce4c678e2291b",
+  "normalizedPythonDigest": "d125fe7196a57dd24f4005b817502a2640316247cc1a829b56452cd2eb9713c2",
+  "disposition": "hold-commonjs-import-provenance",
+  "dedicatedTestsPassed": 5,
+  "focusedTestsPassed": 22,
+  "comparatorTestsPassed": 20,
+  "retainedReplay": {
+    "replay": {
+      "revision": "rev:f5ebad9f5cde52d94b17a771bba44b3193b72c5840d49647b9251aef0f3cb34b",
+      "registryRevision": "2cc0e060be9b88b224dca4a915b2866aa90600dfeb70983fd78dae431cb6c636",
+      "sourceCommit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712",
+      "operation": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+      "handler": "semantic-symbol:c46463e1097074985a13ab1f0c14b6655da3deb56e07d57d95c5693f11860293",
+      "module": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "relationship": {
+        "contributionId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "evidenceIds": [
+          "ev:3532a4a270e30387474838355b56d165d7db09943f635699ac22638d1ea4266e",
+          "ev:64948a40ab02d360ad4e805b13a1d71a5901cbedbf2ee8e13799d3136398c871",
+          "ev:7bec3514ce5769f10843cfe39da00549ea27c0ec9fde8bce86b39ea11784c316",
+          "ev:9b55f2725cb15da8350c92df2bf2b2668290f50ed0dfa49fc2b7a9353bcf1df2",
+          "ev:d9c2fab96aa368bb9c85965f46c4486686558cbcb4640948e4ff18f0bd9a76bd"
+        ],
+        "from": "semantic-symbol:c46463e1097074985a13ab1f0c14b6655da3deb56e07d57d95c5693f11860293",
+        "id": "assert:fab6a08321bbee33481b35e25a6e22ffadc9086fcfde504a3bde87394ea5699b",
+        "semanticSchema": 2,
+        "to": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+        "type": "IMPLEMENTS_OPERATION"
+      },
+      "citations": [
+        {
+          "path": "protos/demo.proto",
+          "startLine": null,
+          "endLine": null,
+          "contentDigest": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884"
+        },
+        {
+          "path": "src/paymentservice/server.js",
+          "startLine": 41,
+          "endLine": 41,
+          "contentDigest": "851f22e9239357b9f42a1755ef3ef4ba0812e694b2d5426d8c7a5ab1ac853f85"
+        },
+        {
+          "path": "src/paymentservice/proto/demo.proto",
+          "startLine": null,
+          "endLine": null,
+          "contentDigest": "850feb8b21f5e40adc72d86f85f0c978f460e7d6e0735994ea3dff08228ea57a"
+        },
+        {
+          "path": "src/paymentservice/server.js",
+          "startLine": null,
+          "endLine": null,
+          "contentDigest": "5a343b700277f070977293f9dc5ff359405b8a8979478abaa957c60ca95a204d"
+        },
+        {
+          "path": "src/paymentservice/index.js",
+          "startLine": null,
+          "endLine": null,
+          "contentDigest": "d80c28bb507bead5518bcbba8189aec35b0a515a0a31ac20430ee6b80cef30c7"
+        }
+      ],
+      "graphSourceReads": 0,
+      "paymentFacts": [
+        6,
+        6
+      ],
+      "rejectedEvidence": [
+        "EVIDENCE_CHANGED",
+        "ACCESS_DENIED"
+      ],
+      "publication": {
+        "earlyPublish": "APPROVAL_REQUIRED",
+        "reviewer": "reviewer",
+        "publisher": "publisher"
+      },
+      "scriptedAttempts": [
+        {
+          "role": "generation",
+          "scope": ".",
+          "calls": 2
+        },
+        {
+          "role": "generation",
+          "scope": "src/adservice",
+          "calls": 1
+        },
+        {
+          "role": "generation",
+          "scope": "src/cartservice/src",
+          "calls": 1
+        },
+        {
+          "role": "generation",
+          "scope": "src/currencyservice",
+          "calls": 1
+        },
+        {
+          "role": "generation",
+          "scope": "src/paymentservice",
+          "calls": 3
+        },
+        {
+          "role": "verification",
+          "scope": ".",
+          "calls": 2
+        },
+        {
+          "role": "verification",
+          "scope": "src/paymentservice",
+          "calls": 3
+        }
+      ]
+    },
+    "independent": {
+      "operationOwner": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "schemaEdges": {
+        "RESPONSE_SCHEMA": "ChargeResponse",
+        "REQUEST_SCHEMA": "ChargeRequest"
+      },
+      "graphSourceReads": 0,
+      "traversalTruncated": false,
+      "handlerOwner": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+      "moduleTechnicalOwner": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+      "evidenceDigestsRehashed": [
+        {
+          "path": "protos/demo.proto",
+          "startLine": null,
+          "endLine": null,
+          "contentDigest": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884"
+        },
+        {
+          "path": "src/paymentservice/server.js",
+          "startLine": 41,
+          "endLine": 41,
+          "contentDigest": "851f22e9239357b9f42a1755ef3ef4ba0812e694b2d5426d8c7a5ab1ac853f85"
+        },
+        {
+          "path": "src/paymentservice/proto/demo.proto",
+          "startLine": null,
+          "endLine": null,
+          "contentDigest": "850feb8b21f5e40adc72d86f85f0c978f460e7d6e0735994ea3dff08228ea57a"
+        },
+        {
+          "path": "src/paymentservice/server.js",
+          "startLine": null,
+          "endLine": null,
+          "contentDigest": "5a343b700277f070977293f9dc5ff359405b8a8979478abaa957c60ca95a204d"
+        },
+        {
+          "path": "src/paymentservice/index.js",
+          "startLine": null,
+          "endLine": null,
+          "contentDigest": "d80c28bb507bead5518bcbba8189aec35b0a515a0a31ac20430ee6b80cef30c7"
+        }
+      ]
+    }
+  },
+  "graphSameBytesAsParent": true,
+  "originalSyntheticProbe": [
+    {
+      "case": "unaltered",
+      "proof": "SUPPORTED",
+      "trustedBinding": true,
+      "projectedImplementationEdges": 1,
+      "gaps": {}
+    },
+    {
+      "case": "directAssignmentDenied",
+      "proof": "AMBIGUOUS_DECLARATION",
+      "trustedBinding": false,
+      "projectedImplementationEdges": 0,
+      "gaps": {}
+    },
+    {
+      "case": "aliasedStaticHandlerReassigned",
+      "proof": "AMBIGUOUS_DECLARATION",
+      "trustedBinding": false,
+      "projectedImplementationEdges": 0,
+      "gaps": {}
+    },
+    {
+      "case": "handlerReplacedWithDefineProperty",
+      "proof": "AMBIGUOUS_DECLARATION",
+      "trustedBinding": false,
+      "projectedImplementationEdges": 0,
+      "gaps": {}
+    },
+    {
+      "case": "pinnedDescriptorLoaderReassigned",
+      "proof": "AMBIGUOUS_DECLARATION",
+      "trustedBinding": false,
+      "projectedImplementationEdges": 0,
+      "gaps": {}
+    },
+    {
+      "case": "startupReassignsRegisterMethod",
+      "proof": "AMBIGUOUS_DECLARATION",
+      "trustedBinding": false,
+      "projectedImplementationEdges": 0,
+      "gaps": {}
+    },
+    {
+      "case": "conflictingNestedMessageWireType",
+      "proof": "SUPPORTED",
+      "trustedBinding": false,
+      "projectedImplementationEdges": 0,
+      "gaps": {
+        "0": "GRPC_TARGET_UNPROVED"
+      }
+    }
+  ],
+  "preservedIncrement": [
+    {
+      "case": "unaltered",
+      "nativeProof": "SUPPORTED",
+      "bindingTargets": {
+        "0": {
+          "operationCandidateId": "1",
+          "localDescriptorPath": "worker/idl/work.proto"
+        }
+      },
+      "bindingGaps": {},
+      "projectedImplementationEdges": 1
+    },
+    {
+      "case": "constructorOrdinaryField",
+      "nativeProof": "SUPPORTED",
+      "bindingTargets": {
+        "0": {
+          "operationCandidateId": "1",
+          "localDescriptorPath": "worker/idl/work.proto"
+        }
+      },
+      "bindingGaps": {},
+      "projectedImplementationEdges": 1
+    },
+    {
+      "case": "constructorShadowsRegistrationMethod",
+      "nativeProof": "AMBIGUOUS_DECLARATION",
+      "bindingTargets": {},
+      "bindingGaps": {},
+      "projectedImplementationEdges": 0
+    },
+    {
+      "case": "constructorShadowsLoaderMethod",
+      "nativeProof": "AMBIGUOUS_DECLARATION",
+      "bindingTargets": {},
+      "bindingGaps": {},
+      "projectedImplementationEdges": 0
+    },
+    {
+      "case": "startupRequireReboundBeforeImport",
+      "nativeProof": "AMBIGUOUS_DECLARATION",
+      "bindingTargets": {},
+      "bindingGaps": {},
+      "projectedImplementationEdges": 0
+    },
+    {
+      "case": "recursiveDescriptorAgreement",
+      "nativeProof": "SUPPORTED",
+      "bindingTargets": {
+        "0": {
+          "operationCandidateId": "1",
+          "localDescriptorPath": "worker/idl/work.proto"
+        }
+      },
+      "bindingGaps": {},
+      "projectedImplementationEdges": 1
+    },
+    {
+      "case": "missingReachableType",
+      "nativeProof": "SUPPORTED",
+      "bindingTargets": {},
+      "bindingGaps": {
+        "0": "GRPC_TARGET_UNPROVED"
+      },
+      "projectedImplementationEdges": 0
+    },
+    {
+      "case": "differentReachableType",
+      "nativeProof": "SUPPORTED",
+      "bindingTargets": {},
+      "bindingGaps": {
+        "0": "GRPC_TARGET_UNPROVED"
+      },
+      "projectedImplementationEdges": 0
+    }
+  ],
+  "moduleRequireControls": [
+    {
+      "case": "original",
+      "nativeProof": "SUPPORTED",
+      "trustedBinding": true,
+      "projectedImplementationEdges": 1,
+      "gaps": {}
+    },
+    {
+      "case": "startupReplacesModuleRequireRelativeImport",
+      "nativeProof": "SUPPORTED",
+      "trustedBinding": true,
+      "projectedImplementationEdges": 1,
+      "gaps": {}
+    },
+    {
+      "case": "serverReplacesModuleRequireDescriptorLoader",
+      "nativeProof": "SUPPORTED",
+      "trustedBinding": true,
+      "projectedImplementationEdges": 1,
+      "gaps": {}
+    }
+  ],
+  "localNodeRuntimeSource": {
+    "version": "24.15.0",
+    "literalRequireDelegatesToModuleRequire": true
+  },
+  "liveInference": false,
+  "workflowDispatched": false
+}

@@ -1,5 +1,8 @@
 # Knowledge Graph Engine V5 — Release Candidate Gap & Remediation Specification
 
+> **Superseded planning · 28 November 2026.** Historical reference only. Use the [active roadmap and current task](KGE-ARCHITECTURE-AND-ROADMAP.md#current-task) for work sequencing.
+
+
 **Baseline:** `knowledge-graph-engine.zip`, Git HEAD `984f5f1`  
 **Decision:** Remain on V5; remediation required before release acceptance.  
 **Audience:** Product owner, implementing agent, developer, independent reviewer.  
