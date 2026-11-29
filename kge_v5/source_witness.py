@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 import re
 
+from kge_v5.go_grpc_proof import invocation
 from kge_v5.node_grpc_proof import registration
 
 
-KINDS = frozenset({"interface", "schema", "operation", "implementation"})
+KINDS = frozenset({"interface", "schema", "operation", "implementation", "reference", "invoke"})
 _HEADS = {"interface": {"interface", "service", "contract"}, "schema": {"message", "record", "struct"}}
 _METHODS = {"operation", "rpc", "method", "fn"}
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
@@ -145,8 +146,10 @@ def _grpc_messages(source, names):
 class SourceProof:
     """Check bounded declarations of any format without executing source or inferring runtime behavior."""
 
-    def __init__(self, documents):
+    def __init__(self, documents, *, paths=None, read_source=None):
         self.documents = {item["evidenceId"]: item for item in documents}
+        self.paths = set(paths) if paths is not None else {item["path"] for item in self.documents.values()}
+        self.read_source = read_source
         self.sources = [source for item in self.documents.values() if item["startLine"] is None
                         and (source := _source(item)) is not None]
 
@@ -194,16 +197,41 @@ class SourceProof:
         path = self.documents[witness["anchorEvidenceId"]]["path"]
         return path != local[0] and self._grpc_signature(witness, path) == local[1]
 
+    def grpc_consumer(self, witness):
+        attrs = witness["attributes"]
+        if attrs.get("protocol") != "rpc" or attrs["version"] or witness["occurrence"] != 0:
+            return None
+        documents = [self.documents[key] for key in witness["evidenceIds"]]
+        call = invocation(documents, self.documents[witness["anchorEvidenceId"]], self.paths,
+                          read_source=self.read_source)
+        if call is None:
+            return None
+        namespace, service, method, _, _ = call.signature
+        if ((namespace, service, method) != (attrs["namespace"], attrs["name"], attrs["operation"])
+                or attrs["serviceKey"] != f"{namespace}.{service}" or attrs.get("symbol", call.symbol) != call.symbol):
+            return None
+        return call
+
+    def grpc_consumer_target(self, call, operation):
+        path = self.documents[operation["anchorEvidenceId"]]["path"]
+        if PurePosixPath(path).name != call.descriptor or not (signature := self._grpc_signature(operation, path)):
+            return False
+        namespace, service, rpc, _, _ = signature
+        return (namespace, service, *rpc) == call.signature
+
     def check(self, witness):
         kind, attrs = witness["kind"], witness["attributes"]
         if kind not in KINDS:
             return "UNSUPPORTED_SEMANTIC_INTERPRETATION"
-        if attrs["version"] or "serviceKey" in attrs or witness["occurrence"] != 0:
+        if kind not in {"reference", "invoke"} and (
+                attrs["version"] or "serviceKey" in attrs or witness["occurrence"] != 0):
             return "UNSUPPORTED_SEMANTIC_ATTRIBUTES"
         citations = set(witness["evidenceIds"])
         anchor = self.documents.get(witness["anchorEvidenceId"])
         if anchor is None or anchor["evidenceId"] not in citations or citations - self.documents.keys():
             return "SEMANTIC_OBSERVATION_UNAVAILABLE"
+        if kind in {"reference", "invoke"}:
+            return None if self.grpc_consumer(witness) else "GRPC_CONSUMER_UNPROVED"
         if kind == "implementation" and self.grpc_implementation(witness):
             return None
         namespace = attrs["namespace"]

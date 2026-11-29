@@ -260,9 +260,13 @@ def needs_independent_review(reader, requirement, result):
     return False
 
 
+def _inventory_paths(reader):
+    return () if reader.inventory.get("truncated") else tuple(item["path"] for item in reader.inventory["files"])
+
+
 def _independent_witnesses(reader, requirement, result):
     documents = _documents(result)
-    source = _NATIVE.verifier.inspect(documents.values())
+    source = _NATIVE.verifier.inspect(documents.values(), paths=_inventory_paths(reader))
     observed = _observations(reader, result)
     capabilities = NATIVE_KINDS & _REQUIREMENT_KINDS.get(requirement["category"], set())
     witnesses, rejections = {}, []
@@ -302,6 +306,30 @@ def _grpc_bindings(documents, witnesses, methods, candidate_ids):
                 bindings[identity] = {"operationCandidateId": next(iter(occurrences)), "localDescriptorPath": local[0]}
             else:
                 gaps[identity] = "GRPC_TARGET_AMBIGUOUS" if len(occurrences) > 1 else "GRPC_TARGET_UNPROVED"
+    return bindings, gaps
+
+
+def _grpc_consumer_bindings(documents, witnesses, methods, candidate_ids, paths, *, read_source):
+    native = [(witness, _witness_key(witness)) for witness in witnesses
+              if NATIVE_VERIFIER in methods[_witness_key(witness)] and _witness_key(witness) in candidate_ids]
+    consumers = [(witness, candidate_ids[key]) for witness, key in native if witness["kind"] in {"invoke", "reference"}]
+    if not consumers:
+        return {}, {}
+    operations = [(witness, candidate_ids[key]) for witness, key in native if witness["kind"] == "operation"]
+    source = SourceProof(documents, paths=paths, read_source=read_source)
+    bindings, gaps = {}, {}
+    for witness, identity in consumers:
+        if not (call := source.grpc_consumer(witness)):
+            continue
+        keys = ("namespace", "name", "version", "operation")
+        matching = {operation_id: operation for operation, operation_id in operations
+                    if all(operation["attributes"][key] == witness["attributes"][key] for key in keys)}
+        if len(matching) == 1:
+            (operation_id, operation), = matching.items()
+            if source.grpc_consumer_target(call, operation):
+                bindings[identity] = {"operationCandidateId": operation_id, "sourcePaths": list(call.paths)}
+                continue
+        gaps[identity] = "GRPC_TARGET_AMBIGUOUS" if len(matching) > 1 else "GRPC_TARGET_UNPROVED"
     return bindings, gaps
 
 
@@ -390,14 +418,24 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
     if model_role:
         reader.authorize(model_role.destination)
         methods = {}
+        source_cache = {}
+
+        def read_source(path):
+            if path not in source_cache:
+                if scalar["sourceReads"] >= max_reads or scalar["sourceBytes"] + sizes.get(path, 0) > max_bytes:
+                    raise RegistryError("SEMANTIC_EVIDENCE_BUDGET")
+                source_cache[path] = bounded.read(Locator(path))
+            return source_cache[path]
 
         def inspect(documents):
             witnesses = registration.verifier.inspect(documents)
             for witness in witnesses:
                 methods.setdefault(_witness_key(witness), set()).add(registration.verifier.identity)
             by_id = {item["evidenceId"]: item for item in documents}
+            paths = _inventory_paths(reader)
             for keys, native in native_scopes.values():
-                source = _NATIVE.verifier.inspect(by_id[key] for key in sorted(keys & by_id.keys()))
+                source = _NATIVE.verifier.inspect((by_id[key] for key in sorted(keys & by_id.keys())),
+                                                  paths=paths, read_source=read_source)
                 for key, witness in native.items():
                     if source.check(witness) is None:
                         methods.setdefault(key, set()).add(NATIVE_VERIFIER)
@@ -407,6 +445,11 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
             bindings, gaps = _grpc_bindings(documents, admitted, methods, candidate_ids)
             if bindings:
                 provenance["grpcImplementationTargets"] = bindings
+            consumer_bindings, consumer_gaps = _grpc_consumer_bindings(
+                documents, admitted, methods, candidate_ids, paths, read_source=read_source)
+            if consumer_bindings:
+                provenance["grpcConsumerTargets"] = consumer_bindings
+            gaps.update(consumer_gaps)
             if gaps:
                 provenance["grpcBindingGaps"] = gaps
                 admitted = [witness for witness in admitted if candidate_ids.get(_witness_key(witness)) not in gaps]

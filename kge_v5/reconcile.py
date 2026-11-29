@@ -8,7 +8,7 @@ from kge_v5.engineering import engineering_projection
 from kge_v5.evidence import Locator
 from kge_v5.ontology import ModelError, build_model
 from kge_v5.registry import COLLECTIONS, OPTIONAL_SCOPE_VERSION, _digest, independent_modules, repository_ownership
-from kge_v5.semantic import SEMANTIC_VERSION, SHARED_VERSION, project_review, reference_key, target_key
+from kge_v5.semantic import SEMANTIC_VERSION, SHARED_VERSION, asset_id, project_review, reference_key, target_key
 
 
 def _id(prefix, *parts):
@@ -311,7 +311,7 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
     return contribution
 
 
-def _binding_candidates(concepts, mappings):
+def _binding_candidates(concepts, mappings, *, witnessed_targets=None):
     by_route = {}
     for concept in concepts.values():
         if concept.get("semanticSchema") and concept["kind"] in {"InterfaceOperation", "MessageChannel", "DataContract"}:
@@ -346,7 +346,8 @@ def _binding_candidates(concepts, mappings):
             key = ((provider, *reference_key(properties)) if typed else
                    (provider, properties.get("method"), properties.get("path"), properties.get("version", "")))
             matches = by_route.get(key, [])
-            if len(matches) == 1:
+            allowed = (witnessed_targets or {}).get(reference["id"])
+            if len(matches) == 1 and (allowed is None or allowed == {matches[0]}):
                 target = matches[0]
                 proof = ({"targetId": target, "evidenceIds": sorted(set(reference["evidenceIds"])
                                                                     | set(concepts[target]["evidenceIds"]))}
@@ -356,6 +357,21 @@ def _binding_candidates(concepts, mappings):
                 continue
         unresolved.append({"referenceId": reference["id"], "state": "ambiguous" if len(providers) > 1 else "unresolved"})
     return bindings, sorted(unresolved, key=lambda item: item["referenceId"])
+
+
+def _verified_rpc_targets(contributions):
+    targets = {}
+    for repo, contribution in contributions.items():
+        review = contribution.get("semanticReview", {})
+        approved = {row["id"]: row for row in review.get("candidates", ()) if row["outcome"] == "supported"}
+        for identity, binding in review.get("verificationProvenance", {}).get("grpcConsumerTargets", {}).items():
+            caller = approved.get(identity)
+            operation = approved.get(binding["operationCandidateId"])
+            if caller is None or operation is None or caller["kind"] != "reference":
+                continue
+            reference = asset_id("reference", repo, caller["attributes"])
+            targets.setdefault(reference, set()).add(asset_id("operation", repo, operation["attributes"]))
+    return targets
 
 
 def _check_attestation(contribution, ledger, registry):
@@ -453,7 +469,7 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
     scoped = list(provider_mappings) or reviewed_mappings
     if any(mapping not in reviewed_mappings for mapping in scoped):
         raise ModelError("MAPPING_APPROVAL_REQUIRED")
-    bindings, unresolved = _binding_candidates(concepts, scoped)
+    bindings, unresolved = _binding_candidates(concepts, scoped, witnessed_targets=_verified_rpc_targets(contributions))
     engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
     schemas = {item.get("semanticSchema") for item in (*concepts.values(), *assertions.values())}
     version = ({"ontology_version": SHARED_VERSION} if 2 in schemas else

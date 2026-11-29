@@ -226,7 +226,9 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
     candidates = [row for row in review["candidates"] if row["outcome"] == "supported"]
     provenance = review.get("verificationProvenance", {})
     grpc_targets = provenance.get("grpcImplementationTargets", {})
-    schema_version = 2 if module_owners or grpc_targets or any(_shared_candidate(row) for row in candidates) else 1
+    consumer_targets = provenance.get("grpcConsumerTargets", {})
+    schema_version = 2 if (module_owners or grpc_targets or consumer_targets
+                           or any(_shared_candidate(row) for row in candidates)) else 1
     modules = sorted((module_owners or {}).items(), key=lambda row: (-len(PurePosixPath(row[0]).parts), row[0]))
     registered = sorted((registered_modules or {}).items(),
                         key=lambda row: (-len(PurePosixPath(row[0]).parts), row[0]))
@@ -245,6 +247,19 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
 
     def top_owner(row):
         return path_owner(anchor(row)["path"], modules)
+
+    approved_operations = {row["id"]: row for row in candidates if row["kind"] == "operation"}
+
+    def consumer_proof(row):
+        binding = consumer_targets[row["id"]]
+        owner = path_owner(anchor(row)["path"], registered)
+        target = approved_operations.get(binding["operationCandidateId"])
+        if (target is None or owner == repository
+                or any(path_owner(path, registered) != owner for path in binding["sourcePaths"])
+                or path_owner(anchor(target)["path"], registered) != repository):
+            gaps.add("GRPC_CONSUMER_OWNERSHIP_UNPROVED")
+            return None
+        return owner, sorted(set(row["evidenceIds"]) | set(target["evidenceIds"]))
 
     equivalences = {}
     for row in candidates:
@@ -293,7 +308,13 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
         if kind in {"interface", "schema", "channel", "reference"}:
             owner = repository if kind == "reference" else top_owner(row)
             identifier = asset_id(kind, owner, attrs)
-            node(identifier, ASSETS[kind], owner, attrs, row["evidenceIds"])
+            proof = row["evidenceIds"]
+            if kind == "reference" and row["id"] in consumer_targets:
+                checked = consumer_proof(row)
+                if checked is None:
+                    continue
+                proof = checked[1]
+            node(identifier, ASSETS[kind], owner, attrs, proof)
             if kind != "reference":
                 edge(owner, "CONTAINS", identifier, row["evidenceIds"])
     for row in candidates:
@@ -316,7 +337,6 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
                     edge(identity, relation, target, proof)
                 else:
                     gaps.add("DATA_CONTRACT_DECLARATION_REQUIRED")
-    approved_operations = {row["id"]: row for row in candidates if row["kind"] == "operation"}
     for row in candidates:
         kind, attrs, proof = row["kind"], row["attributes"], row["evidenceIds"]
         if kind not in {"implementation", "invoke", "publish", "subscribe", "representation"}:
@@ -337,6 +357,11 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
                       else asset_id("operation", owner, attrs))
         else:
             target = asset_id("reference", repository, attrs)
+            if kind == "invoke" and row["id"] in consumer_targets:
+                checked = consumer_proof(row)
+                if checked is None:
+                    continue
+                owner, proof = checked
         if target not in nodes:
             gaps.add("SEMANTIC_TARGET_DECLARATION_REQUIRED")
             continue
