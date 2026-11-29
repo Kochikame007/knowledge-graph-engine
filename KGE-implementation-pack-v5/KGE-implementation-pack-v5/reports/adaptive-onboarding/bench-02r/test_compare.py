@@ -121,6 +121,10 @@ class ComparatorTests(unittest.TestCase):
     def families(self, **options):
         return compare(self.graph, self.reference, **options)["families"]
 
+    def use_whole_file(self):
+        for citation in self.graph["evidence"].values():
+            citation.update(startLine=None, endLine=None, contentDigest=hashlib.sha256(TEXT.encode()).hexdigest())
+
     def test_explicit_semantics_match_with_snapshot_qualified_proof(self):
         result = self.families(blob=lambda repo, commit, path: TEXT)
         for family, count in (("contract", 1), ("operation", 1), ("schema", 2), ("association", 2),
@@ -132,6 +136,7 @@ class ComparatorTests(unittest.TestCase):
         evidence = result["call"]["matched"][0]["prediction"]["evidence"][0]
         self.assertEqual(evidence["snapshotId"], proof(REPO)["snapshotId"])
         self.assertEqual(evidence["integrity"], "verified_digest")
+        self.assertEqual(result["call"]["matched"][0]["proofModes"], ["exact_anchor"])
 
     def test_missing_and_distinct_same_name_owners(self):
         del self.graph["concepts"][SCHEMA]
@@ -252,8 +257,105 @@ class ComparatorTests(unittest.TestCase):
         self.assertEqual(len(unresolved["unresolved"]), 1)
         verified = self.families(blob=lambda *args: text)["contract"]
         self.assertEqual(len(verified["matched"]), 1)
+        self.assertEqual(verified["matched"][0]["proofModes"], ["bounded_range_coverage"])
         self.reference["assertions"][0]["evidence"][0]["sha256"] = "3" * 64
         self.assertEqual(len(self.families(blob=lambda *args: text)["contract"]["unresolved"]), 1)
+
+    def test_whole_file_coverage_is_rehashed_and_limited_to_pilot_predicates(self):
+        response = edge("response", "RESPONSE_SCHEMA", OP, SCHEMA, typed=True)
+        self.graph["assertions"][response["id"]] = response
+        self.reference["assertions"].append(reference("get response", "RESPONSE_SCHEMA", OP, SCHEMA))
+        self.reference["completeRelations"].append("RESPONSE_SCHEMA")
+        self.use_whole_file()
+        families = self.families(blob=lambda *args: TEXT)
+        for family, count in (("contract", 1), ("operation", 1), ("schema", 2), ("association", 2)):
+            self.assertEqual(len(families[family]["matched"]), count)
+            self.assertTrue(all(row["proofModes"] == ["whole_file_coverage"] for row in families[family]["matched"]))
+        self.assertEqual({row["prediction"]["graphType"] for row in families["association"]["matched"]},
+                         {"REQUEST_SCHEMA", "RESPONSE_SCHEMA"})
+        self.assertEqual(families["association"]["unresolved"][0]["predictions"][0]["graphType"], "DECLARES_OPERATION")
+        for family, count in (("implementation", 1), ("call", 2), ("deployment", 2)):
+            self.assertEqual(families[family]["matched"], [])
+            self.assertEqual(len(families[family]["unresolved"]), count)
+        for family in ("contract", "operation", "schema", "association"):
+            unverified = self.families()[family]
+            self.assertEqual(unverified["matched"], [])
+            self.assertEqual(unverified["referenceDenominator"], families[family]["referenceDenominator"])
+            self.assertEqual(len(unverified["unresolved"]), unverified["referenceDenominator"])
+
+    def test_whole_file_coverage_cannot_cross_repository_snapshot_or_path(self):
+        self.use_whole_file()
+        original = self.graph["evidence"][proof(REPO)["id"]]
+        for change in ({"path": "also-verified.txt"}, {"snapshotId": proof(OTHER)["snapshotId"]},
+                       {"repositoryId": OTHER, "snapshotId": proof(OTHER)["snapshotId"]}):
+            with self.subTest(change=change):
+                self.graph["evidence"][original["id"]] = {**original, **change}
+                report = self.families(blob=lambda *args: TEXT)["contract"]
+                self.assertEqual((report["referenceDenominator"], report["recall"]), (1, 0))
+                self.assertEqual(len(report["unresolved"]), 1)
+                self.assertFalse(report["matched"])
+        self.graph["evidence"][original["id"]] = original
+        # Both records remain independently rehashable, but the reference uses the peer repository.
+        self.reference["assertions"][0]["evidence"][0]["repositoryId"] = OTHER
+        report = self.families(blob=lambda *args: TEXT)["contract"]
+        self.assertEqual(len(report["unresolved"]), 1)
+        self.assertFalse(report["matched"])
+
+    def test_whole_file_coverage_needs_intact_digests_and_a_valid_line_anchor(self):
+        self.use_whole_file()
+        citation = self.graph["evidence"][proof(REPO)["id"]]
+        content_digest = citation["contentDigest"]
+        citation["contentDigest"] = "9" * 64
+        report = self.families(blob=lambda *args: TEXT)["contract"]
+        self.assertEqual((report["referenceDenominator"], len(report["unresolved"])), (1, 1))
+        self.assertFalse(report["matched"])
+        self.assertEqual(report["unresolved"][0]["predictions"][0]["evidence"][0]["integrity"], "digest_mismatch")
+        citation["contentDigest"] = content_digest
+
+        anchor = self.reference["assertions"][0]["evidence"][0]
+        original = anchor.copy()
+        for change in ({"sha256": "9" * 64}, {"startLine": 0}, {"endLine": None}, {"endLine": 2}):
+            with self.subTest(change=change):
+                anchor.update({**original, **change})
+                report = self.families(blob=lambda *args: TEXT)["contract"]
+                self.assertEqual((report["referenceDenominator"], report["predictionDenominator"]), (0, 0))
+                self.assertFalse(report["matched"])
+                self.assertEqual(len(report["unresolved"]), 1)
+                self.assertEqual(report["unscored"][0]["side"], "reference")
+
+    def test_whole_file_coverage_does_not_validate_wrong_relation_direction_or_detached_proof(self):
+        self.use_whole_file()
+        target = self.graph["assertions"]["edge:request"]
+        for changes in ({"type": "RESPONSE_SCHEMA"}, {"from": SCHEMA, "to": OP}, {"evidenceIds": []}):
+            with self.subTest(changes=changes):
+                self.graph["assertions"]["edge:request"] = {**target, **changes}
+                report = self.families(blob=lambda *args: TEXT)["association"]
+                self.assertFalse(report["matched"])
+                self.assertEqual(report["referenceDenominator"], 2)
+
+    def test_exact_whole_file_anchor_keeps_existing_unrehashed_behavior(self):
+        self.use_whole_file()
+        anchor = self.reference["assertions"][0]["evidence"][0]
+        anchor.update(startLine=None, endLine=None, sha256=hashlib.sha256(TEXT.encode()).hexdigest())
+        matched, = self.families()["contract"]["matched"]
+        self.assertEqual(matched["proofModes"], ["exact_anchor"])
+
+    def test_proof_modes_prefer_exact_and_require_every_anchor(self):
+        text = TEXT + "second line\n"
+        citation = self.graph["evidence"][proof(REPO)["id"]]
+        exact = {**citation, "id": "ev:exact"}
+        self.graph["evidence"][exact["id"]] = exact
+        self.graph["concepts"][CONTRACT]["evidenceIds"].append(exact["id"])
+        citation.update(startLine=None, endLine=None, contentDigest=hashlib.sha256(text.encode()).hexdigest())
+        anchors = self.reference["assertions"][0]["evidence"]
+        anchors.append({**anchors[0], "startLine": 2, "endLine": 2,
+                        "sha256": hashlib.sha256(b"second line").hexdigest()})
+        report = self.families(blob=lambda *args: text)["contract"]
+        self.assertEqual(report["matched"][0]["proofModes"], ["exact_anchor", "whole_file_coverage"])
+        anchors[-1]["path"] = "also-verified.txt"
+        report = self.families(blob=lambda *args: text)["contract"]
+        self.assertFalse(report["matched"])
+        self.assertEqual((report["referenceDenominator"], len(report["unresolved"])), (1, 1))
 
     def test_archived_invisible_schema_gets_comparable_match(self):
         folder = ARCHIVE / "deterministic"

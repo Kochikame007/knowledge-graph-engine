@@ -14,7 +14,8 @@ from kge_v5.semantic import SEMANTIC_VERSION, SHARED_VERSION, asset_id, referenc
 from kge_v5.source import snapshot_identity
 
 
-VERSION = 1
+VERSION = 2
+REFERENCE_VERSION = 1
 NODES = {"InterfaceContract": "contract", "InterfaceOperation": "operation",
          "APIOperation": "operation", "DataContract": "schema"}
 EDGES = {
@@ -33,6 +34,8 @@ LEGACY = {"interface": "contract", "operation": "operation", "httpOperation": "o
           "implementation": "implementation", "callSite": "call", "configuredDependency": "deployment",
           "kubernetes": "deployment", "terraform": "deployment"}
 TYPED = NODES | {kind: rule[0] for kind, rule in EDGES.items()}
+WHOLE_FILE_PROOF = frozenset({"InterfaceContract", "InterfaceOperation", "DataContract",
+                              "REQUEST_SCHEMA", "RESPONSE_SCHEMA"})
 SHA = re.compile(r"[0-9a-f]{64}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 ARCHIVE_PIN = "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
@@ -109,7 +112,7 @@ def scopes_for(reference, archive_result, graph):
             raise ValueError("The archived publication, graph and reference pins disagree.")
         declared = [{**source, "enterpriseId": publication["enterpriseId"]}]
     else:
-        if reference.get("semanticReferenceVersion") != VERSION:
+        if reference.get("semanticReferenceVersion") != REFERENCE_VERSION:
             raise ValueError("Expected semanticReferenceVersion 1 or an archived publication result.")
         declared = reference["sourceScopes"]
     scopes = {}
@@ -234,22 +237,29 @@ class Publication:
             return endpoint, (), "binding identity or evidence is incomplete"
         return target_id, proof, None
 
-    def anchored(self, expected, observed):
+    def proof_modes(self, expected, observed):
         """Require independent snapshot-qualified proof on the claim itself."""
+        modes = set()
         for anchor in expected["evidence"]:
+            mode = None
             for item in observed["evidence"]:
                 if any(item[field] != anchor[field] for field in ("repositoryId", "snapshotId", "path")):
                     continue
                 if location(item) == location(anchor) and item["contentDigest"] == anchor["sha256"]:
+                    mode = "exact_anchor"
                     break
                 first, last = anchor.get("startLine"), anchor.get("endLine")
-                if (item["integrity"] == anchor["integrity"] == "verified_digest"
-                        and item["startLine"] is not None and first is not None
-                        and item["startLine"] <= first <= last <= item["endLine"]):
-                    break
-            else:
-                return False
-        return True
+                if first is None or item["integrity"] != "verified_digest" or anchor["integrity"] != "verified_digest":
+                    continue
+                if item["startLine"] is not None:
+                    if item["startLine"] <= first <= last <= item["endLine"]:
+                        mode = "bounded_range_coverage"
+                elif mode is None and expected["key"][0] in WHOLE_FILE_PROOF:
+                    mode = "whole_file_coverage"
+            if mode is None:
+                return None
+            modes.add(mode)
+        return sorted(modes)
 
     def fact(self, row, relation=None):
         kind = relation or row["kind"]
@@ -350,11 +360,13 @@ def compare(graph, reference, *, archive_result=None, blob=None):
         elif "reason" in predictions[0]:
             result["unresolved"].append({"reason": predictions[0]["reason"], "references": targets,
                                          "predictions": predictions})
-        elif targets and not publication.anchored(targets[0], predictions[0]):
-            result["unresolved"].append({"reason": "independent proof locator or digest does not match",
-                                         "references": targets, "predictions": predictions})
         elif targets:
-            result["matched"].append({"reference": targets[0], "prediction": predictions[0]})
+            modes = publication.proof_modes(targets[0], predictions[0])
+            if modes is None:
+                result["unresolved"].append({"reason": "independent proof locator or digest does not match",
+                                             "references": targets, "predictions": predictions})
+            else:
+                result["matched"].append({"reference": targets[0], "prediction": predictions[0], "proofModes": modes})
         elif key[0] in closed:
             result["incorrect"].append(predictions[0])
         else:
