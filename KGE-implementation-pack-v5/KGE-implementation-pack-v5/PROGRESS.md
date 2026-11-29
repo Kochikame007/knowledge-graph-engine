@@ -466,3 +466,7 @@ Frozen Developer candidate `3abc3d7e7c2c91df3b490e71fb0ca6f366375dc7` published 
 ### GATE-01 namespace correction
 
 Developer pin `8a55af9bfea84254762d557edbc63c9bdad4a3f3` accounts for potential overlap between omitted and explicit namespaces. Both directions of the competing Service and pod cases passed, including preservation of valid partial facts. The frozen run passed 64 focused engine tests and 20 comparator tests. The governed deployment graph, graph-only result and rollback bytes reproduced the prior pin. Independent retest is pending. [Namespace correction evidence](reports/adaptive-onboarding/online-boutique/DEPLOYMENT-IMPACT-NAMESPACE.md)
+
+## BENCH-02R · guided multi-scope readiness
+
+On frozen engine `8a55af9bfea84254762d557edbc63c9bdad4a3f3`, the combined guided rehearsal consumed the two exchanges per role on the root API and deferred payment and checkout with `REPOSITORY_BUDGET_LIMIT`. It published the six root contract and schema comparator facts through ordinary review. The checkout-only first feedback also exceeded the packet limit by 407 bytes. The separate scripted comparison reproduced the full targeted governed payment trace with zero graph source reads, and all 20 comparator tests passed. Multi-scope live readiness is held pending contract review and independent replay. [Developer evidence and reproduction](reports/adaptive-onboarding/bench-02r/ONLINE-BOUTIQUE-MULTI-SCOPE-READINESS.md)

@@ -1,0 +1,596 @@
+{
+  "checkout": {
+    "approvalReceipt": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+    "assessments": [
+      {
+        "category": "call",
+        "samplesOnAllowlist": [
+          "src/checkoutservice/genproto/demo_grpc.pb.go",
+          "src/checkoutservice/main.go"
+        ],
+        "scope": "src/checkoutservice",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "strategy": "MODEL_ASSISTED"
+      }
+    ],
+    "attempts": [
+      {
+        "attempt": 1,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 4108,
+        "reservedTokens": 24000,
+        "responseDigest": "7ebc1891f48f5a84d02d892ced5dec35335ef4af77e9bee9955b1612c858bb78",
+        "role": "generation",
+        "sourceExcerptBytes": 0
+      }
+    ],
+    "persistedState": "FAILED",
+    "preflightReady": true,
+    "providerDispatches": 0,
+    "published": null,
+    "requirements": [
+      {
+        "category": "call",
+        "format": ".go",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      }
+    ],
+    "roleTurns": [
+      {
+        "attempt": 1,
+        "category": "call",
+        "claims": 0,
+        "feedbackCount": 0,
+        "planBytes": 558,
+        "responseStatus": "CONTINUE",
+        "role": "generation",
+        "samples": [
+          "src/checkoutservice/genproto/demo_grpc.pb.go",
+          "src/checkoutservice/main.go"
+        ],
+        "scope": "src/checkoutservice",
+        "toolActions": 5
+      }
+    ],
+    "sourceAllowlist": [
+      "src/checkoutservice/genproto/demo_grpc.pb.go",
+      "src/checkoutservice/go.mod",
+      "src/checkoutservice/main.go"
+    ],
+    "stop": "SUPERVISED_EXCERPT_LIMIT"
+  },
+  "limits": {
+    "attemptsPerRole": 2,
+    "claimsPerPlan": 8,
+    "reservedTokensPerAttempt": 24000,
+    "sourceBytesPerPacket": 16384,
+    "sourceBytesPerSession": 65536,
+    "toolsPerInvestigation": 12
+  },
+  "multi": {
+    "approvalReceipt": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+    "assessments": [
+      {
+        "category": "api",
+        "samplesOnAllowlist": [
+          "protos/demo.proto"
+        ],
+        "scope": ".",
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "strategy": "MODEL_ASSISTED"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/adservice",
+        "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+        "strategy": "MODEL_ASSISTED"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/cartservice/src",
+        "scopeId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+        "strategy": "MODEL_ASSISTED"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/cartservice/tests",
+        "scopeId": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/checkoutservice",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/currencyservice",
+        "scopeId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+        "strategy": "MODEL_ASSISTED"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/emailservice",
+        "scopeId": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/frontend",
+        "scopeId": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/loadgenerator",
+        "scopeId": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [
+          "src/paymentservice/proto/demo.proto"
+        ],
+        "scope": "src/paymentservice",
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "strategy": "MODEL_ASSISTED"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/productcatalogservice",
+        "scopeId": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/recommendationservice",
+        "scopeId": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/shippingservice",
+        "scopeId": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/shoppingassistantservice",
+        "scopeId": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+        "strategy": "ADDITIONAL_SOURCE"
+      },
+      {
+        "category": "call",
+        "samplesOnAllowlist": [
+          "src/checkoutservice/genproto/demo_grpc.pb.go",
+          "src/checkoutservice/main.go"
+        ],
+        "scope": "src/checkoutservice",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "strategy": "MODEL_ASSISTED"
+      }
+    ],
+    "attempts": [
+      {
+        "attempt": 1,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 4735,
+        "reservedTokens": 24000,
+        "responseDigest": "2471a212ea6d5d193685db2089e04396ac353431b8e29aae9e131272f2fb1af2",
+        "role": "generation",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 2,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 11855,
+        "reservedTokens": 24000,
+        "responseDigest": "b44f20afd3275e7e4d6daac419541fd25c11ddc440d119f011b133d12a87c899",
+        "role": "generation",
+        "sourceExcerptBytes": 6155
+      },
+      {
+        "attempt": 3,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 4533,
+        "reservedTokens": 24000,
+        "responseDigest": "2471a212ea6d5d193685db2089e04396ac353431b8e29aae9e131272f2fb1af2",
+        "role": "verification",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 4,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 11653,
+        "reservedTokens": 24000,
+        "responseDigest": "323e142949d1446935177a85791f2ad3650d366e743b492bab374ba8ad20a521",
+        "role": "verification",
+        "sourceExcerptBytes": 6155
+      }
+    ],
+    "comparison": {
+      "association": {
+        "matched": 2,
+        "missing": 0,
+        "unresolved": 0
+      },
+      "call": {
+        "matched": 0,
+        "missing": 0,
+        "unresolved": 0
+      },
+      "contract": {
+        "matched": 1,
+        "missing": 0,
+        "unresolved": 0
+      },
+      "deployment": {
+        "matched": 0,
+        "missing": 0,
+        "unresolved": 5
+      },
+      "implementation": {
+        "matched": 0,
+        "missing": 0,
+        "unresolved": 0
+      },
+      "operation": {
+        "matched": 1,
+        "missing": 0,
+        "unresolved": 0
+      },
+      "other": {
+        "matched": 0,
+        "missing": 0,
+        "unresolved": 0
+      },
+      "schema": {
+        "matched": 2,
+        "missing": 0,
+        "unresolved": 0
+      }
+    },
+    "earlyPublication": "APPROVAL_REQUIRED",
+    "finalRequirements": [
+      {
+        "reason": "PLANNER_SUBMISSION",
+        "scope": ".",
+        "scopeId": "repo:c33e24cac738621ccd978c9ae1382d1c4995a903919a6e4e87cc49fb27998580",
+        "status": "VERIFIED_AWAITING_PUBLICATION"
+      },
+      {
+        "reason": "REPOSITORY_BUDGET_LIMIT",
+        "scope": "src/adservice",
+        "scopeId": "module:bd10191f893ee01f3980a44f94008e7ffd59915a7573ccb49f695c43a9937404",
+        "status": "DEFERRED"
+      },
+      {
+        "reason": "REPOSITORY_BUDGET_LIMIT",
+        "scope": "src/cartservice/src",
+        "scopeId": "module:140248dc01f4b147aff97489d481d2bcfe06a6f88cd12b92b7e302f01b3d89a4",
+        "status": "DEFERRED"
+      },
+      {
+        "scope": "src/cartservice/tests",
+        "scopeId": "structure-candidate:8514f8b4654c21f8eecc207dc70a504a51638612a5828a691dd3dfac4ad53c4e",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "scope": "src/checkoutservice",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "reason": "REPOSITORY_BUDGET_LIMIT",
+        "scope": "src/currencyservice",
+        "scopeId": "module:ccde0982f3be47cf671c755bc5b2f90c9916b87d1d2699b6116ba0cc5935bf30",
+        "status": "DEFERRED"
+      },
+      {
+        "scope": "src/emailservice",
+        "scopeId": "module:fb349fb1b9a6baef0e838fa2fc7fbfc4dfd6fa7cd91f7bb679c98651176fabbe",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "scope": "src/frontend",
+        "scopeId": "module:353e36033ffb6d29c4a56aef74a68fadce2ccd8d3df38f669caf6a80c5afe723",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "scope": "src/loadgenerator",
+        "scopeId": "module:4d6106eae2af7bf5e37e51dc50a3c0c241f16403ec35714f89154483170e8114",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "reason": "REPOSITORY_BUDGET_LIMIT",
+        "scope": "src/paymentservice",
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "status": "DEFERRED"
+      },
+      {
+        "scope": "src/productcatalogservice",
+        "scopeId": "module:0dc8b371a975ad38ec46ba58c7f5246f2c77658b9bc1832839403fc39cc2ba15",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "scope": "src/recommendationservice",
+        "scopeId": "module:d18244e29942efb826892b4c12f904c6fe1bf05c5dced435491e42153e8af050",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "scope": "src/shippingservice",
+        "scopeId": "module:27de391759efa481672ce1169c5c05351b9e2f35b5aa25eaba183008147afc00",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "scope": "src/shoppingassistantservice",
+        "scopeId": "module:da4b76ed43f9eb98362c4aa6b10f132bcf2f51b144e0e2ed5d3dfb611a443341",
+        "status": "SOURCE_NOT_OBSERVED"
+      },
+      {
+        "reason": "REPOSITORY_BUDGET_LIMIT",
+        "scope": "src/checkoutservice",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6",
+        "status": "DEFERRED"
+      }
+    ],
+    "graphOnly": {
+      "operation": "semantic-operation:2071d5165d3ce164da881753babe83025a71dbb2c450f8b701dd04ef6b6bc3c1",
+      "relationCounts": {
+        "REQUEST_SCHEMA": 1,
+        "RESPONSE_SCHEMA": 1
+      },
+      "sourceReads": 0
+    },
+    "persistedState": "AWAITING_APPROVAL",
+    "preflightReady": true,
+    "providerDispatches": 0,
+    "published": {
+      "publisher": "publisher",
+      "reviewer": "reviewer",
+      "revision": "rev:acfed423b8025bccb4d99112e914656a77214480f46eacb2d71b020f7f7c8a04"
+    },
+    "requirements": [
+      {
+        "category": "api",
+        "format": ".proto"
+      },
+      {
+        "category": "call",
+        "format": ".go",
+        "scopeId": "module:dcc561d42f90fa03852189aac7bfa491e8c720c21b850a0fdf995d5ed7d100c6"
+      }
+    ],
+    "roleTurns": [
+      {
+        "attempt": 1,
+        "category": "api",
+        "claims": 0,
+        "feedbackCount": 0,
+        "planBytes": 180,
+        "responseStatus": "CONTINUE",
+        "role": "generation",
+        "samples": [
+          "protos/demo.proto"
+        ],
+        "scope": ".",
+        "toolActions": 1
+      },
+      {
+        "attempt": 2,
+        "category": "api",
+        "claims": 4,
+        "feedbackCount": 1,
+        "planBytes": 1446,
+        "responseStatus": "SUBMIT",
+        "role": "generation",
+        "samples": [
+          "protos/demo.proto"
+        ],
+        "scope": ".",
+        "toolActions": 0
+      },
+      {
+        "attempt": 3,
+        "category": "api",
+        "claims": 0,
+        "feedbackCount": 0,
+        "planBytes": 180,
+        "responseStatus": "CONTINUE",
+        "role": "verification",
+        "samples": [
+          "protos/demo.proto"
+        ],
+        "scope": ".",
+        "toolActions": 1
+      },
+      {
+        "attempt": 4,
+        "category": "api",
+        "claims": 4,
+        "feedbackCount": 1,
+        "planBytes": 1445,
+        "responseStatus": "SUBMIT",
+        "role": "verification",
+        "samples": [
+          "protos/demo.proto"
+        ],
+        "scope": ".",
+        "toolActions": 0
+      }
+    ],
+    "sourceAllowlist": [
+      "protos/demo.proto",
+      "src/checkoutservice/genproto/demo_grpc.pb.go",
+      "src/checkoutservice/go.mod",
+      "src/checkoutservice/main.go",
+      "src/paymentservice/index.js",
+      "src/paymentservice/proto/demo.proto",
+      "src/paymentservice/server.js"
+    ],
+    "usage": {
+      "attempts": 4,
+      "measuredAttempts": 0,
+      "payloadBytes": 32776,
+      "reportedTokens": 0,
+      "sourceExcerptBytes": 12310,
+      "unreconciledTokens": 96000
+    }
+  },
+  "payment": {
+    "approvalReceipt": "approval:25e284a2e06f611b95b4164525dc5562aad64d395c4fde1ceb09b2f6fd7c2f15",
+    "assessments": [
+      {
+        "category": "api",
+        "samplesOnAllowlist": [],
+        "scope": "src/paymentservice",
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e",
+        "strategy": "MODEL_ASSISTED"
+      }
+    ],
+    "attempts": [
+      {
+        "attempt": 1,
+        "measurement": "UNKNOWN",
+        "outcome": "ACCEPTED",
+        "payloadBytes": 4758,
+        "reservedTokens": 24000,
+        "responseDigest": "2770e8882ffdc2a17e074c3a81a033c750bb47ad48f9fa1b479e902f2bcf2d48",
+        "role": "generation",
+        "sourceExcerptBytes": 0
+      },
+      {
+        "attempt": 2,
+        "measurement": "UNKNOWN",
+        "outcome": "WAITING",
+        "payloadBytes": 19224,
+        "reservedTokens": 24000,
+        "role": "generation",
+        "sourceExcerptBytes": 11113
+      }
+    ],
+    "persistedState": "WAITING_FOR_RESPONSE",
+    "preflightReady": true,
+    "providerDispatches": 0,
+    "published": null,
+    "requirements": [
+      {
+        "category": "api",
+        "scopeId": "module:62cf1f97fba440c837845369ae6aa4f85f0d360d05101939e484f8484cd4821e"
+      }
+    ],
+    "roleTurns": [
+      {
+        "attempt": 1,
+        "category": "api",
+        "claims": 0,
+        "feedbackCount": 0,
+        "planBytes": 414,
+        "responseStatus": "CONTINUE",
+        "role": "generation",
+        "samples": [],
+        "scope": "src/paymentservice",
+        "toolActions": 4
+      },
+      {
+        "attempt": 2,
+        "category": "api",
+        "feedbackCount": 4,
+        "role": "generation",
+        "samples": [],
+        "scope": "src/paymentservice"
+      }
+    ],
+    "sourceAllowlist": [
+      "src/paymentservice/index.js",
+      "src/paymentservice/proto/demo.proto",
+      "src/paymentservice/server.js"
+    ],
+    "stop": "FEEDBACK_PACKET_ISSUED"
+  },
+  "proofReadExtents": {
+    ".": [
+      {
+        "blobSha256": "b1f2fa42c0a9305211bf51fba7d8b5832cd3defd7b8855c327ebd5b1f0f86884",
+        "path": "protos/demo.proto",
+        "sourceBytes": 6155
+      }
+    ],
+    "src/checkoutservice": [
+      {
+        "blobSha256": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645",
+        "path": "src/checkoutservice/main.go",
+        "sourceBytes": 12496
+      },
+      {
+        "blobSha256": "2491e02978e9d70a0bea3306e64ddc03a9dba30e7ab65898ff64a74cf1e1911b",
+        "path": "src/checkoutservice/go.mod",
+        "sourceBytes": 2245
+      },
+      {
+        "blobSha256": "70bb93b42e93399bf30d9971b6568244d0fa2eb1cb4757f967354810601dc916",
+        "endLine": 28,
+        "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+        "sourceBytes": 900,
+        "startLine": 1
+      },
+      {
+        "blobSha256": "332ba3030a15489d6acb6aa4b7b74d37a2f90a6ed313d5b7738b245e56f38645",
+        "endLine": 372,
+        "path": "src/checkoutservice/main.go",
+        "sourceBytes": 147,
+        "startLine": 370
+      },
+      {
+        "blobSha256": "70bb93b42e93399bf30d9971b6568244d0fa2eb1cb4757f967354810601dc916",
+        "endLine": 800,
+        "path": "src/checkoutservice/genproto/demo_grpc.pb.go",
+        "sourceBytes": 1003,
+        "startLine": 773
+      }
+    ],
+    "src/paymentservice": [
+      {
+        "blobSha256": "d80c28bb507bead5518bcbba8189aec35b0a515a0a31ac20430ee6b80cef30c7",
+        "path": "src/paymentservice/index.js",
+        "sourceBytes": 2159
+      },
+      {
+        "blobSha256": "5a343b700277f070977293f9dc5ff359405b8a8979478abaa957c60ca95a204d",
+        "path": "src/paymentservice/server.js",
+        "sourceBytes": 2838
+      },
+      {
+        "blobSha256": "850feb8b21f5e40adc72d86f85f0c978f460e7d6e0735994ea3dff08228ea57a",
+        "path": "src/paymentservice/proto/demo.proto",
+        "sourceBytes": 6069
+      },
+      {
+        "blobSha256": "5a343b700277f070977293f9dc5ff359405b8a8979478abaa957c60ca95a204d",
+        "endLine": 41,
+        "path": "src/paymentservice/server.js",
+        "sourceBytes": 47,
+        "startLine": 41
+      }
+    ]
+  },
+  "sourceCommit": "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
+}
