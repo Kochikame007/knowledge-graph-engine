@@ -72,7 +72,7 @@ class SemanticVerifier:
 
 
 def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, actor, policy, provenance=None,
-                     context_evidence=()):
+                     context_evidence=(), native_dependencies=None):
     """Bind typed candidates to independent witnesses and the existing extraction receipt."""
     scope = reader._scope
     target = (scope.enterprise, scope.repository_id, scope.commit)
@@ -169,6 +169,8 @@ def review_semantics(reader, extraction, drafts, *, producer, verifier, ledger, 
                        item["anchorEvidenceId"], item["occurrence"]))
         candidates.append({"id": identity, **item,
                            "outcome": "supported" if key in witnesses else "insufficient"})
+    if native_dependencies is not None:
+        evidence.update(native_dependencies(tuple(documents), candidates, len(evidence)))
     review = {"semanticSchema": 1, "repositoryId": scope.repository_id, "snapshotId": reader.snapshot_id,
               "extractionReceiptId": extraction["receiptId"], "producer": producer,
               "verifier": verifier.identity, "verifierVersion": verifier.version,
@@ -288,7 +290,7 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
             gaps.add("SYMBOL_EQUIVALENCE_UNRESOLVED")
         return None, ()
 
-    def node(identity, kind, owner, props, proof):
+    def node(identity, kind, owner, props, proof, *, native=False):
         previous = nodes.get(identity)
         if previous and (previous["properties"] != props or previous["ownerId"] != owner):
             raise RegistryError("CONFLICTING_SEMANTIC_CANDIDATE")
@@ -296,12 +298,51 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
         nodes[identity] = {"id": identity, "kind": kind, "ownerId": owner, "contributionId": repository,
                            "name": props.get("operation", props.get("name", props.get("symbol", kind))),
                            "properties": props, "semanticSchema": schema_version, "evidenceIds": citations}
+        if native or previous and previous.get("nativeRpcDependency") == 1:
+            nodes[identity]["nativeRpcDependency"] = 1
 
     def edge(left, relation, right, proof, **extra):
         item = make_assertion(left, relation, right, contributionId=repository, semanticSchema=schema_version,
                               evidenceIds=proof, **extra)
         item["evidenceIds"] = sorted(set(proof) | set(edges.get(item["id"], {}).get("evidenceIds", ())))
         edges[item["id"]] = item
+
+    def local_rpc_dependencies(row):
+        locations = provenance.get("nativeRpcDependencies", {}).get(row["id"])
+        if not locations:
+            return ()
+        attrs = row["attributes"]
+        if (review["verifier"] != "independent-source"
+                or "independent-source" not in provenance.get("witnessStrategies", {}).get(row["id"], ())
+                or row["occurrence"] != 0 or attrs["version"] != ""
+                or set(locations) != {"interface", "request", "response"}
+                or any(attrs.get(slot, {}).keys() != _LOCAL_SCHEMA_REFERENCE
+                       or attrs[slot]["version"] != "" for slot in _SCHEMA_REFERENCE_SLOTS)):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        caller = anchor(row)
+        owner = path_owner(caller["path"], registered)
+        result = []
+        for role, keys in locations.items():
+            exact = review["evidence"].get(keys["evidenceId"], {})
+            whole = review["evidence"].get(keys["witnessEvidenceId"], {})
+            if (keys["witnessEvidenceId"] not in row["evidenceIds"]
+                    or exact.get("path") != whole.get("path") or whole.get("startLine") is not None
+                    or type(exact.get("startLine")) is not int or type(exact.get("endLine")) is not int
+                    or not 1 <= exact["startLine"] <= exact["endLine"]
+                    or any(record.get("snapshotId") != review["snapshotId"] or record.get("repositoryId") != repository
+                           or record.get("kind") != "SOURCE_CODE" or record.get("verification") != "EVIDENCE_CHECKED"
+                           for record in (exact, whole))
+                    or role == "interface" and keys["witnessEvidenceId"] != row["anchorEvidenceId"]):
+                raise RegistryError("VERIFICATION_MISMATCH")
+            if (path_owner(exact["path"], registered) != owner
+                    or path_owner(exact["path"], modules) != top_owner(row)):
+                gaps.add("NATIVE_RPC_OWNERSHIP_UNPROVED")
+                return ()
+            attributes = {"namespace": attrs["namespace"], "name": attrs["name"], "version": ""}
+            if role != "interface":
+                attributes.update(attrs[role])
+            result.append(("interface" if role == "interface" else "schema", attributes, keys["evidenceId"]))
+        return result
 
     for row in candidates:
         kind, attrs = row["kind"], row["attributes"]
@@ -322,19 +363,32 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
             continue
         attrs, proof = row["attributes"], row["evidenceIds"]
         technical_owner = top_owner(row)
+        for kind, attributes, citation in local_rpc_dependencies(row):
+            target = asset_id(kind, technical_owner, attributes)
+            if target not in nodes:
+                dependency_proof = sorted({citation, *proof})
+                node(target, ASSETS[kind], technical_owner, attributes, dependency_proof, native=True)
+                edge(technical_owner, "CONTAINS", target, dependency_proof, nativeRpcDependency=1)
         owner = asset_id("interface", technical_owner, attrs)
         if owner not in nodes:
             gaps.add("INTERFACE_DECLARATION_REQUIRED")
             continue
         identity = asset_id("operation", technical_owner, attrs)
-        node(identity, "InterfaceOperation", owner, _select(attrs, _KEY | {"operation"}), proof)
-        edge(owner, "DECLARES_OPERATION", identity, proof)
+        declared_owner = nodes[owner]
+        native = declared_owner.get("nativeRpcDependency") == 1
+        operation_proof = sorted({*proof, *declared_owner["evidenceIds"]}) if native else proof
+        node(identity, "InterfaceOperation", owner, _select(attrs, _KEY | {"operation"}), operation_proof, native=native)
+        edge(owner, "DECLARES_OPERATION", identity, operation_proof,
+             **({"nativeRpcDependency": 1} if native else {}))
         for field, relation in (("request", "REQUEST_SCHEMA"), ("response", "RESPONSE_SCHEMA")):
             if schema := attrs.get(field):
                 target = (asset_id("reference", repository, {**schema, "protocol": "schema"}) if "serviceKey" in schema
                           else asset_id("schema", technical_owner, {**schema, "namespace": attrs["namespace"]}))
                 if target in nodes:
-                    edge(identity, relation, target, proof)
+                    is_native = native or nodes[target].get("nativeRpcDependency") == 1
+                    schema_proof = sorted({*operation_proof, *nodes[target]["evidenceIds"]}) if is_native else proof
+                    edge(identity, relation, target, schema_proof,
+                         **({"nativeRpcDependency": 1} if is_native else {}))
                 else:
                     gaps.add("DATA_CONTRACT_DECLARATION_REQUIRED")
     for row in candidates:

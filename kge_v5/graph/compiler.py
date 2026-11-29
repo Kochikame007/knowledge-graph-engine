@@ -90,14 +90,15 @@ def compile_graph(model):
                 if citation not in evidence:
                     raise ModelError("EVIDENCE_MISSING", item_id)
                 indexes["evidence"][citation].append({"kind": group, "id": item_id})
-            if _deployment_claim(item):
+            if _deployment_claim(item) or item.get("nativeRpcDependency") == 1:
                 rows = [evidence[citation] for citation in item["evidenceIds"]]
                 if (not rows or any(row.get("repositoryId") != item.get("contributionId")
                                     or row.get("verification") != "EVIDENCE_CHECKED"
                                     or row.get("kind") != "SOURCE_CODE" or not isinstance(row.get("snapshotId"), str)
                                     for row in rows)
                         or len({row["snapshotId"] for row in rows}) != 1):
-                    raise ModelError("INVALID_DEPLOYMENT_EVIDENCE", item_id)
+                    raise ModelError("INVALID_DEPLOYMENT_EVIDENCE" if _deployment_claim(item)
+                                     else "INVALID_NATIVE_RPC_EVIDENCE", item_id)
     for binding in graph["bindings"].values():
         if any(key not in evidence for key in binding.get("evidenceIds", ())):
             raise ModelError("EVIDENCE_MISSING", binding["id"])
@@ -169,6 +170,10 @@ def _deployment_claim(item):
             or item.get("deploymentBuild") == 1)
 
 
+def _decisive_claim(item):
+    return _deployment_claim(item) or item.get("nativeRpcDependency") == 1
+
+
 def visible_graph(graph, allowed, *, include_conditional=False):
     """Filter topology, bindings, evidence and alias records before consumption."""
     concepts = {item_id: deepcopy(item) for item_id, item in graph["concepts"].items()
@@ -178,11 +183,11 @@ def visible_graph(graph, allowed, *, include_conditional=False):
             allowed("evidence", citation) is True for citation in item.get("evidenceIds", ())))
 
     concepts = {key: concept for key, concept in concepts.items()
-                if not _deployment_claim(concept) or decisive(concept)}
+                if not _decisive_claim(concept) or decisive(concept)}
     assertions = {
         edge_id: deepcopy(edge) for edge_id, edge in graph["assertions"].items()
         if edge["from"] in concepts and edge["to"] in concepts and allowed("assertion", edge_id) is True
-        and (not _deployment_claim(edge) or decisive(edge))
+        and (not _decisive_claim(edge) or decisive(edge))
     }
     visible_packages = {edge["to"] for edge in assertions.values() if edge["type"] == "DEPENDS_ON_LIBRARY"
                         and edge.get("contributionId") in concepts

@@ -7,7 +7,7 @@ import json
 import re
 from types import MappingProxyType
 
-from kge_v5.sources.evidence import Locator, reject_sensitive_intake
+from kge_v5.sources.evidence import EvidenceRegistry, Locator, reject_sensitive_intake
 from kge_v5.acquisition.investigation import investigation_producer
 from kge_v5.observations import attach_review_observations, captured_fragment
 from kge_v5.sources.registry import RegistryError, _digest
@@ -170,6 +170,43 @@ def supported_kinds(category, *, native=False, results=()):
                                      "proof": _STATIC.verifier.identity, "sourceFormat": STATIC_REGISTRATION})
     kinds["operation"]["references"] = references
     return kinds
+
+
+def _native_rpc_evidence(reader, documents, candidates, dependencies, prior_count):
+    """Derive citation ranges from full blobs already checked by the native verifier."""
+    documents = {item["evidenceId"]: item for item in documents}
+    supported = [row for row in candidates if row["outcome"] == "supported"]
+    present = {(row["kind"], *[row["attributes"][field] for field in ("namespace", "name", "version")])
+               for row in supported if row["kind"] in {"interface", "schema"}}
+    result, evidence = {}, {}
+    for row in supported:
+        witness = {key: row[key] for key in ("kind", "attributes", "evidenceIds", "anchorEvidenceId", "occurrence")}
+        locations = dependencies.get(_witness_key(witness))
+        if not locations:
+            continue
+        attrs = row["attributes"]
+        contracts = {("interface", attrs["namespace"], attrs["name"], ""),
+                     *(("schema", attrs["namespace"], attrs[slot]["name"], "") for slot in _SCHEMA_REFERENCE_SLOTS)}
+        if contracts <= present:
+            continue
+        citations, proof = {}, {}
+        for role, (source_id, first, last) in locations.items():
+            source = documents.get(source_id)
+            if not source or source["startLine"] is not None or source_id not in row["evidenceIds"]:
+                break
+            lines = source["text"].split("\n")
+            if source["text"].endswith("\n"):
+                lines.pop()
+            if not 1 <= first <= last <= len(lines):
+                break
+            locator = Locator(source["path"], first, last)
+            record = EvidenceRegistry._record_text(reader, locator, "\n".join(lines[first - 1:last]))
+            proof[record["id"]] = record
+            citations[role] = {"evidenceId": record["id"], "witnessEvidenceId": source_id}
+        if len(citations) == 3 and prior_count + len(evidence.keys() | proof.keys()) <= 64:
+            result[row["id"]] = citations
+            evidence.update(proof)
+    return result, evidence
 
 
 def _tool_evidence(result):
@@ -415,10 +452,12 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
     enriched = attach_review_observations(extraction, records, evidence, ledger, scope)
     verifier = registration.verifier
     provenance = None
+    derive_native = None
     if model_role:
         reader.authorize(model_role.destination)
         methods = {}
         source_cache = {}
+        dependency_locations = {}
 
         def read_source(path):
             if path not in source_cache:
@@ -440,6 +479,11 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
                     if source.check(witness) is None:
                         methods.setdefault(key, set()).add(NATIVE_VERIFIER)
                         witnesses.append(witness)
+                        if dependencies := source.rpc_dependencies(witness):
+                            if key in dependency_locations and dependency_locations[key] != dependencies:
+                                dependency_locations[key] = None
+                            else:
+                                dependency_locations[key] = dependencies
             admitted = witnesses[:128]
             candidate_ids = {key: identity for scope in requested.values() for key, (identity, _) in scope.items()}
             bindings, gaps = _grpc_bindings(documents, admitted, methods, candidate_ids)
@@ -458,6 +502,12 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
                                                                   & candidate_ids.keys())}
             return admitted
 
+        def derive_native(documents, candidates, prior_count):
+            records, discovered = _native_rpc_evidence(bounded, documents, candidates, dependency_locations, prior_count)
+            if records:
+                provenance["nativeRpcDependencies"] = records
+            return discovered
+
         verifier = SemanticVerifier(_NATIVE.verifier.identity, _NATIVE.verifier.version, inspect)
         provenance = {"staticVerifier": registration.verifier.identity,
                       "independentRole": [model_role.identity, model_role.version, model_role.destination],
@@ -466,7 +516,8 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
                                          for key, value in sorted(independent.items())]}
     try:
         reviewed = review_semantics(bounded, enriched, list(drafts.values()), producer=producer,
-                                    verifier=verifier, ledger=ledger, actor=actor, policy=policy, provenance=provenance)
+                                    verifier=verifier, ledger=ledger, actor=actor, policy=policy, provenance=provenance,
+                                    native_dependencies=derive_native)
     except RegistryError as error:
         if error.code != "SEMANTIC_EVIDENCE_BUDGET":
             raise

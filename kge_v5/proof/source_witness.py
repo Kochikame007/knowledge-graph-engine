@@ -29,6 +29,7 @@ class _Statement:
     line: int
     end_line: int
     body: tuple | None
+    closing_line: int
 
 
 @dataclass(frozen=True)
@@ -78,7 +79,7 @@ def _statements(tokens):
             last = ends[index] if token == "{" else index
             if first < index:
                 statements.append(_Statement(tuple(value for value, _ in tokens[first:index]), tokens[first][1],
-                                             line, tokens[index + 1:last] if token == "{" else None))
+                                             line, tokens[index + 1:last] if token == "{" else None, tokens[last][1]))
             index = first = last + 1
         else:
             index = ends.get(index, index) + 1
@@ -218,6 +219,30 @@ class SourceProof:
             return False
         namespace, service, rpc, _, _ = signature
         return (namespace, service, *rpc) == call.signature
+
+    def rpc_dependencies(self, witness):
+        """Return exact declaration locations already entailed by native RPC proof."""
+        if witness["kind"] != "operation" or self.check(witness) is not None:
+            return None
+        attrs = witness["attributes"]
+        service, = self._declarations(attrs["namespace"], attrs["name"], "interface")
+        if (service[1].head[0] != "service"
+                or PurePosixPath(service[0].path).suffix != ".proto"
+                or len([row for row in _statements(service[1].body)
+                        if row.head[:2] == ("rpc", attrs["operation"])]) != 1):
+            return None
+        dependencies = {"interface": service}
+        for slot in ("request", "response"):
+            schema, = self._declarations(attrs["namespace"], attrs[slot]["name"], "schema")
+            if schema[1].head != ("message", attrs[slot]["name"]) or PurePosixPath(schema[0].path).suffix != ".proto":
+                return None
+            dependencies[slot] = schema
+        result = {role: (source.evidence_id, row.line, row.closing_line)
+                  for role, (source, row) in dependencies.items()}
+        if result["interface"] in (result["request"], result["response"]) or (
+                result["request"] == result["response"] and attrs["request"] != attrs["response"]):
+            return None
+        return result
 
     def check(self, witness):
         kind, attrs = witness["kind"], witness["attributes"]
