@@ -2,6 +2,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 import unittest
 
+from kge_v5.graph.compiler import visible_graph
 from kge_v5.graph.reconcile import _assertion
 from kge_v5.proof.adaptive_verification import _native_rpc_evidence, _witness_key
 from kge_v5.proof.source_witness import SourceProof
@@ -87,3 +88,42 @@ class NativeRpcDependencyTests(unittest.TestCase):
         dependencies = {_witness_key(witness): SourceProof(documents).rpc_dependencies(witness)}
         rows = [{**witness, "id": "candidate:control", "outcome": "supported"}]
         self.assertEqual(_native_rpc_evidence(reader, documents, rows, dependencies, 62), ({}, {}))
+
+    def test_shared_declaration_and_filtered_operations_are_order_independent(self):
+        reader, evidence, documents, alpha = self.inputs(
+            service=SERVICE.replace('import "contracts/types.proto";',
+                                    'import "contracts/types.proto";\nimport "duplicate.proto";')
+            .replace("}\n", "  rpc Fetch(FetchIn) returns (FetchOut);\n}\n"),
+            extra="package example.control;\nmessage FetchIn {}\nmessage FetchOut {}\n",
+        )
+        service, first, second = documents
+        alpha["evidenceIds"] = sorted((service["evidenceId"], first["evidenceId"]))
+        beta = {**deepcopy(alpha), "evidenceIds": sorted((service["evidenceId"], second["evidenceId"]))}
+        beta["attributes"].update(operation="Fetch", request={"name": "FetchIn", "version": ""},
+                                  response={"name": "FetchOut", "version": ""})
+        drafts = ((alpha, first), (beta, second))
+        discovered = {_witness_key(item): SourceProof([service, citation]).rpc_dependencies(item)
+                      for item, citation in drafts}
+        rows = [{**witness, "id": "candidate:" + witness["attributes"]["operation"], "outcome": "supported"}
+                for witness, _ in drafts]
+        for order in (rows, rows[::-1], rows[1:]):
+            metadata, derived = _native_rpc_evidence(reader, documents, order, discovered, len(evidence))
+            review = {"repositoryId": REPO, "snapshotId": SNAPSHOT, "verifier": "independent-source",
+                      "candidates": order, "evidence": {**evidence, **derived},
+                      "verificationProvenance": {"nativeRpcDependencyVersion": 2, "nativeRpcDependencies": metadata,
+                                                 "witnessStrategies": {row["id"]: ["independent-source"] for row in order}}}
+            nodes, links, used, gaps = project_review(review, _assertion)
+            self.assertFalse(gaps)
+            interface, = [item for item in nodes.values() if item["kind"] == "InterfaceContract"]
+            own, = interface["evidenceIds"]
+            self.assertEqual(used[own]["path"], "service.proto")
+            self.assertIsNotNone(used[own]["startLine"])
+            graph = {"ontologyVersion": "1.1", "concepts": {**nodes, REPO: {"kind": "Repository"}},
+                     "assertions": links, "bindings": {}, "aliases": {}, "evidence": used}
+            denied = first["evidenceId"]
+            view = visible_graph(graph, lambda kind, key: (kind, key) != ("evidence", denied))
+            visible, = [item for item in view["concepts"].values() if item["kind"] == "InterfaceOperation"]
+            self.assertEqual(visible["name"], "Fetch")
+            self.assertNotIn(denied, visible["evidenceIds"])
+            self.assertEqual(sum(item["type"] in {"REQUEST_SCHEMA", "RESPONSE_SCHEMA"}
+                                 for item in view["assertions"].values()), 2)

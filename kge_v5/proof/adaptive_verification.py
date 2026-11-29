@@ -506,6 +506,7 @@ def review_adaptive(reader, extraction, investigations, *, producer, ledger, act
             records, discovered = _native_rpc_evidence(bounded, documents, candidates, dependency_locations, prior_count)
             if records:
                 provenance["nativeRpcDependencies"] = records
+                provenance["nativeRpcDependencyVersion"] = 2
             return discovered
 
         verifier = SemanticVerifier(_NATIVE.verifier.identity, _NATIVE.verifier.version, inspect)

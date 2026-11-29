@@ -358,25 +358,57 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
             node(identifier, ASSETS[kind], owner, attrs, proof)
             if kind != "reference":
                 edge(owner, "CONTAINS", identifier, row["evidenceIds"])
+
+    native_v2 = provenance.get("nativeRpcDependencyVersion") == 2
+    dependencies_by_operation = {}
+    if native_v2:
+        declarations = {}
+        for row in approved_operations.values():
+            technical_owner = top_owner(row)
+            dependencies = {}
+            for kind, attributes, citation in local_rpc_dependencies(row):
+                target = asset_id(kind, technical_owner, attributes)
+                dependencies[target] = citation
+                declarations.setdefault(target, {})[citation] = (kind, technical_owner, attributes)
+            dependencies_by_operation[row["id"]] = dependencies
+        for target, choices in sorted(declarations.items()):
+            if target in nodes:
+                continue
+            if len(choices) != 1:
+                gaps.add("NATIVE_RPC_DECLARATION_AMBIGUOUS")
+                continue
+            (citation, (kind, technical_owner, attributes)), = choices.items()
+            node(target, ASSETS[kind], technical_owner, attributes, [citation], native=True)
+            edge(technical_owner, "CONTAINS", target, [citation], nativeRpcDependency=1)
+
     for row in candidates:
         if row["kind"] != "operation":
             continue
         attrs, proof = row["attributes"], row["evidenceIds"]
         technical_owner = top_owner(row)
-        for kind, attributes, citation in local_rpc_dependencies(row):
-            target = asset_id(kind, technical_owner, attributes)
-            if target not in nodes:
-                dependency_proof = sorted({citation, *proof})
-                node(target, ASSETS[kind], technical_owner, attributes, dependency_proof, native=True)
-                edge(technical_owner, "CONTAINS", target, dependency_proof, nativeRpcDependency=1)
+        if not native_v2:
+            # Historical sealed reviews retain their original projection.
+            for kind, attributes, citation in local_rpc_dependencies(row):
+                target = asset_id(kind, technical_owner, attributes)
+                if target not in nodes:
+                    dependency_proof = sorted({citation, *proof})
+                    node(target, ASSETS[kind], technical_owner, attributes, dependency_proof, native=True)
+                    edge(technical_owner, "CONTAINS", target, dependency_proof, nativeRpcDependency=1)
+        own_dependencies = dependencies_by_operation.get(row["id"], {})
         owner = asset_id("interface", technical_owner, attrs)
-        if owner not in nodes:
+        if owner not in nodes or (native_v2 and nodes[owner].get("nativeRpcDependency") == 1
+                                  and owner not in own_dependencies):
             gaps.add("INTERFACE_DECLARATION_REQUIRED")
             continue
         identity = asset_id("operation", technical_owner, attrs)
         declared_owner = nodes[owner]
         native = declared_owner.get("nativeRpcDependency") == 1
-        operation_proof = sorted({*proof, *declared_owner["evidenceIds"]}) if native else proof
+        if native_v2:
+            native = native or any(nodes.get(target, {}).get("nativeRpcDependency") == 1
+                                   for target in own_dependencies)
+            operation_proof = sorted({*proof, *own_dependencies.values()}) if native else proof
+        else:
+            operation_proof = sorted({*proof, *declared_owner["evidenceIds"]}) if native else proof
         node(identity, "InterfaceOperation", owner, _select(attrs, _KEY | {"operation"}), operation_proof, native=native)
         edge(owner, "DECLARES_OPERATION", identity, operation_proof,
              **({"nativeRpcDependency": 1} if native else {}))
@@ -384,7 +416,8 @@ def project_review(review, make_assertion, *, module_owners=None, registered_mod
             if schema := attrs.get(field):
                 target = (asset_id("reference", repository, {**schema, "protocol": "schema"}) if "serviceKey" in schema
                           else asset_id("schema", technical_owner, {**schema, "namespace": attrs["namespace"]}))
-                if target in nodes:
+                if target in nodes and (not native_v2 or nodes[target].get("nativeRpcDependency") != 1
+                                        or target in own_dependencies):
                     is_native = native or nodes[target].get("nativeRpcDependency") == 1
                     schema_proof = sorted({*operation_proof, *nodes[target]["evidenceIds"]}) if is_native else proof
                     edge(identity, relation, target, schema_proof,
