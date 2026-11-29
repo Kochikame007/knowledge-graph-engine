@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**BENCH-02R live setup · held before destination creation.** QE confirmed the desktop surface cannot complete the current preflight. The next check is a prompt-free local App Server setup without model turns or benchmark source, pending Owner approval. Live dispatch stays separately held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--destination-setup)
+**BENCH-02R prompt-free setup and reply matching.** Owner approved a local App Server setup check without model turns or benchmark source, plus offline verification of KGE reply matching. QE owns both checks. Live dispatch stays separately held. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#active-handoff--prompt-free-setup-and-reply-matching)
 
 #### Prerequisites and prior dispositions
 
