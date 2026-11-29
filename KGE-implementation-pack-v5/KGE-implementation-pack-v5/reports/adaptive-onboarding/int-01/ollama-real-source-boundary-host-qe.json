@@ -1,0 +1,27 @@
+{
+  "WindowsBuild": 26200,
+  "Administrator": false,
+  "NetworkConfigurationOperator": false,
+  "BaseFilteringEngine": "Running",
+  "profiles": [
+    {
+      "Name": "Domain",
+      "Outbound": "Allow"
+    },
+    {
+      "Name": "Private",
+      "Outbound": "Allow"
+    },
+    {
+      "Name": "Public",
+      "Outbound": "Allow"
+    }
+  ],
+  "ollamaOutbound": [],
+  "separateMxcCli": false,
+  "Wfp": {
+    "engineOpenWin32": 0,
+    "filterContainerReadDaclWin32": 5,
+    "engineCloseWin32": 0
+  }
+}
