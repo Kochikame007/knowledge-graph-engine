@@ -1,0 +1,1271 @@
+{
+  "engine": "a2a9b9a7fb181208921b8ec874836762ce5b8d6f",
+  "handoff": "bb7a4c58d58c0a0d2463ccf7b393966bc890fa90",
+  "sourceCommit": "87de748bcc1ed1e2183c6f31fa783c85ffd4c38b",
+  "sourceTree": "529c3d303ef0a80be9e45a4782c24b15f3529d92",
+  "sourceFileHashes": {
+    "catalog.proto": "69ea217351bbf4e8918dabe8fe8b028352d2e9c5575537e6e4657bc95f04883b",
+    "types.proto": "e6d65dbc6f8a738944dc75668d8ddd46ede9d9c6d75c798cf769d351ce4caa8c"
+  },
+  "referenceDigest": "6d6f92af74742e8570e593cc9ca62396ef1dcdc8f18a522ac9cd9ad39681542e",
+  "reference": [
+    [
+      "interface",
+      "Health"
+    ],
+    [
+      "interface",
+      "Inventory"
+    ],
+    [
+      "operation",
+      "Health.Check"
+    ],
+    [
+      "operation",
+      "Inventory.Lookup"
+    ],
+    [
+      "request",
+      "Health.Check:StockRequest"
+    ],
+    [
+      "request",
+      "Inventory.Lookup:StockRequest"
+    ],
+    [
+      "response",
+      "Health.Check:StockResult"
+    ],
+    [
+      "response",
+      "Inventory.Lookup:StockResult"
+    ],
+    [
+      "schema",
+      "StockRequest"
+    ],
+    [
+      "schema",
+      "StockResult"
+    ]
+  ],
+  "outboundEnforcement": "UNVERIFIED",
+  "preflightDenial": [
+    {
+      "check": "source",
+      "repositoryId": "repo:v1r-source",
+      "status": "BLOCKED",
+      "reason": "VERIFICATION_EGRESS_DENIED"
+    }
+  ],
+  "disposition": "INCOMPLETE_ACQUISITION_CALL_CAP",
+  "liveAcquisitionPosts": 2,
+  "liveVerificationPosts": 0,
+  "retries": 0,
+  "sourceTextBytesDispatched": 0,
+  "requests": [
+    {
+      "digest": "41fc56832f06e049ec227024bcea5ecb1192777571467de7f64c3de774131eda",
+      "remaining": {
+        "toolCalls": 12,
+        "modelCalls": 4
+      },
+      "samples": [
+        "catalog.proto",
+        "types.proto"
+      ],
+      "feedbackActions": []
+    },
+    {
+      "digest": "dec39e7c758180dfccf82532168e7aacde1e8fe0075f8e9bdefcf59bc8502057",
+      "remaining": {
+        "toolCalls": 11,
+        "modelCalls": 3
+      },
+      "samples": [
+        "catalog.proto",
+        "types.proto"
+      ],
+      "feedbackActions": [
+        {
+          "tool": "list",
+          "args": {
+            "limit": 16
+          }
+        }
+      ]
+    }
+  ],
+  "roleResults": [
+    {
+      "key": "generation-1",
+      "role": "generation",
+      "destination": "ollama:int01-fabricated:generation",
+      "elapsedMs": 23703,
+      "error": null,
+      "adapterPlan": {
+        "requirementId": "requirement:44400a9405a39ba58a6f72066cdaaea661442f2763155bbedd4b3150e138b053",
+        "status": "CONTINUE",
+        "actions": [
+          {
+            "tool": "list",
+            "args": {}
+          }
+        ],
+        "candidates": []
+      },
+      "usage": {
+        "total": 2159,
+        "prompt": 1631,
+        "completion": 528
+      },
+      "chatBoundaryReached": true,
+      "providerResult": {
+        "done": true,
+        "doneReason": "stop",
+        "content": "{\"requirementId\": \"requirement:44400a9405a39ba58a6f72066cdaaea661442f2763155bbedd4b3150e138b053\", \"status\": \"CONTINUE\", \"actions\": [{\"tool\": \"list\", \"args\": {}}], \"candidates\": []}",
+        "promptTokens": 1631,
+        "completionTokens": 528
+      },
+      "httpCompletions": [
+        {
+          "status": 200,
+          "daemonDuration": "23.66s"
+        }
+      ]
+    },
+    {
+      "key": "generation-2",
+      "role": "generation",
+      "destination": "ollama:int01-fabricated:generation",
+      "elapsedMs": 14094,
+      "error": null,
+      "adapterPlan": {
+        "requirementId": "requirement:44400a9405a39ba58a6f72066cdaaea661442f2763155bbedd4b3150e138b053",
+        "status": "CONTINUE",
+        "actions": [
+          {
+            "tool": "read",
+            "args": {
+              "path": "catalog.proto"
+            }
+          },
+          {
+            "tool": "read",
+            "args": {
+              "path": "types.proto"
+            }
+          }
+        ],
+        "candidates": []
+      },
+      "usage": {
+        "total": 2171,
+        "prompt": 1704,
+        "completion": 467
+      },
+      "chatBoundaryReached": true,
+      "providerResult": {
+        "done": true,
+        "doneReason": "stop",
+        "content": "{\"requirementId\": \"requirement:44400a9405a39ba58a6f72066cdaaea661442f2763155bbedd4b3150e138b053\", \"status\": \"CONTINUE\", \"actions\": [{\"tool\": \"read\", \"args\": {\"path\": \"catalog.proto\"}}, {\"tool\": \"read\", \"args\": {\"path\": \"types.proto\"}}], \"candidates\": []}",
+        "promptTokens": 1704,
+        "completionTokens": 467
+      },
+      "httpCompletions": [
+        {
+          "status": 200,
+          "daemonDuration": "14.03s"
+        }
+      ]
+    }
+  ],
+  "guidedAssessment": {
+    "boundedRequirements": 1,
+    "completeness": "UNKNOWN",
+    "metrics": {
+      "candidates": 0,
+      "completionTokens": 995,
+      "elapsedMs": 39094,
+      "iterations": 3,
+      "measuredCalls": 2,
+      "modelCalls": 3,
+      "promptTokens": 3335,
+      "reportedTokens": 4330,
+      "sourceBytes": 575,
+      "sourceReads": 2,
+      "splitMeasuredCalls": 2,
+      "toolCalls": 3
+    },
+    "planner": {
+      "identity": "ollama-int01-generation",
+      "version": "ollama:f2cb4a27f639d8b258aa556671bc155ae0de0fdd5b452fa489b64ba33a438773"
+    },
+    "requirements": [
+      {
+        "completeness": "UNKNOWN",
+        "metrics": {
+          "completionTokens": 995,
+          "elapsedMs": 39094,
+          "iterations": 3,
+          "measuredCalls": 2,
+          "modelCalls": 3,
+          "promptTokens": 3335,
+          "reportedTokens": 4330,
+          "sourceBytes": 575,
+          "sourceReads": 2,
+          "splitMeasuredCalls": 2,
+          "toolCalls": 3
+        },
+        "reason": "BUDGET_EXCEEDED",
+        "requirementId": "requirement:44400a9405a39ba58a6f72066cdaaea661442f2763155bbedd4b3150e138b053",
+        "scope": ".",
+        "scopeId": "repo:v1r-source",
+        "status": "DEFERRED",
+        "strategy": "MODEL_ASSISTED"
+      }
+    ],
+    "tokenMeasurement": "UNAVAILABLE_OR_PARTIAL",
+    "verificationMetrics": {
+      "sourceBytes": 0,
+      "sourceReads": 0
+    }
+  },
+  "proposalId": "kcp:94c0669add4f131cd643ab0acc595a22664d342c1a871600f203dc2ae363ccbb",
+  "publicationApproved": false,
+  "graphScore": null,
+  "lane": {
+    "model": "qwen3.5-9b-8k:latest",
+    "modelDigest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+    "requestedContext": 8192,
+    "binarySha256": "4ccefcbfecc50fb6526471adabbc20869dd614e29e351120b15083cb174b0b8a",
+    "defaultBefore": {
+      "version": "0.40.16",
+      "loaded": 0
+    },
+    "port": 62256,
+    "before": {
+      "ram": {
+        "totalMiB": 16087,
+        "availableMiB": 3803
+      },
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "totalMiB": 8188,
+        "usedMiB": 1025,
+        "freeMiB": 6932,
+        "utilizationPct": 33
+      }
+    },
+    "version": "0.40.16",
+    "coldLoadedModels": 0,
+    "cloudDisabledLog": true,
+    "listenerLogVerified": true,
+    "approvedTag": {
+      "model": "qwen3.5-9b-8k:latest",
+      "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+      "sizeBytes": 6550825565,
+      "quantization": "Q4_K_M"
+    },
+    "diagnosis": {
+      "returnCode": 0,
+      "stdout": "{\"stage\": \"INDEPENDENT_PROOF\", \"error\": null}\n",
+      "stderr": ""
+    },
+    "afterDiagnosis": {
+      "ram": {
+        "totalMiB": 16087,
+        "availableMiB": 2588
+      },
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "totalMiB": 8188,
+        "usedMiB": 7371,
+        "freeMiB": 586,
+        "utilizationPct": 4
+      },
+      "loaded": [
+        {
+          "model": "qwen3.5-9b-8k:latest",
+          "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+          "size": 6386069009,
+          "size_vram": 5597917347,
+          "context_length": 8192
+        }
+      ]
+    },
+    "telemetry": [
+      {
+        "elapsedMs": 0,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 3808
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 1034,
+          "freeMiB": 6923,
+          "utilizationPct": 4
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 875,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 3772
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 1035,
+          "freeMiB": 6922,
+          "utilizationPct": 5
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 1765,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 3768
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 1035,
+          "freeMiB": 6922,
+          "utilizationPct": 3
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 2625,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 3422
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 1107,
+          "freeMiB": 6849,
+          "utilizationPct": 27
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 3500,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 3433
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 1107,
+          "freeMiB": 6849,
+          "utilizationPct": 3
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 4375,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2718
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 5793,
+          "freeMiB": 2164,
+          "utilizationPct": 16
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 5234,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2651
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 5794,
+          "freeMiB": 2163,
+          "utilizationPct": 15
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 6125,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2681
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 5783,
+          "freeMiB": 2173,
+          "utilizationPct": 16
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 7000,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2618
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 5783,
+          "freeMiB": 2173,
+          "utilizationPct": 3
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 7968,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2740
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7095,
+          "freeMiB": 861,
+          "utilizationPct": 12
+        },
+        "loaded": []
+      },
+      {
+        "elapsedMs": 8859,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2753
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7363,
+          "freeMiB": 594,
+          "utilizationPct": 5
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 9734,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2634
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 99
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 10718,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2578
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 84
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 11593,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2580
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 81
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 12500,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2581
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7371,
+          "freeMiB": 586,
+          "utilizationPct": 84
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 13390,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2578
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 84
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 14359,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2578
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 87
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 15234,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2577
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 82
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 16125,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2538
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7371,
+          "freeMiB": 586,
+          "utilizationPct": 83
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 17046,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2636
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 84
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 17921,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2645
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7367,
+          "freeMiB": 590,
+          "utilizationPct": 82
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 18921,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2646
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 86
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 19812,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2646
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 82
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 20718,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2642
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7371,
+          "freeMiB": 586,
+          "utilizationPct": 83
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 21687,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2613
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 83
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 22593,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2615
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 74
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 23468,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2619
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 81
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 24453,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2619
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7371,
+          "freeMiB": 586,
+          "utilizationPct": 86
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 25328,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2619
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 65
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 26218,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2626
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 100
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 27078,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2602
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 84
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 28062,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2566
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7371,
+          "freeMiB": 586,
+          "utilizationPct": 84
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 28937,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2564
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 86
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 29921,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2568
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 83
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 30796,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2570
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 84
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 31781,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2568
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 81
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 32671,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2569
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7371,
+          "freeMiB": 586,
+          "utilizationPct": 81
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 33656,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2537
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 83
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 34546,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2542
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 83
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 35531,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2541
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 82
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 36406,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2553
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7371,
+          "freeMiB": 586,
+          "utilizationPct": 81
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 37406,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2525
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7372,
+          "freeMiB": 585,
+          "utilizationPct": 83
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 38421,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2542
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 85
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 39296,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2602
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7361,
+          "freeMiB": 595,
+          "utilizationPct": 85
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      },
+      {
+        "elapsedMs": 40187,
+        "ram": {
+          "totalMiB": 16087,
+          "availableMiB": 2594
+        },
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "totalMiB": 8188,
+          "usedMiB": 7371,
+          "freeMiB": 586,
+          "utilizationPct": 3
+        },
+        "loaded": [
+          {
+            "model": "qwen3.5-9b-8k:latest",
+            "digest": "5852b52876b93f88a1d3b8f6a9888e3f6f904a38dff024a18f28831f6cbc1048",
+            "size": 6386069009,
+            "size_vram": 5597917347,
+            "context_length": 8192
+          }
+        ]
+      }
+    ],
+    "testTreeCleanupStatus": 0,
+    "testDaemonExit": 1,
+    "logSignals": [
+      "\"Ollama cloud disabled: true\"",
+      "load_tensors: offloaded 32/33 layers to GPU",
+      "resolve_fused_ops: fused DeepSeek V4 HC post enabled",
+      "[GIN] 2026/11/29 - 16:08:37 | 200 |   23.66s |       127.0.0.1 | POST     \"/api/chat\"",
+      "[GIN] 2026/11/29 - 16:08:52 | 200 |   14.03s |       127.0.0.1 | POST     \"/api/chat\""
+    ],
+    "testPortClosed": true,
+    "scratchRemoved": true,
+    "defaultAfter": {
+      "version": "0.40.16",
+      "loaded": 0
+    }
+  }
+}
