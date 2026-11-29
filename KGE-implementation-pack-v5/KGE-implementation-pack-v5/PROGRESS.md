@@ -506,3 +506,7 @@ Frozen correction `a2a9b9a7fb181208921b8ec874836762ce5b8d6f` prevents late socke
 ### Ollama effective role budget and first read
 
 Frozen correction `2138baf4665d88b010bb2986c84b5ffe1e5949f1` applies the opt-in two-call cap to both roles and advertises two then one even across checkpoint restart. The offline transport double completed both direct-read and final-submission sequences, and approved publication exposed the ten fabricated facts with both snapshot readers blocked. All 54 focused engine, 31 profile compatibility and 20 comparator tests passed. Independent QE and the separately authorized synthetic-only retest are pending. [Developer evidence and reproduction](reports/adaptive-onboarding/int-01/OLLAMA-ROLE-BUDGET-AND-FIRST-READ.md)
+
+### Sock Shop engineering preflight
+
+On frozen engine `2138baf4665d88b010bb2986c84b5ffe1e5949f1`, ordinary preflight passed source checks for all three clean public pins. The Node caller routed to model-assisted acquisition, the Spring adapter withheld the selected collection GET, and the Kubernetes declarations had no scoped acquisition mechanism. The legacy matcher passed an exact synthetic bind and six negative controls. The application proof proposal is ready for Architect review. [Developer proposal and offline replay](reports/adaptive-onboarding/int-01/SOCK-SHOP-ENGINEERING-PREFLIGHT.md)
