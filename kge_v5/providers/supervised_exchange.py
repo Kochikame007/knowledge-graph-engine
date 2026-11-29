@@ -217,7 +217,7 @@ def check_offline_response(configuration, response):
             raise RegistryError("OUTSIDE_REQUESTED_SCOPE")
 
 
-def check_offline_packet(configuration, record):
+def check_offline_packet(configuration, record, *, session_id):
     """Return the sole pending reservation after validating its ledger and packet."""
     digest = profile_digest(configuration)
     if (not isinstance(record, dict) or record.get("profileDigest") != digest or record.get("hold")
@@ -230,16 +230,15 @@ def check_offline_packet(configuration, record):
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     envelope = waiting.get("exchange")
     request = waiting.get("request")
-    identity = {"enterpriseId": configuration["enterpriseId"], "repositoryId": configuration["repositoryId"],
-                "commit": configuration["commit"]}
+    identity = {"sessionId": session_id, "enterpriseId": configuration["enterpriseId"],
+                "repositoryId": configuration["repositoryId"], "commit": configuration["commit"]}
     if (not isinstance(envelope, dict)
-            or envelope.keys() != identity.keys() | {"sessionId", "role", "destination", "attempt", "expiresAt",
+            or envelope.keys() != identity.keys() | {"role", "destination", "attempt", "expiresAt",
                                                        "scopeId", "routeAttempt", "requestDigest"}
-            or not isinstance(envelope["sessionId"], str) or not envelope["sessionId"]
+            or not isinstance(session_id, str) or not session_id or envelope["sessionId"] != session_id
             or not isinstance(waiting.get("binding"), str) or not isinstance(request, dict)
             or not isinstance(request.get("feedback"), list)):
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
-    identity["sessionId"] = envelope["sessionId"]
     fields = {key: value for key, value in envelope.items() if key != "requestDigest"}
     try:
         expected = {**envelope, "outcome": "WAITING", "measurement": "UNKNOWN", "reservedTokens": RESERVED_TOKENS,
@@ -413,7 +412,7 @@ class SupervisedExchange:
     def consume(self, role, binding, save):
         self.authorize(role)
         offline_pending = self.routes and "waiting" in self.record
-        attempt = check_offline_packet(self.configuration, self.record) if offline_pending else None
+        attempt = check_offline_packet(self.configuration, self.record, session_id=self.session) if offline_pending else None
         check_response(self.record, self.response)
         waiting = self.record["waiting"]
         check_packet_protection(waiting, self.protected_values)

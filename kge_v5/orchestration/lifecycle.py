@@ -439,7 +439,7 @@ class GuidedSessions:
                 saved = current.get("adaptiveCheckpoints", {}).get(supervised["repositoryId"], {}).get(
                     "supervisedUsage", {})
                 if current["state"] == "WAITING_FOR_RESPONSE" or isinstance(saved, dict) and "waiting" in saved:
-                    check_offline_packet(supervised, saved)
+                    check_offline_packet(supervised, saved, session_id=current["id"])
             approvals = [job["approvalId"] for job in ready["jobs"]]
             checked = preflight(current, approvals, runtime, actor=actor, policy=policy,
                                 policy_version=policy_version, validate_only=True)
@@ -546,7 +546,7 @@ class GuidedSessions:
                 raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
             audit = current["adaptiveCheckpoints"][job["repositoryId"]]["supervisedUsage"]
             if "routes" in supervised:
-                check_offline_packet(supervised, audit)
+                check_offline_packet(supervised, audit, session_id=current["id"])
             waiting = audit["waiting"]
             check_response(audit, {"exchange": waiting["exchange"], "plan": None})
             check_packet_protection(waiting, runtime.protected_values)

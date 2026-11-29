@@ -23,6 +23,8 @@ from kge_v5.sources.source import snapshot_identity
 
 
 class OfflineQualificationTests(unittest.TestCase):
+    SESSION_ID = "session:" + "7" * 64
+
     def setUp(self):
         self.scope = SimpleNamespace(enterprise="enterprise:test", repository_id="repo:test",
                                      commit="1" * 40, registry_revision="2" * 64)
@@ -45,8 +47,8 @@ class OfflineQualificationTests(unittest.TestCase):
         self.configuration = validate_profile(self.configuration)
         self.routes = {route["scopeId"]: route for route in self.configuration["routes"]}
 
-    def exchange(self, state, response=None):
-        return SupervisedExchange(self.configuration, state, "session:test", self.scope.enterprise,
+    def exchange(self, state, response=None, *, session_id=SESSION_ID):
+        return SupervisedExchange(self.configuration, state, session_id, self.scope.enterprise,
                                   response, None, Mock(), ())
 
     def request(self, scope=None, feedback=None):
@@ -124,10 +126,10 @@ class OfflineQualificationTests(unittest.TestCase):
         state = {}
         self.issue(state, "generation")
         record = state["supervisedUsage"]
-        check_offline_packet(self.configuration, record)
+        check_offline_packet(self.configuration, record, session_id=self.SESSION_ID)
         record["waiting"]["request"]["feedback"] = [{"new": "content"}]
         with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
-            check_offline_packet(self.configuration, record)
+            check_offline_packet(self.configuration, record, session_id=self.SESSION_ID)
 
     def pending_after_first_response(self):
         state = {}
@@ -146,6 +148,7 @@ class OfflineQualificationTests(unittest.TestCase):
             "global ordinal": lambda rows: rows[0].update(attempt=2),
             "route ordinal": lambda rows: rows[0].update(routeAttempt=True),
             "older digest repeated": lambda rows: rows[0].update(requestDigest=rows[-1]["requestDigest"]),
+            "older session inconsistent": lambda rows: rows[0].update(sessionId="session:" + "8" * 64),
             "envelope destination": lambda rows: rows[-1].update(destination="offline:verify"),
             "envelope digest": lambda rows: rows[-1].update(requestDigest="a" * 64),
             "reservation": lambda rows: rows[-1].update(reservedTokens=0),
@@ -163,7 +166,7 @@ class OfflineQualificationTests(unittest.TestCase):
                 exchange = self.exchange(saved, response)
                 save = Mock()
                 with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
-                    check_offline_packet(self.configuration, record)
+                    check_offline_packet(self.configuration, record, session_id=self.SESSION_ID)
                 with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
                     exchange.consume("generation", "binding", save)
                 self.assertEqual(saved, before)
@@ -180,7 +183,7 @@ class OfflineQualificationTests(unittest.TestCase):
             queue = IngestionQueue(path / "queue", path, self.scope.enterprise, None)
             guided = GuidedSessions(path / "sessions", path, self.scope.enterprise, queue)
             current = guided._persist({
-                "id": "session:" + "7" * 64, "enterpriseId": self.scope.enterprise, "actor": "operator",
+                "id": self.SESSION_ID, "enterpriseId": self.scope.enterprise, "actor": "operator",
                 "state": "WAITING_FOR_RESPONSE", "intake": {"supervisedExchange": self.configuration},
                 "readiness": {"readyForGeneration": True, "planDigest": "plan"},
                 "adaptiveCheckpoints": {self.scope.repository_id: state},
@@ -197,7 +200,7 @@ class OfflineQualificationTests(unittest.TestCase):
         state = self.pending_after_first_response()
         saved = json.loads(json.dumps(state))
         record = saved["supervisedUsage"]
-        row = check_offline_packet(self.configuration, record)
+        row = check_offline_packet(self.configuration, record, session_id=self.SESSION_ID)
         self.assertIs(row, record["attempts"][1])
         self.assertEqual(record["waiting"], state["supervisedUsage"]["waiting"])
         earlier = deepcopy(record["attempts"][0])
@@ -209,6 +212,42 @@ class OfflineQualificationTests(unittest.TestCase):
         self.assertEqual(record["attempts"][0], earlier)
         with self.assertRaisesRegex(RegistryError, "SUPERVISED_ATTEMPT_INTERRUPTED"):
             self.exchange(saved)
+
+    def test_copied_pending_checkpoint_is_rejected_by_guided_and_exchange_contexts(self):
+        state = self.pending_after_first_response()
+        recipient_id = "session:" + "8" * 64
+        response = {"exchange": state["supervisedUsage"]["waiting"]["exchange"],
+                    "plan": {"status": "SUBMIT", "actions": []}}
+        transplanted = deepcopy(state)
+        exchange = self.exchange(transplanted, response, session_id=recipient_id)
+        save = Mock()
+        with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
+            exchange.consume("generation", "binding", save)
+        save.assert_not_called()
+        self.assertIs(exchange.response, response)
+        self.assertEqual(transplanted, state)
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            queue = IngestionQueue(path / "queue", path, self.scope.enterprise, None)
+            guided = GuidedSessions(path / "sessions", path, self.scope.enterprise, queue)
+            shared = {
+                "enterpriseId": self.scope.enterprise, "actor": "operator", "state": "WAITING_FOR_RESPONSE",
+                "intake": {"supervisedExchange": self.configuration},
+                "readiness": {"readyForGeneration": True, "planDigest": "plan"},
+                "adaptiveCheckpoints": {self.scope.repository_id: deepcopy(state)},
+            }
+            donor = guided._persist({**shared, "id": self.SESSION_ID})
+            recipient = guided._persist({**shared, "id": recipient_id})
+            auth = {"actor": "operator", "policy": lambda *_: True}
+            for posted in (None, response):
+                runtime = Mock()
+                with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
+                    guided.run(recipient, "plan", runtime, policy_version="synthetic",
+                               supervised_response=posted, **auth)
+                self.assertEqual(runtime.mock_calls, [])
+                self.assertEqual(guided.read(donor["id"], **auth), donor)
+                self.assertEqual(guided.read(recipient["id"], **auth), recipient)
 
     def test_approved_extent_checked_before_read_and_digest_before_feedback(self):
         reader = Mock()
