@@ -126,11 +126,16 @@ class IngestionRuntime:
                                       actor=actor, policy=policy)
             paths, modified, retired = refresh_inputs(reader, change)
             cross_file_facts = [fact for fact in prior["engineeringCandidates"] if MECHANISMS.has_correlated_output(fact)]
+            if change["truncated"] or any(
+                    path.endswith(".java") for item in change["changes"]
+                    for path in (item["path"], item.get("previousPath", ""))):
+                cross_file_facts.extend(fact for fact in prior["engineeringCandidates"] if fact.get("springPathlessPost"))
             manifests = [PurePosixPath(item["path"]) for item in reader.inventory["files"]]
             cross_file_change = any(MECHANISMS.has_correlation_input(path) for path in manifests)
             if not same_mechanisms:
                 paths = None
-            if change["changes"] and (cross_file_facts or cross_file_change or adaptive_mode or declarative_mode):
+            if (change["changes"] or change["truncated"] and cross_file_facts) and (
+                    cross_file_facts or cross_file_change or adaptive_mode or declarative_mode):
                 # A source addition or rename can change an existing cross-file join.
                 paths = None
                 retired.update(prior["evidence"][key]["path"]

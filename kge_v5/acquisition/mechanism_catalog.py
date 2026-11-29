@@ -106,6 +106,8 @@ def mechanism_fingerprint(registry=MECHANISMS):
     """Bind operational lifecycle contracts separately from canonical F03 metadata."""
     budget = registry.correlation_budget
     return _digest({"correlationLifecycle": 2, "observationSchema": OBSERVATION_SCHEMA,
+                    **({"springPathlessPostAuthority": 1} if any(
+                        item.parse is _java for item in registry.declarations) else {}),
                     "versions": mechanism_versions(registry),
                     "budget": (budget.runs, budget.units),
                     "declarations": [(item.id, item.categories, item.intermediates, item.outbound_references, item.strategy)

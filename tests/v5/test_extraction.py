@@ -319,6 +319,17 @@ public class Items {
             "different constraint": original.replace("customerId:.*", "customerId:[0-9]+"),
             "different variable": original.replace("String customerId, @RequestBody", "String other, @RequestBody"),
             "wrong import": original.replace("org.springframework.web.bind.annotation.*", "example.bind.*"),
+            "static routing annotation": original.replace("package sample.carts;",
+                "package sample.carts;\nimport static fake.Shadow.RequestMapping;"),
+            "static routing enum across lines": original.replace("package sample.carts;",
+                "package sample.carts; import /*guard*/ static\nfake.Shadow.RequestMethod;"),
+            "static wildcard": original.replace("package sample.carts;", "package sample.carts;\nimport static fake.Shadow.*;"),
+            "ordinary media shadow on same line": original.replace("import org.springframework.http.MediaType;",
+                "import org.springframework.http.MediaType; import fake.MediaType;"),
+            "static media shadow": original.replace("package sample.carts;",
+                "package sample.carts;\nimport static fake.Shadow.MediaType;"),
+            "qualified constant shadow": original.replace("public class Items {",
+                "public class Items {\n  public static final Alias MediaType = null;"),
             "shadowed method enum": original.replace("public class Items {", "public class Items {\n"
                                                       "  enum RequestMethod { POST, GET }\n"),
             "foreign overload": original.replace("  public Item add", "  private Item add"),
@@ -332,6 +343,19 @@ public class Items {
             with self.subTest(name=name):
                 result = CoverageTests().extract({"Items.java": source})
                 self.assertFalse([fact for fact in result["candidates"] if fact.get("method") == "POST"])
+
+    def test_pathless_post_requires_bounded_package_authority(self):
+        source = self.PATHLESS_POST.replace("package sample.carts;", "package sample.carts;\n"
+                                           "import static org.slf4j.LoggerFactory.getLogger;")
+        competitor = "package sample /* a comment */ . carts; @interface RequestMapping {}"
+        files = {"Items.java": source, "DifferentFile.java": competitor}
+        for result in (CoverageTests().extract(files),
+                       CoverageTests().extract(files, paths=["Items.java"]),
+                       CoverageTests().extract({"Items.java": source}, truncated=True)):
+            self.assertFalse([fact for fact in result["candidates"] if fact.get("method") == "POST"])
+        unrelated = {**files, "DifferentFile.java": competitor.replace(". carts", ". other")}
+        route, = CoverageTests().extract(unrelated)["candidates"]
+        self.assertEqual((route["method"], route["handler"]), ("POST", "add"))
 
     def test_dynamic_route_marks_partial_without_discarding_static_route(self):
         result = CoverageTests().extract({"Example.java": '@RestController\npublic class Example {\n'

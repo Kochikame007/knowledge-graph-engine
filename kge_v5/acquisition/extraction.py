@@ -5,7 +5,7 @@ from xml.etree.ElementTree import ParseError
 
 from kge_v5.acquisition.correlation import correlate as _correlate
 from kge_v5.sources.evidence import EvidenceRegistry, Locator
-from kge_v5.acquisition.java_spring import _java  # Compatibility for existing callers.
+from kge_v5.acquisition.java_spring import _java, spring_package_symbols  # _java is a compatibility export.
 from kge_v5.acquisition.mechanism_catalog import BUILTINS, MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.acquisition.mechanisms import Adapter, MechanismRegistry, PartialInspection
 from kge_v5.observations import ObservationBatch, conflicts, declaration_locator, producer, source_observation
@@ -107,6 +107,22 @@ def _requests(path, candidate, contributors):
     return requests
 
 
+def _java_package_authority(reader, files, selected, max_files):
+    paths = [row for row in files if row["path"].endswith(".java")]
+    if (reader.inventory["truncated"] or reader.inventory.get("excludedCount", 0)
+            or len(paths) > min(128, max_files)
+            or sum(row.get("bytes", 0) for row in paths) > 2 * 1024 * 1024
+            or selected is not None and not all(row["path"] in selected for row in paths)
+            or (len(files) if selected is None else len(selected)) > max_files):
+        return None
+    try:
+        return spring_package_symbols(reader.read(Locator(row["path"])) for row in paths)
+    except RegistryError as error:
+        if error.code != "UNSUPPORTED_FORMAT":
+            raise
+    return None
+
+
 def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, paths=None, module_paths=(),
                      ledger=None, replayable=False, _capture=None):
     """Run explicitly registered, trusted adapters and return candidate facts and coverage."""
@@ -131,6 +147,16 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
     selected = None if paths is None else {Locator(path).path for path in paths}
     module_paths = {"." if path == "." else Locator(path).path for path in module_paths}
     missing = set() if selected is None else selected - {item["path"] for item in files}
+    java_authority = None
+    java_authority_checked = False
+
+    def java_package_is_clear(package):
+        nonlocal java_authority, java_authority_checked
+        if not java_authority_checked:
+            java_authority = _java_package_authority(reader, files, selected, max_files)
+            java_authority_checked = True
+        return java_authority is not None and package not in java_authority
+
     attempted = 0
     for item in files:
         locator = Locator(item["path"])
@@ -164,7 +190,8 @@ def extract_snapshot(reader, *, adapters=None, mechanisms=None, max_files=500, p
         rows = []
         for adapter in matching:
             try:
-                facts = list(adapter.parse(path, text))
+                facts = list(_java(path, text, package_is_clear=java_package_is_clear)
+                             if adapter.parse is _java else adapter.parse(path, text))
             except PartialInspection as error:
                 facts = list(error.facts)
                 row = _coverage_item(locator.path, "PARTIAL", adapter=adapter,

@@ -130,36 +130,78 @@ _JAVA_BRACE = re.compile(r"[{}]")
 _COMMENTS_OR_LITERALS = re.compile(
     r'''"""[\s\S]*?"""|/(?:/[^\n]*|\*[\s\S]*?\*/)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''', re.VERBOSE)
 _TYPE_DECLARATION = re.compile(r"(?m)^[ \t]*(?:public\s+)?(?:final\s+)?(?:class|interface)\s+(\w+)")
+_JAVA_NAME = r"[A-Za-z_$][A-Za-z0-9_$]*"
+_JAVA_QUALIFIED = rf"{_JAVA_NAME}(?:\s*\.\s*{_JAVA_NAME})*"
+_JAVA_PACKAGE = re.compile(rf"\s*package\s+({_JAVA_QUALIFIED})\s*;")
+_JAVA_IMPORT = re.compile(rf"\s*import\s+(?:(static)\s+)?({_JAVA_QUALIFIED}(?:\s*\.\s*\*)?)\s*;")
+_DECLARED_TYPES = re.compile(rf"\b(?:class|interface|enum|record)\s+({_JAVA_NAME})")
+_SPRING_ANNOTATIONS = "org.springframework.web.bind.annotation."
+_SPRING_NAMES = {"RestController", "RequestMapping", "RequestMethod", "PathVariable", "RequestBody"}
+_PROTECTED_NAMES = _SPRING_NAMES | {"MediaType", "HttpStatus", "ResponseStatus"}
+_HTTP_STATUS = "org.springframework.http.HttpStatus"
+_MEDIA_TYPE = "org.springframework.http.MediaType"
+_RESPONSE_STATUS = _SPRING_ANNOTATIONS + "ResponseStatus"
 
 
-def _pathless_json_posts(source, prefix):
+def _spring_header(header):
+    """Read the entire package/import prefix before inspecting route annotations."""
+    package = _JAVA_PACKAGE.match(header)
+    if not package:
+        return None
+    position = package.end()
+    imports = set()
+    while declaration := _JAVA_IMPORT.match(header, position):
+        position = declaration.end()
+        name = re.sub(r"\s+", "", declaration[2])
+        static = declaration[1] is not None
+        if static and name.rpartition(".")[2] in _PROTECTED_NAMES | {"*"}:
+            return None
+        if not static:
+            imports.add(name)
+    required = {_SPRING_ANNOTATIONS + name for name in _SPRING_NAMES}
+    wildcard = _SPRING_ANNOTATIONS + "*"
+    if wildcard not in imports and not required <= imports:
+        return None
+    allowed = required | {_HTTP_STATUS, _MEDIA_TYPE, _RESPONSE_STATUS}
+    if (_MEDIA_TYPE not in imports
+            or any(name != wildcard and name.endswith(".*") for name in imports)
+            or any(name.rpartition(".")[2] in _PROTECTED_NAMES and name not in allowed for name in imports)):
+        return None
+    response_status = _HTTP_STATUS in imports and (wildcard in imports or _RESPONSE_STATUS in imports)
+    return re.sub(r"\s+", "", package[1]), header[position:], response_status
+
+
+def spring_package_symbols(sources):
+    """Index potential protected source declarations in a complete bounded snapshot."""
+    packages = set()
+    for source in sources:
+        if "\\u" in source or "[REDACTED]" in source:
+            return None
+        code = _COMMENTS_OR_LITERALS.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), source)
+        if re.search(r"[^\t\n\r\f\x20-\x7e]", code):
+            return None
+        declaration = _JAVA_PACKAGE.match(code)
+        if declaration:
+            if _PROTECTED_NAMES.intersection(_DECLARED_TYPES.findall(code)):
+                packages.add(re.sub(r"\s+", "", declaration[1]))
+        elif re.search(r"\bpackage\b", code):
+            return None
+    return packages
+
+
+def _pathless_json_posts(source, prefix, package_is_clear):
     """Recognize an explicit Spring JSON POST with no method-level path."""
-    if not prefix or "\\u" in source or '"""' in source:
+    if not prefix or package_is_clear is None or "\\u" in source or '"""' in source:
         return []
     text = _COMMENTS_OR_LITERALS.sub(
         lambda match: re.sub(r"[^\n]", " ", match[0]) if match[0].startswith("/") else match[0], source)
     class_start = _TYPE_DECLARATION.search(text)
     if not class_start or not re.search(r"\bclass\s+\w+$", class_start[0]):
         return []
-    header = text[:class_start.start()]
-    annotation_package = "org.springframework.web.bind.annotation"
-    imports = re.findall(r"(?m)^[ \t]*import[ \t]+([\w.*]+)[ \t]*;", header)
-    annotation_names = {"RestController", "RequestMapping", "RequestMethod", "PathVariable", "RequestBody"}
-    wildcard = f"{annotation_package}.*"
-    required_imports = {f"{annotation_package}.{name}" for name in annotation_names}
-    if wildcard not in imports and not required_imports <= set(imports):
+    resolved = _spring_header(text[:class_start.start()])
+    if not resolved:
         return []
-    protected_names = annotation_names | {"HttpStatus", "MediaType", "ResponseStatus"}
-    http_status = "org.springframework.http.HttpStatus"
-    media_type = "org.springframework.http.MediaType"
-    response_status = f"{annotation_package}.ResponseStatus"
-    allowed_imports = required_imports | {http_status, media_type, response_status}
-    if (media_type not in imports
-            or any(path != wildcard and path.endswith(".*") for path in imports)
-            or any(path.rpartition(".")[2] in protected_names
-                   and path not in allowed_imports for path in imports)):
-        return []
-    class_annotations = header[header.rfind(";") + 1:]
+    package, class_annotations, response_status = resolved
     class_mapping = re.fullmatch(r"\s*@RestController\s*" + _CLASS_MAPPING.pattern + r"\s*", class_annotations)
     if not class_mapping or class_mapping[1] != prefix:
         return []
@@ -167,15 +209,19 @@ def _pathless_json_posts(source, prefix):
     if not customer:
         return []
     code = _JAVA_STRING.sub(lambda match: " " * len(match[0]), text)
-    if protected_names.intersection(re.findall(r"\b(?:class|interface|enum|record)\s+(\w+)", code)):
+    if _PROTECTED_NAMES.intersection(_DECLARED_TYPES.findall(code)):
+        return []
+    # Qualified constants in annotation values can also be shadowed by a term,
+    # so reject other uses of these names throughout the declaring class.
+    body_code = re.sub(r"@(?:RequestMapping|ResponseStatus)\s*\([^()]*\)", "", code[class_start.end():])
+    if re.search(r"\b(?:RequestMethod|MediaType|HttpStatus)\b", body_code):
         return []
     if not (opening := re.match(r"\s*\{", text[class_start.end():])):
         return []
     start = class_start.end() + opening.end()
     depth, head = 1, start
     result = []
-    status = (r"(?:@ResponseStatus\(HttpStatus\.[A-Z_]+\)\s*)?"
-              if http_status in imports and (wildcard in imports or response_status in imports) else "")
+    status = r"(?:@ResponseStatus\(HttpStatus\.[A-Z_]+\)\s*)?" if response_status else ""
     mapping = (r"\s*" + status +
                r"@RequestMapping\(\s*consumes\s*=\s*MediaType\.APPLICATION_JSON_VALUE\s*,\s*"
                r"method\s*=\s*RequestMethod\.POST\s*\)\s*"
@@ -192,7 +238,9 @@ def _pathless_json_posts(source, prefix):
         elif boundary[0] == "}":
             depth -= 1
             if depth == 0:
-                return result if not text[position + 1:].strip() and len(result) == 1 else []
+                if not text[position + 1:].strip() and len(result) == 1 and package_is_clear(package):
+                    return result
+                return []
         if depth == 1 and boundary[0] in "};":
             head = position + 1
     return []
@@ -272,7 +320,7 @@ def _java_contract_facts(text, start, package, prefix, controller):
     return facts
 
 
-def _java(path, text):
+def _java(path, text, *, package_is_clear=None):
     facts = []
     # Strip ordinary comments without treating quoted URL text as a comment.
     source = text
@@ -297,9 +345,10 @@ def _java(path, text):
     qualified = package[1] + "." + controller_name if package and controller_name else controller_name
     routes = [(match[1].upper(), match[2], match[3]) for match in _ROUTE.finditer(tail)]
     routes.extend((match[2], match[1], match[3]) for match in _REQUEST_MAPPING.finditer(tail))
-    if (controller and not service and package
-            and not any(method == "POST" and not route for method, route, _ in routes)):
-        routes.extend(_pathless_json_posts(source, prefix))
+    pathless_posts = (_pathless_json_posts(source, prefix, package_is_clear)
+                      if controller and not service and package
+                      and not any(method == "POST" and not route for method, route, _ in routes) else [])
+    routes.extend(pathless_posts)
     routes = [(method, route, symbol) for method, route, symbol in routes
               if not route or not route.startswith("//")
               and not any(character.isspace() or character in "?#" for character in route)]
@@ -311,7 +360,9 @@ def _java(path, text):
         elif controller:
             facts.append({"kind": "api.operation", "method": method, "path": route, "handler": symbol,
                           "routeOwner": qualified, "routeOwnerName": controller_name,
-                          "routeOwnerKind": "controller"})
+                          "routeOwnerKind": "controller",
+                          **({"springPathlessPost": True}
+                             if method == "POST" and route == prefix and pathless_posts else {})})
     for declaration in re.finditer(r"(?m)^\s*@(Value|FeignClient)\(([^\r\n]*)", text):
         binding = declaration[1]
         pattern = (r'\s*@Value\(\s*"[^"]+"\s*\)\s+(?:(?:private|protected|public|final)\s+)*'
