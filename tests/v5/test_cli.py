@@ -69,7 +69,7 @@ class CliTests(unittest.TestCase):
             change = self.cli("operator", "setup", "--manifest", registry, "--non-interactive")
             self.cli("reviewer", "registry", "approve", change["id"], change["digest"])
 
-        approve_registry([])
+        approve_registry([mapping] if exact else [])
         prior_root = self.root / "previous"
         prior_commit = _fixture_git(prior_root, "provider")
         self.cli("operator", "scope", "bind", prior, prior_root)
@@ -105,7 +105,12 @@ class CliTests(unittest.TestCase):
             git(checkout, "config", "remote.origin.url", origin)
             if exact:
                 (checkout / "outside.txt").write_bytes(b"OUTSIDE THE REVIEWED CONTENT")
-                (checkout / "notes.pdf").write_bytes(b"x" * (1024 * 1024 + 1))
+                exclusions = {"notes.pdf", "appendix.docx"} if role == "caller" else {"notes.pdf"}
+                for name in exclusions:
+                    (checkout / name).write_bytes(b"x" * (1024 * 1024 + 1))
+                if role == "caller":
+                    for index in range(106):
+                        (checkout / f"metadata-{index:03}.txt").write_bytes(b"metadata only")
             git(checkout, "add", "--", ".")
             env = {**os.environ, "GIT_AUTHOR_DATE": "2025-01-01T00:00:00Z",
                    "GIT_COMMITTER_DATE": "2025-01-01T00:00:00Z"}
@@ -121,11 +126,11 @@ class CliTests(unittest.TestCase):
                     _, _, blob, size = header.split()
                     rows.append({"path": filename, "gitObject": blob, "bytes": int(size)})
                 contents = [row for row in rows if row["path"] == path]
-                meta = [row for row in rows if row["path"] != "notes.pdf"]
+                meta = [row for row in rows if row["path"] not in exclusions]
                 inventory["frontend" if role == "caller" else "backend"] = {
                     **{key: enrollment[role][key] for key in ("commit", "origin", "tree")},
                     "baselineContents": contents, "proofContents": contents, "decisive": {"path": path},
-                    "excluded": [row for row in rows if row["path"] == "notes.pdf"],
+                    "excluded": [row for row in rows if row["path"] in exclusions],
                     "inventory": {"files": len(meta), "bytes": sum(row["bytes"] for row in meta)},
                     "contentUpperBound": {"files": len(contents), "bytes": sum(row["bytes"] for row in contents)},
                 }
@@ -165,16 +170,20 @@ class CliTests(unittest.TestCase):
             if exact:
                 self.assertEqual({job["reviewedInventoryDigest"] for job in result["jobs"]},
                                  {self.exact_inventory_digest})
+                caller_job, = [job for job in result["jobs"] if job["repositoryId"] == client]
+                self.assertEqual(caller_job["inventory"]["files"], 108)
+                self.assertIs(caller_job["inventory"]["truncated"], hasattr(self, "cli_checkout"))
             return result["planDigest"]
 
-        unmapped = start()
-        missing = self.cli("operator", "guide", "preflight", unmapped, approvals[0])
+        incomplete = start()
+        missing = self.cli("operator", "guide", "preflight", incomplete, approvals[0])
         self.assertFalse(missing["readyForGeneration"])
-        unmapped_plan = preflight(unmapped)
-        self.cli("operator", "guide", "prepare-native", unmapped, unmapped_plan, error="HTTP_CALLER_UNPROVED")
-        approve_registry([mapping])
-        self.cli("operator", "guide", "prepare-native", unmapped, unmapped_plan, error="PLAN_STALE")
-        approvals = [self.approve_source(row["repositoryId"], row["commit"]) for row in sources]
+        if not exact:
+            unmapped_plan = preflight(incomplete)
+            self.cli("operator", "guide", "prepare-native", incomplete, unmapped_plan, error="HTTP_CALLER_UNPROVED")
+            approve_registry([mapping])
+            self.cli("operator", "guide", "prepare-native", incomplete, unmapped_plan, error="PLAN_STALE")
+            approvals = [self.approve_source(row["repositoryId"], row["commit"]) for row in sources]
         denied = start()
         read_grant = operator["read_local_source"]
         operator["read_local_source"] = [[client]]
@@ -183,10 +192,27 @@ class CliTests(unittest.TestCase):
         self.assertFalse(denied_plan["readyForGeneration"])
         operator["read_local_source"] = read_grant
         self.write(self.host, config)
-        session = start()
-        plan = preflight(session)
+        stopped_engine = os.environ.get("KGE_STOPPED_BASELINE") if exact else None
+        if stopped_engine:
+            self.cli_checkout = Path(stopped_engine).resolve()
+            try:
+                session = start()
+                plan = preflight(session)
+                stopped_status = self.cli("operator", "guide", "status", session)
+                self.assertEqual(stopped_status["state"], "PLAN_REVIEW")
+                self.cli("operator", "guide", "prepare-native", session, plan, error="GUIDED_HTTP_SCOPE_MISMATCH")
+                self.assertEqual(self.cli("operator", "guide", "status", session), stopped_status)
+                self.assertFalse(list((store.verification_ledger.directory / "native-call-request").glob("*.json")))
+            finally:
+                del self.cli_checkout
+            self.assertEqual(self.cli("operator", "guide", "status", session), stopped_status)
+            self.assertEqual(store._pointer(), active)
+        else:
+            session = start()
+            plan = preflight(session)
         prepare = "guide", "prepare-native", session, plan
         request = self.cli("operator", *prepare)
+        self.assertEqual((request["sessionId"], request["planDigest"]), (session, plan))
         self.assertEqual(self.cli("operator", *prepare), request)
         if exact:
             self.assertEqual(request["reviewedInventoryDigest"], self.exact_inventory_digest)
@@ -887,10 +913,14 @@ patch('kge_v5.orchestration.direct_http_profile._EXACT_INVENTORY_DIGEST', {diges
 """
                 script = prologue + script
             entry = ["-c", script]
+        environment = {**os.environ, "KGE_ACCESS_TOKEN": self.tokens.get(actor, "")}
+        checkout = getattr(self, "cli_checkout", None)
+        if checkout:
+            environment["PYTHONPATH"] = str(checkout)
         process = subprocess.run([
             sys.executable, "-B", *entry, "--workspace", str(self.workspace),
             "--host-config", str(self.host), "--json", *map(str, args),
-        ], env={**os.environ, "KGE_ACCESS_TOKEN": self.tokens.get(actor, "")},
+        ], env=environment, cwd=checkout,
             capture_output=True, timeout=180 if getattr(self, "native_transport_trap", False) else 60, text=True)
         if error is not None:
             self.assertNotEqual(process.returncode, 0)

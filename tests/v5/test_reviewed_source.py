@@ -15,7 +15,7 @@ from kge_v5.proof.verification import VerificationLedger
 from kge_v5.sources import evidence, source
 from kge_v5.sources.evidence import EvidenceRegistry, Locator, ReviewedInventory, SnapshotReader
 from kge_v5.sources.registry import RegistryError, _load, approve_registry, setup
-from kge_v5.sources.source import LocalBinding, SourceScope
+from kge_v5.sources.source import LocalBinding, SourceScope, discover_local_source
 from test_direct_angular_http import SERVER
 from test_source import git
 
@@ -63,6 +63,46 @@ class ReviewedSourceTests(unittest.TestCase):
 
     def reader(self, reviewed):
         return SnapshotReader(self.workspace, self.scope, self.binding, reviewed=reviewed, max_entries=108, **self.auth)
+
+    def test_reviewed_cap_counts_eligible_files_and_keeps_raw_bound(self):
+        size = 1024 * 1024 + 1
+        reviewed = self.fixture({"appendix.docx": b"x" * size,
+                                 **{f"metadata-{index:03}.txt": b"metadata" for index in range(106)}})
+        root = self.binding.root
+        document = git(root, "rev-parse", "HEAD:appendix.docx")
+        reviewed = replace(reviewed, excluded=MappingProxyType({**reviewed.excluded, "appendix.docx": (document, size)}))
+        self.assertEqual(reviewed.file_count, 108)
+        reader = self.reader(reviewed)
+        self.assertEqual(len(reader.inventory["files"]), 108)
+        self.assertEqual(reader.inventory["excludedCount"], 2)
+        self.assertFalse(reader.inventory["truncated"])
+        legacy = discover_local_source(self.workspace, self.scope, self.binding, max_entries=108, **self.auth)
+        self.assertTrue(legacy["truncated"])
+
+        entries, truncated = source._tree(root, self.scope.commit, 110 * 4096)
+        self.assertFalse(truncated)
+        self.assertEqual(len(entries), 110)
+        exclusion = next(row for row in entries if row.endswith(b"\tappendix.docx"))
+        eligible = next(row for row in entries if row.endswith(b"\toutside.txt"))
+        additional = eligible.replace(b"\toutside.txt", b"\textra.txt")
+        (root / "extra.txt").write_bytes(b"OUTSIDE")
+        variants = {
+            "excess eligible with raw count unchanged": [additional if row == exclusion else row for row in entries],
+            "excess raw": [*entries, additional],
+            "changed exclusion blob": [row.replace(document.encode(), b"0" * 40) if row == exclusion else row
+                                       for row in entries],
+            "changed exclusion size": [row.replace(str(size).encode(), str(size + 1).encode()) if row == exclusion else row
+                                       for row in entries],
+            "unexpected exclusion": [row.replace(b"\tappendix.docx", b"\tunknown.docx") if row == exclusion else row
+                                     for row in entries],
+        }
+        for label, rows in variants.items():
+            with (self.subTest(label=label), patch.object(source, "_tree", return_value=(rows, False)) as tree,
+                  patch.object(source, "_git", wraps=source._git) as git_call):
+                with self.assertRaisesRegex(RegistryError, "REVIEWED_INVENTORY_MISMATCH"):
+                    self.reader(reviewed)
+                tree.assert_called_once_with(root, self.scope.commit, 110 * 4096)
+                self.assertFalse(any(call.args[1] in {"cat-file", "status"} for call in git_call.call_args_list))
 
     def test_path_and_metadata_denied_before_any_blob_read(self):
         reviewed = self.fixture()

@@ -306,7 +306,11 @@ def discover_local_source(workspace, scope, binding, *, actor, policy,
         if technology := _MANIFESTS.get(path.name.casefold()):
             modules.setdefault(str(path.parent), []).append({"path": str(path), "technology": technology})
     if reviewed is not None:
+        if len(files) > max_entries:
+            raise RegistryError("REVIEWED_INVENTORY_MISMATCH")
         reviewed.check(reviewed_files, reviewed_exclusions)
+    else:
+        truncated = truncated or len(entries) > max_entries
     _checked_commit(root, scope.commit, binding.expected_origin, metadata_only=reviewed is not None)
     return {
         "repositoryId": scope.repository_id,
@@ -315,5 +319,5 @@ def discover_local_source(workspace, scope, binding, *, actor, policy,
         "moduleCandidates": [{"path": path, "manifests": manifests} for path, manifests in sorted(modules.items())],
         "excludedCount": excluded,
         **({"excludedDependencyLinks": dependency_links} if dependency_links else {}),
-        "truncated": truncated or len(entries) > max_entries,
+        "truncated": truncated,
     }
