@@ -266,6 +266,7 @@ _ERRORS = {
     "STALE_BASE": 409, "APPROVAL_REQUIRED": 409, "APPROVAL_MISMATCH": 409,
     "PLAN_MISMATCH": 409, "INVALID_TRANSITION": 409, "PROPOSAL_REJECTED": 409,
     "SELF_APPROVAL": 403, "GUIDED_HTTP_SCOPE_MISMATCH": 409, "STORE_BUSY": 409,
+    "INTAKE_REVIEW_REQUIRED": 409, "OBJECTIVE_OUT_OF_SCOPE": 409, "SCOPE_UNAVAILABLE": 409,
 }
 
 
@@ -370,6 +371,8 @@ class PilotHandler(BaseHTTPRequestHandler):
         if pilot.clock() >= pilot.deadline:
             raise RegistryError("SESSION_REQUIRED")
         routes = {"": "GET", "/status": "GET", "/pair": "POST", "/advance": "POST"}
+        if getattr(pilot, "intake_enabled", False):
+            routes.update({"/review-scope": "POST", "/create-run": "POST"})
         route = self.path.removeprefix(server.prefix)
         if route == self.path or route not in routes:
             raise RegistryError("NOT_FOUND")
@@ -392,11 +395,16 @@ class PilotHandler(BaseHTTPRequestHandler):
                 return
             body = self._body()
             nonces = self.headers.get_all("X-KGE-Action", [])
-            if (body.keys() != pilot.action_fields or not pilot.valid_action(body) or len(nonces) != 1
-                    or not re.fullmatch(r"[A-Za-z0-9_-]{32}", nonces[0])):
+            if len(nonces) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]{32}", nonces[0]):
+                raise RegistryError("INVALID_REQUEST")
+            if route == "/review-scope":
+                self._respond(200, pilot.review_intake(body, nonces[0]))
+                return
+            if (body.keys() != pilot.action_fields or not pilot.valid_action(body)
+                    or (route == "/create-run") != (body["action"] == "create-run")):
                 raise RegistryError("INVALID_REQUEST")
             pilot.advance(body, nonces[0])
-            self._respond(200, {"advanced": True})
+            self._respond(200, {"created": True} if route == "/create-run" else {"advanced": True})
 
 
 def serve_pilot(commands, reload_operator, session, digest):

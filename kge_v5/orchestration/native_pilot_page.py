@@ -3,6 +3,8 @@
 import base64
 from hashlib import sha256
 
+from kge_v5.orchestration import native_workspace_view as workspace
+
 
 SCRIPT = r"""
 const byId = id => document.getElementById(id);
@@ -27,6 +29,7 @@ const knownDenied = {
   PLAN_STALE: explanations.REVIEW_REQUIRED, STALE_BASE: explanations.REVIEW_REQUIRED,
   BUSY: explanations.BUSY, STORE_BUSY: explanations.BUSY,
   RECONCILE_REQUIRED: explanations.RECONCILE_REQUIRED, ACCESS_DENIED: "This run is unavailable in your current scope.",
+  SCOPE_UNAVAILABLE: "The approved source scope is unavailable. Refresh after its authority is restored.",
   APPROVAL_REQUIRED: "The required approval is missing.", APPROVAL_MISMATCH: "The displayed approval changed."
 };
 async function request(route, body, nonce) {
@@ -119,6 +122,7 @@ function confirmation(data, request) {
   }
 }
 function draw(data) {
+  if (workspaceIntake(data)) return;
   if (!Object.hasOwn(roles, data.role) || typeof data.stage !== "string" ||
       !Object.hasOwn(explanations, data.availability)) throw new Error("Unreadable status");
   confirmed = data;
@@ -128,6 +132,8 @@ function draw(data) {
   heading.textContent = data.stage;
   const info = byId("facts");
   info.replaceChildren();
+  renderRunIdentity(data, info);
+  renderHistory(data);
   pairRow(info, "Workspace active revision", data.activeRevision);
   pairRow(info, "Completed jobs", data.counts.completedJobs + " of " + data.counts.requested);
   pairRow(info, "Reviewed objective", data.objective);
@@ -160,6 +166,10 @@ function draw(data) {
   notice.textContent = data.result && !published
     ? "Published revision " + data.publishedRevision + ". Authorized browser view unavailable."
     : handoff(data);
+  if (createdRunPending && data.runId) {
+    createdRunPending = false;
+    notice.textContent = "Run created. " + notice.textContent;
+  }
   heading.focus();
 }
 function clearFinding() {
@@ -186,8 +196,10 @@ function held(message) {
   }
 }
 function statusError(error) {
-  if (error.message === "ACCESS_DENIED" || error.message === "SESSION_REQUIRED" && !byId("workflow").hidden) {
+  if (["ACCESS_DENIED", "SCOPE_UNAVAILABLE"].includes(error.message) ||
+      error.message === "SESSION_REQUIRED" && !byId("workflow").hidden) {
     clearFinding();
+    renderHistory({});
     byId("facts").replaceChildren();
     byId("target").textContent = "";
     confirmed = null;
@@ -195,7 +207,7 @@ function statusError(error) {
     ticket = null;
     const expired = error.message === "SESSION_REQUIRED";
     heading.textContent = expired ? "Browser session expired" : "Run unavailable in your current scope";
-    notice.textContent = expired ? "Start a new local launcher and pair again." : knownDenied.ACCESS_DENIED;
+    notice.textContent = expired ? "Start a new local launcher and pair again." : knownDenied[error.message];
     heading.focus();
     return;
   }
@@ -310,8 +322,8 @@ byId("download").addEventListener("click", () => {
   link.href = href; link.download = "published-finding.txt"; link.click();
   setTimeout(() => URL.revokeObjectURL(href), 0);
 });
-load().catch(() => held("Current status unavailable."));
 """
+SCRIPT += workspace.SCRIPT + 'load().catch(() => held("Current status unavailable."));\n'
 _HASH = base64.b64encode(sha256(SCRIPT.encode()).digest()).decode()
 CSP = ("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; "
        f"style-src 'unsafe-inline'; script-src 'sha256-{_HASH}'; connect-src 'self'")
@@ -331,6 +343,7 @@ dd,li{overflow-wrap:anywhere} dd{margin:0} dl{display:grid;grid-template-columns
 dt{font-weight:650} label{display:block} [hidden]{display:none!important}
 ol{padding-left:2.25rem} ol>li{padding:.28rem 0 .28rem .3rem;border-inline-start:3px solid #45a890}
 summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{margin-bottom:.4rem}}
+""" + workspace.STYLE + """
 </style>
 <header><div><h1>Local native pilot</h1><p id="role"></p></div></header>
 <main>
@@ -340,6 +353,7 @@ summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{
   <input id="code" type="password" maxlength="12" required autocomplete="off">
   <button type="submit" class="primary">Pair browser</button>
 </form>
+""" + workspace.INTAKE + """
 <div id="workflow" hidden>
   <section><h2 id="stage" tabindex="-1">Last confirmed run stage</h2><dl id="facts"></dl>
     <p id="target"></p>
@@ -368,6 +382,7 @@ summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{
       <button id="trace-back" type="button">Back to conditional trace</button>
     </div>
   </section>
+""" + workspace.HISTORY + """
 </div>
 </main>
 <script>""" + SCRIPT + "</script></html>\n").encode()

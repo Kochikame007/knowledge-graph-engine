@@ -1,5 +1,6 @@
 """Exercise the new browser entry on the existing fabricated direct HTTP pair."""
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 import json
@@ -17,13 +18,15 @@ from kge_v5.cli_host import LocalHost, read_json
 from kge_v5.graph.publication import RevisionStore
 from kge_v5.orchestration.lifecycle import GuidedSessions
 from kge_v5.orchestration.native_pilot import NativePilotRun
+from kge_v5.orchestration.native_workspace import NativeWorkspaceRun
 from kge_v5.orchestration.pilot_browser import PilotServer
 from kge_v5.orchestration.runtime import IngestionRuntime
-from kge_v5.sources.registry import RegistryError
+from kge_v5.sources.registry import RegistryError, _load
 from test_pilot_browser import PilotBrowserTests
 
 
 def replay(test, config, session, approvals, prior):
+    workspace_entry = session is None
     for actor, grants in (("native-reviewer", ("review_native_http_selection", "approve_native_http_selection")),
                           ("knowledge-reviewer", ("review_change", "approve_change", "read_publication_history"))):
         token = test.tokens[actor] = secrets.token_hex(32)
@@ -31,9 +34,18 @@ def replay(test, config, session, approvals, prior):
                                        "grants": dict.fromkeys(grants, True)}
     config["principals"]["reader"]["grants"]["read_publication_history"] = True
     roles = {role: role for role in ("operator", "native-reviewer", "knowledge-reviewer", "publisher", "reader")}
-    config["browserNativePilot"] = {"sessionId": session, "sourceApprovals": approvals, "roles": roles}
+    if workspace_entry:
+        registry = _load(test.workspace, config["enterpriseId"])
+        mapping, = registry["providerMappings"]
+        config["browserNativeWorkspace"] = {"catalogId": "volume-pair", "sourceApprovals": approvals,
+                                            "mappingApproval": mapping["approvalId"], "roles": roles}
+        command = ["serve-native-workspace"]
+        test.assertFalse(list((test.root / "state" / "sessions").glob("*.json")))
+    else:
+        config["browserNativePilot"] = {"sessionId": session, "sourceApprovals": approvals, "roles": roles}
+        command = ["serve-native-pilot", session]
     test.write(test.host, config)
-    test.cli("operator", "guide", "serve-native-pilot", session, "publisher", error="ACCESS_DENIED")
+    test.cli("operator", "guide", *command, "publisher", error="ACCESS_DENIED")
     store = RevisionStore(test.root / "state" / "publication", config["enterpriseId"])
 
     @contextmanager
@@ -42,7 +54,8 @@ def replay(test, config, session, approvals, prior):
             with patch.dict(os.environ, KGE_ACCESS_TOKEN=test.tokens[role]):
                 return Commands(LocalHost(read_json(test.host), test.workspace))
 
-        pilot = NativePilotRun(reload_principal(), reload_principal, session, role)
+        pilot = (NativeWorkspaceRun(reload_principal(), reload_principal, role) if workspace_entry
+                 else NativePilotRun(reload_principal(), reload_principal, session, role))
         with PilotServer(pilot) as server:
             worker = Thread(target=server.serve_forever, kwargs={"poll_interval": .05})
             worker.start()
@@ -72,7 +85,7 @@ with ExitStack() as stack:
     raise SystemExit(main())
 """
         args = [sys.executable, "-B", "-c", entry, "--workspace", str(test.workspace), "--host-config",
-                str(test.host), "--json", "guide", "serve-native-pilot", session, role]
+                str(test.host), "--json", "guide", *command, role]
         with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                               env={**os.environ, "KGE_ACCESS_TOKEN": test.tokens[role]}) as process:
             try:
@@ -105,11 +118,13 @@ with ExitStack() as stack:
                           "kge_v5.sources.evidence.SnapshotReader.for_model"):
             stack.enter_context(patch(transport, side_effect=AssertionError("native pilot called a provider")))
         failure_origin = getattr(test, "native_failure_origin", None)
-        if (browser := os.environ.get("KGE_NATIVE_PILOT_BROWSER")) and not failure_origin:
+        unresolved = getattr(test, "native_workspace_unresolved", False)
+        if (browser := os.environ.get("KGE_NATIVE_PILOT_BROWSER")) and not (failure_origin or unresolved):
             arguments = {role: stack.enter_context(launch(role)) for role in roles}
             env = {name: value for name, value in os.environ.items() if name != "KGE_ACCESS_TOKEN"}
             script = Path(__file__).with_name("native_browser_smoke.cjs")
-            run = subprocess.run(["node", str(script), browser, str(test.root), prior["revision"]],
+            run = subprocess.run(["node", str(script), browser, str(test.root), prior["revision"],
+                                  *(["workspace"] if workspace_entry else [])],
                                  input=json.dumps(arguments), text=True, capture_output=True, timeout=200, env=env)
             test.assertEqual(run.returncode, 0, run.stderr)
             report = json.loads(run.stdout)
@@ -120,6 +135,9 @@ with ExitStack() as stack:
             return
 
         servers = {role: stack.enter_context(serve(role)) for role in roles}
+        if workspace_entry:
+            _workspace_controls(test, stack, serve, servers, store, prior, unresolved)
+            return
         code, _, page = test.wire(servers["operator"], "")
         test.assertEqual(code, 200)
         test.assertIn("<title>Local native pilot</title>", page)
@@ -238,3 +256,88 @@ with ExitStack() as stack:
             test.write(test.host, config)
             test.assertEqual(test.wire(servers["reader"], "/status", headers=headers["reader"])[2],
                              {"error": "ACCESS_DENIED"})
+
+
+def _workspace_controls(test, stack, serve, servers, store, prior, unresolved):
+    primary = servers["operator"]
+    auth = PilotBrowserTests.paired(test, primary)
+
+    def get(server, paired):
+        status, _, body = test.wire(server, "/status", headers=paired)
+        test.assertEqual(status, 200, body)
+        return body
+
+    def post(server, paired, route, body, nonce):
+        status, _, result = test.wire(server, route, method="POST", body=body,
+                                      headers={**paired, "X-KGE-Action": nonce})
+        return status, result
+
+    def review(server, paired, body):
+        view = get(server, paired)
+        return post(server, paired, "/review-scope", body, view["intake"]["nonce"])
+
+    for role in ("publisher", "native-reviewer", "knowledge-reviewer", "reader"):
+        view = get(servers[role], PilotBrowserTests.paired(test, servers[role]))
+        test.assertEqual(view["intake"], {"state": "WAITING"})
+        test.assertNotIn("runId", view)
+    values = {"catalogId": "volume-pair", "objective": "Trace one volume lookup."}
+    test.assertEqual(review(primary, auth, {**values, "catalogId": "other"}), (409, {"error": "SCOPE_UNAVAILABLE"}))
+    test.assertEqual(review(primary, auth, {**values, "objective": "Different request"}),
+                     (409, {"error": "OBJECTIVE_OUT_OF_SCOPE"}))
+    native = servers["native-reviewer"]
+    paired = {"Cookie": "kge_pilot=" + native.pilot.cookie, "Origin": native.origin}
+    test.assertEqual(post(native, paired, "/review-scope", values, "A" * 32), (403, {"error": "ACCESS_DENIED"}))
+    code, reviewed = review(primary, auth, values)
+    test.assertEqual(code, 200, reviewed)
+    ticket = reviewed["action"]
+    with patch.object(NativeWorkspaceRun, "_mapping", side_effect=RegistryError("SCOPE_UNAVAILABLE")):
+        test.assertEqual(post(primary, auth, "/create-run", ticket["request"], ticket["nonce"]),
+                         (409, {"error": "SCOPE_UNAVAILABLE"}))
+    test.assertFalse(primary.pilot.path.exists())
+    test.assertEqual(store._pointer(), prior)
+    checkout = test.root / "caller" / "catalog.service.ts"
+    original = checkout.read_bytes()
+    checkout.write_bytes(original + b"\n")
+    try:
+        test.assertEqual(get(primary, auth)["intake"], {"state": "UNAVAILABLE"})
+    finally:
+        checkout.write_bytes(original)
+    code, reviewed = review(primary, auth, values)
+    test.assertEqual(code, 200, reviewed)
+    ticket = reviewed["action"]
+    secondary = stack.enter_context(serve("operator"))
+    auth2 = PilotBrowserTests.paired(test, secondary)
+    code, reviewed2 = review(secondary, auth2, values)
+    test.assertEqual(code, 200, reviewed2)
+    ticket2 = reviewed2["action"]
+    save = GuidedSessions.save
+
+    def lose_acknowledgment(self, *args, **kwargs):
+        if not unresolved:
+            save(self, *args, **kwargs)
+        raise OSError("fixture-only interruption around ordinary intake write")
+
+    with patch.object(GuidedSessions, "save", lose_acknowledgment), ThreadPoolExecutor(2) as pool:
+        futures = [pool.submit(post, server, headers, "/create-run", action["request"], action["nonce"])
+                   for server, headers, action in ((primary, auth, ticket), (secondary, auth2, ticket2))]
+        replies = [reply.result() for reply in futures]
+    test.assertIn((503, {"error": "OUTCOME_UNKNOWN"}), replies)
+    test.assertEqual(sum(code == 409 for code, _ in replies), 1)
+    with serve("operator") as restarted:
+        new = PilotBrowserTests.paired(test, restarted)
+        status = get(restarted, new)
+        if unresolved:
+            test.assertEqual(status["intake"], {"state": "UNKNOWN"})
+            test.assertNotIn("history", status)
+            test.assertFalse(list((test.root / "state" / "sessions").glob("*.json")))
+        else:
+            test.assertEqual(status["stage"], "Run created")
+            test.assertEqual(status["runId"], ticket["request"]["sessionId"])
+            test.assertEqual(len(list((test.root / "state" / "sessions").glob("*.json"))), 1)
+            test.assertEqual(status["history"]["entries"][0]["action"], "CREATED")
+            with patch.object(NativeWorkspaceRun, "_mapping", side_effect=RegistryError("SCOPE_UNAVAILABLE")):
+                code, _, held = test.wire(restarted, "/status", headers=new)
+                test.assertEqual((code, held), (409, {"error": "SCOPE_UNAVAILABLE"}))
+        test.assertEqual(post(restarted, new, "/create-run", ticket["request"], ticket["nonce"]),
+                         (409, {"error": "ACTION_STALE"}))
+    test.assertEqual(store._pointer(), prior)

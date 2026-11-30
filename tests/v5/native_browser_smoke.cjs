@@ -14,10 +14,11 @@ async function until(check, label) {
   throw new Error("Timed out waiting for " + label);
 }
 
-async function main(executable, root, prior) {
+async function main(executable, root, prior, mode) {
   let input = "";
   for await (const chunk of process.stdin) input += chunk;
   const launchers = JSON.parse(input);
+  const workspace = mode === "workspace";
   const origins = new Set(Object.values(launchers).map(item => new URL(item.url).origin));
   const fixture = await fs.realpath(root);
   const profile = path.join(fixture, "native-edge");
@@ -42,6 +43,8 @@ async function main(executable, root, prior) {
     const external = [];
     const failures = [];
     let advances = 0;
+    let creations = 0, scopeReviews = 0, runId = null;
+    const ordered = [];
     socket.addEventListener("message", event => {
       const message = JSON.parse(event.data);
       if (message.method === "Runtime.exceptionThrown") failures.push(message.params.exceptionDetails.text);
@@ -52,6 +55,8 @@ async function main(executable, root, prior) {
       const requested = new URL(message.params.request.url);
       if (/^https?:$/.test(requested.protocol) && !origins.has(requested.origin)) external.push(requested.origin);
       if (origins.has(requested.origin) && requested.pathname.endsWith("/advance")) advances++;
+      if (origins.has(requested.origin) && requested.pathname.endsWith("/create-run")) creations++;
+      if (origins.has(requested.origin) && requested.pathname.endsWith("/review-scope")) scopeReviews++;
     });
     function command(method, params) {
       return new Promise((resolve, reject) => {
@@ -77,6 +82,13 @@ async function main(executable, root, prior) {
         text:name === "Enter" ? "\r" : undefined});
       await command("Input.dispatchKeyEvent", {type:"keyUp", ...fields});
     }
+    async function tabTo(selector) {
+      for (let index = 0; index < 16; index++) {
+        if (await evaluate(`document.activeElement.matches(${JSON.stringify(selector)})`)) return;
+        await key("Tab", 9);
+      }
+      throw new Error("Keyboard could not reach " + selector);
+    }
     async function click(selector) {
       const [x, y] = await evaluate(`(() => {
         const button = document.querySelector(${JSON.stringify(selector)});
@@ -89,7 +101,7 @@ async function main(executable, root, prior) {
       }
     }
     const paired = new Set();
-    async function enter(role, stage) {
+    async function enter(role, stage, intakeStage = false) {
       const {url, pairCode} = launchers[role];
       const navigation = await command("Page.navigate", {url});
       assert.equal(navigation.errorText, undefined, failures.join(", "));
@@ -101,8 +113,11 @@ async function main(executable, root, prior) {
         await click('#pair button');
         paired.add(role);
       }
-      await until(async () => await read("stage") === stage, role + " stage " + stage);
-      assert.equal(await evaluate("document.activeElement.id"), "stage");
+      const heading = intakeStage ? "intake-heading" : "stage";
+      try { await until(async () => await read(heading) === stage &&
+          await evaluate("document.activeElement.id") === heading, role + " stage and focus " + stage); }
+      catch (error) { throw new Error(error.message + " (" + failures.join(", ") + ")"); }
+      if (workspace && runId) assert.match(await read("facts"), new RegExp(runId));
       assert.equal(await evaluate("document.cookie.includes('kge_pilot')"), false);
       assert.equal(await evaluate(`document.documentElement.outerHTML.includes(${JSON.stringify(pairCode)})`), false);
     }
@@ -116,13 +131,56 @@ async function main(executable, root, prior) {
         await key("Enter", 13);
       } else await click("#action");
       if (stage) await until(async () => await read("stage") === stage, stage);
+      if (workspace && stage) ordered.push({runId, action: label, stage, role: await read("role")});
     }
     await command("Network.enable");
     await command("Runtime.enable");
     await command("Page.enable");
-    await enter("publisher", "Intake saved");
-    assert.equal(await evaluate("document.getElementById('action').hidden"), true);
-    await enter("operator", "Intake saved");
+    if (workspace) {
+      for (const role of ["publisher", "native-reviewer", "knowledge-reviewer", "reader"]) {
+        await enter(role, "Awaiting a run", true);
+        assert.equal(await evaluate("document.getElementById('intake-form').hidden"), true);
+      }
+      await enter("operator", "Start a run", true);
+      assert.match(await read("intake-active-revision"), new RegExp(prior));
+      ordered.push({stage: "Start a run", role: await read("role"), sessionCount: 0});
+      assert.equal(await fs.readdir(path.join(fixture, "state", "sessions")).then(rows => rows.length).catch(() => 0), 0);
+      await tabTo("#source-pair");
+      assert.equal(await evaluate('document.activeElement.value'), "volume-pair");
+      await tabTo("#objective");
+      await command("Input.insertText", {text: "Trace one volume lookup."});
+      await tabTo("#intake-form button");
+      await key("Enter", 13);
+      await until(async () => await evaluate("document.activeElement.id") === "scope-heading", "scope review focus");
+      assert.match(await read("reviewed-scope"), /Mapping approval\s+Approved/);
+      assert.match(await read("reviewed-scope"), /Trace one volume lookup/);
+      ordered.push({stage: "Scope reviewed", role: await read("role"), catalog: "volume-pair"});
+      await evaluate(`(() => {
+        const original = window.fetch.bind(window);
+        window.fetch = async (route, options) => {
+          const response = await original(route, options);
+          if (!route.endsWith("/create-run")) return response;
+          window.fetch = original;
+          if (response.ok) throw new Error("Fixture lost creation acknowledgment");
+          return response;
+        };
+      })()`);
+      await tabTo("#create-run");
+      await key("Enter", 13);
+      await until(async () => /creation is unconfirmed/i.test(await read("notice")), "unconfirmed creation");
+      assert.equal(await evaluate('document.getElementById("scope-review").hidden'), true);
+      await command("Page.reload");
+      await until(async () => await read("stage") === "Run created", "durably created run after reload");
+      runId = /session:[a-f0-9]{64}/.exec(await read("facts"))[0];
+      ordered.push({runId, stage: "Run created", role: await read("role")});
+      const sessions = (await fs.readdir(path.join(fixture, "state", "sessions"))).filter(name => name.endsWith(".json"));
+      assert.deepEqual(sessions, [runId.slice("session:".length) + ".json"]);
+      assert.equal(creations, 1);
+    } else {
+      await enter("publisher", "Intake saved");
+      assert.equal(await evaluate("document.getElementById('action').hidden"), true);
+      await enter("operator", "Intake saved");
+    }
     await evaluate(`(() => {
       const original = window.fetch.bind(window);
       window.fetch = async (route, options) => {
@@ -133,7 +191,7 @@ async function main(executable, root, prior) {
     })()`);
     await act("Check readiness");
     await until(async () => (await read("notice")).startsWith("Action denied."), "typed denied action");
-    assert.equal(await read("stage"), "Intake saved");
+    assert.equal(await read("stage"), workspace ? "Run created" : "Intake saved");
     assert.equal(advances, 0);
     await act("Check readiness", "Ready for plan review", true);
     assert.match(await read("facts"), /Trace one volume lookup/);
@@ -186,12 +244,18 @@ async function main(executable, root, prior) {
     assert.equal(await evaluate('document.getElementById("action").hidden'), true);
     await click("#refresh");
     await until(async () => (await read("facts")).includes("1 of 2"), "persisted first completion");
+    if (workspace) ordered.push({runId, action: "Advance this repository job", stage: await read("stage"),
+      role: await read("role"), completedJobs: 1});
     await act("Advance this repository job", "Staged for approval");
     assert.match(await read("facts"), new RegExp(prior));
     await enter("publisher", "Candidate staged. Review and approval are pending.");
     assert.equal(await evaluate("document.getElementById('action').hidden"), true);
     await enter("knowledge-reviewer", "Candidate staged. Review and approval are pending.");
     await act("Review staged proposal");
+    if (workspace) {
+      await until(async () => await read("action") === "Approve knowledge proposal", "durable knowledge review");
+      ordered.push({runId, action: "Review staged proposal", stage: await read("stage"), role: await read("role")});
+    }
     await act("Approve knowledge proposal", "Candidate approved. Publication is pending.");
     await enter("publisher", "Candidate approved. Publication is pending.");
     await act("Activate approved proposal", "Published");
@@ -224,6 +288,39 @@ async function main(executable, root, prior) {
     assert.equal(await evaluate("document.querySelector('#evidence').open"), true);
     const revision = /rev:[a-f0-9]{64}/.exec(await read("facts"))[0];
     assert.notEqual(revision, prior);
+    let history;
+    if (workspace) {
+      history = await evaluate("Array.from(document.querySelectorAll('#history-entries li'), item => item.innerText)");
+      assert.equal(history.length, 9, history.join("\n"));
+      const labels = ["Run created · Operator", "Scope ready · Operator", "Native candidate prepared · Operator",
+        "Native selection approved · Native reviewer", "Repository job completed · Operator",
+        "Repository job completed · Operator", "Knowledge proposal reviewed · Knowledge reviewer",
+        "Knowledge proposal approved · Knowledge reviewer", "Publication activated · Publisher"];
+      labels.forEach((label, index) => assert.ok(history[index].startsWith(label), history[index]));
+      assert.ok(history.at(-1).includes(revision));
+      ordered.push({runId, stage: "Cited publication opened", revision, role: await read("role")});
+      await command("Page.reload");
+      await until(async () => await read("stage") === "Published", "reloaded same-run reader view");
+      assert.match(await read("facts"), new RegExp(runId));
+      assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#history-entries li'), item => item.innerText)"),
+        history);
+      const hostFile = path.join(fixture, "host.json");
+      const original = await fs.readFile(hostFile, "utf8");
+      const denied = JSON.parse(original);
+      denied.principals.reader.grants.query_evidence = false;
+      try {
+        await fs.writeFile(hostFile, JSON.stringify(denied));
+        await click("#refresh");
+        await until(async () => (await read("notice")).includes("Authorized browser view unavailable"),
+          "reader evidence denial");
+        assert.deepEqual(await pathRows(), []);
+        assert.equal(await evaluate("document.querySelector('#reader-controls').hidden"), true);
+      } finally {
+        await fs.writeFile(hostFile, original);
+      }
+      await click("#refresh");
+      await until(async () => (await pathRows()).length === 3, "authorized evidence restored");
+    }
     await command("Browser.setDownloadBehavior", {behavior:"allow", downloadPath:downloads});
     await click("#download");
     const finding = await until(async () => {
@@ -265,7 +362,8 @@ async function main(executable, root, prior) {
     assert.deepEqual(await pathRows(), []);
     assert.deepEqual(external, []);
     console.log(JSON.stringify({actions: advances, externalRequests: external.length, revision,
-      roles: paired.size, keptLastConfirmed: true, forwardAndReverse: true, citations: 3}));
+      roles: paired.size, keptLastConfirmed: true, forwardAndReverse: true, citations: 3,
+      ...(workspace ? {runId, creations, scopeReviews, ordered, history} : {})}));
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({id: ++sequence, method: "Browser.close"}));
     await Promise.race([exited, delay(3000, undefined, {ref:false})]);

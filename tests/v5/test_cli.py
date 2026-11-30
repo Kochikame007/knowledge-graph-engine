@@ -54,6 +54,13 @@ class CliTests(unittest.TestCase):
     def test_native_browser_workflow(self):
         self._paired_direct_http_replay(exact=False, browser_pilot=True)
 
+    def test_native_workspace_starts_and_finishes_in_browser(self):
+        self._paired_direct_http_replay(exact=False, browser_pilot=True, workspace_entry=True)
+
+    def test_native_workspace_unconfirmed_creation_withholds_restart(self):
+        self.native_workspace_unresolved = True
+        self._paired_direct_http_replay(exact=False, browser_pilot=True, workspace_entry=True)
+
     def test_native_browser_confirms_only_its_recorded_failure(self):
         self.native_failure_origin = "browser"
         self._paired_direct_http_replay(exact=False, browser_pilot=True)
@@ -62,7 +69,7 @@ class CliTests(unittest.TestCase):
         self.native_failure_origin = "interleaved"
         self._paired_direct_http_replay(exact=False, browser_pilot=True)
 
-    def _paired_direct_http_replay(self, *, exact, browser_pilot=False):
+    def _paired_direct_http_replay(self, *, exact, browser_pilot=False, workspace_entry=False):
         self.native_transport_trap = True
         config = json.loads(self.host.read_text())
         enterprise = config["enterpriseId"]
@@ -87,9 +94,13 @@ class CliTests(unittest.TestCase):
         prior_approval = self.approve_source(prior, prior_commit)
         manifest = self.root / "intake.json"
         self.write(manifest, {"mode": "deterministic", "sources": [{"repositoryId": prior, "location": str(prior_root)}]})
-        session = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
-        ready = self.cli("operator", "guide", "preflight", session, prior_approval)
-        staged = self.cli("operator", "guide", "run", session, ready["planDigest"])
+        if workspace_entry:
+            prior_plan = self.cli("operator", "ingest", "plan", prior_approval, "--mode", "deterministic")
+            staged, = self.cli("operator", "ingest", "next", prior_plan["id"], prior_approval)["jobs"]
+        else:
+            session = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+            ready = self.cli("operator", "guide", "preflight", session, prior_approval)
+            staged = self.cli("operator", "guide", "run", session, ready["planDigest"])
         prior_publication = self.publish(staged["proposalId"])
         store = RevisionStore(self.root / "state" / "publication", enterprise)
         active = store._pointer()
@@ -182,7 +193,7 @@ class CliTests(unittest.TestCase):
         if browser_pilot:
             from native_browser_replay import replay
 
-            replay(self, config, start(), approvals, prior_publication)
+            replay(self, config, None if workspace_entry else start(), approvals, prior_publication)
             return
 
         def preflight(session):

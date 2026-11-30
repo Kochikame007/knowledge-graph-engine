@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 from kge_v5.graph.conditional_http import components
 from kge_v5.graph.ontology import ModelError
-from kge_v5.graph.publication import _atomic, _file, _locked, _read
+from kge_v5.graph.publication import _atomic, _file, _locked, _read, _timestamp
 from kge_v5.graph.query import GraphQuery, TraversalBudget
 from kge_v5.orchestration.lifecycle import pending_guided_jobs, preflight, unfinished_guided_attempt
 from kge_v5.orchestration.pilot_browser import PilotPairing, _SHA
@@ -31,6 +31,9 @@ _ACTIONS = {
     "activate": "Activate approved proposal",
 }
 _DENIED_RESULT = {"available": False}
+_HISTORY_ACTIONS = {"preflight": "READY", "prepare-native": "NATIVE_PREPARED",
+                    "approve-native": "NATIVE_APPROVED", "advance": "JOB_COMPLETED",
+                    "review": "PROPOSAL_REVIEWED", "approve": "PROPOSAL_APPROVED", "activate": "PUBLISHED"}
 
 
 def _call(commands, group, action, identifier, **fields):
@@ -42,7 +45,11 @@ def _configuration(commands, session, role):
     if (not isinstance(row, dict) or row.keys() != {"sessionId", "sourceApprovals", "roles"}
             or row["sessionId"] != session or not re.fullmatch(r"session:[0-9a-f]{64}", session)):
         raise RegistryError("PILOT_SCOPE_REQUIRED")
-    roles, approvals = row["roles"], row["sourceApprovals"]
+    _authorize_role(commands, role, row["roles"], row["sourceApprovals"])
+    return row
+
+
+def _authorize_role(commands, role, roles, approvals):
     if (not isinstance(roles, dict) or roles.keys() != ROLES.keys()
             or not all(isinstance(actor, str) and actor in commands.host.principals for actor in roles.values())
             or len(set(roles.values())) != len(ROLES) or commands.host.service_actor in roles.values()
@@ -52,7 +59,6 @@ def _configuration(commands, session, role):
         raise RegistryError("PILOT_SCOPE_REQUIRED")
     if roles.get(role) != commands.host.actor:
         raise RegistryError("ACCESS_DENIED")
-    return row
 
 
 def _citation(row, pins):
@@ -141,12 +147,15 @@ def _reader_result(commands, active, candidate, pins):
 class NativePilotRun(PilotPairing):
     action_fields = {"action", "sessionId", "checkpoint", "target", "digest"}
 
-    def __init__(self, commands, reload_principal, session, role, *, clock=monotonic):
+    def __init__(self, commands, reload_principal, session, role, *, clock=monotonic, configuration=_configuration,
+                 record_history=False):
         super().__init__(clock)
         self.reload_principal = reload_principal
         self.session = session
         self.role = role
-        self.conf = deepcopy(_configuration(commands, session, role))
+        self.configuration = configuration
+        self.record_history = record_history
+        self.conf = deepcopy(configuration(commands, session, role))
         self.operator = self.conf["roles"]["operator"]
         self.identity = (commands.enterprise, commands.workspace, commands.state)
         self.path = _file(commands.state / "native-browser", session, "session")
@@ -166,7 +175,7 @@ class NativePilotRun(PilotPairing):
     def _current(self, commands=None):
         commands = commands or self.reload_principal()
         if ((commands.enterprise, commands.workspace, commands.state) != self.identity
-                or _configuration(commands, self.session, self.role) != self.conf):
+                or self.configuration(commands, self.session, self.role) != self.conf):
             raise RegistryError("ACCESS_DENIED")
         policy = commands.host.policy
         operator_auth = {"actor": self.operator, "policy": policy}
@@ -403,12 +412,32 @@ class NativePilotRun(PilotPairing):
                     if action["action"] == "advance":
                         persisted = commands.guided.read(self.session, **commands.auth)
                         if _recorded_job_failure(persisted, pending) == error.code:
+                            if self.record_history:
+                                _atomic(self.path, self._history_entry(pending, "JOB_FAILED", "failed"))
                             raise RegistryError("JOB_FAILED") from None
                     raise
-                _atomic(self.path, {**settled, **updated})
+                recorded = {**settled, **updated}
+                if self.record_history and self._is_confirmed(commands, current, action, updated):
+                    revision = updated.get("activationRevision")
+                    recorded = self._history_entry(recorded, _HISTORY_ACTIONS[action["action"]], "confirmed", revision)
+                _atomic(self.path, recorded)
         finally:
             with self.lock:
                 self.busy = False
+
+    def _history_entry(self, saved, action, outcome, revision=None):
+        entry = {"action": action, "outcome": outcome, "role": self.role, "confirmedAt": _timestamp()}
+        if revision:
+            entry["revision"] = revision
+        return {**saved, "history": [*saved.get("history", ())[-15:], entry]}
+
+    def _is_confirmed(self, commands, before, action, updated):
+        if action["action"] == "preflight":
+            return "plan" in updated
+        if action["action"] == "advance":
+            current = commands.guided.read(self.session, **commands.auth)
+            return action["target"] in current.get("completed", {}) and action["target"] not in before.get("completed", {})
+        return True
 
     def _execute(self, commands, current, saved, action, active):
         operation, target, digest = (action[key] for key in ("action", "target", "digest"))
@@ -446,6 +475,6 @@ class NativePilotRun(PilotPairing):
             _call(commands, "knowledge", "approve", target, digest=digest, expected_head=active)
             return {"knowledgeApproval": target}
         elif operation == "activate":
-            _call(commands, "knowledge", "publish", target, expected_head=active)
-            return {"activation": target}
+            result = _call(commands, "knowledge", "publish", target, expected_head=active)
+            return {"activation": target, **({"activationRevision": result["revision"]} if self.record_history else {})}
         return {}

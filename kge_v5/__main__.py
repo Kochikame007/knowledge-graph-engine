@@ -72,6 +72,7 @@ def parser():
     entry.add_argument("--non-interactive", action="store_true")
     guide = actions("guide", {"start": "", "resume": "id", "status": "id", "export-status": "id",
                               "serve-pilot": "id digest", "serve-native-pilot": "id role",
+                              "serve-native-workspace": "role",
                               "assess": "id", "registry": "id",
                               "preflight": "id", "run": "id", "cancel": "id", "discover": "id app_code",
                               "prepare-native": "id digest", "review-native": "id",
@@ -294,13 +295,17 @@ class Commands:
             return answer or None
 
     def _guide(self, args):
-        if args.action == "serve-native-pilot":
+        if args.action in {"serve-native-pilot", "serve-native-workspace"}:
             from kge_v5.orchestration.native_pilot import NativePilotRun
             from kge_v5.orchestration.pilot_browser import serve
 
             def reload_principal():
                 return Commands(LocalHost(read_json(args.host_config), args.workspace))
 
+            if args.action == "serve-native-workspace":
+                from kge_v5.orchestration.native_workspace import NativeWorkspaceRun
+
+                return serve(NativeWorkspaceRun(self, reload_principal, args.role))
             return serve(NativePilotRun(self, reload_principal, args.id, args.role))
         if args.action in {"review-relevance", "approve-relevance"}:
             ledger = self.store.verification_ledger

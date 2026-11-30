@@ -29,7 +29,7 @@ from kge_v5.acquisition.ingestion_plan import (
     interpret_objective, objective_readiness, publication_assessment, requirement_id, summarize_assessment,
 )
 from kge_v5.graph.ontology import ModelError
-from kge_v5.graph.publication import _atomic, _file, _locked, _read
+from kge_v5.graph.publication import _atomic, _file, _locked, _read, _timestamp
 from kge_v5.graph.reconcile import reconcile
 from kge_v5.sources.registry import (
     RegistryError, _authorize, _digest, _load, _valid_id, independent_modules, repository_ownership,
@@ -259,7 +259,7 @@ class GuidedSessions:
                 raise RegistryError("INVALID_KNOWLEDGE_REQUIREMENTS", ("objective",))
         return intake
 
-    def save(self, changes, *, actor, policy, session=None, document=None, objective_review=None):
+    def save(self, changes, *, actor, policy, session=None, document=None, objective_review=None, creation=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         if document is not None:
             parsed, provenance = document_intake(document, enterprise=self.enterprise, actor=actor, policy=policy,
@@ -270,6 +270,11 @@ class GuidedSessions:
         else:
             provenance = []
         with _locked(self.directory, "sessions.lock"):
+            if creation is not None:
+                identifier, review_digest, validate_creation = creation
+                if session is not None or _read(self._path(identifier), missing=None) is not None:
+                    raise RegistryError("SESSION_STALE")
+                validate_creation()
             previous = self._read(session, actor, policy) if session else {}
             if previous.get("state") in {"RUNNING", "WAITING_FOR_RESPONSE", "AWAITING_APPROVAL", "CANCELLED", "FAILED"}:
                 raise RegistryError("INVALID_TRANSITION")
@@ -283,7 +288,7 @@ class GuidedSessions:
                     and proposed.get("reviewDigest") == previous.get("objectiveReview")):
                 objective_review = previous["objectiveReview"]
             interpretation, _ = interpret_objective(intake, objective_review)
-            session = session or "session:" + _digest((actor, uuid4().hex))
+            session = identifier if creation is not None else session or "session:" + _digest((actor, uuid4().hex))
             questions = []
             if intake["operation"] != "EXPLORE":
                 if intake.get("sourceMode") == "PREFIX_DISCOVERY":
@@ -307,6 +312,9 @@ class GuidedSessions:
                 record["objectiveInterpretation"] = interpretation
             if objective_review is not None:
                 record["objectiveReview"] = objective_review
+            if creation is not None:
+                record["intakeCreation"] = review_digest
+                record["intakeCreatedAt"] = _timestamp()
             _atomic(self._path(session), record)
             return deepcopy(record)
 
@@ -764,6 +772,8 @@ class GuidedSessions:
         if (failure := current.get("failure")) and "browserDispatch" in failure:
             result["failure"] = {key: failure[key] for key in ("repositoryId", "reason")}
         result.pop("adaptiveCheckpoints", None)
+        result.pop("intakeCreation", None)
+        result.pop("intakeCreatedAt", None)
         fixture = next((record["fixtureUsage"] for record in current.get("adaptiveCheckpoints", {}).values()
                         if "fixtureUsage" in record), None)
         if fixture:
