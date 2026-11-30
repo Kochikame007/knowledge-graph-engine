@@ -63,9 +63,19 @@ const intakeMessages = {
 function renderPins(list, pins) {
   for (const [repository, pin] of Object.entries(pins)) pairRow(list, repository, pin);
 }
+function renderIntakeRevisions(revision) {
+  const visible = /^rev:[a-f0-9]{64}$/.test(revision);
+  for (const [id, label] of [["intake-active-revision", "Workspace active revision"],
+                            ["intake-prior", "Previously active publication revision"]]) {
+    const element = byId(id);
+    element.hidden = !visible;
+    element.textContent = visible ? label + " " + revision : "";
+  }
+}
 function workspaceIntake(data) {
   const entry = data.intake;
   if (!entry || data.runId) {
+    renderIntakeRevisions();
     intakePanel.hidden = true;
     reviewedCreate = null;
     return false;
@@ -89,12 +99,7 @@ function workspaceIntake(data) {
   byId("role").textContent = "Acting as " + roles[data.role];
   intakePanel.hidden = false;
   intakeHeading.textContent = operator ? "Start a run" : "Awaiting a run";
-  const activeRevision = byId("intake-active-revision");
-  activeRevision.hidden = !data.activeRevision;
-  activeRevision.textContent = data.activeRevision ? "Workspace active revision " + data.activeRevision : "";
-  const prior = byId("intake-prior");
-  prior.hidden = !/^rev:[a-f0-9]{64}$/.test(data.activeRevision);
-  prior.textContent = prior.hidden ? "" : "Previously active publication revision " + data.activeRevision;
+  renderIntakeRevisions(entry.state === "UNAVAILABLE" ? null : data.activeRevision);
   intakeForm.hidden = !selecting;
   reviewPanel.hidden = true;
   refreshIntake.hidden = false;
@@ -156,8 +161,7 @@ function holdIntake(message) {
 }
 function discardScope(message) {
   intakeCatalog = reviewNonce = null;
-  byId("intake-active-revision").hidden = true;
-  byId("intake-active-revision").textContent = "";
+  renderIntakeRevisions();
   pairSelect.replaceChildren();
   byId("reviewed-scope").replaceChildren();
   showSourcePins();

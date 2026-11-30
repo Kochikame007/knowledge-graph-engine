@@ -149,6 +149,42 @@ async function main(executable, root, prior, mode) {
       }
       await enter("operator", "Start a run", true);
       assert.match(await read("intake-active-revision"), new RegExp(prior));
+      assert.match(await read("intake-prior"), new RegExp(prior));
+      const revisionsCleared = () => evaluate(
+        '["intake-active-revision", "intake-prior"].every(id => {' +
+        ' const label = document.getElementById(id); return label.hidden && label.textContent === ""; })');
+      const intakeHost = path.join(fixture, "host.json");
+      const authorizedIntake = await fs.readFile(intakeHost, "utf8");
+      for (const [grant, scopeAvailable] of [["read_publication_history", true], ["read_local_source", false]]) {
+        const reduced = JSON.parse(authorizedIntake);
+        reduced.principals.operator.grants[grant] = false;
+        try {
+          await fs.writeFile(intakeHost, JSON.stringify(reduced), "utf8");
+          await click("#refresh-intake");
+          await until(revisionsCleared, "revision labels cleared after removing " + grant);
+          assert.equal(await evaluate('document.getElementById("intake-form").hidden'), !scopeAvailable);
+          if (scopeAvailable) assert.match(await read("selected-pins"), /repo:catalog-ui/);
+        } finally {
+          await fs.writeFile(intakeHost, authorizedIntake, "utf8");
+        }
+        await click("#refresh-intake");
+        await until(async () => (await read("intake-prior")).includes(prior), "authorized revisions restored");
+      }
+      await evaluate(`(() => {
+        const original = window.fetch.bind(window);
+        window.fetch = (route, options) => {
+          if (!route.endsWith("/status")) return original(route, options);
+          window.fetch = original;
+          return Promise.resolve(new Response(JSON.stringify({error:"SESSION_REQUIRED"}), {status:401}));
+        };
+      })()`);
+      await click("#refresh-intake");
+      await until(async () => (await read("notice")).includes("new local launcher"), "expired intake status");
+      assert.equal(await revisionsCleared(), true);
+      assert.equal(await evaluate('document.getElementById("intake-form").hidden'), true);
+      assert.equal(creations, 0);
+      await click("#refresh-intake");
+      await until(async () => (await read("intake-prior")).includes(prior), "authorized intake after expiry control");
       ordered.push({stage: "Start a run", role: await read("role"), sessionCount: 0});
       assert.equal(await fs.readdir(path.join(fixture, "state", "sessions")).then(rows => rows.length).catch(() => 0), 0);
       await tabTo("#source-pair");
