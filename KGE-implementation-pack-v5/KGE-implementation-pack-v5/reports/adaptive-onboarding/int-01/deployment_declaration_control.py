@@ -20,8 +20,9 @@ WORKLOAD = DIRECTORY + "/01-carts-dep.yaml"
 NAMESPACE = DIRECTORY + "/00-sock-shop-ns.yaml"
 TREE = "1d3456f042c2c42dad917c2c099ae4bca40e18a9"
 CONTROLS = ("missing-member", "wrong-digest", "malformed", "wrong-port", "wrong-protocol", "duplicate-service",
-            "overlap-service", "second-workload", "overlap-workload", "distinct-namespace", "irrelevant")
-POSITIVE = {None, "distinct-namespace", "irrelevant"}
+            "overlap-service", "second-workload", "overlap-workload", "distinct-namespace", "irrelevant",
+            "readme-visible", "readme-comment", "readme-code")
+POSITIVE = {None, "distinct-namespace", "irrelevant", "readme-visible"}
 
 
 def fixture(root, pinned, control):
@@ -42,6 +43,10 @@ def fixture(root, pinned, control):
             docs[sibling] = docs[SERVICE]
         elif control == "overlap-service":
             docs[sibling] = docs[SERVICE].replace("  namespace: sock-shop\n", "")
+        elif control.startswith("readme-"):
+            link = "[Manifests](manifests/)"
+            docs[README] = {"readme-visible": link + "\n", "readme-comment": f"<!-- {link} -->\n",
+                            "readme-code": f"```markdown\n{link}\n```\n"}[control]
         elif control in {"second-workload", "overlap-workload", "distinct-namespace", "irrelevant"}:
             mutated = docs[WORKLOAD].replace("name: carts", "name: alternate", 1)
             if control == "overlap-workload":

@@ -23,3 +23,9 @@ The pinned replay uses front-end `52dee656f4423be041619bbb090205f912e00113`, car
 The replay confirms separate review and approval, direct unverified submission denial, exact rollback and restoration, rehashing of 30 decisive citations outside queries, individual citation denial and both graph directions. Both query source readers are blocked and count zero calls. Fabricated controls with an incomplete or changed manifest, malformed entry, wrong port, non-TCP protocol, duplicate Service, potentially overlapping Service, second selected workload and potentially overlapping workload withhold selection. A provably distinct namespace and an irrelevant Deployment preserve it. The 42 focused regressions passed on Windows with Python 3.14.
 
 This checkpoint qualifies separate application and deployment declarations in one graph. A graph hop from the caller or handler into a workload requires its own approved proof. Installed images, deployment state and runtime traffic remain unverified. Only trusted offline callbacks ran on the HTTP slice, and there were zero deployment model calls.
+
+## README authority correction
+
+The declaration now requires a literal inline directory link in a supported top-level prose paragraph. An inert occurrence in a comment, fenced or indented code, inline code, escaped syntax, an image or a raw HTML block cannot establish the manifest set. Unsupported link forms withhold the declaration. The visible-link control retains the selection. The comment and fenced-code placements each withhold it and retain the independent HTTP binding. The pinned selection, combined revision, citation denials and rollback replay reproduced unchanged.
+
+Use the same replay with `--control readme-visible`, `--control readme-comment`, and `--control readme-code`. The extra `DeploymentDeclarationAuthorityTests` cases in `test_deployment_impact` exercise alternate inert boundaries, including comments inside fences and tab-indented code.

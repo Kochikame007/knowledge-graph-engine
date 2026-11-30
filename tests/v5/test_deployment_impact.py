@@ -8,6 +8,7 @@ from kge_v5.graph.compiler import compile_graph
 from kge_v5.graph.ontology import DEPLOYMENT_VERSION, ModelError, build_model, deployment_resource_id
 from kge_v5.graph.publication import RevisionStore
 from kge_v5.graph.query import GraphQuery
+from kge_v5.proof.deployment_declaration import _active_manifest_link
 from kge_v5.proof.deployment_manifest import (
     build_units, configured_service, declared_documents, image_workload, manifest_set, selected_service_port,
 )
@@ -263,6 +264,20 @@ def _graph(port):
                       "verification": "EVIDENCE_CHECKED"}
                 for key in ("ev:manifest", "ev:connection")}
     return {**build_model(nodes, edges, ontology_version=DEPLOYMENT_VERSION), "evidence": evidence}, workload
+
+
+class DeploymentDeclarationAuthorityTests(unittest.TestCase):
+    def test_only_a_supported_live_link_can_select_the_directory(self):
+        link = "[Declared set](manifests/)"
+        for rendered in (link, "Use the " + link + " for this declared set.", f"<!-- ignored -->\n\n{link}"):
+            with self.subTest(rendered=rendered):
+                self.assertTrue(_active_manifest_link(rendered, "manifests"))
+        for inert in (f"<!-- {link} -->", f"<!--\n{link}\n-->", f"````markdown\n{link}\n````",
+                      f"~~~\n{link}\n~~~", f"`{link}`", f"  \t{link}", f"\\{link}", f"!{link}",
+                      f"![nested {link}](elsewhere)", f"<script>\n\n{link}\n</script>",
+                      f"```\n<!--\n```\n-->\n```\n{link}\n```", "[Docs](./manifests/)"):
+            with self.subTest(inert=inert):
+                self.assertFalse(_active_manifest_link(inert, "manifests"))
 
 
 class DeploymentGraphTests(unittest.TestCase):

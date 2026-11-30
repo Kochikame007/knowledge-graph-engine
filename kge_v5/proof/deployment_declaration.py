@@ -83,6 +83,54 @@ def _approved_members(reader, profile):
     return readme and tracked == manifest
 
 
+def _active_manifest_link(text, directory):
+    """Accept a literal inline directory link in a supported top-level prose paragraph."""
+    link = re.compile(rf"(?m)^[^\[\]\\\n()]*?(?<![!])\[[^\[\]\\\n]+\]\({re.escape(directory)}/\)")
+    prose = []
+    fence = None
+    in_comment = False
+
+    def matches():
+        paragraph = "\n".join(prose)
+        return "`" not in paragraph and "<" not in paragraph and bool(link.search(paragraph))
+
+    for line in [*text.splitlines(), ""]:
+        mark = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not mark[2].strip():
+                fence = None
+            continue
+        if in_comment or "<!--" in line and not mark:
+            plain = []
+            while line:
+                if in_comment:
+                    _, end, line = line.partition("-->")
+                    in_comment = not end
+                else:
+                    prefix, start, line = line.partition("<!--")
+                    plain.append(prefix)
+                    in_comment = bool(start)
+            if in_comment or plain:
+                prose.append("<")  # A paragraph containing HTML comments is outside the supported subset.
+            continue
+        if mark or not line.strip():
+            if matches():
+                return True
+            prose.clear()
+            if mark:
+                fence = mark[1]
+            continue
+        indentation = line[:len(line) - len(line.lstrip(" \t"))]
+        if len(indentation.expandtabs(4)) >= 4 or re.match(r"^ {0,3}(?:[>#]|[-+*] |\d+[.)] )", line):
+            # Unsupported block containers, including their lazy continuation, cannot witness a link.
+            prose.append("<")
+            continue
+        if re.match(r"^ {0,3}<[/!?A-Za-z]", line) and "`" not in line:
+            return matches()
+        prose.append(line)
+    return False
+
+
 def prove_declaration(reader, profile, actor, policy):
     """Check the complete directory before claiming a unique declaration target."""
     profile.authorize(reader._scope, actor, policy)
@@ -107,7 +155,7 @@ def prove_declaration(reader, profile, actor, policy):
             return unsupported("DEPLOYMENT_DECLARATION_EVIDENCE_CHANGED")
         source[path] = text
         citations[path] = EvidenceRegistry._record_text(reader, locator, text)
-    if f"]({PurePosixPath(profile.directory).name}/)" not in source[profile.readme]:
+    if not _active_manifest_link(source[profile.readme], PurePosixPath(profile.directory).name):
         return unsupported("DEPLOYMENT_DECLARATION_MEMBERSHIP_UNPROVED")
 
     deployments, services, identities, namespaces = [], [], set(), []
