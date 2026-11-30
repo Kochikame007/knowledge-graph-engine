@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 import re
 
 from kge_v5.acquisition.java_spring import (
-    _CLASS_MAPPING, _COMMENTS_OR_LITERALS, _DECLARED_TYPES, _JAVA_ANNOTATION_TOKENS, _JAVA_IMPORT, _JAVA_PACKAGE,
+    _CLASS_MAPPING, _COMMENTS_OR_LITERALS, _DECLARED_TYPES, _JAVA_ANNOTATION_TOKENS, _JAVA_IMPORT, _JAVA_NAME, _JAVA_PACKAGE,
     _REQUEST_MAPPING, _ROUTE, _SPRING_ANNOTATIONS, _TYPE_DECLARATION, _java,
 )
 from kge_v5.acquisition.mechanisms import PartialInspection
@@ -17,10 +17,14 @@ from kge_v5.sources.registry import RegistryError
 
 _ANNOTATIONS = {"GetMapping", "RequestMapping", "RestController", "PathVariable"}
 _SLOT_NAMES = _ANNOTATIONS | {"String"}
+_TYPE_NAME = rf"{_JAVA_NAME}(?: \. {_JAVA_NAME})*"
+_MODIFIERS = {"abstract", "default", "final", "native", "private", "protected", "public", "static",
+              "strictfp", "synchronized", "transient", "volatile"}
 _DETAIL = re.compile(
-    r'(?m)^[ \t]*@GetMapping\(\s*"(/\{[A-Za-z_][A-Za-z0-9_-]*\})"\s*\)\s*'
-    r'public\s+[A-Za-z_$][\w.<>?, ]*\s+(\w+)\(\s*@PathVariable\(\s*"([A-Za-z_][A-Za-z0-9_-]*)"\s*\)'
-    r'\s+String\s+[A-Za-z_][A-Za-z0-9_]*\s*\)\s*\{'
+    rf'@ GetMapping \( "(/\{{[A-Za-z_][A-Za-z0-9_-]*\}})" \) '
+    rf'public (?P<result>{_TYPE_NAME}(?: < {_TYPE_NAME}(?: , {_TYPE_NAME})* >)?) '
+    rf'(?P<handler>{_JAVA_NAME}) \( @ PathVariable \( "(?P<variable>[A-Za-z_][A-Za-z0-9_-]*)" \) '
+    rf'String {_JAVA_NAME} \) \{{'
 )
 
 
@@ -30,6 +34,32 @@ def _blank(match):
 
 def _java_code(source):
     return _COMMENTS_OR_LITERALS.sub(_blank, source)
+
+
+def _ordinary_get_declarations(source, code, start):
+    """Read each active GetMapping declaration through its method body opener."""
+    tokens = []
+    for token in _JAVA_ANNOTATION_TOKENS.finditer(source, start):
+        if token.lastgroup == "unsupported":
+            return
+        if token.lastgroup != "trivia":
+            tokens.append(token)
+    for index, marker in enumerate(tokens[:-1]):
+        if (marker[0] != "@" or tokens[index + 1][0] != "GetMapping"
+                or index == 0 or tokens[index - 1][0] not in {"{", "}", ";"}):
+            continue
+        prefix = code[start:marker.start()]
+        if prefix.count("{") - prefix.count("}") != 1:
+            continue
+        declaration = []
+        for cursor in range(index, len(tokens)):
+            value = tokens[cursor][0]
+            declaration.append(value)
+            if value in {"{", "}", ";"}:
+                break
+        match = _DETAIL.fullmatch(" ".join(declaration))
+        if match and _MODIFIERS.isdisjoint(match["result"].split()):
+            yield match
 
 
 def _get_inventory_count(source):
@@ -128,10 +158,9 @@ def spring_get_slot(source, fact, package_sources):
             or len(re.findall(r"@\s*RequestMapping\b", header)) != 1
             or len(class_routes) != 1 or class_routes[0][1] != prefix):
         return False
-    matches = [match for match in _DETAIL.finditer(text, owner.end()) if match[2] == fact["handler"]
-               and match[1] == "/{" + route[1] + "}" and match[3] == route[1]
-               and code[match.start():match.end()].lstrip().startswith("@GetMapping")
-               and code[owner.end():match.start()].count("{") - code[owner.end():match.start()].count("}") == 1]
+    matches = [match for match in _ordinary_get_declarations(source, code, owner.end())
+               if match["handler"] == fact["handler"] and match[1] == "/{" + route[1] + "}"
+               and match["variable"] == route[1]]
     return len(matches) == 1
 
 

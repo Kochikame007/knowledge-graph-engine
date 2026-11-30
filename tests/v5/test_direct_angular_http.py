@@ -114,6 +114,25 @@ class DirectGetTests(unittest.TestCase):
             with self.subTest(source=source):
                 self.assertFalse(spring_get_slot(source, detail, [source]))
 
+    def test_ordinary_get_method_requires_complete_non_generic_declaration(self):
+        detail = next(fact for fact in _java(PurePosixPath("UnitController.java"), SERVER)
+                      if fact["handler"] == "getUnit")
+        positive = SERVER.replace("public String getUnit", "public /* type */ java.lang.String getUnit")
+        self.assertTrue(spring_get_slot(positive, detail, [positive]))
+        declarations = ("public final<String>String getUnit", "public final /* trivia */ <String>\nString getUnit",
+                        "public synchronized<String>String getUnit", "public <T, String> String getUnit",
+                        "public final java.lang.String getUnit")
+        for signature in declarations:
+            with self.subTest(signature=signature):
+                source = SERVER.replace("public String getUnit", signature)
+                self.assertFalse(spring_get_slot(source, detail, [source]))
+        preceding_modifier = SERVER.replace('    @GetMapping("/{unit-id}")', '    final\n    @GetMapping("/{unit-id}")')
+        self.assertFalse(spring_get_slot(preceding_modifier, detail, [preceding_modifier]))
+
+    def test_method_type_variable_withholds_the_governed_binding(self):
+        server = SERVER.replace("public String getUnit", "public final<String>String getUnit")
+        self._governed(CLIENT, server, "/units/{unit}", None, "UnitService.fetch", "getUnit")
+
     def test_shadowed_string_withholds_both_directions_in_governed_publication(self):
         source = SERVER.replace("public String list()", "public java.lang.String list()")
         for package, controller in (("example", source), ("alternate", source.replace(
