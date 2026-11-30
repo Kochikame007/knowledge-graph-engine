@@ -45,3 +45,13 @@ The frozen engine is `fde703587e4c29ec10610b9cead789907355a9ec`, with production
 Remove-Item Env:KGE_NATIVE_PILOT_BROWSER -ErrorAction SilentlyContinue
 python -B -m unittest -v test_cli.CliTests.test_native_browser_confirms_only_its_recorded_failure test_cli.CliTests.test_native_browser_withholds_an_interleaved_failure test_pilot_browser.PilotBrowserTests.test_http_admission_revocation_and_expiry test_pilot_browser.PilotBrowserTests.test_unresolved_persisted_attempt_requires_cli_reconciliation_across_launchers test_publication
 ```
+
+### Intake disclosure correction
+
+The replacement engine is `37244b4d10eec685225602a72dc9837e42ffc334`, with production tree `aa460761070113c7b9c3b0c9e0dfa828fdd45f0e`. Both intake revision labels now use the same rendering and clearing path. Scope denial, expiry, unavailable scope and successful status without an authorized revision all clear and hide both labels.
+
+Copy the unchanged `demo-output/native-workspace-qe-fde/independent-edge.py` into disposable scratch. The probe writes artifacts beside its script. With the Edge replay environment above, run `python -B $probePath` from an extracted archive of the replacement commit. The tracked browser control adds history-only revocation, unavailable source scope, typed intake expiry and restored authorized display. Each check runs before the first creation request.
+
+- The unchanged QE probe passed on Developer replay in 47.594 seconds. Scope revocation hid both revision labels and the intake controls, with zero creation requests during denial. The separate history-only control cleared both labels while the authorized catalog stayed visible. Unavailable source scope and typed expiry also cleared both labels. Restoring the grants restored the authorized display.
+- The same Edge replay completed one creation and eight lifecycle actions through five role sessions. Its history rows matched the durable record. It verified the cited reader result, clipboard and download with zero external requests.
+- Both tracked intake HTTP tests passed in 29.412 seconds from the same archive, including competing creation and unresolved restart. The disposable archive was removed. The smoke workflow stayed disabled.
