@@ -16,9 +16,10 @@ from kge_v5.sources.registry import RegistryError
 
 
 _ANNOTATIONS = {"GetMapping", "RequestMapping", "RestController", "PathVariable"}
+_SLOT_NAMES = _ANNOTATIONS | {"String"}
 _DETAIL = re.compile(
     r'(?m)^[ \t]*@GetMapping\(\s*"(/\{[A-Za-z_][A-Za-z0-9_-]*\})"\s*\)\s*'
-    r'public\s+[\w.<>?, ]+\s+(\w+)\(\s*@PathVariable\(\s*"([A-Za-z_][A-Za-z0-9_-]*)"\s*\)'
+    r'public\s+[A-Za-z_$][\w.<>?, ]*\s+(\w+)\(\s*@PathVariable\(\s*"([A-Za-z_][A-Za-z0-9_-]*)"\s*\)'
     r'\s+String\s+[A-Za-z_][A-Za-z0-9_]*\s*\)\s*\{'
 )
 
@@ -88,6 +89,9 @@ def spring_get_slot(source, fact, package_sources):
     name = re.sub(r"\s+", "", package[1])
     if f"{name}.{owner[1]}" != fact.get("routeOwner"):
         return False
+    # Inherited member types and controller type parameters can shadow String.
+    if not re.match(r"\s*\{", code[owner.end():]):
+        return False
     imports = []
     position = package.end()
     while match := _JAVA_IMPORT.match(code, position):
@@ -97,12 +101,24 @@ def spring_get_slot(source, fact, package_sources):
         if [(static, imported) for static, imported in imports if imported.rpartition(".")[2] == simple] != [
                 (False, _SPRING_ANNOTATIONS + simple)]:
             return False
+    string_imports = [item for item in imports if item[1].rpartition(".")[2] == "String"]
+    if (string_imports not in ([], [(False, "java.lang.String")])
+            or any(imported.endswith(".*") and (static or imported != "java.lang.*")
+                   for static, imported in imports)
+            or re.search(r"\bimport\b", code[position:owner.start()])):
+        return False
+    owner_present = False
     for other in package_sources:
+        owner_present |= other == source
+        if "\\u" in other or "[REDACTED]" in other:
+            return False
         other_code = _java_code(other)
         other_package = _JAVA_PACKAGE.match(other_code)
-        if other_package and re.sub(r"\s+", "", other_package[1]) == name and _ANNOTATIONS.intersection(
+        if other_package and re.sub(r"\s+", "", other_package[1]) == name and _SLOT_NAMES.intersection(
                 _DECLARED_TYPES.findall(other_code)):
             return False
+    if not owner_present:
+        return False
     prefix = "/" + "/".join(route[0])
     class_routes = [match for match in re.compile(r'(?m)^[ \t]*@RequestMapping\(\s*"([^"\n]+)"\s*\)[ \t]*$')
                     .finditer(text, position, owner.start())

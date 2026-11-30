@@ -99,6 +99,36 @@ class DirectGetTests(unittest.TestCase):
             self.assertFalse(spring_get_slot(source, detail, [source]))
         self.assertFalse(spring_get_slot(SERVER, detail, [SERVER, "package example; class GetMapping {}"]))
 
+    def test_string_authority_accepts_canonical_scope_and_rejects_unresolved_names(self):
+        detail = next(fact for fact in _java(PurePosixPath("UnitController.java"), SERVER)
+                      if fact["handler"] == "getUnit")
+        canonical = SERVER.replace("package example;", "package example;\nimport java.lang.String;")
+        self.assertTrue(spring_get_slot(canonical, detail, [canonical]))
+        self.assertTrue(spring_get_slot(SERVER, detail, [SERVER, "package other; class String {}"]))
+        self.assertFalse(spring_get_slot(SERVER, detail, []))
+        for source in (SERVER.replace("package example;", "package example;\nimport other.*;"),
+                       SERVER.replace("package example;", "package example;\nimport static other.Container.String;"),
+                       SERVER.replace("class UnitController", "class UnitController<String>"),
+                       SERVER.replace("class UnitController", "class UnitController extends Base"),
+                       SERVER.replace("public String getUnit", "public <String> String getUnit")):
+            with self.subTest(source=source):
+                self.assertFalse(spring_get_slot(source, detail, [source]))
+
+    def test_shadowed_string_withholds_both_directions_in_governed_publication(self):
+        source = SERVER.replace("public String list()", "public java.lang.String list()")
+        for package, controller in (("example", source), ("alternate", source.replace(
+                "package example;", "package example;\nimport alternate.String;"))):
+            shadow = f"""package {package};
+class String {{
+    String(java.lang.String value) {{
+        if (!value.matches("[0-9]+")) {{ throw new IllegalArgumentException(); }}
+    }}
+}}
+"""
+            with self.subTest(package=package):
+                self._governed(CLIENT, controller, "/units/{unit}", None, "UnitService.fetch", "getUnit",
+                               extra_server=shadow)
+
     def test_governed_publication_preserves_both_raw_routes_and_withholds_false_links(self):
         self._governed(CLIENT, SERVER, "/units/{unit}", "/units/{unit-id}", "UnitService.fetch", "getUnit")
 
