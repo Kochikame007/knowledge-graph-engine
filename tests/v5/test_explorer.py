@@ -13,6 +13,34 @@ from test_context import ReadOnlyStore
 
 
 class ExplorerTests(CompilerFixture, unittest.TestCase):
+    def test_only_the_authorized_native_angular_invocation_exposes_selection_mode(self):
+        graph = deepcopy(self.graph)
+        call = next(edge for edge in graph["assertions"].values() if edge["type"] == "INVOKES")
+        caller, target = call["from"], call["to"]
+        call_id = call["id"]
+        baseline = explorer_payload(graph, [caller, target], allowed=self.allow)
+        call["angularHttpCaller"] = 1
+        call["properties"] = {"selectionMode": "native-operator-reviewed", "internalReceipt": "opaque"}
+        for order in ([caller, target], [target, caller]):
+            approved = explorer_payload(graph, order, allowed=self.allow)
+            record = approved["proof"][call_id]
+            self.assertEqual(record.pop("selectionMode"), "native-operator-reviewed")
+            self.assertNotIn("properties", record)
+            self.assertEqual(record, baseline["proof"][call_id])
+        for properties in ({}, {"selectionMode": "unknown"}, {"selectionMode": ["native-operator-reviewed"]}):
+            changed = deepcopy(graph)
+            changed["assertions"][call_id]["properties"] = properties
+            self.assertEqual(explorer_payload(changed, [caller, target], allowed=self.allow), baseline)
+        changed = deepcopy(graph)
+        changed["assertions"][call_id].pop("angularHttpCaller")
+        self.assertEqual(explorer_payload(changed, [caller, target], allowed=self.allow), baseline)
+        changed = deepcopy(graph)
+        changed["assertions"][call_id]["type"] = "CALLS"
+        self.assertNotIn("selectionMode", explorer_payload(changed, [caller, target], allowed=self.allow)["proof"][call_id])
+        for denied in (("assertion", call_id), *(("evidence", key) for key in call["evidenceIds"])):
+            restricted = explorer_payload(graph, [caller, target], allowed=lambda kind, key: (kind, key) != denied)
+            self.assertNotIn(call_id, restricted["proof"])
+
     def test_authorized_recorded_traversal_is_exported_with_assertion_filtering(self):
         store = ReadOnlyStore(self.graph)
         query = GraphQuery(self.graph, allowed=self.allow)

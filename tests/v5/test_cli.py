@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -33,20 +34,32 @@ class CliTests(unittest.TestCase):
         config = json.loads(self.host.read_text())
         client, server = "repo:angular", "repo:rest"
         enrollment = {"callerRepositoryId": client, "providerRepositoryId": server}
+        profile = NativePetclinicHttp.from_host(config["enterpriseId"], enrollment)
         config["petclinicNativeHttp"] = enrollment
-        config["principals"]["operator"]["grants"]["qualify_guided_http"] = True
+        config["principals"]["operator"]["grants"]["qualify_guided_http"] = [list(profile.caller), list(profile.provider)]
         config["principals"]["reviewer"]["grants"].update(review_native_http_selection=True,
                                                          approve_native_http_selection=True)
         config["principals"]["reader"]["grants"].update(query_reference_state=True, explorer_reference_state=True)
         self.write(self.host, config)
         self.native_transport_trap = True
-        profile = NativePetclinicHttp.from_host(config["enterpriseId"], enrollment)
         scope = self.root / "native-registry.json"
-        self.write(scope, {"repositories": [{"id": key, "name": key} for key in (client, server)],
+        baseline_repo = "repo:prior"
+        self.write(scope, {"repositories": [{"id": key, "name": key} for key in (client, server, baseline_repo)],
                            "providerMappings": [{"serviceKey": "http-" + hashlib.sha256(
                                b"http://localhost:9966/petclinic/api/").hexdigest(), "repositoryId": server}]})
         registration = self.cli("operator", "setup", "--manifest", scope, "--non-interactive")
         self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        baseline_root = self.root / "baseline"
+        baseline_pin = _fixture_git(baseline_root, "provider")
+        self.cli("operator", "scope", "bind", baseline_repo, baseline_root)
+        baseline_approval = self.approve_source(baseline_repo, baseline_pin)
+        manifest = self.root / "native-intake.json"
+        self.write(manifest, {"mode": "deterministic",
+                              "sources": [{"repositoryId": baseline_repo, "location": str(baseline_root)}]})
+        baseline_id = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+        baseline_digest = self.cli("operator", "guide", "preflight", baseline_id, baseline_approval)["planDigest"]
+        staged = self.cli("operator", "guide", "run", baseline_id, baseline_digest)
+        active = self.publish(staged["proposalId"])
         sources, approvals = [], []
         for (repo, pin), name, origin in ((profile.caller, "angular", profile.caller_origin),
                                           (profile.provider, "rest", profile.provider_origin)):
@@ -57,15 +70,8 @@ class CliTests(unittest.TestCase):
             self.cli("operator", "scope", "bind", repo, checkout, "--expected-origin", origin)
             approvals.append(self.approve_source(repo, pin))
             sources.append({"repositoryId": repo, "commit": pin, "location": origin})
-        manifest = self.root / "native-intake.json"
         intake = {"mode": "deterministic", "sources": sources, "objective": PETCLINIC_OBJECTIVE,
                   "knowledgeRequirements": [{"repositoryId": client, "category": "call", "format": ".ts"}]}
-        self.write(manifest, intake)
-        baseline_id = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
-        baseline_digest = self.cli("operator", "guide", "preflight", baseline_id, *approvals)["planDigest"]
-        self.cli("operator", "guide", "run", baseline_id, baseline_digest, "--repository", server)
-        staged = self.cli("operator", "guide", "run", baseline_id, baseline_digest, "--repository", client)
-        active = self.publish(staged["proposalId"])
         self.write(manifest, {**intake, "profile": profile.profile})
         session = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
         ready = self.cli("operator", "guide", "preflight", session, *approvals)
@@ -117,7 +123,14 @@ class CliTests(unittest.TestCase):
         export = self.root / "native-pilot.html"
         self.cli("reader", "explore", invocation["from"], invocation["to"], binding["apiId"], handler["to"],
                  "--output", export)
-        self.assertGreater(export.stat().st_size, 0)
+        exported = re.search(r'id="explorer-data" type="application/json">([^<]*)</script>',
+                             export.read_text(encoding="utf-8"))
+        payload = json.loads(exported[1])
+        self.assertEqual(payload["revision"], publication["revision"])
+        self.assertEqual(payload["proof"][invocation["id"]]["selectionMode"], "native-operator-reviewed")
+        self.assertNotIn("properties", payload["proof"][invocation["id"]])
+        self.assertNotIn(approval, exported[1])
+        print(f"Native CLI Petclinic {publication['revision']}, reader export sha256 {hashlib.sha256(export.read_bytes()).hexdigest()}")
 
     def test_acquisition_objective_review_and_governed_publication_assessment(self):
         root = self.root / "acquisition-source"
