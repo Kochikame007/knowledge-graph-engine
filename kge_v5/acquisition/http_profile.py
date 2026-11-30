@@ -10,6 +10,7 @@ from kge_v5.sources.registry import RegistryError, _authorize, _digest
 
 @dataclass(frozen=True)
 class GuidedHttpProfile:
+    destination_prefix = "offline:"
     enterprise: str
     caller: tuple[str, str]
     provider: tuple[str, str]
@@ -26,7 +27,7 @@ class GuidedHttpProfile:
                        for repo, commit in (self.caller, self.provider))
                 or not isinstance(self.roles, tuple) or len(self.roles) != 2
                 or any(not isinstance(role, tuple) or len(role) != 3 or any(not isinstance(value, str) or not value
-                       for value in role) or not role[2].startswith("offline:") for role in self.roles)
+                       for value in role) or not role[2].startswith(self.destination_prefix) for role in self.roles)
                 or self.roles[0][0] == self.roles[1][0] or self.roles[0][2] == self.roles[1][2]
                 or not isinstance(self.modules, tuple) or len(self.modules) != 4
                 or not all(isinstance(path, str) for path in self.modules) or len(set(self.modules)) != 4

@@ -108,7 +108,7 @@ def _plan(response, requirement_id, tools, budget, claim_field):
 
 def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), configuration=None,
                       resume=None, checkpoint=lambda state: None, verification=False, on_plan=None, exchange=None,
-                      prefer_sample_reads=False, http_call=False):
+                      prefer_sample_reads=False, http_call=False, local_attempts=None):
     """Run bounded replans with results, counters and pending actions checkpointed by the host."""
     limits = asdict(budget)
     if (any(type(value) is not int or not 1 <= value <= 1024 * 1024 for value in limits.values())
@@ -151,6 +151,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         if exchange:
             exchange.finish(reason)
             state.pop("awaitingExchange")
+        elif local_attempts:
+            local_attempts.finish(role, reason)
         elif on_plan:
             on_plan(reason)
 
@@ -159,11 +161,14 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
     role = "verification" if verification else "generation"
     while True:
         awaiting = exchange and state.get("awaitingExchange")
+        local_reply = local_attempts.resume(role, metrics["modelCalls"]) if local_attempts else None
         if not awaiting and prior_ms + (monotonic() - started) * 1000 >= budget.duration_seconds * 1000:
             return stop("DEFERRED", "DURATION_LIMIT")
         if state["pending"]:
             if exchange:
                 exchange.require_current(role)
+            if local_attempts:
+                local_attempts.require_current(role)
             item = state["pending"].pop(0)
             action = item["action"]
             metrics["toolCalls"] += 1
@@ -197,6 +202,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             continue
         if awaiting:
             response = exchange.consume(role, binding, save)
+        elif local_reply is not None:
+            response = local_reply
         else:
             if metrics["iterations"] >= budget.iterations or metrics["modelCalls"] >= budget.model_calls:
                 return stop("DEFERRED", "MODEL_LIMIT")
@@ -228,6 +235,11 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                     " submit an http-call with method, the full path template and serviceKey. Cite every offered"
                     " extent by observation ID and anchor to the call extent. Submit only your own readings."
                 )
+                if local_attempts:
+                    request["instructions"] += (
+                        " Start with reads of the offered extents. Do not repeat a read. Reserve the final call "
+                        "for tool-free submission, or stop if the evidence is insufficient."
+                    )
             elif prefer_sample_reads and requirement.get("samplePaths"):
                 remaining = request["remaining"]["modelCalls"]
                 if remaining == 2 and metrics["modelCalls"] == 0:
@@ -291,6 +303,9 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         pending = []
         if status == "CONTINUE":
             seen = {item["id"] for item in state["results"]}
+            if local_attempts and (metrics["modelCalls"] >= budget.model_calls or seen.intersection(actions)):
+                finish_plan("LOCAL_HTTP_UNAVAILABLE_READ")
+                return stop("DEFERRED", "LOCAL_HTTP_UNAVAILABLE_READ")
             pending = [{"id": key, "action": action} for key, action in actions.items() if key not in seen]
             if len(pending) + metrics["toolCalls"] > budget.tool_calls:
                 finish_plan("TOOL_LIMIT")

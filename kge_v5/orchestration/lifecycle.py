@@ -18,6 +18,7 @@ from kge_v5.acquisition.declarative import ACQUISITION_CATEGORIES, available_cap
 from kge_v5.sources.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
 from kge_v5.providers.fixture_qualification import fixture_usage_report
+from kge_v5.providers.local_http_qualification import LocalHttpQualification
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.acquisition.ingestion_plan import (
     DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT, acquisition_requirements, assess_acquisition,
@@ -437,8 +438,10 @@ class GuidedSessions:
         ready = current["readiness"]
         if digest != ready["planDigest"]:
             raise RegistryError("PLAN_MISMATCH")
+        factory = runtime.adapter_factory if not supervised and ready.get("profile") else None
+        local_http = factory and isinstance(factory.guided_http_profile(ready.get("profile")), LocalHttpQualification)
         with _locked(self.directory, self._path(current["id"]).stem + ".run.lock"):
-            if supervised and self._read(current["id"], actor, policy) != current:
+            if (supervised or local_http) and self._read(current["id"], actor, policy) != current:
                 raise RegistryError("SESSION_STALE")
             if supervised and "routes" in supervised:
                 saved = current.get("adaptiveCheckpoints", {}).get(supervised["repositoryId"], {}).get(
@@ -526,6 +529,8 @@ class GuidedSessions:
                             adaptive = {"job": next_job, "objective": ready.get("acquisitionObjective"),
                                         "resume": current.get("adaptiveCheckpoints", {}).get(repo),
                                         "checkpoint": save_adaptive}
+                            if local_http:
+                                adaptive["session"] = current["id"]
                             if supervised:
                                 adaptive.update(supervised=supervised, session=current["id"],
                                                 response=supervised_response, trusted_usage=trusted_usage)

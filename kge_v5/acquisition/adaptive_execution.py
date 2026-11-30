@@ -15,6 +15,9 @@ from kge_v5.proof.guided_http import admit_caller
 from kge_v5.agents import validate_role_declarations
 from kge_v5.sources.evidence import reject_sensitive_intake
 from kge_v5.providers.fixture_qualification import FixtureAttempts, ReportedUsage, fixture_usage_report
+from kge_v5.providers.local_http_qualification import (BYTES_PER_PACKET, CALLS_PER_ROLE, CONTEXT, MODEL,
+                                                       PINNED_BLOB_BYTES, LocalHttpAttempts, LocalHttpQualification)
+from kge_v5.providers.model_ollama import chat_envelope
 from kge_v5.acquisition.ingestion_plan import publication_assessment
 from kge_v5.acquisition.investigation import InvestigationTools, TOOL_VERSION
 from kge_v5.sources.registry import RegistryError, _authorize, _digest
@@ -165,7 +168,7 @@ def _assessment(row, review, verified_ids):
 
 
 def _verify_scopes(reader, investigations, verification_role, factory, base, remaining_seconds,
-                   state, checkpoint, binding, boundaries, fixture, exchange, max_calls, http=None):
+                   state, checkpoint, binding, boundaries, fixture, exchange, max_calls, http=None, local=None):
     """Run a second bounded investigation with only reviewed scope and its own tool feedback."""
     saved = state.setdefault("verificationScopes", {})
     results = {}
@@ -175,6 +178,9 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
     invoke = None
     if fixture:
         invoke = lambda data: _fixture_invoke(fixture, factory, "verification", verification_role, data)
+    elif local:
+        invoke = lambda data: local.invoke("verification", data, verification_role.run,
+                                           chat_envelope(data, MODEL, CONTEXT, False))
     elif not exchange:
         invoker = factory.invocation(max(0.01, remaining_seconds - sum(
             value["metrics"]["elapsedMs"] for value in saved.values()) / 1000), limits["modelCalls"])
@@ -184,7 +190,7 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
         scope_key = (request["requirementId"], path)
         key = _digest(scope_key)
         remaining = {name: limit - used[name] for name, limit in limits.items()}
-        seconds = remaining_seconds - (used["elapsedMs"] + 999) // 1000
+        seconds = base.duration_seconds if local else remaining_seconds - (used["elapsedMs"] + 999) // 1000
         if min(remaining.values()) <= 0 or seconds <= 0:
             results[scope_key] = {"status": "DEFERRED", "reason": "VERIFICATION_BUDGET_EXCEEDED",
                                   "results": [], "candidates": []}
@@ -198,8 +204,8 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
                    http.options() if http else
                    {"allowed_tools": _VERIFIER_TOOLS, "allowed_paths": fixture.profile.paths if fixture else None})
         tools = InvestigationTools(reader, destination=verification_role.destination, root=path,
-                                   max_reads=min(32, remaining["sourceReads"]),
-                                   max_bytes=min(256 * 1024, remaining["sourceBytes"]),
+                                   max_reads=4 if local else min(32, remaining["sourceReads"]),
+                                   max_bytes=PINNED_BLOB_BYTES if local else min(256 * 1024, remaining["sourceBytes"]),
                                    excluded_roots=_excluded_roots(path, boundaries), **options)
         scope = {field: request[field] for field in ("requirementId", "scope", "scopeId", "category", "format")}
         if exchange:
@@ -219,9 +225,11 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
         result = run_investigation(scope, tools, invoke, budget=budget,
                                    configuration=binding, resume=saved.get(key), checkpoint=persist, verification=True,
                                    on_plan=fixture.finish_plan if fixture else None, exchange=exchange,
-                                   prefer_sample_reads=first_read, http_call=http is not None)
+                                   prefer_sample_reads=first_read, http_call=http is not None, local_attempts=local)
         if fixture:
             fixture.require_open()
+        if local:
+            local.require_open()
         if exchange:
             exchange.require_open()
             if exchange.live and result["status"] != "AWAITING_VERIFICATION":
@@ -274,7 +282,17 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     if resume is not None and resume.get("binding") != binding:
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     state = deepcopy(resume) if resume is not None else {"binding": binding, "scopes": {}}
-    fixture = exchange = None
+    fixture = exchange = local = None
+    if isinstance(http, LocalHttpQualification):
+        def authorize_local(name):
+            scope = reader._scope
+            http.authorize_run(scope, actor, policy, session, binding)
+            for operation in ("generate_candidates", "verify_candidates"):
+                _authorize(actor, policy, operation, (scope.enterprise, scope.repository_id, scope.commit))
+            reader.authorize(role.destination if name == "generation" else verifier_role.destination)
+
+        local = LocalHttpAttempts(http, state, checkpoint, session, settings["limits"]["timeoutSeconds"],
+                                  authorize_local, reader._protected_values)
     if supervised:
         if not set(supervised["paths"]) <= {item["path"] for item in reader.inventory["files"]}:
             raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
@@ -311,6 +329,9 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                        duration_seconds=min(base.duration_seconds, qualification.limits.session_seconds))
     if exchange:
         base = replace(base, reported_tokens=ROLE_CALLS * RESERVED_TOKENS + 1, model_calls=ROLE_CALLS)
+    if local:
+        base = replace(base, reported_tokens=CALLS_PER_ROLE * CONTEXT + 1, model_calls=CALLS_PER_ROLE,
+                       input_bytes=BYTES_PER_PACKET, output_bytes=BYTES_PER_PACKET, candidates=1, tool_calls=4)
     time_started = monotonic()
     used = _job_metrics()
     summaries, investigations = [], []
@@ -333,7 +354,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                                  "DEFER": "DEFERRED", "DETERMINISTIC": "DETERMINISTIC_INSPECTION"}[strategy]
                 continue
             remaining = {name: limit - used[name] for name, limit in job_limits.items()}
-            available_seconds = max(0, base.duration_seconds - (used["elapsedMs"] + 999) // 1000)
+            available_seconds = (base.duration_seconds if local else
+                                 max(0, base.duration_seconds - (used["elapsedMs"] + 999) // 1000))
             if min(remaining.values()) <= 0 or not available_seconds:
                 row.update(status="DEFERRED", reason="REPOSITORY_BUDGET_LIMIT")
                 continue
@@ -348,8 +370,9 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                        {"allowed_tools": _VERIFIER_TOOLS, "allowed_paths": qualification.paths}
                        if fixture else {})
             tools = InvestigationTools(reader, destination=role.destination, root=path, excluded_roots=excluded,
-                                       max_reads=min(32, remaining["sourceReads"]),
-                                       max_bytes=min(256 * 1024, remaining["sourceBytes"]), extraction=extraction,
+                                       max_reads=4 if local else min(32, remaining["sourceReads"]),
+                                       max_bytes=PINNED_BLOB_BYTES if local else min(256 * 1024, remaining["sourceBytes"]),
+                                       extraction=extraction,
                                        ledger=ledger, verified=[known for (_, root), known in reuse.items() if root == path],
                                        **options)
             request = {"requirementId": item["requirementId"], "scope": path, "category": category,
@@ -366,7 +389,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                 state["scopes"][key] = record
                 checkpoint(state)
 
-            if not (fixture or exchange) and invoker is None:
+            if not (fixture or exchange or local) and invoker is None:
                 timeout = max(0.01, base.duration_seconds - sum(
                     value["metrics"]["elapsedMs"] for value in state["scopes"].values()) / 1000
                     - (monotonic() - time_started))
@@ -374,14 +397,18 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             invoke = None
             if fixture:
                 invoke = lambda data: _fixture_invoke(fixture, factory, "generation", role, data)
+            elif local:
+                invoke = lambda data: local.invoke("generation", data, role.run, chat_envelope(data, MODEL, CONTEXT, False))
             elif not exchange:
                 invoke = lambda data: invoker(role, data)
             result = run_investigation(request, tools, invoke, budget=budget,
                                        configuration=binding, resume=state["scopes"].get(key), checkpoint=persist,
                                        on_plan=fixture.finish_plan if fixture else None, exchange=exchange,
-                                       prefer_sample_reads=first_read, http_call=http is not None)
+                                       prefer_sample_reads=first_read, http_call=http is not None, local_attempts=local)
             if fixture:
                 fixture.require_open()
+            if local:
+                local.require_open()
             if exchange:
                 exchange.require_open()
                 if exchange.live and result["status"] != "AWAITING_VERIFICATION":
@@ -405,7 +432,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
         seconds = base.duration_seconds - (used["elapsedMs"] + 999) // 1000
         independent, independent_metrics = _verify_scopes(reader, fallback, verifier_role, factory, base, seconds,
                                                          state, checkpoint, binding, boundaries, fixture, exchange,
-                                                         limits["maxCalls"], http=http)
+                                                         limits["maxCalls"], http=http, local=local)
     if exchange:
         exchange.require_finished()
     if http and investigations:
@@ -462,4 +489,5 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             **({"independentVerification": {"identity": verifier_identity, **independent_metrics}} if independent else {}),
             "tokenMeasurement": "COMPLETE" if used["modelCalls"] == used["measuredCalls"] else "UNAVAILABLE_OR_PARTIAL",
             "boundedRequirements": len(summaries), "completeness": "UNKNOWN",
+            **({"localHttpUsage": local.report()} if local else {}),
             **({"fixtureUsage": fixture_usage_report(fixture.record)} if fixture else {})}
