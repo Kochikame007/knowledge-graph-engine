@@ -1,5 +1,7 @@
 # KGE-INT-02 · Subscription-authenticated Codex CLI provider
 
+**Historical record.** The INT-02 runtime retirement supersedes this task. The Codex-specific host configuration and live setup below apply to the historical engine pins cited in their respective sections. Current host profiles support Ollama or generic HTTPS roles. Provider-neutral supervised exchange remains available under its own approval and destination controls.
+
 ## Architect disposition and Developer handoff
 
 ### Requirement status and qualification gates

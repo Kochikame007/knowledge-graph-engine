@@ -17,7 +17,6 @@ from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.sources.inventory import FixtureInventory, GitHubInventory
 from kge_v5.providers.model_ollama import OllamaProvider
-from kge_v5.providers.model_codex import CodexProvider
 from kge_v5.providers.local_http_qualification import LiveLocalHttpQualification
 from kge_v5.sources.registry import RegistryError, _authorize, _valid_id
 
@@ -123,12 +122,10 @@ class LocalHost:
     def adapter_factory(self):
         profiles = {}
 
-        def constructor(settings, role):
+        def constructor(settings):
             kind = settings.get("type", "https")
             if kind == "ollama":
                 return OllamaProvider(settings).adapter()
-            if kind == "codex-cli":
-                return CodexProvider(settings, role).adapter()
             if kind != "https":
                 raise RegistryError("INVALID_HOST_CONFIG")
             url = settings["url"]
@@ -174,7 +171,7 @@ class LocalHost:
                 live[profile] = LiveLocalHttpQualification.from_host_profile(self.enterprise, specs, enrollments[profile])
                 profiles[profile] = {name: provider.live_http_adapter for name, provider in providers.items()}
                 continue
-            profiles[profile] = {name: lambda settings=settings, role=name: constructor(settings, role)
+            profiles[profile] = {name: lambda settings=settings: constructor(settings)
                                  for name, settings in roles.items()}
         return AdapterFactory(profiles, live_local_http_profiles=live)
 

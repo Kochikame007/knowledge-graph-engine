@@ -5,14 +5,14 @@ from json import dumps
 from time import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from kge_v5.__main__ import Commands, parser
-from kge_v5.execution import AdapterFactory, diagnostic_request
+from kge_v5.agents import RoleAdapter
+from kge_v5.execution import AdapterFactory
 from kge_v5.fixture_qualification import ReportedUsage
 from kge_v5.investigation import InvestigationTools
 from kge_v5.lifecycle import _guided_roles, preflight
-from kge_v5.model_codex import CodexProvider
 from kge_v5.query import GraphQuery
 from kge_v5.registry import RegistryError
 from kge_v5.supervised_exchange import profile_digest, read_response
@@ -296,20 +296,15 @@ class SupervisedGuidedTests(unittest.TestCase):
             self.run_step(self.reads(verifier))
         self.assertEqual(self.current()["state"], "BLOCKED")
 
-    def test_automated_source_guards_still_reject_before_transport(self):
+    def test_guided_admission_rejects_diagnostics_only_role_before_transport(self):
         self.start()
-        path = self.root / "codex.exe"
-        path.touch()
-        provider = CodexProvider({"executable": str(path), "model": "fixture", "identity": "codex-generation",
-                                  "destination": "generation", "version": "1"}, "generation")
-        self.runtime.adapter_factory = AdapterFactory({"codex": {"generation": provider.adapter}})
         scope, _ = self.onboarding.resume(self.approval, **self.auth)
-        with patch("kge_v5.model_codex._run", side_effect=AssertionError("unexpected transport")) as run:
-            with self.assertRaisesRegex(RegistryError, "MODEL_SOURCE_ISOLATION_UNVERIFIED"):
-                provider.invoke({**diagnostic_request("generation"), "feedback": [{"synthetic": "canary"}]})
-            with self.assertRaisesRegex(RegistryError, "MODEL_SOURCE_ISOLATION_UNVERIFIED"):
-                _guided_roles(self.runtime, scope, {"mode": "adaptive", "profile": "codex"}, **self.auth)
-            run.assert_not_called()
+        run = Mock(side_effect=AssertionError("unexpected transport"))
+        role = RoleAdapter("diagnostic-generation", "generation", run, diagnostics_only=True)
+        self.runtime.adapter_factory = AdapterFactory({"diagnostics": {"generation": lambda: role}})
+        with self.assertRaisesRegex(RegistryError, "MODEL_SOURCE_ISOLATION_UNVERIFIED"):
+            _guided_roles(self.runtime, scope, {"mode": "adaptive", "profile": "diagnostics"}, **self.auth)
+        run.assert_not_called()
 
     def test_expiry_during_consumption_checkpoint_blocks_tool_actions(self):
         self.start()

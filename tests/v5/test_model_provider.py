@@ -348,6 +348,70 @@ class ModelProviderTests(TestCase):
             with self.assertRaisesRegex(RegistryError, "MODEL_ROLE_UNSUPPORTED"):
                 host.adapter_factory().roles("local")
 
+    def test_retired_and_unknown_host_types_fail_before_launch_or_dispatch(self):
+        with (TemporaryDirectory() as directory, patch.dict(os.environ, {"KGE_ACCESS_TOKEN": TOKEN}),
+              patch("subprocess.Popen") as launch, patch("kge_v5.cli_host._transport") as https,
+              patch.object(OllamaProvider, "_request") as ollama):
+            root = Path(directory)
+            executable = root / "codex.exe"
+            executable.touch()
+            profile = "test-profile"
+            config = {"enterpriseId": "enterprise:diagnostics", "workspace": str(root / "workspace"),
+                      "stateDirectory": str(root / "state"), "models": {profile: {}},
+                      "principals": {"operator": {"tokenSha256": hashlib.sha256(TOKEN.encode()).hexdigest(),
+                                                  "grants": {"diagnose_model": [[profile]]}}}}
+            host = LocalHost(config, root / "workspace")
+            args = parser().parse_args(["--workspace", config["workspace"], "--host-config", "unused",
+                                        "model", "diagnose", profile])
+            scope = SimpleNamespace(enterprise=host.enterprise, repository_id="repo:demo", commit="a" * 40)
+            for kind in ("codex-cli", "unknown-provider"):
+                for name in ("generation", "verification"):
+                    with self.subTest(provider=kind, role=name):
+                        config["models"][profile] = {
+                            role: {"url": f"https://example.test/{role}", "identity": role, "version": "1",
+                                   "destination": f"remote:{role}"} for role in ("generation", "verification")
+                        }
+                        config["models"][profile][name] = {
+                            "type": kind, "executable": str(executable), "model": "legacy-model",
+                            "identity": name, "version": "1", "destination": f"legacy:{name}",
+                        }
+                        factory = host.adapter_factory()
+                        runtime = SimpleNamespace(adapter_factory=factory, protected_values=())
+                        checks = {
+                            "selected role": lambda: factory.role(profile, name),
+                            "diagnostics CLI": lambda: Commands(host).run(args),
+                            "combined intake": lambda: _guided_roles(
+                                runtime, scope, {"mode": "combined", "profile": profile}, "operator", lambda *_: True),
+                            "adaptive intake": lambda: _guided_roles(
+                                runtime, scope, {"mode": "adaptive", "profile": profile}, "operator", lambda *_: True),
+                        }
+                        for entry, check in checks.items():
+                            with self.subTest(entry=entry), self.assertRaises(RegistryError) as failure:
+                                check()
+                            self.assertEqual(failure.exception.code, "MODEL_ADAPTER_UNAVAILABLE")
+                            self.assertEqual(failure.exception.fields, (name,))
+            launch.assert_not_called()
+            https.assert_not_called()
+            ollama.assert_not_called()
+
+    def test_https_diagnostics_still_dispatch_to_both_configured_roles(self):
+        with TemporaryDirectory() as directory, patch.dict(os.environ, {"KGE_ACCESS_TOKEN": TOKEN}):
+            root = Path(directory)
+            roles = {name: {"url": f"https://example.test/{name}", "identity": name, "version": "1",
+                            "destination": f"remote:{name}"} for name in ("generation", "verification")}
+            roles["verification"]["type"] = "https"
+            config = {"enterpriseId": "enterprise:diagnostics", "workspace": str(root / "workspace"),
+                      "stateDirectory": str(root / "state"), "models": {"remote": roles},
+                      "principals": {"operator": {"tokenSha256": hashlib.sha256(TOKEN.encode()).hexdigest(),
+                                                  "grants": {"diagnose_model": [["remote"]]}}}}
+            host = LocalHost(config, root / "workspace")
+            with patch("kge_v5.cli_host._transport", side_effect=[
+                    (200, diagnostic_request(name)["planFields"], "18") for name in roles]) as transport:
+                result = host.diagnose_model("remote")
+            self.assertEqual([call.args[0].full_url for call in transport.call_args_list],
+                             [settings["url"] for settings in roles.values()])
+            self.assertEqual([role["reportedTokens"] for role in result["roles"].values()], [18, 18])
+
     def test_local_roles_still_require_pin_and_destination_egress(self):
         verifier = {**SETTINGS, "identity": "verifier", "destination": "local:verifier"}
         factory = AdapterFactory({"local": {"generation": OllamaProvider(SETTINGS).adapter,

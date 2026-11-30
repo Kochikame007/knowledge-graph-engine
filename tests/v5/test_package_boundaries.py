@@ -22,7 +22,7 @@ MODULES = {
     "proof": (
         "adaptive_verification", "go_grpc_proof", "node_grpc_proof", "source_witness", "verification",
     ),
-    "providers": ("fixture_qualification", "model_codex", "model_ollama", "supervised_exchange"),
+    "providers": ("fixture_qualification", "model_ollama", "supervised_exchange"),
     "graph": (
         "compiler", "context", "engineering", "explorer", "git_audit", "knowledge_layout",
         "ontology", "publication", "query", "reconcile", "traces",
@@ -83,24 +83,27 @@ assert not any(name.startswith(("test_", "tests.")) for name in sys.modules)
     def test_proof_and_provider_legacy_patches_and_class_lookup(self):
         from kge_v5.execution import ModelProviderError
         from kge_v5.proof import verification
-        from kge_v5.providers import fixture_qualification, model_codex, model_ollama, supervised_exchange
+        from kge_v5.providers import fixture_qualification, model_ollama, supervised_exchange
 
-        with patch("kge_v5.model_codex._run") as transport:
-            self.assertIs(model_codex._run, transport)
+        with patch("kge_v5.model_ollama.OllamaProvider._request") as transport:
+            self.assertIs(model_ollama.OllamaProvider._request, transport)
         with patch("kge_v5.providers.supervised_exchange.time", return_value=123):
             self.assertEqual(importlib.import_module("kge_v5.supervised_exchange").time(), 123)
-        self.assertIs(model_codex.ModelProviderError, ModelProviderError)
         self.assertIs(model_ollama.ModelProviderError, ModelProviderError)
         self.assertIs(pickle.loads(b"ckge_v5.verification\nVerificationLedger\n."), verification.VerificationLedger)
         self.assertIs(pickle.loads(b"ckge_v5.fixture_qualification\nReportedUsage\n."),
                       fixture_qualification.ReportedUsage)
         self.assertIs(supervised_exchange.ReportedUsage, fixture_qualification.ReportedUsage)
 
+    def test_retired_provider_has_no_canonical_or_legacy_import(self):
+        self.assertIsNone(importlib.util.find_spec("kge_v5.providers.model_codex"))
+        self.assertIsNone(importlib.util.find_spec("kge_v5.model_codex"))
+
     def test_standalone_proof_and_provider_imports_keep_publication_lazy(self):
         script = """
 import sys
 from kge_v5.proof import verification
-from kge_v5.providers import model_codex, model_ollama, supervised_exchange
+from kge_v5.providers import model_ollama, supervised_exchange
 
 assert "kge_v5.publication" not in sys.modules
 assert "kge_v5.graph.publication" not in sys.modules
