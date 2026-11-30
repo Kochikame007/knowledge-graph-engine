@@ -23,3 +23,14 @@ python -B -m unittest -v test_petclinic_guided test_cli.CliTests.test_pinned_nat
 ```
 
 The focused replay verifies the intermediate run checkpoint, early publisher denial, distinct approval and activation, stale plan recovery, and historical status after an authorized fixture rollback. It tests withheld status details, revoked session and export permissions, and absence of checkout paths and credentials. With engine source reads and provider calls trapped, it checks the graph-only `POST /eligibility` method, repository, controller evidence path and independently hashed fixture evidence. It verifies the explorer revision before opening it next to the status page in the same isolated browser test.
+
+## Developer results
+
+- Frozen engine `2386a845535c7d76d296f2b8f884176cd212ac57`, production tree `4c3d543a11c55d6ddb924a0e4ad7e39a26a5c65d`. The frozen Git archive passed all four focused tests in 34.106 seconds and all 30 regressions in 226.433 seconds. Headless Edge rendered the three status snapshots with their expected state labels and opened a reader view titled `POST /eligibility` on the same confirmed revision. The ordered PowerShell walkthrough also completed from clean disposable state with the two interactive launches deferred to the headless check.
+- The confirmed fixture revision was `rev:6cbd6f0243c7e5485bfaeaa2c58bfefdeab7b75d67ad5ed4a5c155c0e5ef17bb`. A genuinely stale run preserved it. Executing the displayed preflight command produced a fresh plan against that revision. After rollback, the export labeled the session’s publication historical and showed the restored prior revision as active.
+- Frozen browser replay SHA-256 values follow. The status digests include their capture time and session identity and can differ on replay.
+  - `stale.html` `d9cae057ead560d8dcabb064ba4f650087a966787e0f216626a231c954bd7a34`
+  - `active.html` `5adf4227a2be9f7cb6ddd439435d21b9a4868cea70f0e0266c0743d1a39fc7df`
+  - `historical.html` `dde321914db278f9d4e78d12ae24b71106d04f0648056c95288da3592d663c57`
+  - `reader.html` `0d2e1fbdf9e1a64f97738338ff1459e3037cde6c0a92f2578f18ea4c8fed9459`
+- All 17 pinned Petclinic native and scripted regressions passed in 479.630 seconds in the shared checkout. The native CLI reproduced revision `rev:977da63da5604d2b5608e71465ba9e04ac27aaece813f055bd83db10fd106039` and reader export SHA-256 `b4c859a81b4e652f9151a1f001988fd5d31a3f62286aea76fd94ab0b168b8f4f`.
