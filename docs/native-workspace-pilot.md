@@ -70,3 +70,7 @@ python -B -m unittest -v test_cli.CliTests.test_exact_native_workspace_uses_revi
 ```
 
 Developer qualification uses fabricated sources only. The actual scope and gate are recorded in the [Architect's handoff](local-pilot-operator-checkpoint.md#actual-browser-first-getabreak-run).
+
+- Frozen engine `2d6f7645d3461c91d845e71579715c0182788f9c`, production tree `a4c1575ed1f1982ff1d649e1f51721de73cc7203`.
+- Three HTTP controls passed in 47.644 seconds from that archive. The exact lane created one durable run with the reviewed bounds and reached readiness without a working-tree scan at intake. Missing, ambiguous, switched and changed enrollments were denied. The synthetic workflow and unresolved restart retained their behavior.
+- The exact-profile Edge replay passed in 50.517 seconds from the same archive. Five roles completed one creation and eight lifecycle actions. The reader showed three decisive citations in both directions at fixture revision `rev:673f285a4e8c57ea9b3b708fb2e068e4f417976cbc46a3172e6acdb48acf2c83`. The replay allowed only reviewed fixture blobs, trapped provider calls and observed zero external page requests. Developer did not launch the actual run.
