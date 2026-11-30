@@ -54,6 +54,14 @@ class CliTests(unittest.TestCase):
     def test_native_browser_workflow(self):
         self._paired_direct_http_replay(exact=False, browser_pilot=True)
 
+    def test_native_browser_confirms_only_its_recorded_failure(self):
+        self.native_failure_origin = "browser"
+        self._paired_direct_http_replay(exact=False, browser_pilot=True)
+
+    def test_native_browser_withholds_an_interleaved_failure(self):
+        self.native_failure_origin = "interleaved"
+        self._paired_direct_http_replay(exact=False, browser_pilot=True)
+
     def _paired_direct_http_replay(self, *, exact, browser_pilot=False):
         self.native_transport_trap = True
         config = json.loads(self.host.read_text())

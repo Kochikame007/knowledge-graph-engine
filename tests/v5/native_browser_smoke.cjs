@@ -147,6 +147,31 @@ async function main(executable, root, prior) {
     assert.match(await read("target"), /Advance repository repo:[\w-]+ at pin [0-9a-f]{40} under reviewed plan [0-9a-f]{64}/);
     await evaluate(`(() => {
       const original = window.fetch.bind(window);
+      let failureSent = false;
+      window.fetch = async (route, options) => {
+        if (route.endsWith("/advance")) {
+          failureSent = true;
+          return new Response(JSON.stringify({error:"JOB_FAILED"}), {status:409});
+        }
+        const response = await original(route, options);
+        if (!failureSent || !route.endsWith("/status")) return response;
+        window.fetch = original;
+        const data = await response.json();
+        data.action = null;
+        data.stage = "Job failed";
+        data.availability = "FAILED";
+        return new Response(JSON.stringify(data), {status:200});
+      };
+    })()`);
+    await act("Advance this repository job");
+    await until(async () => await read("stage") === "Job failed", "recorded failed job");
+    assert.match(await read("notice"), /inspect the saved run with guide status/);
+    assert.equal(await evaluate("document.getElementById('action').hidden"), true);
+    assert.equal(advances, 3);
+    await click("#refresh");
+    await until(async () => await read("stage") === "Native selection approved", "restored synthetic operator state");
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
       window.fetch = async (route, options) => {
         const response = await original(route, options);
         if (!route.endsWith("/advance")) return response;

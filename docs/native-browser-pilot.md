@@ -33,6 +33,8 @@ Status refresh reads the current guided checkpoint and publication. An unreadabl
 
 After a typed action denial, the browser rereads authorized status. A confirmed expired session requires a fresh launcher and pairing. A failed job directs the operator to the saved CLI status.
 
+The browser confirms a recorded job failure only when the saved lifecycle result identifies the exact reserved action and attempt. An interrupted response or another attempt's failure keeps the outcome unconfirmed. Both cases withhold further browser dispatch for that job until the lifecycle independently settles it. A pairing code that is no longer available requires a fresh launcher and its new pairing page.
+
 The reader trace uses the exact active publication and current graph permissions. Reverse reading changes the row order while retaining each relationship's original source and target. The conditional binding includes its condition and citation disclosure. The caller and handler controls open their authorized endpoint, and Back restores the originating control. A missing decisive citation, missing binding or mismatched publication identity withholds the complete finding and its controls.
 
 ## Replay on fabricated sources
@@ -51,3 +53,23 @@ python -B -m unittest -v test_pilot_browser test_cli.CliTests.test_synthetic_dir
 ```
 
 The first pass exercises typed HTTP admissions and durable state on the fabricated volume lookup. The second starts all five role launchers and drives the browser pages. All test data is disposable. Provider access is trapped for both passes. The Edge reader process traps source readers, and the browser replay counts external page requests.
+
+## Developer qualification
+
+The implementation pin is `1cac1711c53741fe117dec04dfcb19c0d0214279`. Its `kge_v5` tree is `528450698b7de5478b5d3bd86c7e016ee9b7c369`. It includes the Designer and Frontend corrections following the initial fixture integration at `f54ecfd`.
+
+- The focused HTTP replay passed in 34.647 seconds from the frozen archive. It covered wrong-role and early actions, duplicate requests, an unresolved durable reservation through a fresh launcher and pairing, explicit CLI reconciliation, rejection of a different publication ID at the same base revision, and prior-active preservation. The authorized reader traversed both directions with source reads trapped. All three proof locators rehashed against their fixture data. Removing binding, citation or reader grants withheld the corresponding output.
+- The frozen Edge replay passed in 37.978 seconds. Five separately paired launcher roles performed eight explicit browser actions. Edge recorded zero non-loopback page requests. A dropped job acknowledgment retained the last confirmed count and required refresh. The trace rows kept the original relationship direction in both readings. Keyboard Back restored its endpoint control and citation disclosure. A wrong-revision result cleared the finding and export controls. Typed access denial reread authorized status, and an expired session directed the user to pair with a fresh launcher.
+- The authorized disposable fixture revision was `rev:799120a51d34bd09e1dbb0d42f92421d1fca2fe857b6fcb637f7ec299d0a1982`. The browser downloaded the finding with that exact revision, its publication ID and three decisive citations.
+- Four accepted GetaBreak and Petclinic demos, three accepted offline pilot HTML files and the accepted fixture-browser reader HTML all matched their recorded hashes. The GitHub smoke workflow stayed disabled.
+
+### Recorded failure and pairing replay
+
+From the exact replacement checkout with the environment above, run the following tests before the Edge replay.
+
+```powershell
+Remove-Item Env:KGE_NATIVE_PILOT_BROWSER -ErrorAction SilentlyContinue
+python -B -m unittest -v test_cli.CliTests.test_native_browser_workflow test_cli.CliTests.test_native_browser_confirms_only_its_recorded_failure test_cli.CliTests.test_native_browser_withholds_an_interleaved_failure
+```
+
+Copy the original independent scripts `independent-failure.py` and `independent-edge.py` from `demo-output/getabreak-browser-1cac-qe` into disposable scratch. Run the first without Edge configured and the second with `KGE_NATIVE_PILOT_BROWSER` set. Run both from the frozen engine root with `PYTHONPATH=.;tests/v5`. The probes write scratch beside their script files.

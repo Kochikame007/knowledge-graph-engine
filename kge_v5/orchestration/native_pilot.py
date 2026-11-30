@@ -74,6 +74,25 @@ def _check_disclosure(view, commands):
         raise RegistryError("ACCESS_DENIED") from None
 
 
+def _recorded_job_failure(current, saved):
+    action = saved.get("pending") or {}
+    attempt = saved.get("pendingAttempt")
+    failure = current.get("failure") or {}
+    if action.get("action") != "advance" or type(attempt) is not int or attempt < 1:
+        return None
+    repository = action["target"]
+    recorded_attempt = failure.get("attempt")
+    if (current["id"] != action["sessionId"] or current["state"] != "FAILED"
+            or current.get("readiness", {}).get("planDigest") != action["digest"]
+            or repository in current.get("completed", {}) or failure.get("repositoryId") != repository
+            or failure.get("browserDispatch") != _digest(action)
+            or type(recorded_attempt) is not int or recorded_attempt != attempt
+            or current.get("attempts", {}).get(repository) != attempt):
+        return None
+    reason = failure.get("reason")
+    return reason if reason and current.get("jobFailures", {}).get(repository) == reason else None
+
+
 def _reader_result(commands, active, candidate, pins):
     graph = commands._published()
     if (graph["revision"] != active["revision"]
@@ -317,7 +336,7 @@ class NativePilotRun(PilotPairing):
             return True
         # Only an independently visible lifecycle outcome can clear ambiguity.
         if action["action"] == "advance":
-            return action["target"] in current.get("completed", {})
+            return action["target"] in current.get("completed", {}) or bool(_recorded_job_failure(current, saved))
         if action["action"] == "activate":
             active = commands.store._pointer()
             return (active is not None and active["proposalId"] == action["target"]
@@ -340,6 +359,8 @@ class NativePilotRun(PilotPairing):
             view, action = self._inspect(commands, current, profile, saved, active, offer=confirmed and not self.busy)
             if not confirmed:
                 view["availability"] = "RECONCILE_REQUIRED"
+                if current["state"] == "FAILED" and saved["pending"]["action"] == "advance":
+                    view["stage"] = "Job outcome unconfirmed"
             if self.busy:
                 view["availability"] = "BUSY"
             _check_disclosure(view, commands)
@@ -371,9 +392,20 @@ class NativePilotRun(PilotPairing):
                 _check_disclosure(view, commands)
                 if expected != action or self.clock() >= self.deadline:
                     raise RegistryError("ACTION_STALE")
-                _atomic(self.path, {**saved, "pending": action})
-                updated = self._execute(commands, current, saved, action, active)
-                _atomic(self.path, {**{key: value for key, value in saved.items() if key != "pending"}, **updated})
+                settled = {key: value for key, value in saved.items() if key not in {"pending", "pendingAttempt"}}
+                pending = {**settled, "pending": action}
+                if action["action"] == "advance":
+                    pending["pendingAttempt"] = current.get("attempts", {}).get(action["target"], 0) + 1
+                _atomic(self.path, pending)
+                try:
+                    updated = self._execute(commands, current, settled, action, active)
+                except (ModelError, RegistryError) as error:
+                    if action["action"] == "advance":
+                        persisted = commands.guided.read(self.session, **commands.auth)
+                        if _recorded_job_failure(persisted, pending) == error.code:
+                            raise RegistryError("JOB_FAILED") from None
+                    raise
+                _atomic(self.path, {**settled, **updated})
         finally:
             with self.lock:
                 self.busy = False
@@ -405,7 +437,7 @@ class NativePilotRun(PilotPairing):
             commands.guided.run(current, digest, commands.runtime, **commands.auth,
                                 policy_version=commands._guided_policy_version(self.operator), repository=target,
                                 native_approval=saved["nativeApproval"], expected_checkpoint=_digest(current),
-                                dispatch_deadline=self.deadline)
+                                dispatch_deadline=self.deadline, browser_dispatch=_digest(action))
         elif operation == "review":
             _call(commands, "knowledge", "review", target)
             commands._check_guided_proposal(target)

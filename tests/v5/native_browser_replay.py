@@ -18,6 +18,7 @@ from kge_v5.graph.publication import RevisionStore
 from kge_v5.orchestration.lifecycle import GuidedSessions
 from kge_v5.orchestration.native_pilot import NativePilotRun
 from kge_v5.orchestration.pilot_browser import PilotServer
+from kge_v5.orchestration.runtime import IngestionRuntime
 from kge_v5.sources.registry import RegistryError
 from test_pilot_browser import PilotBrowserTests
 
@@ -103,7 +104,8 @@ with ExitStack() as stack:
         for transport in ("kge_v5.cli_host._transport", "kge_v5.providers.model_ollama.OllamaProvider._request",
                           "kge_v5.sources.evidence.SnapshotReader.for_model"):
             stack.enter_context(patch(transport, side_effect=AssertionError("native pilot called a provider")))
-        if browser := os.environ.get("KGE_NATIVE_PILOT_BROWSER"):
+        failure_origin = getattr(test, "native_failure_origin", None)
+        if (browser := os.environ.get("KGE_NATIVE_PILOT_BROWSER")) and not failure_origin:
             arguments = {role: stack.enter_context(launch(role)) for role in roles}
             env = {name: value for name, value in os.environ.items() if name != "KGE_ACCESS_TOKEN"}
             script = Path(__file__).with_name("native_browser_smoke.cjs")
@@ -154,15 +156,40 @@ with ExitStack() as stack:
                 raise OSError("disposable failure immediately after durable reservation")
             return result
 
-        with patch.object(GuidedSessions, "update", stop_after_attempt):
-            test.assertEqual(dispatch(servers["operator"], headers["operator"], offer),
-                             (503, {"error": "OUTCOME_UNKNOWN"}))
-        test.assertEqual(view("operator")["availability"], "RECONCILE_REQUIRED")
+        outcome = "FAILED" if failure_origin == "browser" else "RECONCILE_REQUIRED"
+        if failure_origin:
+            original_run = GuidedSessions.run
+
+            def interleave_failed_cli(self, current, digest, runtime, **kwargs):
+                original_run(self, current, digest, runtime, **{
+                    key: value for key, value in kwargs.items()
+                    if key not in {"expected_checkpoint", "dispatch_deadline", "browser_dispatch"}
+                })
+
+            with ExitStack() as failures:
+                failures.enter_context(patch.object(IngestionRuntime, "stage",
+                                                     side_effect=RegistryError("EVIDENCE_CHANGED")))
+                if failure_origin == "interleaved":
+                    failures.enter_context(patch.object(GuidedSessions, "run", interleave_failed_cli))
+                expected = (409, {"error": "JOB_FAILED"}) if failure_origin == "browser" else (
+                    503, {"error": "OUTCOME_UNKNOWN"})
+                test.assertEqual(dispatch(servers["operator"], headers["operator"], offer), expected)
+            persisted = view("operator")
+            test.assertEqual(persisted["counts"]["failedJobs"], 1)
+            test.assertEqual(persisted["counts"]["completedJobs"], 0)
+            test.assertEqual(persisted["stage"], "Job failed" if failure_origin == "browser" else
+                             "Job outcome unconfirmed")
+            test.assertNotIn("EVIDENCE_CHANGED", json.dumps(persisted))
+        else:
+            with patch.object(GuidedSessions, "update", stop_after_attempt):
+                test.assertEqual(dispatch(servers["operator"], headers["operator"], offer),
+                                 (503, {"error": "OUTCOME_UNKNOWN"}))
+        test.assertEqual(view("operator")["availability"], outcome)
         test.assertIsNone(view("operator")["action"])
         test.assertEqual(store._pointer(), prior)
         with serve("operator") as restarted:
             paired = PilotBrowserTests.paired(test, restarted)
-            test.assertEqual(status(restarted, paired)["availability"], "RECONCILE_REQUIRED")
+            test.assertEqual(status(restarted, paired)["availability"], outcome)
             test.assertEqual(dispatch(restarted, paired, offer), (409, {"error": "ACTION_STALE"}))
         journal = json.loads(servers["operator"].pilot.path.read_text())
         test.cli("operator", "guide", "run", session, journal["plan"],

@@ -458,7 +458,7 @@ class GuidedSessions:
 
     def run(self, current, digest, runtime, *, actor, policy, policy_version, repository=None,
             supervised_response=None, trusted_usage=None, native_approval=None, dispatch_approval=None,
-            expected_checkpoint=None, dispatch_deadline=None):
+            expected_checkpoint=None, dispatch_deadline=None, browser_dispatch=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         supervised = current["intake"].get("supervisedExchange")
         live = supervised and supervised.get("version") == LIVE_VERSION
@@ -637,8 +637,10 @@ class GuidedSessions:
                             "SUPERVISED_NOT_YET_AUTHORIZED", "SUPERVISED_APPROVAL_REQUIRED",
                             "SUPERVISED_APPROVAL_MISMATCH"}:
                         raise
-                    self.update(current, actor=actor, policy=policy, state="FAILED",
-                                failure={"repositoryId": repo, "reason": error.code},
+                    failure = {"repositoryId": repo, "reason": error.code}
+                    if browser_dispatch and expected_checkpoint is not None and direct:
+                        failure.update(browserDispatch=browser_dispatch, attempt=attempts[repo])
+                    self.update(current, actor=actor, policy=policy, state="FAILED", failure=failure,
                                 jobFailures={**current.get("jobFailures", {}), repo: error.code})
                     raise
                 completed = {**completed, repo: {"contribution": candidate, "checkpoint": checkpoint}}
@@ -759,6 +761,8 @@ class GuidedSessions:
     def status(cls, current, *, include_details=True):
         result = {**current, "progress": cls._progress(current),
                   "completed": {repo: item["checkpoint"] for repo, item in current.get("completed", {}).items()}}
+        if (failure := current.get("failure")) and "browserDispatch" in failure:
+            result["failure"] = {key: failure[key] for key in ("repositoryId", "reason")}
         result.pop("adaptiveCheckpoints", None)
         fixture = next((record["fixtureUsage"] for record in current.get("adaptiveCheckpoints", {}).values()
                         if "fixtureUsage" in record), None)

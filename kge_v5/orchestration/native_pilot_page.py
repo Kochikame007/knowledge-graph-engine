@@ -209,7 +209,11 @@ form.addEventListener("submit", async event => {
     const paired = await request("pair", {code});
     if (paired.paired !== true) throw new Error("Unreadable pairing");
     await load();
-  } catch { notice.textContent = "Pairing or status is unavailable. Check the launcher and try again."; }
+  } catch (error) {
+    notice.textContent = error.message === "PAIR_UNAVAILABLE" || error.message === "SESSION_REQUIRED"
+      ? "Start a new local launcher and open its pairing page."
+      : "Pairing or status is unavailable. Check the launcher and try again.";
+  }
 });
 refresh.addEventListener("click", () => load().catch(statusError));
 action.addEventListener("click", async () => {
@@ -225,6 +229,12 @@ action.addEventListener("click", async () => {
     const result = await request("advance", confirmedAction.request, confirmedAction.nonce);
     if (result.advanced !== true || Object.keys(result).length !== 1) throw new Error("Unreadable acknowledgment");
   } catch (error) {
+    if (error.message === "JOB_FAILED") {
+      try { await load(); }
+      catch { held("A repository job failed. Check the saved run with guide status."); }
+      refresh.disabled = false;
+      return;
+    }
     if (error.message === "ACCESS_DENIED" || error.message === "SESSION_REQUIRED") {
       statusError(error);
       if (error.message === "ACCESS_DENIED") {
