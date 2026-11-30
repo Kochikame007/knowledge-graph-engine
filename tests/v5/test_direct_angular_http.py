@@ -115,7 +115,29 @@ class DirectGetTests(unittest.TestCase):
             with self.subTest(server=server):
                 self._governed(CLIENT, server, "/units/{unit}", None, "UnitService.fetch", "getUnit")
 
-    def _governed(self, client, server, caller_route, provider_route, symbol, handler):
+    def test_missed_active_route_annotations_withhold_the_governed_binding(self):
+        for annotation in ('@Deprecated @GetMapping("/fixed")',
+                           '@ /* split */ GetMapping("/fixed")',
+                           '@org.springframework.web.bind.annotation.GetMapping("/fixed")',
+                           '@Deprecated @RequestMapping(path = "/fixed", method = RequestMethod.GET)'):
+            server = SERVER.rsplit("}", 1)[0] + f'    {annotation}\n    public String fixed() {{ return ""; }}\n}}\n'
+            with self.subTest(annotation=annotation):
+                self._governed(CLIENT, server, "/units/{unit}", None, "UnitService.fetch", "getUnit")
+
+    def test_inert_route_annotations_do_not_block_the_positive(self):
+        server = SERVER.replace('public String list() { return ""; }',
+                                'public String list() { return "@GetMapping"; }\n'
+                                '    // @Deprecated @GetMapping("/fixed")\n'
+                                '    /* @RequestMapping("/fixed") */')
+        self._governed(CLIENT, server, "/units/{unit}", "/units/{unit-id}", "UnitService.fetch", "getUnit")
+
+    def test_unrecognized_controller_with_active_get_withholds_repository_join(self):
+        competing = SERVER.replace("UnitController", "OtherController").replace(
+            "@RestController", "@Deprecated @RestController")
+        self._governed(CLIENT, SERVER, "/units/{unit}", None, "UnitService.fetch", "getUnit",
+                       extra_server=competing)
+
+    def _governed(self, client, server, caller_route, provider_route, symbol, handler, *, extra_server=None):
         with TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             workspace = root / "workspace"
@@ -138,12 +160,14 @@ class DirectGetTests(unittest.TestCase):
                 checkout = root / repo.split(":")[1]
                 checkout.mkdir()
                 (checkout / file).write_text(code, encoding="utf-8", newline="\n")
+                if repo == server_repo and extra_server is not None:
+                    (checkout / "OtherController.java").write_text(extra_server, encoding="utf-8", newline="\n")
                 git(checkout, "init", "--quiet")
                 git(checkout, "config", "user.name", "Fixture")
                 git(checkout, "config", "user.email", "fixture@example.invalid")
                 git(checkout, "config", "core.hooksPath", str(root / "disabled-hooks"))
                 git(checkout, "config", "core.autocrlf", "false")
-                git(checkout, "add", "--", file)
+                git(checkout, "add", "--", ".")
                 dates = dict.fromkeys(("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"), "2025-01-01T00:00:00Z")
                 with patch.dict(os.environ, dates):
                     git(checkout, "commit", "--quiet", "-m", "Fixture")

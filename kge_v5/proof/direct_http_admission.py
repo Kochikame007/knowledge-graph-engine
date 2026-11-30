@@ -5,7 +5,8 @@ from pathlib import PurePosixPath
 import re
 
 from kge_v5.acquisition.java_spring import (
-    _COMMENTS_OR_LITERALS, _DECLARED_TYPES, _JAVA_IMPORT, _JAVA_PACKAGE, _SPRING_ANNOTATIONS, _TYPE_DECLARATION, _java,
+    _CLASS_MAPPING, _COMMENTS_OR_LITERALS, _DECLARED_TYPES, _JAVA_ANNOTATION_TOKENS, _JAVA_IMPORT, _JAVA_PACKAGE,
+    _REQUEST_MAPPING, _ROUTE, _SPRING_ANNOTATIONS, _TYPE_DECLARATION, _java,
 )
 from kge_v5.acquisition.mechanisms import PartialInspection
 from kge_v5.graph.conditional_http import split_literal_get
@@ -28,6 +29,48 @@ def _blank(match):
 
 def _java_code(source):
     return _COMMENTS_OR_LITERALS.sub(_blank, source)
+
+
+def _get_inventory_count(source):
+    """Count supported executable GET sites, or withhold on an unmatched annotation."""
+    if "\\u" in source or "[REDACTED]" in source:
+        return None
+    tokens = []
+    for token in _JAVA_ANNOTATION_TOKENS.finditer(source):
+        if token.lastgroup == "unsupported":
+            return None
+        if token.lastgroup != "trivia":
+            tokens.append(token)
+    active = set()
+    for index, marker in enumerate(tokens[:-1]):
+        if marker[0] != "@":
+            continue
+        tail = index + 1
+        while tail + 2 < len(tokens) and tokens[tail + 1][0] == ".":
+            tail += 2
+        name = tokens[tail][0]
+        if name == "interface":
+            return None  # Composed source annotations may define additional GETs.
+        if name in {"GetMapping", "RequestMapping"}:
+            active.add(marker.start())
+    if not active:
+        return 0
+
+    text = _COMMENTS_OR_LITERALS.sub(
+        lambda match: _blank(match) if match[0].startswith(("/", '"""')) else match[0], source)
+    declarations = list(_TYPE_DECLARATION.finditer(text))
+    if not declarations:
+        return None
+    header_end = declarations[0].start()
+    routes_end = declarations[1].start() if len(declarations) > 1 else len(text)
+    recognized = {match.start() for match in _CLASS_MAPPING.finditer(text, 0, header_end)}
+    if len(recognized) > 1:
+        return None
+    shortcuts = [match for match in _ROUTE.finditer(text, 0, routes_end) if match[1] == "Get"]
+    requests = list(_REQUEST_MAPPING.finditer(text, 0, routes_end))
+    recognized.update(text.index("@", match.start(), match.end()) for match in (*shortcuts, *requests))
+    if recognized == active:
+        return len(shortcuts) + sum(match[2] == "GET" for match in requests)
 
 
 def spring_get_slot(source, fact, package_sources):
@@ -122,20 +165,22 @@ def admit_spring_get_slots(reader, extraction, ledger):
     if any(item["path"] not in inspected for item in files):
         return extraction
     sources = {item["path"]: reader.read(Locator(item["path"])) for item in files}
-    if any("\\u" in source or "[REDACTED]" in source or re.search(r"@\s*interface\b", _java_code(source))
-           for source in sources.values()):
-        return extraction
     # Reuse the existing Spring extractor to count occurrences before graph deduplication.
     observed = {}
     for path, source in sources.items():
+        expected = _get_inventory_count(source)
+        if expected is None:
+            return extraction
         try:
             facts = _java(PurePosixPath(path), source)
         except (PartialInspection, ValueError):
             return extraction
-        for fact in facts:
-            if fact.get("kind") == "api.operation" and fact.get("method") == "GET":
-                key = fact["path"], fact.get("version", "")
-                observed.setdefault(key, []).append(path)
+        gets = [fact for fact in facts if fact.get("kind") == "api.operation" and fact.get("method") == "GET"]
+        if len(gets) != expected:
+            return extraction
+        for fact in gets:
+            key = fact["path"], fact.get("version", "")
+            observed.setdefault(key, []).append(path)
     result = deepcopy(extraction)
     registry = EvidenceRegistry()
     found = False
