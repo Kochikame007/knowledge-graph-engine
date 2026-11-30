@@ -51,7 +51,10 @@ class CliTests(unittest.TestCase):
     def test_exact_direct_http_inventory_is_bound_across_processes(self):
         self._paired_direct_http_replay(exact=True)
 
-    def _paired_direct_http_replay(self, *, exact):
+    def test_native_browser_workflow(self):
+        self._paired_direct_http_replay(exact=False, browser_pilot=True)
+
+    def _paired_direct_http_replay(self, *, exact, browser_pilot=False):
         self.native_transport_trap = True
         config = json.loads(self.host.read_text())
         enterprise = config["enterpriseId"]
@@ -69,7 +72,7 @@ class CliTests(unittest.TestCase):
             change = self.cli("operator", "setup", "--manifest", registry, "--non-interactive")
             self.cli("reviewer", "registry", "approve", change["id"], change["digest"])
 
-        approve_registry([mapping] if exact else [])
+        approve_registry([mapping] if exact or browser_pilot else [])
         prior_root = self.root / "previous"
         prior_commit = _fixture_git(prior_root, "provider")
         self.cli("operator", "scope", "bind", prior, prior_root)
@@ -167,6 +170,12 @@ class CliTests(unittest.TestCase):
 
         def start():
             return self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+
+        if browser_pilot:
+            from native_browser_replay import replay
+
+            replay(self, config, start(), approvals, prior_publication)
+            return
 
         def preflight(session):
             result = self.cli("operator", "guide", "preflight", session, *approvals)

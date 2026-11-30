@@ -71,7 +71,7 @@ def parser():
     entry.add_argument("--manifest")
     entry.add_argument("--non-interactive", action="store_true")
     guide = actions("guide", {"start": "", "resume": "id", "status": "id", "export-status": "id",
-                              "serve-pilot": "id digest",
+                              "serve-pilot": "id digest", "serve-native-pilot": "id role",
                               "assess": "id", "registry": "id",
                               "preflight": "id", "run": "id", "cancel": "id", "discover": "id app_code",
                               "prepare-native": "id digest", "review-native": "id",
@@ -294,6 +294,14 @@ class Commands:
             return answer or None
 
     def _guide(self, args):
+        if args.action == "serve-native-pilot":
+            from kge_v5.orchestration.native_pilot import NativePilotRun
+            from kge_v5.orchestration.pilot_browser import serve
+
+            def reload_principal():
+                return Commands(LocalHost(read_json(args.host_config), args.workspace))
+
+            return serve(NativePilotRun(self, reload_principal, args.id, args.role))
         if args.action in {"review-relevance", "approve-relevance"}:
             ledger = self.store.verification_ledger
             if args.action == "review-relevance":
@@ -549,18 +557,19 @@ class Commands:
                                        timeout=args.timeout, max_files=args.max_files, refresh_from=refresh, **self.auth)
             return {**plan, "refresh": change} if change is not None else plan
         if group == "knowledge":
+            head = {"expected_head": args.expected_head} if hasattr(args, "expected_head") else {}
             if action == "review":
                 return self._review(self.store.review(args.id, **self.auth))
             if action == "approve":
                 self._allow("approve_change", (self.enterprise, args.id))
                 self._check_guided_proposal(args.id)
-                return self.store.approve(args.id, args.digest, **self.auth)
+                return self.store.approve(args.id, args.digest, **self.auth, **head)
             if action == "reject":
                 self.store.reject(args.id, **self.auth)
                 return {"id": args.id, "state": "REJECTED"}
             self._allow("publish_change", (self.enterprise, args.id))
             self._check_guided_proposal(args.id)
-            return self.store.publish(args.id, **self.auth)
+            return self.store.publish(args.id, **self.auth, **head)
         if group == "history":
             return list(self.store.history(**self.auth))
         if group == "rollback":

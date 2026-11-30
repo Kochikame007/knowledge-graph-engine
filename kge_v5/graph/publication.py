@@ -13,6 +13,9 @@ from kge_v5.sources.registry import RegistryError, _authorize, _digest
 from kge_v5.sources.source import SourceScope
 
 
+_UNBOUND_HEAD = object()
+
+
 def _file(directory, identifier, prefix):
     if not isinstance(identifier, str) or not re.fullmatch(rf"{prefix}:[a-f0-9]{{64}}", identifier):
         raise RegistryError("INVALID_ID")
@@ -240,7 +243,7 @@ class RevisionStore:
         _authorize(actor, policy, "review_change", (self.enterprise, proposal_id))
         return self._proposal(proposal_id)
 
-    def approve(self, proposal_id, reviewed_digest, *, actor, policy):
+    def approve(self, proposal_id, reviewed_digest, *, actor, policy, expected_head=_UNBOUND_HEAD):
         _authorize(actor, policy, "approve_change", (self.enterprise, proposal_id))
         proposal = self._proposal(proposal_id)
         if reviewed_digest != proposal["digest"]:
@@ -251,6 +254,8 @@ class RevisionStore:
         with _locked(self.directory, "publisher.lock"):
             self._check_rejected(proposal_id)
             active = self._pointer()
+            if expected_head is not _UNBOUND_HEAD and active != expected_head:
+                raise RegistryError("STALE_BASE")
             if proposal["baseRevision"] != (active["revision"] if active else None):
                 raise RegistryError("STALE_BASE")
             self._check_verified_graph(proposal["graph"], proposal.get("contributions"), proposal.get("registry"),
@@ -279,7 +284,7 @@ class RevisionStore:
             if _read(path, missing=None) is None:
                 _immutable(path, {"proposalId": proposal_id, "actor": actor, "timestamp": _timestamp()})
 
-    def publish(self, proposal_id, *, actor, policy):
+    def publish(self, proposal_id, *, actor, policy, expected_head=_UNBOUND_HEAD):
         _authorize(actor, policy, "publish_change", (self.enterprise, proposal_id))
         with _locked(self.directory, "publisher.lock"):
             self._check_rejected(proposal_id)
@@ -290,6 +295,8 @@ class RevisionStore:
                     or approved["actor"] == proposal["proposedBy"]):
                 raise RegistryError("APPROVAL_MISMATCH")
             active = self._pointer()
+            if expected_head is not _UNBOUND_HEAD and active != expected_head:
+                raise RegistryError("STALE_BASE")
             if active and active.get("proposalId") == proposal_id:
                 return active
             if proposal["baseRevision"] != (active["revision"] if active else None):

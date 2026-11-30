@@ -1,0 +1,192 @@
+// Navigate and activate the production controls under five separately paired origins.
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
+
+async function until(check, label) {
+  for (let attempt = 0; attempt < 260; attempt++) {
+    const result = await check();
+    if (result) return result;
+    await delay(100);
+  }
+  throw new Error("Timed out waiting for " + label);
+}
+
+async function main(executable, root, prior) {
+  let input = "";
+  for await (const chunk of process.stdin) input += chunk;
+  const launchers = JSON.parse(input);
+  const origins = new Set(Object.values(launchers).map(item => new URL(item.url).origin));
+  const fixture = await fs.realpath(root);
+  const profile = path.join(fixture, "native-edge");
+  const downloads = path.join(fixture, "native-downloads");
+  await fs.mkdir(profile);
+  await fs.mkdir(downloads);
+  const browser = spawn(executable, [
+    "--headless=new", "--disable-gpu", "--disable-background-networking", "--disable-crash-reporter",
+    "--no-first-run", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
+  ], { windowsHide: true, stdio: "ignore" });
+  const exited = new Promise(resolve => { browser.once("close", resolve); browser.once("error", resolve); });
+  let socket, sequence = 0;
+  try {
+    const port = await until(async () => {
+      try { return (await fs.readFile(path.join(profile, "DevToolsActivePort"), "utf8")).split(/\r?\n/)[0]; }
+      catch { return null; }
+    }, "Edge debugger");
+    const target = await until(async () => (await (await fetch("http://127.0.0.1:" + port + "/json/list")).json())
+      .find(item => item.type === "page"), "Edge page");
+    socket = new WebSocket(target.webSocketDebuggerUrl);
+    await until(() => socket.readyState === WebSocket.OPEN, "debugger connection");
+    const external = [];
+    const failures = [];
+    let advances = 0;
+    socket.addEventListener("message", event => {
+      const message = JSON.parse(event.data);
+      if (message.method === "Runtime.exceptionThrown") failures.push(message.params.exceptionDetails.text);
+      if (message.method === "Network.responseReceived" && message.params.type === "Document") {
+        failures.push("document HTTP " + message.params.response.status);
+      }
+      if (message.method !== "Network.requestWillBeSent") return;
+      const requested = new URL(message.params.request.url);
+      if (/^https?:$/.test(requested.protocol) && !origins.has(requested.origin)) external.push(requested.origin);
+      if (origins.has(requested.origin) && requested.pathname.endsWith("/advance")) advances++;
+    });
+    function command(method, params) {
+      return new Promise((resolve, reject) => {
+        const id = ++sequence;
+        const expires = setTimeout(() => reject(new Error("Browser command timed out")), 5000);
+        function receive(event) {
+          const reply = JSON.parse(event.data);
+          if (reply.id !== id) return;
+          clearTimeout(expires);
+          socket.removeEventListener("message", receive);
+          if (reply.error || reply.result?.exceptionDetails) reject(new Error("Browser command failed " + method));
+          else resolve(reply.result);
+        }
+        socket.addEventListener("message", receive);
+        socket.send(JSON.stringify({id, method, params}));
+      });
+    }
+    const evaluate = async expression => (await command("Runtime.evaluate", {expression, returnByValue: true})).result.value;
+    const read = id => evaluate(`document.getElementById(${JSON.stringify(id)})?.innerText`);
+    async function key(name, code) {
+      for (const type of ["rawKeyDown", "keyUp"]) {
+        await command("Input.dispatchKeyEvent", {type, key:name, code:name, windowsVirtualKeyCode:code});
+      }
+    }
+    async function click(selector) {
+      const [x, y] = await evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(selector)});
+        button.scrollIntoView({block:"center"});
+        const box = button.getBoundingClientRect();
+        return [box.x + box.width / 2, box.y + box.height / 2];
+      })()`);
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await command("Input.dispatchMouseEvent", {type, x, y, button: "left", clickCount: 1});
+      }
+    }
+    const paired = new Set();
+    async function enter(role, stage) {
+      const {url, pairCode} = launchers[role];
+      const navigation = await command("Page.navigate", {url});
+      assert.equal(navigation.errorText, undefined, failures.join(", "));
+      if (!paired.has(role)) {
+        try { await until(async () => (await read("notice"))?.includes("Pair with"), role + " pairing"); }
+        catch (error) { throw new Error(error.message + " (" + failures.join(", ") + ")"); }
+        await click("#code");
+        await command("Input.insertText", {text: pairCode});
+        await key("Enter", 13);
+        paired.add(role);
+      }
+      await until(async () => await read("stage") === stage, role + " stage " + stage);
+      assert.equal(await evaluate("document.activeElement.id"), "stage");
+      assert.equal(await evaluate("document.cookie.includes('kge_pilot')"), false);
+      assert.equal(await evaluate(`document.documentElement.outerHTML.includes(${JSON.stringify(pairCode)})`), false);
+    }
+    async function act(label, stage, keyboard = false) {
+      await until(async () => await read("action") === label, label);
+      if (keyboard) {
+        for (let index = 0; index < 6 && await evaluate("document.activeElement.id") !== "action"; index++) {
+          await key("Tab", 9);
+        }
+        assert.equal(await evaluate("document.activeElement.id"), "action");
+        await key("Enter", 13);
+      } else await click("#action");
+      if (stage) await until(async () => await read("stage") === stage, stage);
+    }
+    await command("Network.enable");
+    await command("Runtime.enable");
+    await command("Page.enable");
+    await enter("publisher", "Intake saved");
+    assert.equal(await evaluate("document.getElementById('action').hidden"), true);
+    await enter("operator", "Intake saved");
+    await act("Check readiness", "Ready for plan review", true);
+    assert.match(await read("facts"), /Trace one volume lookup/);
+    assert.match(await read("facts"), /Reviewed plan/);
+    await act("Prepare native candidate", "Conditional candidate awaiting native review");
+    await enter("native-reviewer", "Conditional candidate awaiting native review");
+    assert.match(await read("condition"), /http:\/\/localhost:8080/);
+    await act("Approve native selection", "Native selection approved");
+    await enter("operator", "Native selection approved");
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (route, options) => {
+        const response = await original(route, options);
+        if (!route.endsWith("/advance")) return response;
+        window.fetch = original;
+        if (response.ok) throw new Error("Test dropped acknowledgment");
+        return response;
+      };
+    })()`);
+    await act("Advance this repository job");
+    await until(async () => (await read("notice")).includes("Action outcome unconfirmed"), "unconfirmed job");
+    assert.match(await read("facts"), /0 of 2/);
+    assert.equal(await evaluate('document.getElementById("action").hidden'), true);
+    await click("#refresh");
+    await until(async () => (await read("facts")).includes("1 of 2"), "persisted first completion");
+    await act("Advance this repository job", "Staged for approval");
+    assert.match(await read("facts"), new RegExp(prior));
+    await enter("publisher", "Candidate staged. Review and approval are pending.");
+    assert.equal(await evaluate("document.getElementById('action').hidden"), true);
+    await enter("knowledge-reviewer", "Candidate staged. Review and approval are pending.");
+    await act("Review staged proposal");
+    await act("Approve knowledge proposal", "Candidate approved. Publication is pending.");
+    await enter("publisher", "Candidate approved. Publication is pending.");
+    await act("Activate approved proposal", "Published");
+    await enter("reader", "Published");
+    assert.match(await read("path"), /GET \/volumes\/\{[^}]+\}.*\n.*Resolves under condition/s);
+    const forward = await read("path");
+    await click("#reverse");
+    const reverse = await read("path");
+    assert.notEqual(forward, reverse);
+    assert.equal(await evaluate("document.activeElement.id"), "trace-heading");
+    await click("summary");
+    assert.equal(await evaluate("document.querySelectorAll('#citations li').length"), 3);
+    const revision = /rev:[a-f0-9]{64}/.exec(await read("facts"))[0];
+    assert.notEqual(revision, prior);
+    await command("Browser.setDownloadBehavior", {behavior:"allow", downloadPath:downloads});
+    await click("#download");
+    const finding = await until(async () => {
+      try { return await fs.readFile(path.join(downloads, "published-finding.txt"), "utf8"); }
+      catch { return null; }
+    }, "downloaded finding");
+    assert.ok(finding.includes(revision) && finding.includes("Resolves under condition"));
+    assert.equal((finding.match(/SHA-256/g) || []).length, 3);
+    assert.deepEqual(external, []);
+    console.log(JSON.stringify({actions: advances, externalRequests: external.length, revision,
+      roles: paired.size, keptLastConfirmed: true, forwardAndReverse: true, citations: 3}));
+  } finally {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({id: ++sequence, method: "Browser.close"}));
+    await Promise.race([exited, delay(3000, undefined, {ref:false})]);
+    socket?.close();
+    if (browser.exitCode === null) browser.kill();
+    await Promise.race([exited, delay(1000, undefined, {ref:false})]);
+    for (const directory of [profile, downloads]) {
+      assert.equal(await fs.realpath(directory), directory);
+      await fs.rm(directory, {recursive:true, maxRetries:12, retryDelay:200});
+    }
+  }
+}
+main(...process.argv.slice(2)).catch(error => { console.error(error); process.exitCode = 1; });

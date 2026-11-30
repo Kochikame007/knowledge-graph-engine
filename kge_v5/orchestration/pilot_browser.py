@@ -46,14 +46,8 @@ def _fixture_scope(session, digest):
         raise RegistryError("PILOT_SCOPE_REQUIRED")
 
 
-class PilotRun:
-    def __init__(self, commands, reload_operator, session, digest, *, clock=monotonic):
-        _fixture_scope(session, digest)
-        if not self._pending_job(session) or commands._checked_guided_plan(session, commands.host.actor) != session["readiness"]:
-            raise RegistryError("PLAN_STALE")
-        self.reload_operator = reload_operator
-        self.session = session["id"]
-        self.digest = digest
+class PilotPairing:
+    def __init__(self, clock):
         self.clock = clock
         self.deadline = clock() + _SESSION_SECONDS
         self.pair_until = clock() + _PAIR_SECONDS
@@ -61,9 +55,42 @@ class PilotRun:
         self.pair_attempts = 0
         self.cookie = None
         self.ticket = None
-        self.spent_checkpoints = set()
         self.busy = False
         self.lock = Lock()
+
+    def pair(self, code):
+        with self.lock:
+            if (self.clock() >= min(self.deadline, self.pair_until) or self.cookie is not None
+                    or self.pair_attempts >= 5):
+                raise RegistryError("PAIR_UNAVAILABLE")
+            if not secrets.compare_digest(code, self.code):
+                self.pair_attempts += 1
+                raise RegistryError("PAIR_DENIED")
+            self._pair_check()
+            if self.clock() >= min(self.deadline, self.pair_until):
+                raise RegistryError("PAIR_UNAVAILABLE")
+            self.cookie = secrets.token_urlsafe(32)
+            self.code = None
+            return self.cookie
+
+    def authenticate(self, cookie):
+        if (self.clock() >= self.deadline or self.cookie is None or cookie is None
+                or not secrets.compare_digest(cookie, self.cookie)):
+            raise RegistryError("SESSION_REQUIRED")
+
+
+class PilotRun(PilotPairing):
+    action_fields = _ACT
+
+    def __init__(self, commands, reload_operator, session, digest, *, clock=monotonic):
+        _fixture_scope(session, digest)
+        if not self._pending_job(session) or commands._checked_guided_plan(session, commands.host.actor) != session["readiness"]:
+            raise RegistryError("PLAN_STALE")
+        super().__init__(clock)
+        self.reload_operator = reload_operator
+        self.session = session["id"]
+        self.digest = digest
+        self.spent_checkpoints = set()
         self.last_view = self._view(commands, session)
 
     @staticmethod
@@ -78,26 +105,18 @@ class PilotRun:
         current = commands.guided.read(self.session, **commands.auth)
         return commands, current
 
-    def pair(self, code):
-        with self.lock:
-            if (self.clock() >= min(self.deadline, self.pair_until) or self.cookie is not None
-                    or self.pair_attempts >= 5):
-                raise RegistryError("PAIR_UNAVAILABLE")
-            if not secrets.compare_digest(code, self.code):
-                self.pair_attempts += 1
-                raise RegistryError("PAIR_DENIED")
-            _, current = self._current()
-            _fixture_scope(current, self.digest)
-            if self.clock() >= min(self.deadline, self.pair_until):
-                raise RegistryError("PAIR_UNAVAILABLE")
-            self.cookie = secrets.token_urlsafe(32)
-            self.code = None
-            return self.cookie
+    def _pair_check(self):
+        _, current = self._current()
+        _fixture_scope(current, self.digest)
 
-    def authenticate(self, cookie):
-        if (self.clock() >= self.deadline or self.cookie is None or cookie is None
-                or not secrets.compare_digest(cookie, self.cookie)):
-            raise RegistryError("SESSION_REQUIRED")
+    def page(self):
+        return _PAGE, _CSP
+
+    @staticmethod
+    def valid_action(body):
+        return (_valid_id(body["sessionId"], "session") and body["action"] == "advance"
+                and _valid_id(body["job"], "repo") and _SHA.fullmatch(body["checkpoint"])
+                and _SHA.fullmatch(body["planDigest"]))
 
     @staticmethod
     def _view(commands, current):
@@ -244,6 +263,9 @@ _ERRORS = {
     "REQUEST_TOO_LARGE": 413, "NOT_FOUND": 404, "METHOD_NOT_ALLOWED": 405, "ACTION_STALE": 409,
     "SESSION_STALE": 409, "PLAN_STALE": 409, "BUSY": 409, "PILOT_SCOPE_REQUIRED": 409,
     "RECONCILE_REQUIRED": 409, "OUTCOME_UNKNOWN": 503,
+    "STALE_BASE": 409, "APPROVAL_REQUIRED": 409, "APPROVAL_MISMATCH": 409,
+    "PLAN_MISMATCH": 409, "INVALID_TRANSITION": 409, "PROPOSAL_REJECTED": 409,
+    "SELF_APPROVAL": 403, "GUIDED_HTTP_SCOPE_MISMATCH": 409, "STORE_BUSY": 409,
 }
 
 
@@ -356,7 +378,8 @@ class PilotHandler(BaseHTTPRequestHandler):
         if self.command == "GET" and (self.headers.get("Content-Length") or self.headers.get("Transfer-Encoding")):
             raise RegistryError("INVALID_REQUEST")
         if not route:
-            self._respond(200, _PAGE, content_type="text/html; charset=utf-8", csp=_CSP)
+            page, csp = pilot.page()
+            self._respond(200, page, content_type="text/html; charset=utf-8", csp=csp)
         elif route == "/pair":
             body = self._body()
             if body.keys() != {"code"} or not re.fullmatch(r"[A-Za-z0-9_-]{12}", body["code"]):
@@ -369,9 +392,7 @@ class PilotHandler(BaseHTTPRequestHandler):
                 return
             body = self._body()
             nonces = self.headers.get_all("X-KGE-Action", [])
-            if (body.keys() != _ACT or body["action"] != "advance" or not _valid_id(body["sessionId"], "session")
-                    or not _valid_id(body["job"], "repo") or not _SHA.fullmatch(body["checkpoint"])
-                    or not _SHA.fullmatch(body["planDigest"]) or len(nonces) != 1
+            if (body.keys() != pilot.action_fields or not pilot.valid_action(body) or len(nonces) != 1
                     or not re.fullmatch(r"[A-Za-z0-9_-]{32}", nonces[0])):
                 raise RegistryError("INVALID_REQUEST")
             pilot.advance(body, nonces[0])
@@ -379,7 +400,10 @@ class PilotHandler(BaseHTTPRequestHandler):
 
 
 def serve_pilot(commands, reload_operator, session, digest):
-    pilot = PilotRun(commands, reload_operator, session, digest)
+    return serve(PilotRun(commands, reload_operator, session, digest))
+
+
+def serve(pilot):
     with PilotServer(pilot) as server:
         print(json.dumps({"url": server.origin + server.prefix, "pairCode": pilot.code, "pairSeconds": _PAIR_SECONDS}),
               flush=True)
