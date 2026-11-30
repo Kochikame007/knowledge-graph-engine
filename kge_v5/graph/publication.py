@@ -114,7 +114,8 @@ class RevisionStore:
             from kge_v5.graph.ontology import VERIFIED_VERSIONS
 
             if (registry is not None or graph.get("ontologyVersion") in VERIFIED_VERSIONS
-                    or any(row.get("deploymentBuild") == 1 for group in ("concepts", "assertions")
+                    or any(row.get("deploymentBuild") == 1 or row.get("angularHttpCaller") == 1
+                           for group in ("concepts", "assertions", "bindings")
                            for row in graph[group].values())):
                 raise RegistryError("VERIFICATION_REQUIRED")
             return

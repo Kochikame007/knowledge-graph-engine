@@ -1,0 +1,247 @@
+"""Offline proof controls and opt-in replay of the exact Petclinic source pair."""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+from tempfile import TemporaryDirectory
+from time import time
+from unittest import TestCase
+from unittest.mock import patch
+
+from kge_v5.cli_host import LocalHost
+from kge_v5.graph.compiler import compile_graph
+from kge_v5.graph.ontology import ModelError
+from kge_v5.graph.publication import RevisionStore
+from kge_v5.graph.query import GraphQuery, TraversalBudget
+from kge_v5.graph.reconcile import reconcile
+from kge_v5.lifecycle import GuidedSessions, preflight
+from kge_v5.onboarding import SourceOnboarding
+from kge_v5.proof.angular_http_caller import prove_get_method
+from kge_v5.providers.local_http_prompt import MODEL_DIGEST, prompt_bound
+from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, MODEL, PETCLINIC_OBJECTIVE
+from kge_v5.providers.model_ollama import OllamaProvider
+from kge_v5.queue import IngestionQueue
+from kge_v5.registry import RegistryError, _load, approve_registry, setup
+from kge_v5.runtime import IngestionRuntime
+from kge_v5.source import LocalBinding, propose_source_scope
+from test_source import git
+
+
+class AngularCallerProofTests(TestCase):
+    service = """import { Injectable, inject } from '@angular/core';
+import { environment } from '../environments/environment';
+import { HttpClient } from '@angular/common/http';
+export class BookService {
+  private http = inject(HttpClient);
+  base = environment.api + 'books';
+  find(book: number): Observable<Book> {
+    return this.http
+      .get<Book>(this.base + '/' + book);
+  }
+}
+"""
+
+    def test_direct_named_method_and_only_its_actual_return(self):
+        path = "src/book.service.ts"
+        prove = lambda source: prove_get_method(path, source, "/books/{book}")
+        self.assertEqual(prove(self.service), ("BookService.find", (7, 9), (8, 9)))
+        variants = (
+            self.service.replace("return this", "return\n    this"),
+            self.service.replace(".get<Book>", ".put<Book>"),
+            self.service.replace("return this", "return wrapper(() => this").replace("book);", "book));"),
+            self.service.replace("  find(book", "  constructor() { this.http = substitute; }\n  find(book"),
+            self.service.replace("@angular/core", "./lookalike"),
+            self.service.replace("  find(book", "  *find(book"),
+            self.service.replace("export class BookService {", "export class BookService {}\nclass Other {"),
+            self.service.replace("  find(book", "  distraction = `value`;\n  find(book"),
+        )
+        for variant in variants:
+            with self.subTest(source=variant):
+                self.assertIsNone(prove(variant))
+
+
+class PinnedPetclinicTests(TestCase):
+    def test_exact_pair_through_offline_guided_publication(self):
+        configured = os.environ.get("KGE_PETCLINIC_PINS")
+        if not configured:
+            self.skipTest("KGE_PETCLINIC_PINS is required for exact offline replay")
+        with TemporaryDirectory() as directory:
+            self._replay(Path(directory), Path(configured).resolve())
+
+    def _replay(self, root, pins):
+        enterprise = "enterprise:petclinic-offline"
+        client, server = "repo:angular", "repo:rest"
+        commits = {client: "9b5c39c0ec4f04b2ceee40611ccf4a39af46e4fe",
+                   server: "3c1dadd3bcc6a1f2280382244d3681e6a23802a1"}
+        trees = {client: "71064dff61d6c3e50476b643eca2dd6c37241fb7",
+                 server: "c6df6f8e8db23bbf4f06474fb30910d01ff7dd8c"}
+        origins = {client: AngularLocalHttpQualification.caller_origin,
+                   server: AngularLocalHttpQualification.provider_origin}
+        checkouts = {}
+        for name, repo in (("angular", client), ("rest", server)):
+            checkout = pins / name
+            self.assertEqual(git(checkout, "rev-parse", "HEAD"), commits[repo])
+            self.assertEqual(git(checkout, "rev-parse", "HEAD^{tree}"), trees[repo])
+            self.assertEqual(git(checkout, "status", "--porcelain"), "")
+            checkouts[repo] = root / name
+            shutil.copytree(checkout, checkouts[repo])
+            git(checkouts[repo], "config", "--local", "remote.origin.url", origins[repo])
+        workspace = root / "knowledge"
+        workspace.mkdir()
+        denied = set()
+
+        def policy(actor, operation, scope):
+            if isinstance(scope, tuple) and (operation, scope[-1]) in denied:
+                return False
+            if operation in {"approve_registry", "approve_source_scope", "approve_change"}:
+                return actor == "reviewer"
+            if operation in {"publish_change", "publish_source_revision"}:
+                return actor == "publisher"
+            if operation == "read_revision":
+                return actor == "reader"
+            if operation in {"model_egress", "qualify_petclinic_local_http_live"} and scope[1] != client:
+                return False
+            return actor == "operator"
+
+        operator = {"actor": "operator", "policy": policy}
+        review = {"actor": "reviewer", "policy": policy}
+        read = {"actor": "reader", "policy": policy}
+        service_key = "http-" + sha256(b"http://localhost:9966/petclinic/api/").hexdigest()
+        draft = setup(workspace, {"enterpriseId": enterprise,
+            "repositories": [{"id": repo, "name": repo} for repo in commits],
+            "providerMappings": [{"serviceKey": service_key, "repositoryId": server}]}, **operator)
+        approve_registry(workspace, draft, draft["digest"], **review)
+        store = RevisionStore(root / "published", enterprise)
+        queue = IngestionQueue(root / "queue", workspace, enterprise, store)
+        onboarding = SourceOnboarding(workspace, root / "sources", enterprise)
+        sessions = GuidedSessions(root / "sessions", workspace, enterprise, queue)
+        approvals = []
+        for repo, commit in commits.items():
+            onboarding.bind(LocalBinding(repo, checkouts[repo], origins[repo]), **operator)
+            proposal = propose_source_scope(workspace, enterprise, repo, commit, **operator)
+            approvals.append(onboarding.approve(proposal, proposal["digest"], **review))
+        session = sessions.save({"mode": "adaptive", "profile": "petclinic", "objective": PETCLINIC_OBJECTIVE,
+                                 "sources": [{"location": origins[repo], "commit": commit, "repositoryId": repo}
+                                             for repo, commit in commits.items()],
+                                 "limits": {"timeout": 120}, "knowledgeRequirements": [
+                                     {"repositoryId": client, "category": "call", "format": ".ts"}]}, **operator)
+        token = "offline-provider-test-token" * 2
+        roles = {name: {"type": "ollama", "url": "http://127.0.0.1:11434", "allowLoopbackHttp": True,
+                        "localOnly": True, "model": MODEL, "modelDigest": MODEL_DIGEST, "contextTokens": 8192,
+                        "timeoutSeconds": 120, "think": False, "identity": name, "version": "1",
+                        "destination": f"ollama-local:{name}"} for name in ("generation", "verification")}
+        with patch.dict(os.environ, {"KGE_ACCESS_TOKEN": token}):
+            host = LocalHost({"enterpriseId": enterprise, "workspace": str(workspace),
+                "stateDirectory": str(root / "host"), "principals": {
+                    "operator": {"tokenSha256": sha256(token.encode()).hexdigest()}}, "models": {"petclinic": roles},
+                "petclinicLocalHttp": {"petclinic": {"callerRepositoryId": client, "providerRepositoryId": server,
+                    "runId": "offline-test", "sessionId": session["id"], "runtimeDigest": "1" * 64,
+                    "deploymentDigest": "2" * 64, "expires": int(time()) + 900}}}, workspace)
+        factory = host.adapter_factory()
+        runtime = IngestionRuntime(onboarding, queue, store, adapter_factory=factory)
+        profile = factory.guided_http_profile("petclinic")
+        intake = session["intake"]
+        for sources in (intake["sources"][:1], [{**row, "commit": "0" * 40}
+                         if row["repositoryId"] == server else row for row in intake["sources"]]):
+            with self.assertRaisesRegex(RegistryError, "GUIDED_HTTP_SCOPE_MISMATCH"):
+                profile.check_intake({**intake, "sources": sources})
+        denied.add(("model_egress", "ollama-local:verification"))
+        withheld = preflight(session, approvals, runtime, policy_version="offline", **operator)
+        self.assertFalse(withheld["readyForGeneration"])
+        self.assertIn("VERIFICATION_EGRESS_DENIED", [item.get("reason") for item in withheld["checks"]])
+        denied.clear()
+        ready = preflight(session, approvals, runtime, policy_version="offline", **operator)
+        self.assertTrue(ready["readyForGeneration"], ready["checks"])
+        self.assertEqual([item["repositoryId"] for item in ready["jobs"] if item.get("deterministicHttpProvider")],
+                         [server])
+        session = sessions.save_readiness(session, ready, **operator)
+        calls = []
+        route, symbol = "/owners/{ownerId}", "OwnerService.getOwnerById"
+
+        def respond(_provider, path, _deadline, payload=None, **options):
+            if path == "/api/version":
+                return {"version": "0.40.16"}
+            if path == "/api/status":
+                return {"cloud": {"disabled": True}}
+            if path == "/api/tags":
+                return {"models": [{"model": MODEL, "digest": MODEL_DIGEST}]}
+            self.assertEqual(path, "/api/chat")
+            options["authorize"]()
+            schema = payload["format"]
+            field = "candidates" if "candidates" in schema["required"] else "witnesses"
+            text = payload["messages"][1]["content"]
+            self.assertIn(PETCLINIC_OBJECTIVE, text)
+            self.assertNotIn(route, text)
+            self.assertNotIn("OwnerRestControllerV1", text)
+            self.assertNotIn(symbol, text)
+            calls.append((field, prompt_bound(payload)))
+            reads = re.findall(r"(?m)^Excerpt (observation:[0-9a-f]+) (\S+) ", text)
+            plan = {"requirementId": schema["properties"]["requirementId"]["const"], "actions": [], field: []}
+            if not reads:
+                plan.update(status="CONTINUE", actions=[{"tool": "read", "args": {
+                    key: extent[key] for key in ("path", "startLine", "endLine")}} for extent in profile.extents()])
+            else:
+                self.assertEqual(len(reads), 4)
+                plan.update(status="SUBMIT")
+                plan[field] = [{"kind": "angular-http-call", "attributes": {"method": "GET", "path": route,
+                    "symbol": symbol}, "observationIds": [key for key, _ in reads],
+                    "anchorObservationId": next(key for key, file in reads if file == profile.caller_path)}]
+            return {"done": True, "model": MODEL, "message": {"role": "assistant", "content": json.dumps(plan)},
+                    "prompt_eval_count": 40, "eval_count": 20}
+
+        with patch.object(OllamaProvider, "_request", autospec=True, side_effect=respond):
+            sessions.run(session, ready["planDigest"], runtime, repository=server, policy_version="offline", **operator)
+            self.assertEqual(calls, [])
+            session = sessions.read(session["id"], **operator)
+            staged = sessions.run(session, ready["planDigest"], runtime, repository=client, policy_version="offline",
+                                  **operator)
+        self.assertEqual([field for field, _ in calls], ["candidates", "candidates", "witnesses", "witnesses"])
+        proposal = store.review(staged["proposalId"], **operator)
+        contribution = proposal["contributions"][client]
+        self.assertEqual(contribution["guidedHttpProof"]["kind"], "angular-caller", contribution.get("adaptiveAssessment"))
+        attempts = contribution["adaptiveAssessment"]["localHttpUsage"]["attempts"]
+        self.assertEqual([row["reportedTokens"] for row in attempts], [60] * 4)
+        store.approve(proposal["id"], proposal["digest"], **review)
+        store.publish(proposal["id"], actor="publisher", policy=policy)
+        graph = store.published(**read)
+        invoke, = [edge for edge in graph["assertions"].values() if edge.get("angularHttpCaller") == 1]
+        caller, ref = invoke["from"], invoke["to"]
+        binding, = [row for row in graph["bindings"].values() if row["referenceId"] == ref]
+        api = binding["apiId"]
+        handler_edge, = [edge for edge in graph["assertions"].values() if edge["from"] == api and edge["type"] == "HANDLED_BY"]
+        handler = handler_edge["to"]
+        with patch("kge_v5.sources.evidence.SnapshotReader.read", side_effect=AssertionError("graph-only")), \
+                patch("kge_v5.sources.evidence.SnapshotReader.for_model", side_effect=AssertionError("graph-only")):
+            query = GraphQuery(graph, allowed=lambda *_: True)
+            self.assertEqual(query.get(handler)["properties"]["symbol"], "getOwner")
+            for start, end, direction, names in ((caller, handler, "outgoing", [caller, api, handler]),
+                    (handler, caller, "incoming", [handler, api, caller]),
+                    (ref, handler, "outgoing", [ref, api, handler]), (handler, ref, "incoming", [handler, api, ref])):
+                path, = query.paths(start, end, direction=direction, edge_types=("INVOKES", "HANDLED_BY"))["paths"]
+                self.assertEqual(path["nodeIds"], names)
+                self.assertEqual(path["resolvedBindings"][0]["bindingId"], binding["id"])
+            self.assertFalse(query.paths(ref, handler, budget=TraversalBudget(depth=1))["paths"])
+            for blocked in [("binding", binding["id"]), ("reference_state", ref), ("assertion", invoke["id"]),
+                            ("assertion", handler_edge["id"]),
+                            *(("evidence", key) for key in {*invoke["evidenceIds"], *binding["evidenceIds"]})]:
+                scoped = GraphQuery(graph, allowed=lambda kind, key: (kind, key) != blocked)
+                self.assertFalse(scoped.paths(ref, handler)["paths"], blocked)
+                if blocked[0] == "evidence" and blocked[1] in graph["concepts"][caller]["evidenceIds"]:
+                    with self.assertRaisesRegex(ModelError, "NOT_FOUND"):
+                        scoped.paths(caller, handler)
+                else:
+                    self.assertFalse(scoped.paths(caller, handler)["paths"], blocked)
+        registry = _load(workspace, enterprise)
+        wrong = setup(workspace, {"enterpriseId": enterprise,
+                                  "providerMappings": [{"serviceKey": service_key, "repositoryId": client}]}, **operator)
+        updated = approve_registry(workspace, wrong, wrong["digest"], **review)
+        for view in ({**registry, "providerMappings": []}, {**updated, "providerMappings": [
+                     mapping for mapping in updated["providerMappings"] if mapping["repositoryId"] == client]}, updated):
+            unbound = compile_graph(reconcile(view, proposal["contributions"], ledger=store.verification_ledger))
+            self.assertFalse(GraphQuery(unbound, allowed=lambda *_: True).paths(caller, handler)["paths"])
+        print(f"Offline Petclinic {graph['revision']}, model transport double bounds {[bound for _, bound in calls]}, "
+              f"{len(set(invoke['evidenceIds']) | set(binding['evidenceIds']))} decisive citations, "
+              "four graph-only paths and three mapping denials")

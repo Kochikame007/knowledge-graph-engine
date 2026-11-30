@@ -5,13 +5,14 @@ from copy import deepcopy
 from kge_v5.acquisition.investigation import investigation_producer
 from kge_v5.acquisition.java_spring import spring_post_inventory
 from kge_v5.observations import captured_fragment
+from kge_v5.proof.angular_http_caller import prove_get_method
 from kge_v5.proof.commonjs_http_caller import prove_caller
 from kge_v5.proof.commonjs_resolution import CommonJsTree
 from kge_v5.sources.evidence import EvidenceRegistry, Locator
 from kge_v5.sources.registry import RegistryError, _digest
 
 
-def _role_witness(reader, result, profile, caller):
+def _role_witness(reader, result, profile, *, kind, attributes, path, lines):
     if result.get("status") != "AWAITING_VERIFICATION" or len(result.get("candidates", ())) != 1:
         return None
     approved = profile.options()["approved_reads"]
@@ -31,8 +32,7 @@ def _role_witness(reader, result, profile, caller):
         seen[identity] = location
     claim, = result["candidates"]
     if (not isinstance(claim, dict) or set(claim) != {"kind", "attributes", "observationIds", "anchorObservationId"}
-            or claim["kind"] != "http-call"
-            or claim["attributes"] != {"method": "POST", "path": caller.target_path, "serviceKey": caller.service}
+            or claim["kind"] != kind or claim["attributes"] != attributes
             or not isinstance(claim["observationIds"], list)
             or not all(isinstance(key, str) for key in claim["observationIds"])
             or len(claim["observationIds"]) != len(approved)
@@ -40,7 +40,7 @@ def _role_witness(reader, result, profile, caller):
             or not isinstance(claim["anchorObservationId"], str)):
         return None
     anchor = seen.get(claim["anchorObservationId"])
-    if not anchor or anchor.path != profile.modules[2] or not anchor.start_line <= caller.call_line <= anchor.end_line:
+    if not anchor or anchor.path != path or not anchor.start_line <= lines[0] <= lines[1] <= anchor.end_line:
         return None
     return _digest((claim, sorted(seen)))
 
@@ -61,8 +61,10 @@ def admit_caller(reader, extraction, ledger, profile, investigations, independen
     if not proof:
         return extraction, "HTTP_CALLER_UNPROVED"
     try:
-        discovery = _role_witness(reader, generation, profile, proof)
-        verification = _role_witness(reader, verifier, profile, proof)
+        witness = {"kind": "http-call", "attributes": {"method": "POST", "path": proof.target_path,
+                   "serviceKey": proof.service}, "path": profile.modules[2], "lines": (proof.call_line, proof.call_line)}
+        discovery = _role_witness(reader, generation, profile, **witness)
+        verification = _role_witness(reader, verifier, profile, **witness)
     except RegistryError as error:
         if error.code not in {"EVIDENCE_CHANGED", "EVIDENCE_MISSING", "INVALID_LOCATOR", "UNSAFE_PATH"}:
             raise
@@ -81,6 +83,68 @@ def admit_caller(reader, extraction, ledger, profile, investigations, independen
     })
     result["guidedHttpProof"] = {"profileDigest": profile.digest, "kind": "caller",
                                  "roles": [list(role) for role in profile.roles],
+                                 "generationWitnessDigest": discovery, "verificationWitnessDigest": verification}
+    result["receiptId"] = ledger._attest_extraction({key: value for key, value in result.items()
+                                                     if key != "receiptId"}, reader._scope)
+    return result, None
+
+
+def admit_angular_caller(reader, extraction, ledger, profile, investigations, independent):
+    """Seal one caller relation only when both roles independently cite the trusted call."""
+    ledger.check_extraction(extraction, reader._scope.repository_id)
+    reason = "INDEPENDENT_HTTP_WITNESS_REQUIRED"
+    if len(investigations) != 1 or len(independent) != 1:
+        return extraction, reason
+    request, generation = investigations[0]
+    verifier = independent.get((request["requirementId"], request["scope"]), {})
+    claims = generation.get("candidates", ())
+    if len(claims) != 1 or not isinstance(claims[0], dict):
+        return extraction, reason
+    attributes = claims[0].get("attributes")
+    if (not isinstance(attributes, dict) or set(attributes) != {"method", "path", "symbol"}
+            or attributes["method"] != "GET" or any(not isinstance(value, str) for value in attributes.values())):
+        return extraction, reason
+    for _, _, destination in profile.roles:
+        reader.authorize(destination)
+    references = [fact for fact in extraction["candidates"] if fact.get("angularHttp") is True
+                  and fact.get("method") == "GET" and fact.get("path") == attributes["path"]]
+    if reader.inventory["truncated"] or len(references) != 1:
+        return extraction, "HTTP_CALLER_UNPROVED"
+    reference, = references
+    records = [extraction["evidence"][key] for key in reference["evidenceIds"]]
+    if {row["path"] for row in records} != set(profile.modules):
+        return extraction, "HTTP_CALLER_UNPROVED"
+    registry = EvidenceRegistry()
+    try:
+        for row in records:
+            registry.read_verified(reader, row)
+        call_path = profile.caller_path
+        proof = prove_get_method(call_path, reader.read(Locator(call_path)), reference["path"])
+        if not proof:
+            return extraction, "HTTP_CALLER_UNPROVED"
+        symbol, method_lines, call_lines = proof
+        if attributes["symbol"] != symbol or not any(row["path"] == call_path and
+                   (row["startLine"], row["endLine"]) == call_lines for row in records):
+            return extraction, "HTTP_CALLER_UNPROVED"
+        witness = {"kind": "angular-http-call", "attributes": attributes, "path": call_path, "lines": method_lines}
+        discovery = _role_witness(reader, generation, profile, **witness)
+        verification = _role_witness(reader, verifier, profile, **witness)
+        if not discovery or not verification:
+            return extraction, reason
+        caller = registry.record(reader, Locator(call_path, *method_lines))
+    except RegistryError as error:
+        if error.code not in {"EVIDENCE_CHANGED", "EVIDENCE_MISSING", "INVALID_LOCATOR", "UNSAFE_PATH"}:
+            raise
+        return extraction, "GUIDED_HTTP_EVIDENCE_MISMATCH"
+    result = deepcopy(extraction)
+    result["evidence"][caller["id"]] = caller
+    result["candidates"].append({"kind": "call.observed", "method": "GET", "handler": symbol,
+        "serviceKey": reference["serviceKey"], "path": reference["path"], "version": reference.get("version", ""),
+        "callSite": f"{call_path}:angular-http:{call_lines[0]}", "callerEvidenceIds": [caller["id"]],
+        "referenceEvidenceIds": list(reference["evidenceIds"]),
+        "evidenceIds": sorted({caller["id"], *reference["evidenceIds"]}), "angularHttpCallerProof": True})
+    result["guidedHttpProof"] = {"profileDigest": profile.digest, "kind": "angular-caller",
+                                 "provider": list(profile.provider), "roles": [list(role) for role in profile.roles],
                                  "generationWitnessDigest": discovery, "verificationWitnessDigest": verification}
     result["receiptId"] = ledger._attest_extraction({key: value for key, value in result.items()
                                                      if key != "receiptId"}, reader._scope)

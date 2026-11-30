@@ -82,6 +82,7 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 raise ModelError("VERIFICATION_MISMATCH")
     facts = list(extraction["candidates"])
     guided_http = extraction.get("guidedHttpProof") if ledger is not None else None
+    angular_proof = guided_http if guided_http and guided_http["kind"] == "angular-caller" else None
     conditional_http = []
     configured = []
     for prefix, application in (module_applications or {}).items():
@@ -217,14 +218,21 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 diagnostics.add("INCOMPLETE_CALL_CANDIDATE")
                 continue
             version = fact.get("version", "")
+            angular = fact.get("angularHttpCallerProof") is True
+            if angular and angular_proof is None:
+                raise ModelError("VERIFICATION_REQUIRED")
             caller_citations = fact.get("callerEvidenceIds", citations)
             evidence_paths = sorted({evidence[item_id]["path"] for item_id in caller_citations})
             symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
                           {**fact, "evidenceIds": caller_citations}, {"symbol": handler}, owner=owner)
-            ref = node(_id("ref", repository_id, service_key, method, path, version), "ExternalReference", fact,
+            reference = {**fact, "evidenceIds": fact["referenceEvidenceIds"]} if angular else fact
+            ref = node(_id("ref", repository_id, service_key, method, path, version), "ExternalReference", reference,
                        {"serviceKey": service_key, "method": method, "path": path, "version": version})
             condition = fact.get("condition")
             attributes = {"properties": {"condition": condition}} if isinstance(condition, str) else {}
+            if angular:
+                concepts[symbol]["angularHttpCaller"] = 1
+                attributes["angularHttpCaller"] = 1
             relationship(symbol, "INVOKES", ref, fact, callSite=site, **attributes)
             if guided_http and guided_http["kind"] == "caller" and fact.get("guidedHttpProof") is True:
                 edge = _assertion(symbol, "INVOKES", ref, contributionId=repository_id, callSite=site)
@@ -308,6 +316,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
     if conditional_http:
         contribution["conditionalHttpProofs"] = conditional_http
         contribution["guidedHttpProof"] = guided_http
+    if angular_proof:
+        contribution["guidedHttpProof"] = angular_proof
     if report is not None:
         contribution["coverageReport"] = {**report, "snapshotId": snapshot_id, "diagnostics": sorted(diagnostics)}
         if extraction.get("engineeringSchemaVersion") == 1:
@@ -325,7 +335,7 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
     return contribution
 
 
-def _binding_candidates(concepts, mappings, *, witnessed_targets=None):
+def _binding_candidates(concepts, mappings, *, witnessed_targets=None, angular_targets=None):
     by_route = {}
     for concept in concepts.values():
         if concept.get("semanticSchema") and concept["kind"] in {"InterfaceOperation", "MessageChannel", "DataContract"}:
@@ -360,12 +370,16 @@ def _binding_candidates(concepts, mappings, *, witnessed_targets=None):
             key = ((provider, *reference_key(properties)) if typed else
                    (provider, properties.get("method"), properties.get("path"), properties.get("version", "")))
             matches = by_route.get(key, [])
-            allowed = (witnessed_targets or {}).get(reference["id"])
+            angular = (angular_targets or {}).get(reference["id"])
+            allowed = angular if angular is not None else (witnessed_targets or {}).get(reference["id"])
             if len(matches) == 1 and (allowed is None or allowed == {matches[0]}):
                 target = matches[0]
                 proof = ({"targetId": target, "evidenceIds": sorted(set(reference["evidenceIds"])
                                                                     | set(concepts[target]["evidenceIds"]))}
                          if typed else {"apiId": target})
+                if angular is not None:
+                    proof.update(angularHttpCaller=1, evidenceIds=sorted(set(reference["evidenceIds"])
+                                                                         | set(concepts[target]["evidenceIds"])))
                 bindings.append({"id": _id("binding", reference["id"]), "referenceId": reference["id"],
                                  **proof, "approvalId": sorted(approvals)[0]})
                 continue
@@ -388,11 +402,46 @@ def _verified_rpc_targets(contributions):
     return targets
 
 
+def _verified_angular_targets(enterprise, contributions, concepts, assertions, evidence):
+    qualified = [item for item in contributions.values()
+                 if item.get("guidedHttpProof", {}).get("kind") == "angular-caller"]
+    if not qualified:
+        return {}
+    declared_handlers = {}
+    for row in assertions.values():
+        if row["type"] == "HANDLED_BY" and row.get("properties", {}).get("claimClass") == "declared":
+            declared_handlers.setdefault(row["from"], []).append(row)
+    targets = {}
+    for contribution in qualified:
+        proof = contribution["guidedHttpProof"]
+        repo, commit = proof["provider"]
+        snapshot = "snap:" + _digest({"enterprise": enterprise, "repository": repo, "commit": commit})
+        verified_provider = contributions.get(repo, {}).get("snapshotId") == snapshot
+        for edge in contribution["assertions"]:
+            if edge.get("angularHttpCaller") != 1:
+                continue
+            reference = concepts[edge["to"]]["properties"]
+            matches = set()
+            if verified_provider:
+                for key, handlers in declared_handlers.items():
+                    item = concepts[key]
+                    if (item.get("contributionId") != repo or len(handlers) != 1
+                            or any(item["properties"].get(field, "") != reference[field]
+                                   for field in ("method", "path", "version"))):
+                        continue
+                    proof_items = (item, handlers[0], concepts[handlers[0]["to"]])
+                    if all(evidence[citation].get("snapshotId") == snapshot
+                           for entry in proof_items for citation in entry["evidenceIds"]):
+                        matches.add(key)
+            targets[edge["to"]] = matches
+    return targets
+
+
 def _check_attestation(contribution, ledger, registry):
     if ledger is not None:
         ledger.check_contribution(contribution)
     elif any(field in contribution for field in ("attestation", "verificationAudit", "deploymentProof",
-                                                "conditionalHttpProofs")):
+                                                "conditionalHttpProofs", "guidedHttpProof")):
         raise ModelError("VERIFICATION_REQUIRED")
     typed = [{item["id"]: item for item in contribution[group] if item.get("semanticSchema")}
              for group in ("concepts", "assertions")]
@@ -484,7 +533,9 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
     scoped = list(provider_mappings) or reviewed_mappings
     if any(mapping not in reviewed_mappings for mapping in scoped):
         raise ModelError("MAPPING_APPROVAL_REQUIRED")
-    bindings, unresolved = _binding_candidates(concepts, scoped, witnessed_targets=_verified_rpc_targets(contributions))
+    bindings, unresolved = _binding_candidates(
+        concepts, scoped, witnessed_targets=_verified_rpc_targets(contributions),
+        angular_targets=_verified_angular_targets(registry["enterpriseId"], contributions, concepts, assertions, evidence))
     engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
     deployment = deployment_projection(registry, contributions, concepts, assertions, bindings, evidence, _id, _assertion)
     conditional, potential_references = project_conditional_http(contributions, concepts, assertions, scoped)
@@ -540,7 +591,8 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
                          for endpoint in (item["from"], item["to"])}
 
             def retain(item):
-                if item.get("semanticSchema"):
+                if (item.get("semanticSchema") or item.get("angularHttpCaller") == 1
+                        or item.get("angularHttpCallerProof") is True):
                     return False
                 citations = set(item.get("evidenceIds", []))
                 expired = bool(citations & retired) if ledger is not None else bool(citations) and citations <= retired

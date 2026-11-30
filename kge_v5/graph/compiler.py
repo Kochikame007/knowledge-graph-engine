@@ -171,7 +171,7 @@ def _deployment_claim(item):
 
 
 def _decisive_claim(item):
-    return _deployment_claim(item) or item.get("nativeRpcDependency") == 1
+    return _deployment_claim(item) or item.get("nativeRpcDependency") == 1 or item.get("angularHttpCaller") == 1
 
 
 def visible_graph(graph, allowed, *, include_conditional=False):
@@ -222,10 +222,15 @@ def visible_graph(graph, allowed, *, include_conditional=False):
         assertions = {key: edge for key, edge in assertions.items()
                       if not edge.get("semanticSchema") or concepts[edge["to"]]["kind"] != "ExternalReference"
                       or edge["evidenceIds"] == graph["assertions"][key]["evidenceIds"]}
-    bindings = _visible_bindings(graph, concepts.__contains__, lambda key: allowed("binding", key) is True,
-                                 allowed_evidence.__contains__)
+    def binding_allowed(key):
+        row = graph["bindings"][key]
+        return (allowed("binding", key) is True and (row.get("angularHttpCaller") != 1
+                or allowed("reference_state", row["referenceId"]) is True))
+
+    bindings = _visible_bindings(graph, concepts.__contains__, binding_allowed, allowed_evidence.__contains__)
     shared_proof = {binding["referenceId"]: binding["evidenceIds"] for binding in graph["bindings"].values()
-                    if graph["ontologyVersion"] in SHARED_VERSIONS and "targetId" in binding
+                    if (graph["ontologyVersion"] in SHARED_VERSIONS and "targetId" in binding
+                        or binding.get("angularHttpCaller") == 1)
                     and binding["referenceId"] in bindings}
     conditional = (_conditional_bindings(graph, concepts, assertions, allowed_evidence, allowed)
                    if include_conditional else {})

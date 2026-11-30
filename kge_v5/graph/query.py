@@ -49,6 +49,15 @@ class GraphQuery:
         self._bound_incoming = {}
         for source, target in self._view["resolvedReferences"].items():
             self._bound_incoming.setdefault(target, []).extend(self._view["reverse"][source])
+        visible_angular_references = {row["to"] for row in self._view["assertions"].values()
+                                      if row.get("angularHttpCaller") == 1}
+        self._angular_resolutions = {
+            row["referenceId"]: {"bindingId": row["id"], "referenceId": row["referenceId"],
+                                 "targetId": row["apiId"], "evidenceIds": row["evidenceIds"]}
+            for row in compiled["bindings"].values()
+            if row.get("angularHttpCaller") == 1 and row["referenceId"] in self._view["resolvedReferences"]
+            and row["referenceId"] in visible_angular_references
+        }
         self._conditional = self._view.get("conditionalBindings", {})
         self._hidden_http_calls = set(self._view.get("hiddenHttpCalls", ()))
         self._conditional_incoming = {}
@@ -298,6 +307,17 @@ class GraphQuery:
 
     def _path(self, route, steps, orientations, include_conditional):
         row = {"nodeIds": list(route), "assertionIds": list(steps), "directions": list(orientations)}
+        if self._angular_resolutions:
+            neighbors = set(zip(route, route[1:]))
+            resolved = []
+            for key, direction in zip(steps, orientations):
+                edge = self._view["assertions"][key]
+                if binding := self._angular_resolutions.get(edge["to"]):
+                    hop = (edge["from"], binding["targetId"])
+                    if (hop if direction == "outgoing" else hop[::-1]) in neighbors:
+                        resolved.append({"assertionId": key, "direction": direction, **deepcopy(binding)})
+            if resolved:
+                row["resolvedBindings"] = resolved
         if include_conditional:
             resolutions = [{"assertionId": key, **deepcopy(self._conditional[key])}
                            for key in steps if key in self._conditional]
@@ -363,13 +383,30 @@ class GraphQuery:
                 or any(not isinstance(kind, str) for kind in edge_types)):
             raise ModelError("INVALID_QUERY")
         edge_types = set(edge_types)
-        queue = deque([(root, (root,), (), ())])
-        known_nodes, known_edges = {root}, set()
+        # For this independently proved reference, preserve the approved binding step
+        # when a caller starts or ends a path at the raw reference itself.
+        entry = self._angular_resolutions.get(root) if root != destination and direction != "incoming" else None
+        exit_binding = self._angular_resolutions.get(destination) if root != destination and direction != "outgoing" else None
+        entry_target = entry["targetId"] if entry else root
+        exit_target = exit_binding["targetId"] if exit_binding else destination
+        binding_count = bool(entry) + bool(exit_binding)
+        start_route = (root, entry_target) if entry else (root,)
+        queue = deque([(entry_target, start_route, (), ())])
+        known_nodes = set(start_route) | ({destination} if exit_binding else set())
+        if binding_count > min(budget.depth, budget.edges, budget.work) or len(known_nodes) > budget.nodes:
+            return {"revision": self.revision, "paths": [], "work": 0, "truncated": True}
+        known_edges = set()
         paths, work, truncated = [], 0, False
         while queue and len(paths) < budget.paths and work < budget.work:
             current, route, steps, orientations = queue.popleft()
-            if current == destination:
-                paths.append(self._path(route, steps, orientations, include_conditional))
+            if current == exit_target:
+                final_route = (*route, destination) if exit_binding else route
+                path = self._path(final_route, steps, orientations, include_conditional)
+                if entry or exit_binding:
+                    path["resolvedBindings"] = ([{**deepcopy(entry), "direction": "outgoing"}] if entry else []) + (
+                        path.get("resolvedBindings", []) + ([{**deepcopy(exit_binding), "direction": "incoming"}]
+                                                            if exit_binding else []))
+                paths.append(path)
                 continue
             for edge_id, adjacent, orientation in self._steps(current, direction, include_conditional):
                 if work >= budget.work:
@@ -379,7 +416,8 @@ class GraphQuery:
                 if (adjacent in route or edge_types and self._view["assertions"][edge_id]["type"] not in edge_types
                         or not self._deployment_join(steps, edge_id)):
                     continue
-                if (len(steps) == budget.depth or edge_id not in known_edges and len(known_edges) == budget.edges
+                if (len(steps) + binding_count >= budget.depth
+                        or edge_id not in known_edges and len(known_edges) + binding_count == budget.edges
                         or adjacent not in known_nodes and len(known_nodes) == budget.nodes):
                     truncated = True
                     continue

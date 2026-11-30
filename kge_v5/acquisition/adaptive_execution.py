@@ -11,11 +11,11 @@ from kge_v5.acquisition.adaptive import (
 from kge_v5.proof.adaptive_verification import (
     NATIVE_VERIFIER, needs_independent_review, review_adaptive, verifier_contract,
 )
-from kge_v5.proof.guided_http import admit_caller
+from kge_v5.proof.guided_http import admit_angular_caller, admit_caller
 from kge_v5.agents import validate_role_declarations
 from kge_v5.sources.evidence import reject_sensitive_intake
 from kge_v5.providers.fixture_qualification import FixtureAttempts, ReportedUsage, fixture_usage_report
-from kge_v5.providers.local_http_qualification import (BYTES_PER_PACKET, CALLS_PER_ROLE, CONTEXT,
+from kge_v5.providers.local_http_qualification import (AngularLocalHttpQualification, BYTES_PER_PACKET, CALLS_PER_ROLE, CONTEXT,
                                                        PINNED_BLOB_BYTES, LocalHttpAttempts, LocalHttpQualification)
 from kge_v5.acquisition.ingestion_plan import publication_assessment
 from kge_v5.acquisition.investigation import InvestigationTools, TOOL_VERSION
@@ -174,6 +174,7 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
     used = _job_metrics()
     limits = _role_job_limits(fixture, exchange, verification_role, max_calls)
     first_read = not (fixture or exchange) and verification_role.adaptive_model_calls == 2
+    angular = isinstance(http, AngularLocalHttpQualification)
     invoke = None
     if fixture:
         invoke = lambda data: _fixture_invoke(fixture, factory, "verification", verification_role, data)
@@ -215,6 +216,8 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
         if http:
             scope["samplePaths"] = sorted(http.modules)
             scope["readExtents"] = http.extents()
+        if angular:
+            scope["objective"] = request["objective"]
 
         def persist(record):
             saved[key] = record
@@ -223,7 +226,8 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
         result = run_investigation(scope, tools, invoke, budget=budget,
                                    configuration=binding, resume=saved.get(key), checkpoint=persist, verification=True,
                                    on_plan=fixture.finish_plan if fixture else None, exchange=exchange,
-                                   prefer_sample_reads=first_read, http_call=http is not None, local_attempts=local)
+                                   prefer_sample_reads=first_read, http_call="angular" if angular else http is not None,
+                                   local_attempts=local)
         if fixture:
             fixture.require_open()
         if local:
@@ -259,6 +263,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
         qualification = factory.fixture_profile(settings["profile"])
     verifier_identity = [verifier_role.identity, verifier_role.version, verifier_role.destination] if verifier_role else None
     http = factory.guided_http_profile(settings["profile"]) if factory and not supervised else None
+    angular = isinstance(http, AngularLocalHttpQualification)
     if job.get("guidedHttpProfile") != (http.digest if http else None):
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     if http:
@@ -344,6 +349,9 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             established = reuse.get((item["requirementId"], path))
             strategy = acquisition_strategy(item, scope, existing=bool(
                 established and established["status"] == "VERIFIED_POSITIVE"), adaptive=True)
+            if angular and strategy == "DETERMINISTIC":
+                # Reference extraction cannot establish the independently witnessed caller method.
+                strategy = "MODEL_ASSISTED"
             row = {"requirementId": item["requirementId"], "scope": path, "scopeId": scope["scopeId"],
                    "strategy": strategy, "completeness": "UNKNOWN", "status": strategy}
             summaries.append(row)
@@ -402,7 +410,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             result = run_investigation(request, tools, invoke, budget=budget,
                                        configuration=binding, resume=state["scopes"].get(key), checkpoint=persist,
                                        on_plan=fixture.finish_plan if fixture else None, exchange=exchange,
-                                       prefer_sample_reads=first_read, http_call=http is not None, local_attempts=local)
+                                       prefer_sample_reads=first_read, http_call="angular" if angular else http is not None,
+                                       local_attempts=local)
             if fixture:
                 fixture.require_open()
             if local:
@@ -436,7 +445,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     if http and investigations:
         reason = "GUIDED_HTTP_EXISTING_SEMANTIC_REVIEW" if prior_review is not None else None
         if not reason:
-            extraction, reason = admit_caller(reader, extraction, ledger, http, investigations, independent)
+            admit = admit_angular_caller if angular else admit_caller
+            extraction, reason = admit(reader, extraction, ledger, http, investigations, independent)
         for row in summaries:
             if row["status"] == "AWAITING_VERIFICATION":
                 row.update(status="INSUFFICIENT_EVIDENCE" if reason else "VERIFIED_AWAITING_PUBLICATION",

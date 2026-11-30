@@ -18,7 +18,7 @@ from kge_v5.acquisition.declarative import ACQUISITION_CATEGORIES, available_cap
 from kge_v5.sources.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
 from kge_v5.providers.fixture_qualification import fixture_usage_report
-from kge_v5.providers.local_http_qualification import LocalHttpQualification
+from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, LocalHttpQualification
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.acquisition.ingestion_plan import (
     DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT, acquisition_requirements, assess_acquisition,
@@ -512,10 +512,12 @@ class GuidedSessions:
                         checkpoint["correlationCoverage"] = candidate["correlationCoverage"]
                     else:
                         refresh = {repo: next_job["refreshFrom"]} if next_job.get("refreshFrom") else None
-                        settings = ingestion_settings(ready["mode"], ready["profile"], RoleBudget(),
+                        deterministic_provider = next_job.get("deterministicHttpProvider") is True
+                        mode = "deterministic" if deterministic_provider else ready["mode"]
+                        settings = ingestion_settings(mode, None if deterministic_provider else ready["profile"], RoleBudget(),
                                                       ready["limits"]["maxFiles"], ready["limits"]["timeout"], refresh)
                         adaptive = None
-                        if ready["mode"] == "adaptive":
+                        if mode == "adaptive":
                             def save_adaptive(record):
                                 nonlocal current
                                 progress = {}
@@ -721,7 +723,14 @@ def _guided_roles(runtime, scope, intake, actor, policy):
     supervised = intake.get("supervisedExchange")
     http = runtime.adapter_factory.guided_http_profile(intake.get("profile")) if runtime.adapter_factory else None
     if http:
-        if mode != "adaptive" or supervised or len(intake.get("sources", ())) != 1:
+        if mode != "adaptive" or supervised:
+            raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+        if isinstance(http, AngularLocalHttpQualification):
+            http.check_intake(intake)
+            if scope.repository_id == http.provider[0]:
+                http.authorize(scope, actor, policy, provider=True)
+                return []
+        elif len(intake.get("sources", ())) != 1:
             raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
         http.authorize(scope, actor, policy)
     if not supervised and not runtime.adapter_factory:
@@ -970,9 +979,12 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                    "structuralReadiness": {"status": "APPROVED_PARTIAL" if structural else "NOT_ASSESSED",
                                            "approvedComponents": len(structural), "assessmentCommand": "guide structure",
                                            "completeTopology": False}}
-            if adaptive:
+            angular_provider = isinstance(http, AngularLocalHttpQualification) and repo == http.provider[0]
+            if adaptive and not angular_provider:
                 job.update(adaptiveContract=adaptive, adaptivePlanner=roles[0],
                            adaptiveVerifier=roles[1] if len(roles) > 1 else None)
+            if angular_provider:
+                job["deterministicHttpProvider"] = True
             if fixture:
                 job["fixtureQualification"] = fixture.digest
             if http:
@@ -995,13 +1007,17 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                                     protected_values=runtime.protected_values)
             qualified_routes = ({route_key(route): route for route in supervised["routes"]}
                                 if supervised and "routes" in supervised else None)
-            if http:
+            caller_http = http if not job.get("deterministicHttpProvider") else None
+            if caller_http:
                 http.check_reads(reader)
                 requested = by_repo.get(repo, ())
                 if (len(requested) != 1 or requested[0]["category"] != "call"
-                        or requested[0].get("format") != ".js"
+                        or requested[0].get("format") != (".ts" if isinstance(http, AngularLocalHttpQualification) else ".js")
+                        or isinstance(http, AngularLocalHttpQualification) and not requested[0].get("required", True)
                         or requested[0].get("scopeId", repo) != repo):
                     raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+            if job.get("deterministicHttpProvider") and by_repo.get(repo):
+                raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
             if qualified_routes and not by_repo.get(repo):
                 raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
             if requested := by_repo.get(repo):
@@ -1010,7 +1026,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                     reader, registry, requested, ownership=job["technicalOwnership"],
                     coverage=before.get("coverageReport", {}) if job["action"] in {"REUSE", "RECONCILE_ONLY"} else {},
                     mechanisms=MECHANISMS, roles=roles, objective_id=interpretation["id"],
-                    qualification_routes=qualified_routes, guided_http_reads=http.extents() if http else None)
+                    qualification_routes=qualified_routes, guided_http_reads=caller_http.extents() if caller_http else None)
                 if adaptive:
                     job["acquisition"]["verificationCapabilities"] = verification_capabilities(job["adaptiveVerifier"])
                 if declarative:

@@ -120,7 +120,7 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
               tools.excluded_roots, tools.allowed_tools, limits, verification, tools.max_reads, tools.max_bytes)
     binding = _digest((*inputs, "read-samples-first", _OPERATION_GUIDANCE_VERSION) if prefer_sample_reads else inputs)
     if http_call:
-        binding = _digest((binding, "guided-http-call/1"))
+        binding = _digest((binding, "guided-angular-http-call/1" if http_call == "angular" else "guided-http-call/1"))
     if resume is not None and resume.get("binding") != binding:
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     state = deepcopy(resume) if resume is not None else {
@@ -166,7 +166,9 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
     def make_request(calls):
         feedback = [{"action": item["action"], "result": item["result"]} for item in state["results"]]
         kinds = supported_kinds(requirement["category"], native=verification, results=state["results"])
-        if http_call:
+        if http_call == "angular":
+            kinds = {"angular-http-call": {"required": ["method", "path", "symbol"], "optional": []}}
+        elif http_call:
             kinds = {"http-call": {"required": ["method", "path", "serviceKey"], "optional": []}}
         request = {
             "role": "adaptive-verifier" if verification else "adaptive-planner", "version": VERSION,
@@ -187,11 +189,14 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                                                   "modelCalls": budget.model_calls - calls},
         }
         if http_call:
-            request["instructions"] += (
+            request["instructions"] += ((
+                " Use the exact offered read extents. For the requested evidenced Angular GET, submit one"
+                " angular-http-call with method, the relative route template and the owning Class.method."
+                " Cite every extent by observation ID and anchor the method and call. Submit only your own reads."
+            ) if http_call == "angular" else (
                 " Use the exact path and line ranges in requirement.readExtents. For an evidenced POST,"
                 " submit an http-call with method, the full path template and serviceKey. Cite every offered"
-                " extent by observation ID and anchor to the call extent. Submit only your own readings."
-            )
+                " extent by observation ID and anchor to the call extent. Submit only your own readings."))
             if local_attempts:
                 request["instructions"] += (
                     " Start with reads of the offered extents. Do not repeat a read. Reserve the final call "

@@ -19,18 +19,25 @@ def compact_messages(packet):
     requirement = packet["requirement"]
     field = "witnesses" if packet["role"] == "adaptive-verifier" else "candidates"
     remaining = packet["remaining"]
+    angular = "angular-http-call" in packet.get("semanticKinds", ())
     lines = [
         f"{packet['role']} {requirement['requirementId']}",
         f"Remaining calls {remaining['modelCalls']}, reads {remaining['toolCalls']}.",
         f"Return only JSON with requirementId (above), status, actions, and {field}.",
         f"CONTINUE: {field} empty; actions are {{\"tool\":\"read\",\"args\":{{\"path\":…,\"startLine\":…,\"endLine\":…}}}}.",
         "Read offered extents first; never reread. Reserve the last call for tool-free submission.",
-        f"SUBMIT: actions empty; {field} contains one {{kind:'http-call',attributes:{{method:'POST',path,serviceKey}},"
-        "observationIds,anchorObservationId}. Infer full outbound path template and default service key. "
-        "Cite every extent using its exact ID and anchor the call. Supply only your own evidence.",
+        (f"SUBMIT: actions empty; {field} contains one {{kind:'angular-http-call',attributes:{{method:'GET',path,symbol}},"
+         "observationIds,anchorObservationId}. Report the relative route template (exclude the configured base URL) "
+         "and enclosing Class.method. Cite all extents; anchor the method and call. Use only your own evidence."
+         if angular else
+         f"SUBMIT: actions empty; {field} contains one {{kind:'http-call',attributes:{{method:'POST',path,serviceKey}},"
+         "observationIds,anchorObservationId}. Infer full outbound path template and default service key. "
+         "Cite every extent using its exact ID and anchor the call. Supply only your own evidence."),
         "If unsupported or insufficient, use UNSUPPORTED or DEFER with empty arrays.",
         "Offered extents, inclusive lines:",
     ]
+    if angular:
+        lines.insert(1, requirement["objective"])
     for extent in requirement["readExtents"]:
         lines.append(f"{extent['path']} {extent['startLine']} {extent['endLine']}")
     for step in packet["feedback"]:

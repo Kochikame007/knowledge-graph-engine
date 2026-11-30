@@ -9,7 +9,7 @@ from kge_v5.agents import RoleAdapter, RoleBudget, _budget, run_roles, validate_
 from kge_v5.acquisition.http_profile import GuidedHttpProfile
 from kge_v5.sources.evidence import Locator
 from kge_v5.providers.fixture_qualification import FixtureQualification, ROLES
-from kge_v5.providers.local_http_qualification import (DummyLocalHttpRole, LiveLocalHttpQualification,
+from kge_v5.providers.local_http_qualification import (AngularLocalHttpQualification, DummyLocalHttpRole, LiveLocalHttpQualification,
                                                        LiveLocalHttpRole, LocalHttpQualification)
 from kge_v5.sources.registry import RegistryError, _authorize
 
@@ -46,7 +46,8 @@ class AdapterFactory:
         if (set(local_http) & self._guided_http.keys()
                 or set(live_http) & (local_http.keys() | self._guided_http.keys())
                 or any(type(profile) is not LocalHttpQualification for profile in local_http.values())
-                or any(type(profile) is not LiveLocalHttpQualification for profile in live_http.values())
+                or any(type(profile) not in {LiveLocalHttpQualification, AngularLocalHttpQualification}
+                       for profile in live_http.values())
                 or any(isinstance(profile, LocalHttpQualification) for profile in self._guided_http.values())):
             raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
         self._guided_http.update(local_http)
@@ -67,7 +68,8 @@ class AdapterFactory:
 
     def guided_http_provider(self, scope):
         profiles = {item.digest: item for item in self._guided_http.values()
-                    if item.enterprise == scope.enterprise and item.provider == (scope.repository_id, scope.commit)}
+                    if not isinstance(item, AngularLocalHttpQualification) and item.enterprise == scope.enterprise
+                    and item.provider == (scope.repository_id, scope.commit)}
         return next(iter(profiles.values())) if len(profiles) == 1 else None
 
     def roles(self, profile):

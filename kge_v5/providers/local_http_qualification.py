@@ -32,6 +32,18 @@ _SOCK_EXTENTS = (
 )
 _SOCK_CALLER = ("repo:front-end", "52dee656f4423be041619bbb090205f912e00113")
 _SOCK_PROVIDER = ("repo:carts", "f4e80051668c6a83359c41b03a27baefa590adc8")
+_PETCLINIC_ANGULAR = "9b5c39c0ec4f04b2ceee40611ccf4a39af46e4fe"
+_PETCLINIC_REST = "3c1dadd3bcc6a1f2280382244d3681e6a23802a1"
+_PETCLINIC_EXTENTS = (
+    ("angular.json", 57, 66, 341, "d0aa3110fcbb903f1f4ce0cda29c02caa01b03e17b267df6a7c57dcbdb9317ba"),
+    ("src/environments/environment.ts", 24, 27, 107, "d5ca9d2e993fb2e922fbcccf46d3710d92e53db7c2e3e55e03246164efb126f8"),
+    ("src/environments/environment.prod.ts", 23, 26, 106,
+     "f8094af750ec6e6664850be1f3ef7cac744c483b82d9287e7ca2205229a475ce"),
+    ("src/app/owners/owner.service.ts", 24, 56, 1059,
+     "dd33e4ef69ce17572e0e2d1b135b7f25f8d3552a0426fe5775586727e79bb0f7"),
+)
+PETCLINIC_OBJECTIVE = ("Which Spring handler can be affected if the Angular owner's detail request changes, "
+                       "and what published evidence connects the Angular request to that handler?")
 
 
 @dataclass(frozen=True)
@@ -55,7 +67,10 @@ class LocalHttpQualification(GuidedHttpProfile):
 
     @property
     def digest(self):
-        return _digest(("sock-shop-local-http/dummy/2", super().digest, self.run_id, self.session_id, self.runtime_digest,
+        return self._budget_digest("sock-shop-local-http/dummy/2")
+
+    def _budget_digest(self, namespace):
+        return _digest((namespace, super().digest, self.run_id, self.session_id, self.runtime_digest,
                         self.deployment_digest, self.expires, MODEL, CONTEXT, CALLS_PER_ROLE, 180, 600, 2700,
                         BYTES_PER_PACKET, EXCERPT_BYTES, PINNED_BLOB_BYTES))
 
@@ -105,6 +120,50 @@ class LiveLocalHttpQualification(LocalHttpQualification):
 @dataclass(frozen=True)
 class LiveLocalHttpRole(RoleAdapter):
     """Registered only from OllamaProvider's exact live-local transport."""
+
+
+class AngularLocalHttpQualification(LiveLocalHttpQualification):
+    """Separate approval for one adaptive caller and its deterministic Petclinic provider."""
+
+    caller_path = _PETCLINIC_EXTENTS[-1][0]
+    caller_origin = "https://github.com/spring-petclinic/spring-petclinic-angular.git"
+    provider_origin = "https://github.com/spring-petclinic/spring-petclinic-rest.git"
+
+    def __post_init__(self):
+        LocalHttpQualification.__post_init__(self)
+        extents = tuple((p.path, p.start_line, p.end_line, size, digest) for p, digest, size in self.reads)
+        if (self.caller[1] != _PETCLINIC_ANGULAR or self.provider[1] != _PETCLINIC_REST
+                or self.modules != tuple(row[0] for row in _PETCLINIC_EXTENTS) or extents != _PETCLINIC_EXTENTS):
+            raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+
+    @classmethod
+    def from_host_profile(cls, enterprise, roles, record):
+        keys = ("runId", "sessionId", "runtimeDigest", "deploymentDigest", "expires")
+        if not isinstance(record, dict) or set(record) != {*keys, "callerRepositoryId", "providerRepositoryId"}:
+            raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+        modules = tuple(row[0] for row in _PETCLINIC_EXTENTS)
+        reads = tuple((Locator(path, first, last), digest, size) for path, first, last, size, digest in _PETCLINIC_EXTENTS)
+        return cls(enterprise, (record["callerRepositoryId"], _PETCLINIC_ANGULAR),
+                   (record["providerRepositoryId"], _PETCLINIC_REST), roles, modules, reads,
+                   *(record[key] for key in keys))
+
+    @property
+    def digest(self):
+        return _digest((self._budget_digest("petclinic-local-http/live/1"), PETCLINIC_OBJECTIVE,
+                        self.caller_origin, self.provider_origin, MODEL_DIGEST, DAEMON_DIGEST, RUNNER_DIGEST,
+                        TEMPLATE_DIGEST, OUTPUT_LIMIT))
+
+    def check_intake(self, intake):
+        sources = [(row["repositoryId"], row.get("commit"), row["location"]) for row in intake.get("sources", ())]
+        if (len(sources) != 2 or set(sources) != {(*self.caller, self.caller_origin),
+                                                  (*self.provider, self.provider_origin)}
+                or intake.get("objective") != PETCLINIC_OBJECTIVE or intake.get("supervisedExchange")):
+            raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+
+    def authorize_run(self, scope, actor, policy, session, binding):
+        self.authorize(scope, actor, policy)
+        _authorize(actor, policy, "qualify_petclinic_local_http_live",
+                   (scope.enterprise, scope.repository_id, scope.commit, self.digest, session, binding))
 
 
 def _wire(value):

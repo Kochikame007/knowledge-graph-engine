@@ -15,7 +15,7 @@ from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.sources.inventory import FixtureInventory, GitHubInventory
 from kge_v5.providers.model_https import adapter as https_adapter, transport as _transport
 from kge_v5.providers.model_ollama import OllamaProvider
-from kge_v5.providers.local_http_qualification import LiveLocalHttpQualification
+from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, LiveLocalHttpQualification
 from kge_v5.sources.registry import RegistryError, _authorize, _valid_id
 
 
@@ -123,11 +123,13 @@ class LocalHost:
 
         models = self.config.get("models", {})
         enrollments = self.config.get("sockShopLocalHttp", {})
-        if not isinstance(enrollments, dict) or len(enrollments) > 1 or not enrollments.keys() <= models.keys():
+        angular = self.config.get("petclinicLocalHttp", {})
+        if (any(not isinstance(entries, dict) or len(entries) > 1 or not entries.keys() <= models.keys()
+                for entries in (enrollments, angular)) or enrollments.keys() & angular.keys()):
             raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
         live = {}
         for profile, roles in models.items():
-            if profile in enrollments:
+            if profile in enrollments or profile in angular:
                 if (not isinstance(roles, dict) or roles.keys() != {"generation", "verification"}
                         or any(not isinstance(settings, dict) or settings.get("type") != "ollama"
                                for settings in roles.values())):
@@ -137,7 +139,9 @@ class LocalHost:
                 if len({(provider.host, provider.port) for provider in providers.values()}) != 1:
                     raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
                 specs = tuple((role.identity, role.version, role.destination) for role in adapters)
-                live[profile] = LiveLocalHttpQualification.from_host_profile(self.enterprise, specs, enrollments[profile])
+                qualification = AngularLocalHttpQualification if profile in angular else LiveLocalHttpQualification
+                live[profile] = qualification.from_host_profile(
+                    self.enterprise, specs, angular[profile] if profile in angular else enrollments[profile])
                 profiles[profile] = {name: provider.live_http_adapter for name, provider in providers.items()}
                 continue
             profiles[profile] = {name: lambda settings=settings: constructor(settings)

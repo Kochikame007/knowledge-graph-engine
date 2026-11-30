@@ -96,13 +96,17 @@ def _node_metadata(path, text):
     return facts
 
 
-def _typescript(path, text):
+def typescript_source_views(text):
     tokens = re.compile(r"""(?s)//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`""")
     def mask(match):
         return re.sub(r"[^\n]", " ", match[0])
 
-    code = tokens.sub(mask, text)
-    text = tokens.sub(lambda match: mask(match) if match[0].startswith("/") else match[0], text)
+    return (tokens.sub(lambda match: mask(match) if match[0].startswith("/") else match[0], text),
+            tokens.sub(mask, text))
+
+
+def _typescript(path, text):
+    text, code = typescript_source_views(text)
     routers = re.findall(r"(?m)^\s*const\s+(\w+)\s*=\s*(?:express\.)?Router\(\s*\)\s*;?\s*$", code)
     declarations = re.finditer(r"""(?m)^const\s+(\w+)\s*=\s*(['"])(/[^'"\\\r\n]*)\2[ \t]*;?[ \t]*$""", text)
     constants = {match[1]: (match[3], match.end()) for match in declarations
