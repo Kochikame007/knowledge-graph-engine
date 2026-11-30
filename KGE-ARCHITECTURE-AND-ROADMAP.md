@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 Owner-directed Sock Shop end-to-end run.** The Owner waived independent process isolation for this one pinned public run. QE reproduced the offline HTTP and deployment positives and held the new checkpoints on restart integrity and manifest selection authority. Developer is correcting those findings and qualifying local prompt sizing and usage accounting before QE can dispatch. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#owner-directed-public-sock-shop-run)
+**INT-01 Owner-directed Sock Shop end-to-end run.** QE completed the one authorized public run on `3197668`. The local Ollama workflow passed transport and usage checks and completed governed publication. The conditional HTTP trace scored 0/1 after disagreement and incomplete evidence. The independently proved deployment selection scored 1/1. Application-to-deployment and image provenance remain open, and Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#owner-directed-public-sock-shop-run)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
