@@ -55,3 +55,18 @@ Copy the unchanged `demo-output/native-workspace-qe-fde/independent-edge.py` int
 - The unchanged QE probe passed on Developer replay in 47.594 seconds. Scope revocation hid both revision labels and the intake controls, with zero creation requests during denial. The separate history-only control cleared both labels while the authorized catalog stayed visible. Unavailable source scope and typed expiry also cleared both labels. Restoring the grants restored the authorized display.
 - The same Edge replay completed one creation and eight lifecycle actions through five role sessions. Its history rows matched the durable record. It verified the cited reader result, clipboard and download with zero external requests.
 - Both tracked intake HTTP tests passed in 29.412 seconds from the same archive, including competing creation and unresolved restart. The disposable archive was removed. The smoke workflow stayed disabled.
+
+### Exact native profile compatibility
+
+The launcher binds its single host-owned catalog entry to the one configured paired native enrollment. Keep the existing `syntheticDirectHttp` configuration for the synthetic lane. An exact-only host uses its existing `getabreakExactHttp` configuration with the same `browserNativeWorkspace` fields. A host with both enrollments, or with neither, cannot launch this workspace. The profile name and digest are checked again on each request. The exact lane revalidates checkout metadata at intake and uses the existing reviewed inventory for proof reads.
+
+The disposable compatibility fixture substitutes a fabricated exact-inventory digest in the test process. It traps working-tree scans and blob reads outside that fabricated inventory. Run the following from the frozen engine checkout with the environment above.
+
+```powershell
+Remove-Item Env:KGE_NATIVE_PILOT_BROWSER -ErrorAction SilentlyContinue
+python -B -m unittest -v test_cli.CliTests.test_exact_native_workspace_uses_reviewed_inventory test_cli.CliTests.test_native_workspace_starts_and_finishes_in_browser test_cli.CliTests.test_native_workspace_unconfirmed_creation_withholds_restart
+$env:KGE_NATIVE_PILOT_BROWSER = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+python -B -m unittest -v test_cli.CliTests.test_exact_native_workspace_uses_reviewed_inventory
+```
+
+Developer qualification uses fabricated sources only. The actual scope and gate are recorded in the [Architect's handoff](local-pilot-operator-checkpoint.md#actual-browser-first-getabreak-run).

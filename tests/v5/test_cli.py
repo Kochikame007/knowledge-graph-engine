@@ -57,6 +57,9 @@ class CliTests(unittest.TestCase):
     def test_native_workspace_starts_and_finishes_in_browser(self):
         self._paired_direct_http_replay(exact=False, browser_pilot=True, workspace_entry=True)
 
+    def test_exact_native_workspace_uses_reviewed_inventory(self):
+        self._paired_direct_http_replay(exact=True, browser_pilot=True, workspace_entry=True)
+
     def test_native_workspace_unconfirmed_creation_withholds_restart(self):
         self.native_workspace_unresolved = True
         self._paired_direct_http_replay(exact=False, browser_pilot=True, workspace_entry=True)
@@ -173,6 +176,7 @@ class CliTests(unittest.TestCase):
             exact_host = {"version": 1, "callerRepositoryId": client, "providerRepositoryId": server,
                           "objective": enrollment["objective"], "inventoryPath": str(inventory_path)}
             config["getabreakExactHttp"] = exact_host
+            self.synthetic_workspace_enrollment = enrollment
             with patch("kge_v5.orchestration.direct_http_profile._EXACT_INVENTORY_DIGEST", self.exact_inventory_digest):
                 profile = ExactDirectHttp.from_host(enterprise, exact_host)
         else:
@@ -1072,6 +1076,22 @@ class CliTests(unittest.TestCase):
     def write(path, value):
         path.write_text(json.dumps(value), encoding="utf-8")
 
+    def exact_git_guard(self):
+        if not getattr(self, "exact_inventory_digest", None):
+            return ""
+        return f"""from unittest.mock import patch
+from kge_v5.sources import source, evidence
+from kge_v5.orchestration import direct_http_profile
+git = source._git
+allowed = {sorted(self.exact_blob_ids)!r}
+def guarded_git(root, *args, **kwargs):
+    if args[0] == 'status' or (args[:2] == ('cat-file', 'blob') and args[2] not in allowed):
+        raise AssertionError('read outside the reviewed pinned objects')
+    return git(root, *args, **kwargs)
+source._git = evidence._git = direct_http_profile._git = guarded_git
+patch('kge_v5.orchestration.direct_http_profile._EXACT_INVENTORY_DIGEST', {self.exact_inventory_digest!r}).start()
+"""
+
     def cli(self, actor, *args, error=None):
         entry = ["-m", "kge_v5"]
         if getattr(self, "native_transport_trap", False):
@@ -1089,20 +1109,7 @@ with patch('kge_v5.providers.model_ollama.OllamaProvider._request', side_effect=
                                         "          patch('kge_v5.sources.evidence.SnapshotReader.reviewed_spring_get_slots',\n"
                                         "                side_effect=message, create=True)):\n"
                                         "        raise SystemExit(main())")
-            if digest := getattr(self, "exact_inventory_digest", None):
-                prologue = f"""from unittest.mock import patch
-from kge_v5.sources import source, evidence
-git = source._git
-allowed = {sorted(self.exact_blob_ids)!r}
-def guarded_git(root, *args, **kwargs):
-    if args[0] == 'status' or (args[:2] == ('cat-file', 'blob') and args[2] not in allowed):
-        raise AssertionError('read outside the reviewed pinned objects')
-    return git(root, *args, **kwargs)
-source._git = evidence._git = guarded_git
-patch('kge_v5.orchestration.direct_http_profile._EXACT_INVENTORY_DIGEST', {digest!r}).start()
-"""
-                script = prologue + script
-            entry = ["-c", script]
+            entry = ["-c", self.exact_git_guard() + script]
         environment = {**os.environ, "KGE_ACCESS_TOKEN": self.tokens.get(actor, "")}
         checkout = getattr(self, "cli_checkout", None)
         if checkout:

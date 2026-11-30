@@ -17,6 +17,7 @@ from kge_v5.__main__ import Commands
 from kge_v5.cli_host import LocalHost, read_json
 from kge_v5.graph.publication import RevisionStore
 from kge_v5.orchestration.lifecycle import GuidedSessions
+from kge_v5.sources import source as source_module
 from kge_v5.orchestration.native_pilot import NativePilotRun
 from kge_v5.orchestration.native_workspace import NativeWorkspaceRun
 from kge_v5.orchestration.pilot_browser import PilotServer
@@ -86,7 +87,7 @@ with ExitStack() as stack:
                                   side_effect=message, create=True))
     raise SystemExit(main())
 """
-        args = [sys.executable, "-B", "-c", entry, "--workspace", str(test.workspace), "--host-config",
+        args = [sys.executable, "-B", "-c", test.exact_git_guard() + entry, "--workspace", str(test.workspace), "--host-config",
                 str(test.host), "--json", "guide", *command, role]
         with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                               env={**os.environ, "KGE_ACCESS_TOKEN": test.tokens[role]}) as process:
@@ -136,6 +137,17 @@ with ExitStack() as stack:
             print(run.stdout.strip())
             return
 
+        if digest := getattr(test, "exact_inventory_digest", None):
+            stack.enter_context(patch("kge_v5.orchestration.direct_http_profile._EXACT_INVENTORY_DIGEST", digest))
+            git = source_module._git
+
+            def metadata_git(root, *args, **kwargs):
+                test.assertNotEqual(args[0], "status")
+                test.assertNotEqual(args[:2], ("cat-file", "blob"))
+                return git(root, *args, **kwargs)
+
+            stack.enter_context(patch("kge_v5.sources.source._git", metadata_git))
+            stack.enter_context(patch("kge_v5.orchestration.direct_http_profile._git", metadata_git))
         servers = {role: stack.enter_context(serve(role)) for role in roles}
         if workspace_entry:
             _workspace_controls(test, stack, serve, servers, store, prior, unresolved)
@@ -283,6 +295,25 @@ def _workspace_controls(test, stack, serve, servers, store, prior, unresolved):
         test.assertEqual(view["intake"], {"state": "WAITING"})
         test.assertNotIn("runId", view)
     values = {"catalogId": "volume-pair", "objective": "Trace one volume lookup."}
+    exact = getattr(test, "exact_inventory_digest", None)
+    if exact:
+        original_host = test.host.read_text(encoding="utf-8")
+        for mutation, denial in (("ambiguous", "PILOT_SCOPE_REQUIRED"), ("missing", "PILOT_SCOPE_REQUIRED"),
+                                 ("switched", "ACCESS_DENIED"), ("changed", "ACCESS_DENIED")):
+            config = json.loads(original_host)
+            if mutation in {"ambiguous", "switched"}:
+                config["syntheticDirectHttp"] = test.synthetic_workspace_enrollment
+            if mutation in {"missing", "switched"}:
+                del config["getabreakExactHttp"]
+            if mutation == "changed":
+                config["getabreakExactHttp"]["objective"] = "Replace the reviewed objective."
+            try:
+                test.write(test.host, config)
+                code, _, response = test.wire(primary, "/status", headers=auth)
+                test.assertEqual(response, {"error": denial}, mutation)
+                test.assertIn(code, {403, 409})
+            finally:
+                test.host.write_text(original_host, encoding="utf-8")
     test.assertEqual(review(primary, auth, {**values, "catalogId": "other"}), (409, {"error": "SCOPE_UNAVAILABLE"}))
     test.assertEqual(review(primary, auth, {**values, "objective": "Different request"}),
                      (409, {"error": "OBJECTIVE_OUT_OF_SCOPE"}))
@@ -301,7 +332,8 @@ def _workspace_controls(test, stack, serve, servers, store, prior, unresolved):
     original = checkout.read_bytes()
     checkout.write_bytes(original + b"\n")
     try:
-        test.assertEqual(get(primary, auth)["intake"], {"state": "UNAVAILABLE"})
+        intake = get(primary, auth)["intake"]
+        test.assertEqual(intake["state"], "READY" if exact else "UNAVAILABLE")
     finally:
         checkout.write_bytes(original)
     code, reviewed = review(primary, auth, values)
@@ -337,6 +369,16 @@ def _workspace_controls(test, stack, serve, servers, store, prior, unresolved):
             test.assertEqual(status["runId"], ticket["request"]["sessionId"])
             test.assertEqual(len(list((test.root / "state" / "sessions").glob("*.json"))), 1)
             test.assertEqual(status["history"]["entries"][0]["action"], "CREATED")
+            if exact:
+                state = json.loads((test.root / "state" / "sessions" /
+                                    (status["runId"].split(":", 1)[1] + ".json")).read_text())
+                test.assertEqual(state["intake"]["profile"], "getabreak-exact-native")
+                test.assertEqual(state["intake"]["limits"], {"maxFiles": 108, "timeout": 30})
+                readiness = status["action"]
+                test.assertEqual(readiness["request"]["action"], "preflight")
+                test.assertEqual(post(restarted, new, "/advance", readiness["request"], readiness["nonce"]),
+                                 (200, {"advanced": True}))
+                test.assertEqual(get(restarted, new)["stage"], "Ready for plan review")
             with patch.object(NativeWorkspaceRun, "_mapping", side_effect=RegistryError("SCOPE_UNAVAILABLE")):
                 code, _, held = test.wire(restarted, "/status", headers=new)
                 test.assertEqual((code, held), (409, {"error": "SCOPE_UNAVAILABLE"}))

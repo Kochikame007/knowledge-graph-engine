@@ -1,4 +1,4 @@
-"""Browser-first intake for the single reviewed synthetic native workspace."""
+"""Browser-first intake for one reviewed native workspace."""
 
 from copy import deepcopy
 import re
@@ -6,6 +6,7 @@ import secrets
 from time import monotonic
 
 from kge_v5.graph.publication import _atomic, _file, _locked, _read
+from kge_v5.orchestration.direct_http_profile import EXACT_DIRECT_HTTP
 from kge_v5.orchestration.lifecycle import _revalidate_checkout
 from kge_v5.orchestration.native_pilot import NativePilotRun, _HISTORY_ACTIONS, _authorize_role, _check_disclosure
 from kge_v5.orchestration.pilot_browser import PilotPairing, _SHA
@@ -18,11 +19,14 @@ def _configuration(commands, role):
     if (not isinstance(row, dict) or row.keys() != {"catalogId", "sourceApprovals", "mappingApproval", "roles"}
             or not isinstance(row["catalogId"], str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,63}", row["catalogId"])
             or not isinstance(row["mappingApproval"], str)
-            or not re.fullmatch(r"approval:[0-9a-f]{64}", row["mappingApproval"])
-            or commands.runtime.direct_native_http is None):
+            or not re.fullmatch(r"approval:[0-9a-f]{64}", row["mappingApproval"])):
         raise RegistryError("PILOT_SCOPE_REQUIRED")
     _authorize_role(commands, role, row["roles"], row["sourceApprovals"])
-    return row
+    profiles = [profile for profile in (commands.runtime.direct_native_http, commands.runtime.exact_native_http)
+                if profile is not None]
+    if len(profiles) != 1:
+        raise RegistryError("PILOT_SCOPE_REQUIRED")
+    return row, profiles[0]
 
 
 class NativeWorkspaceRun(PilotPairing):
@@ -34,10 +38,10 @@ class NativeWorkspaceRun(PilotPairing):
     def __init__(self, commands, reload_principal, role, *, clock=monotonic):
         super().__init__(clock)
         self.reload_principal, self.role = reload_principal, role
-        self.conf = deepcopy(_configuration(commands, role))
+        conf, self.profile = _configuration(commands, role)
+        self.conf = deepcopy(conf)
         self.identity = (commands.enterprise, commands.workspace, commands.state)
         self.operator = self.conf["roles"]["operator"]
-        self.profile = commands.runtime.direct_native_http
         self.session = "session:" + _digest((commands.enterprise, "native-browser-workspace/1"))
         self.path = _file(commands.state / "native-browser-intake", self.session, "session")
         self.enrollment = _digest((self.conf, self.profile.digest))
@@ -48,9 +52,10 @@ class NativeWorkspaceRun(PilotPairing):
 
     def _commands(self, commands=None):
         commands = commands or self.reload_principal()
+        conf, profile = _configuration(commands, self.role)
         if ((commands.enterprise, commands.workspace, commands.state) != self.identity
-                or _configuration(commands, self.role) != self.conf
-                or commands.runtime.direct_native_http.digest != self.profile.digest):
+                or conf != self.conf
+                or (profile.profile, profile.digest) != (self.profile.profile, self.profile.digest)):
             raise RegistryError("ACCESS_DENIED")
         if self.role == "reader":
             commands._allow("query_knowledge", commands.enterprise)
@@ -98,7 +103,8 @@ class NativeWorkspaceRun(PilotPairing):
             if scope.registry_revision != revision or scope.repository_id in approvals:
                 raise RegistryError("SCOPE_UNAVAILABLE")
             if verify_checkout:
-                binding_digest = _revalidate_checkout(scope, binding, set())
+                binding_digest = _revalidate_checkout(scope, binding, set(),
+                                                     metadata_only=self.profile.profile == EXACT_DIRECT_HTTP)
                 self.profile.check_checkout(scope, binding)
             else:
                 binding_digest = _digest((str(binding.root.resolve()), binding.expected_origin))
