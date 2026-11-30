@@ -104,8 +104,7 @@ class CliTests(unittest.TestCase):
         config["principals"]["reviewer"]["grants"]["approve_native_http_selection"] = True
         self.write(self.host, config)
         staged = self.cli("operator", *approved_run)
-        proposal = self.cli("operator", "knowledge", "review", staged["proposalId"])
-        proof = proposal["contributions"][client]["guidedHttpProof"]
+        proof = store._proposal(staged["proposalId"])["contributions"][client]["guidedHttpProof"]
         self.assertEqual((proof["mode"], proof["selectionApproval"]), ("native-operator-reviewed", approval))
         self.assertEqual(store._pointer(), active)
         publication = self.publish(staged["proposalId"])
