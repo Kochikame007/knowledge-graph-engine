@@ -200,12 +200,21 @@ async function main(executable, root, prior) {
     const forward = await pathRows();
     assert.match(forward[0], /Invokes · GET \/volumes\/\{[^}]+\}/);
     assert.match(forward[1], /Resolves under condition/);
+    async function evidenceBeforeEndpoints() {
+      await evaluate("document.querySelector('#evidence summary').focus()");
+      await key("Tab", 9);
+      assert.equal(await evaluate("document.activeElement.id"), "caller-endpoint");
+      await key("Tab", 9);
+      assert.equal(await evaluate("document.activeElement.id"), "handler-endpoint");
+    }
+    await evidenceBeforeEndpoints();
     await click("#reverse");
     assert.deepEqual(await pathRows(), [...forward].reverse());
     assert.equal(await evaluate("document.activeElement.id"), "trace-heading");
     assert.equal(await evaluate("document.querySelector('#path > li:nth-child(2) #evidence') !== null"), true);
     await click("summary");
     assert.equal(await evaluate("document.querySelectorAll('#citations li').length"), 3);
+    await evidenceBeforeEndpoints();
     await click("#handler-endpoint");
     assert.equal(await evaluate("document.activeElement.id"), "endpoint-heading");
     await key("Tab", 9);

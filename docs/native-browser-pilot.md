@@ -35,7 +35,7 @@ After a typed action denial, the browser rereads authorized status. A confirmed 
 
 The browser confirms a recorded job failure only when the saved lifecycle result identifies the exact reserved action and attempt. An interrupted response or another attempt's failure keeps the outcome unconfirmed. Both cases withhold further browser dispatch for that job until the lifecycle independently settles it. A pairing code that is no longer available requires a fresh launcher and its new pairing page.
 
-The reader trace uses the exact active publication and current graph permissions. Reverse reading changes the row order while retaining each relationship's original source and target. The conditional binding includes its condition and citation disclosure. The caller and handler controls open their authorized endpoint, and Back restores the originating control. A missing decisive citation, missing binding or mismatched publication identity withholds the complete finding and its controls.
+The reader trace uses the exact active publication and current graph permissions. Reverse reading changes the row order while retaining each relationship's original source and target. In both directions, the binding evidence disclosure precedes the two endpoint controls in keyboard order. Opening an endpoint moves focus to its heading. Back restores the originating control and open evidence. A missing decisive citation, missing binding or mismatched publication identity withholds the complete finding and its controls.
 
 ## Replay on fabricated sources
 

@@ -9,6 +9,7 @@ const byId = id => document.getElementById(id);
 const form = byId("pair"), notice = byId("notice"), action = byId("action");
 const heading = byId("stage"), refresh = byId("refresh");
 const conditionText = byId("condition"), citationDisclosure = byId("evidence");
+const bindingEndpoints = byId("binding-endpoints");
 const base = location.pathname;
 let ticket = null, confirmed = null, finding = "", direction = "outgoing", endpointOrigin = null;
 const roles = {"operator":"Operator", "native-reviewer":"Native reviewer",
@@ -75,7 +76,10 @@ function renderCandidate(candidate, published, pins = {}) {
     const relation = document.createElement("p");
     relation.textContent = source + " · " + label + " · " + destination;
     item.append(relation);
-    if (label === "Resolves under condition") item.append(conditionText, citationDisclosure);
+    if (label === "Resolves under condition") {
+      bindingEndpoints.hidden = !published;
+      item.append(conditionText, citationDisclosure, bindingEndpoints);
+    }
     list.append(item);
   }
   conditionText.textContent = condition(candidate);
@@ -162,6 +166,7 @@ function clearFinding() {
   resetEndpoint();
   byId("finding").hidden = true;
   byId("reader-controls").hidden = true;
+  bindingEndpoints.hidden = true;
   byId("path").replaceChildren();
   citationDisclosure.querySelector("ul").replaceChildren();
   citationDisclosure.open = false;
@@ -348,13 +353,15 @@ summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{
     <div id="reader-controls" hidden>
       <button id="forward" type="button" aria-pressed="true">From caller</button>
       <button id="reverse" type="button" aria-pressed="false">From handler</button>
-      <button id="caller-endpoint" type="button">Open caller</button>
-      <button id="handler-endpoint" type="button">Open handler</button>
       <button id="copy" type="button">Copy finding</button>
       <button id="download" type="button">Download finding</button>
     </div>
     <ol id="path"></ol>
     <details id="evidence"><summary>Inspect conditional binding evidence</summary><ul id="citations"></ul></details>
+    <div id="binding-endpoints" hidden>
+      <button id="caller-endpoint" type="button">Open caller</button>
+      <button id="handler-endpoint" type="button">Open handler</button>
+    </div>
     </div>
     <div id="endpoint" hidden>
       <h2 id="endpoint-heading" tabindex="-1"></h2><p id="endpoint-route"></p>
