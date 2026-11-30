@@ -31,7 +31,9 @@ Each launcher prints a literal-loopback URL and short-lived one-use pairing code
 
 Status refresh reads the current guided checkpoint and publication. An unreadable action response preserves the last confirmed stage and count. Refresh before taking another action. A confirmed completion can expose the next pending job, and a saved unfinished attempt withholds browser dispatch until ordinary CLI reconciliation confirms the outcome. If preparation or review was interrupted before the launcher recorded an authoritative result, the browser withholds further actions. Stop and review the existing CLI state with the responsible role before starting a separate attempt.
 
-The reader trace uses the exact active publication and current graph permissions. If a decisive citation or the conditional binding is unavailable, the complete finding and its controls are withheld.
+After a typed action denial, the browser rereads authorized status. A confirmed expired session requires a fresh launcher and pairing. A failed job directs the operator to the saved CLI status.
+
+The reader trace uses the exact active publication and current graph permissions. Reverse reading changes the row order while retaining each relationship's original source and target. The conditional binding includes its condition and citation disclosure. The caller and handler controls open their authorized endpoint, and Back restores the originating control. A missing decisive citation, missing binding or mismatched publication identity withholds the complete finding and its controls.
 
 ## Replay on fabricated sources
 
@@ -44,6 +46,8 @@ Remove-Item Env:KGE_NATIVE_PILOT_BROWSER -ErrorAction SilentlyContinue
 python -B -m unittest -v test_cli.CliTests.test_native_browser_workflow
 $env:KGE_NATIVE_PILOT_BROWSER = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 python -B -m unittest -v test_cli.CliTests.test_native_browser_workflow
+$env:KGE_PILOT_BROWSER = $env:KGE_NATIVE_PILOT_BROWSER
+python -B -m unittest -v test_pilot_browser test_cli.CliTests.test_synthetic_direct_http_requires_paired_review_across_processes test_cli.CliTests.test_exact_direct_http_inventory_is_bound_across_processes test_direct_angular_http test_publication test_reviewed_source test_petclinic_guided
 ```
 
 The first pass exercises typed HTTP admissions and durable state on the fabricated volume lookup. The second starts all five role launchers and drives the browser pages. All test data is disposable. Provider access is trapped for both passes. The Edge reader process traps source readers, and the browser replay counts external page requests.

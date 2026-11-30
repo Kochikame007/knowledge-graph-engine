@@ -236,12 +236,15 @@ class NativePilotRun(PilotPairing):
         if self.role == "reader":
             if confirmed and choice and saved.get("knowledgeReview") and saved.get("nativeApproval"):
                 result = _reader_result(commands, active, choice, pins)
-                view.update(stage="Published", publishedRevision=active_revision, result=result)
+                view.update(stage="Published", publishedRevision=active_revision,
+                            publishedPublicationId=active["publicationId"], result=result)
             else:
                 view["stage"] = "Awaiting publication"
             return {**view, "availability": "NO_ACTION"}, None
         if confirmed:
             return {**view, "stage": "Published", "availability": "NO_ACTION"}, None
+        if current["state"] == "FAILED":
+            return {**view, "availability": "FAILED"}, None
         if ready.get("readyForGeneration") and ready["baseRevision"] != active_revision:
             return {**view, "availability": "REVIEW_REQUIRED"}, None
         objective = _objective(current["intake"], commands.runtime.protected_values)

@@ -72,9 +72,10 @@ async function main(executable, root, prior) {
     const evaluate = async expression => (await command("Runtime.evaluate", {expression, returnByValue: true})).result.value;
     const read = id => evaluate(`document.getElementById(${JSON.stringify(id)})?.innerText`);
     async function key(name, code) {
-      for (const type of ["rawKeyDown", "keyUp"]) {
-        await command("Input.dispatchKeyEvent", {type, key:name, code:name, windowsVirtualKeyCode:code});
-      }
+      const fields = {key:name, code:name, windowsVirtualKeyCode:code};
+      await command("Input.dispatchKeyEvent", {type:name === "Enter" ? "keyDown" : "rawKeyDown", ...fields,
+        text:name === "Enter" ? "\r" : undefined});
+      await command("Input.dispatchKeyEvent", {type:"keyUp", ...fields});
     }
     async function click(selector) {
       const [x, y] = await evaluate(`(() => {
@@ -97,7 +98,7 @@ async function main(executable, root, prior) {
         catch (error) { throw new Error(error.message + " (" + failures.join(", ") + ")"); }
         await click("#code");
         await command("Input.insertText", {text: pairCode});
-        await key("Enter", 13);
+        await click('#pair button');
         paired.add(role);
       }
       await until(async () => await read("stage") === stage, role + " stage " + stage);
@@ -122,6 +123,18 @@ async function main(executable, root, prior) {
     await enter("publisher", "Intake saved");
     assert.equal(await evaluate("document.getElementById('action').hidden"), true);
     await enter("operator", "Intake saved");
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (route, options) => {
+        if (!route.endsWith("/advance")) return original(route, options);
+        window.fetch = original;
+        return new Response(JSON.stringify({error:"ACCESS_DENIED"}), {status:403});
+      };
+    })()`);
+    await act("Check readiness");
+    await until(async () => (await read("notice")).startsWith("Action denied."), "typed denied action");
+    assert.equal(await read("stage"), "Intake saved");
+    assert.equal(advances, 0);
     await act("Check readiness", "Ready for plan review", true);
     assert.match(await read("facts"), /Trace one volume lookup/);
     assert.match(await read("facts"), /Reviewed plan/);
@@ -130,6 +143,8 @@ async function main(executable, root, prior) {
     assert.match(await read("condition"), /http:\/\/localhost:8080/);
     await act("Approve native selection", "Native selection approved");
     await enter("operator", "Native selection approved");
+    assert.match(await read("notice"), /operator can continue eligible jobs/);
+    assert.match(await read("target"), /Advance repository repo:[\w-]+ at pin [0-9a-f]{40} under reviewed plan [0-9a-f]{64}/);
     await evaluate(`(() => {
       const original = window.fetch.bind(window);
       window.fetch = async (route, options) => {
@@ -156,14 +171,23 @@ async function main(executable, root, prior) {
     await enter("publisher", "Candidate approved. Publication is pending.");
     await act("Activate approved proposal", "Published");
     await enter("reader", "Published");
-    assert.match(await read("path"), /GET \/volumes\/\{[^}]+\}.*\n.*Resolves under condition/s);
-    const forward = await read("path");
+    const pathRows = () => evaluate("Array.from(document.querySelectorAll('#path > li > p:first-child'), row => row.innerText)");
+    const forward = await pathRows();
+    assert.match(forward[0], /Invokes · GET \/volumes\/\{[^}]+\}/);
+    assert.match(forward[1], /Resolves under condition/);
     await click("#reverse");
-    const reverse = await read("path");
-    assert.notEqual(forward, reverse);
+    assert.deepEqual(await pathRows(), [...forward].reverse());
     assert.equal(await evaluate("document.activeElement.id"), "trace-heading");
+    assert.equal(await evaluate("document.querySelector('#path > li:nth-child(2) #evidence') !== null"), true);
     await click("summary");
     assert.equal(await evaluate("document.querySelectorAll('#citations li').length"), 3);
+    await click("#handler-endpoint");
+    assert.equal(await evaluate("document.activeElement.id"), "endpoint-heading");
+    await key("Tab", 9);
+    assert.equal(await evaluate("document.activeElement.id"), "trace-back");
+    await key("Enter", 13);
+    assert.equal(await evaluate("document.activeElement.id"), "handler-endpoint");
+    assert.equal(await evaluate("document.querySelector('#evidence').open"), true);
     const revision = /rev:[a-f0-9]{64}/.exec(await read("facts"))[0];
     assert.notEqual(revision, prior);
     await command("Browser.setDownloadBehavior", {behavior:"allow", downloadPath:downloads});
@@ -173,7 +197,38 @@ async function main(executable, root, prior) {
       catch { return null; }
     }, "downloaded finding");
     assert.ok(finding.includes(revision) && finding.includes("Resolves under condition"));
+    assert.match(finding, /Publication pub:[0-9a-f]{64}/);
     assert.equal((finding.match(/SHA-256/g) || []).length, 3);
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (route, options) => {
+        const response = await original(route, options);
+        if (!route.endsWith("/status")) return response;
+        window.fetch = original;
+        const data = await response.json();
+        data.result.revision = "rev:" + "0".repeat(64);
+        return new Response(JSON.stringify(data), {status:200});
+      };
+    })()`);
+    await click("#refresh");
+    await until(async () => (await read("notice")).includes("Authorized browser view unavailable"), "mismatched revision");
+    assert.equal(await evaluate("document.querySelector('#reader-controls').hidden"), true);
+    assert.deepEqual(await pathRows(), []);
+    assert.equal(await evaluate("document.querySelectorAll('#citations li').length"), 0);
+    await click("#refresh");
+    await until(async () => (await pathRows()).length === 3, "restored authorized trace");
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (route, options) => {
+        if (!route.endsWith("/status")) return original(route, options);
+        window.fetch = original;
+        return new Response(JSON.stringify({error:"SESSION_REQUIRED"}), {status:401});
+      };
+    })()`);
+    await click("#refresh");
+    await until(async () => await read("stage") === "Browser session expired", "expired session");
+    assert.match(await read("notice"), /new local launcher and pair again/);
+    assert.deepEqual(await pathRows(), []);
     assert.deepEqual(external, []);
     console.log(JSON.stringify({actions: advances, externalRequests: external.length, revision,
       roles: paired.size, keptLastConfirmed: true, forwardAndReverse: true, citations: 3}));

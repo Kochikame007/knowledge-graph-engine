@@ -8,8 +8,9 @@ SCRIPT = r"""
 const byId = id => document.getElementById(id);
 const form = byId("pair"), notice = byId("notice"), action = byId("action");
 const heading = byId("stage"), refresh = byId("refresh");
+const conditionText = byId("condition"), citationDisclosure = byId("evidence");
 const base = location.pathname;
-let ticket = null, confirmed = null, finding = "", direction = "outgoing";
+let ticket = null, confirmed = null, finding = "", direction = "outgoing", endpointOrigin = null;
 const roles = {"operator":"Operator", "native-reviewer":"Native reviewer",
   "knowledge-reviewer":"Knowledge reviewer", "publisher":"Publisher", "reader":"Reader"};
 const explanations = {
@@ -17,6 +18,7 @@ const explanations = {
   NO_ACTION: "Refresh after the next role completes its step.",
   BUSY: "An action is in progress. Refresh to check the persisted outcome.",
   RECONCILE_REQUIRED: "This action has an unresolved outcome. Reconcile it in the CLI before continuing.",
+  FAILED: "A repository job failed. Ask the operator to inspect the saved run with guide status.",
   REVIEW_REQUIRED: "This plan or review is out of date. Prepare the current run for review."
 };
 const knownDenied = {
@@ -65,34 +67,52 @@ function renderCandidate(candidate, published, pins = {}) {
   const nodes = [candidate.caller, candidate.method + " " + candidate.callerRoute,
     candidate.method + " " + candidate.providerRoute, candidate.handler];
   const steps = ["Invokes", "Resolves under condition", "Handled by"];
-  const path = direction === "incoming" ? [...nodes].reverse() : nodes;
-  const labels = direction === "incoming" ? [...steps].reverse() : steps;
+  const relationships = steps.map((label, index) => [nodes[index], label, nodes[index + 1]]);
   const list = byId("path");
   list.replaceChildren();
-  path.forEach((value, index) => {
+  for (const [source, label, destination] of direction === "incoming" ? [...relationships].reverse() : relationships) {
     const item = document.createElement("li");
-    item.textContent = index ? labels[index - 1] + " · " + value : value;
+    const relation = document.createElement("p");
+    relation.textContent = source + " · " + label + " · " + destination;
+    item.append(relation);
+    if (label === "Resolves under condition") item.append(conditionText, citationDisclosure);
     list.append(item);
-  });
-  byId("condition").textContent = condition(candidate);
-  evidence(byId("citations"), candidate.citations);
+  }
+  conditionText.textContent = condition(candidate);
+  evidence(citationDisclosure.querySelector("ul"), candidate.citations);
   const sourcePins = Object.keys(pins).length ? pins :
     Object.fromEntries(candidate.citations.map(row => [row.repositoryId, row.commit]));
   finding = published ? [
     "The published graph conditionally links " + candidate.caller + " to " + candidate.handler + ".",
     condition(candidate), ...nodes.map((node, index) => index ? steps[index - 1] + " · " + node : node),
     "Published revision " + candidate.revision,
+    "Publication " + candidate.publicationId,
     ...Object.entries(sourcePins).map(([repo, pin]) => repo + " " + pin),
-    ...Array.from(byId("citations").children, node => node.textContent)
+    ...Array.from(citationDisclosure.querySelector("ul").children, node => node.textContent)
   ].join("\n") + "\n" : "";
 }
 function handoff(data) {
   if (data.stage === "Conditional candidate awaiting native review") return "Hand off to the native reviewer.";
-  if (data.stage === "Native selection approved") return "Native selection approved. Knowledge review and publication are pending.";
+  if (data.stage === "Native selection approved") return "Native selection approved. The operator can continue eligible jobs.";
   if (data.stage === "Staged for approval") return "Candidate staged. Hand off to the knowledge reviewer.";
   if (data.stage === "Candidate approved. Publication is pending.") return "Hand off to the publisher.";
   if (data.stage === "Published" && data.role !== "reader") return "The reader can now open the authorized publication.";
   return explanations[data.availability] || "";
+}
+function confirmation(data, request) {
+  if (!request) return "";
+  switch (request.action) {
+    case "preflight": return "Check the approved source scope for this guided session.";
+    case "prepare-native": return "Prepare the native candidate for reviewed plan " + request.digest + ".";
+    case "approve-native": return "Approve the displayed " + data.nativeCandidate.caller +
+      " occurrence under native review " + request.digest + ".";
+    case "advance": return "Advance repository " + request.target + " at pin " + data.pins[request.target] +
+      " under reviewed plan " + request.digest + ".";
+    case "review": return "Review staged proposal " + request.target + ".";
+    case "approve": return "Approve proposal " + request.target + " at review digest " + request.digest + ".";
+    case "activate": return "Activate proposal " + request.target + " reviewed against " +
+      (data.reviewedBase || "an empty workspace") + ".";
+  }
 }
 function draw(data) {
   if (!Object.hasOwn(roles, data.role) || typeof data.stage !== "string" ||
@@ -115,8 +135,15 @@ function draw(data) {
   pairRow(info, "Review digest", data.reviewDigest);
   pairRow(info, "Reviewed base revision", data.reviewedBase);
   pairRow(info, "Published revision", data.publishedRevision);
-  const published = data.result?.available === true;
-  const candidate = published ? data.result : data.nativeCandidate;
+  const result = data.result;
+  const published = data.role === "reader" && data.stage === "Published" && result?.available === true &&
+    /^rev:[a-f0-9]{64}$/.test(data.publishedRevision) && result.revision === data.publishedRevision &&
+    (data.activeRevision == null || data.activeRevision === data.publishedRevision) &&
+    /^pub:[a-f0-9]{64}$/.test(data.publishedPublicationId) && result.publicationId === data.publishedPublicationId &&
+    result.paths?.outgoing && result.paths?.incoming && Array.isArray(result.citations) && result.citations.length === 3;
+  const candidate = published ? result : data.role === "reader" ? null : data.nativeCandidate;
+  if (published) pairRow(info, "Publication ID", result.publicationId);
+  resetEndpoint();
   byId("finding").hidden = !candidate;
   byId("reader-controls").hidden = !published;
   if (candidate) renderCandidate(candidate, published, data.pins);
@@ -125,18 +152,20 @@ function draw(data) {
   action.hidden = !ticket;
   action.disabled = !ticket;
   if (ticket) action.textContent = data.actionLabel;
-  byId("target").textContent = ticket ? "Target " + ticket.request.target : "";
+  byId("target").textContent = confirmation(data, ticket?.request);
   notice.textContent = data.result && !published
     ? "Published revision " + data.publishedRevision + ". Authorized browser view unavailable."
     : handoff(data);
   heading.focus();
 }
 function clearFinding() {
+  resetEndpoint();
   byId("finding").hidden = true;
   byId("reader-controls").hidden = true;
   byId("path").replaceChildren();
-  byId("citations").replaceChildren();
-  byId("condition").textContent = "";
+  citationDisclosure.querySelector("ul").replaceChildren();
+  citationDisclosure.open = false;
+  conditionText.textContent = "";
   finding = "";
 }
 function held(message) {
@@ -144,6 +173,7 @@ function held(message) {
   action.hidden = true;
   action.disabled = true;
   if (confirmed) {
+    if (confirmed.role === "reader") clearFinding();
     notice.textContent = message + " Last confirmed: " + confirmed.stage + ". Refresh status.";
     heading.focus();
   } else {
@@ -151,15 +181,16 @@ function held(message) {
   }
 }
 function statusError(error) {
-  if (error.message === "ACCESS_DENIED" || error.message === "SESSION_REQUIRED" && confirmed) {
+  if (error.message === "ACCESS_DENIED" || error.message === "SESSION_REQUIRED" && !byId("workflow").hidden) {
     clearFinding();
     byId("facts").replaceChildren();
     byId("target").textContent = "";
     confirmed = null;
     action.hidden = true;
     ticket = null;
-    heading.textContent = "Run unavailable in your current scope";
-    notice.textContent = knownDenied.ACCESS_DENIED;
+    const expired = error.message === "SESSION_REQUIRED";
+    heading.textContent = expired ? "Browser session expired" : "Run unavailable in your current scope";
+    notice.textContent = expired ? "Start a new local launcher and pair again." : knownDenied.ACCESS_DENIED;
     heading.focus();
     return;
   }
@@ -194,6 +225,17 @@ action.addEventListener("click", async () => {
     const result = await request("advance", confirmedAction.request, confirmedAction.nonce);
     if (result.advanced !== true || Object.keys(result).length !== 1) throw new Error("Unreadable acknowledgment");
   } catch (error) {
+    if (error.message === "ACCESS_DENIED" || error.message === "SESSION_REQUIRED") {
+      statusError(error);
+      if (error.message === "ACCESS_DENIED") {
+        try {
+          await load();
+          notice.textContent = "Action denied. " + notice.textContent;
+        } catch (statusFailure) { statusError(statusFailure); }
+      }
+      refresh.disabled = false;
+      return;
+    }
     held(knownDenied[error.message] || "Action outcome unconfirmed.");
     refresh.disabled = false;
     return;
@@ -207,7 +249,7 @@ action.addEventListener("click", async () => {
 for (const [id, orientation] of [["forward", "outgoing"], ["reverse", "incoming"]]) {
   const control = byId(id);
   control.addEventListener("click", () => {
-    if (!confirmed?.result?.available) return;
+    if (!finding) return;
     direction = orientation;
     renderCandidate(confirmed.result, true);
     byId("forward").setAttribute("aria-pressed", String(direction === "outgoing"));
@@ -215,11 +257,39 @@ for (const [id, orientation] of [["forward", "outgoing"], ["reverse", "incoming"
     byId("trace-heading").focus();
   });
 }
+function resetEndpoint() {
+  byId("endpoint").hidden = true;
+  byId("trace-body").hidden = false;
+  byId("endpoint-heading").textContent = "";
+  byId("endpoint-route").textContent = "";
+  endpointOrigin = null;
+}
+for (const [id, side] of [["caller-endpoint", "caller"], ["handler-endpoint", "handler"]]) {
+  const control = byId(id);
+  control.addEventListener("click", () => {
+    const result = confirmed?.result;
+    if (!finding || !result?.available) return;
+    endpointOrigin = control;
+    byId("endpoint-heading").textContent = result[side];
+    byId("endpoint-route").textContent = result.method + " " +
+      result[side === "caller" ? "callerRoute" : "providerRoute"];
+    byId("trace-body").hidden = true;
+    byId("endpoint").hidden = false;
+    byId("endpoint-heading").focus();
+  });
+}
+byId("trace-back").addEventListener("click", () => {
+  const origin = endpointOrigin;
+  resetEndpoint();
+  (origin || byId("trace-heading")).focus();
+});
 byId("copy").addEventListener("click", async () => {
+  if (!finding) return;
   try { await navigator.clipboard.writeText(finding); notice.textContent = "Finding copied."; }
   catch { notice.textContent = "Clipboard unavailable. Download the finding instead."; }
 });
 byId("download").addEventListener("click", () => {
+  if (!finding) return;
   const href = URL.createObjectURL(new Blob([finding], {type:"text/plain;charset=utf-8"}));
   const link = document.createElement("a");
   link.href = href; link.download = "published-finding.txt"; link.click();
@@ -263,15 +333,23 @@ summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{
   </section>
   <section id="finding" hidden>
     <h2 id="trace-heading" tabindex="-1">Conditional trace</h2>
+    <div id="trace-body">
     <p id="condition"></p>
     <div id="reader-controls" hidden>
       <button id="forward" type="button" aria-pressed="true">From caller</button>
       <button id="reverse" type="button" aria-pressed="false">From handler</button>
+      <button id="caller-endpoint" type="button">Open caller</button>
+      <button id="handler-endpoint" type="button">Open handler</button>
       <button id="copy" type="button">Copy finding</button>
       <button id="download" type="button">Download finding</button>
     </div>
     <ol id="path"></ol>
-    <details><summary>Inspect conditional binding evidence</summary><ul id="citations"></ul></details>
+    <details id="evidence"><summary>Inspect conditional binding evidence</summary><ul id="citations"></ul></details>
+    </div>
+    <div id="endpoint" hidden>
+      <h2 id="endpoint-heading" tabindex="-1"></h2><p id="endpoint-route"></p>
+      <button id="trace-back" type="button">Back to conditional trace</button>
+    </div>
   </section>
 </div>
 </main>
