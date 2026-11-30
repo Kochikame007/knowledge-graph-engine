@@ -10,7 +10,7 @@ from queue import Queue
 import secrets
 import subprocess
 import sys
-from threading import Thread
+from threading import Lock, Thread
 from unittest.mock import patch
 
 from kge_v5.__main__ import Commands
@@ -47,11 +47,13 @@ def replay(test, config, session, approvals, prior):
     test.write(test.host, config)
     test.cli("operator", "guide", *command, "publisher", error="ACCESS_DENIED")
     store = RevisionStore(test.root / "state" / "publication", config["enterpriseId"])
+    environment_lock = Lock()
 
     @contextmanager
     def serve(role):
         def reload_principal():
-            with patch.dict(os.environ, KGE_ACCESS_TOKEN=test.tokens[role]):
+            # Only the in-process transport fixture shares one process environment.
+            with environment_lock, patch.dict(os.environ, KGE_ACCESS_TOKEN=test.tokens[role]):
                 return Commands(LocalHost(read_json(test.host), test.workspace))
 
         pilot = (NativeWorkspaceRun(reload_principal(), reload_principal, role) if workspace_entry
@@ -322,7 +324,7 @@ def _workspace_controls(test, stack, serve, servers, store, prior, unresolved):
                    for server, headers, action in ((primary, auth, ticket), (secondary, auth2, ticket2))]
         replies = [reply.result() for reply in futures]
     test.assertIn((503, {"error": "OUTCOME_UNKNOWN"}), replies)
-    test.assertEqual(sum(code == 409 for code, _ in replies), 1)
+    test.assertEqual(sum(code == 409 for code, _ in replies), 1, replies)
     with serve("operator") as restarted:
         new = PilotBrowserTests.paired(test, restarted)
         status = get(restarted, new)
