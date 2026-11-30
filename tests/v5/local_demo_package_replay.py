@@ -1,0 +1,130 @@
+"""Developer replay against a fresh extraction of the shipped Windows ZIP."""
+
+from hashlib import sha256
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+from queue import Queue
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Thread
+from urllib.parse import urlparse
+from zipfile import ZipFile
+
+
+ROLES = ("operator", "native-reviewer", "knowledge-reviewer", "publisher", "reader")
+
+
+def snapshot(directory):
+    return {str(path.relative_to(directory)): sha256(path.read_bytes()).hexdigest()
+            for path in directory.rglob("*") if path.is_file()}
+
+
+def replay(archive_path, edge):
+    with TemporaryDirectory(prefix="p05-") as scratch_path:
+        scratch = Path(scratch_path).resolve()
+        package, runtime = scratch / "k", scratch / "r"
+        package.mkdir()
+        runtime.mkdir()
+        with ZipFile(archive_path) as archive:
+            archive.extractall(package)
+        files = snapshot(package)
+        manifest = json.loads((package / "BUILD.json").read_bytes())
+        assert files == {**{row["path"].replace("/", os.sep): row["sha256"] for row in manifest["files"]},
+                         "BUILD.json": files["BUILD.json"]}
+        environment = {**os.environ, "TEMP": str(runtime), "TMP": str(runtime)}
+        missing_git = subprocess.run([sys.executable, "-I", "-B", "launch.py"], cwd=package,
+                                     env={**environment, "PATH": str(runtime)}, text=True, capture_output=True)
+        assert missing_git.returncode == 2 and "Install Git for Windows" in missing_git.stderr
+        assert not list(runtime.iterdir()), "Prerequisite failure created run state"
+
+        powershell = shutil.which("pwsh") or shutil.which("powershell")
+        edge_replay = Path(__file__).with_name("native_browser_smoke.cjs")
+        launch = [powershell, "-NoLogo", "-NoProfile", "-File", "Start-Demo.ps1"]
+        process = subprocess.Popen(launch, cwd=package, env=environment, stdout=subprocess.PIPE,
+                                   stdin=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+        lines = Queue()
+
+        def consume():
+            for line in process.stdout:
+                lines.put(line)
+            lines.put(None)
+
+        thread = Thread(target=consume, daemon=True)
+        thread.start()
+
+        def expect(pattern):
+            while (line := lines.get(timeout=25)) is not None:
+                if match := re.search(pattern, line):
+                    return match[1]
+            raise AssertionError("Launcher closed before the expected local readiness marker")
+
+        def ask(command):
+            process.stdin.write(command + "\n")
+            process.stdin.flush()
+
+        try:
+            root = Path(expect(r"Run state: (.+)")).resolve()
+            assert root.parent == runtime and root.name.startswith("kge-demo-")
+            expect(r"(Roles: operator, native-reviewer, knowledge-reviewer, publisher, reader)")
+            assert not (root / "state" / "sessions").exists()
+            assert not (root / "state" / "publication").exists()
+            config = json.loads((root / "host.json").read_bytes())
+            assert set(config["principals"]) == set(ROLES)
+            assert len({row["tokenSha256"] for row in config["principals"].values()}) == len(ROLES)
+            assert "models" not in config and "getabreakExactHttp" not in config
+            for _, role in config["browserNativeWorkspace"]["roles"].items():
+                assert "model_egress" not in config["principals"][role]["grants"]
+            pairings = {}
+            for role in ROLES:
+                ask(role)
+                pairings[role] = {"url": expect(rf"{role} URL: (http://127\.0\.0\.1:\d+/pilot/\S+)"),
+                                  "pairCode": expect(rf"{role} pairing code: ([A-Za-z0-9_-]{{12}})")}
+            assert len({row["url"] for row in pairings.values()}) == len(ROLES)
+            assert len({row["pairCode"] for row in pairings.values()}) == len(ROLES)
+            result = subprocess.run(["node", str(edge_replay), edge, str(root), "", "package"], cwd=package,
+                                    input=json.dumps(pairings), capture_output=True, text=True,
+                                    encoding="utf-8", timeout=180)
+            assert result.returncode == 0, result.stderr
+            record = json.loads(result.stdout)
+            assert (record["roles"], record["creations"], record["actions"], record["citations"],
+                    record["externalRequests"]) == (5, 1, 8, 3, 0)
+            publication = json.loads((root / "state" / "publication" / "active.json").read_bytes())
+            assert (publication["publicationId"], publication["revision"]) == (
+                record["publicationId"], record["revision"])
+            ask("quit")
+            assert process.wait(timeout=20) == 0
+            for pair in pairings.values():
+                connection = HTTPConnection("127.0.0.1", urlparse(pair["url"]).port, timeout=2)
+                try:
+                    connection.connect()
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError("A demo-owned listener survived quit")
+                finally:
+                    connection.close()
+            assert snapshot(package) == files
+            return {**record, "engineCommit": manifest["engineCommit"], "prerequisiteDenial": True,
+                    "launcherProcessesClosed": True, "extractionUnchanged": True,
+                    "packageEntries": len(files), "fixturePins": [config["syntheticDirectHttp"][key]["commit"]
+                                                                for key in ("caller", "provider")]}
+        finally:
+            if process.poll() is None:
+                try:
+                    ask("quit")
+                    process.wait(timeout=25)
+                except (OSError, subprocess.TimeoutExpired):
+                    process.terminate()
+                    process.wait(timeout=10)
+            process.stdout.close()
+            process.stdin.close()
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    print(json.dumps(replay(Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve())), ensure_ascii=True))

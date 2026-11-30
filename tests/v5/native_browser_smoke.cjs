@@ -18,7 +18,8 @@ async function main(executable, root, prior, mode) {
   let input = "";
   for await (const chunk of process.stdin) input += chunk;
   const launchers = JSON.parse(input);
-  const workspace = mode === "workspace";
+  const packaged = mode === "package";
+  const workspace = mode === "workspace" || packaged;
   const origins = new Set(Object.values(launchers).map(item => new URL(item.url).origin));
   const fixture = await fs.realpath(root);
   const profile = path.join(fixture, "native-edge");
@@ -148,8 +149,13 @@ async function main(executable, root, prior, mode) {
         assert.equal(await evaluate("document.getElementById('intake-form').hidden"), true);
       }
       await enter("operator", "Start a run", true);
-      assert.match(await read("intake-active-revision"), new RegExp(prior));
-      assert.match(await read("intake-prior"), new RegExp(prior));
+      if (packaged) {
+        assert.equal(await read("intake-active-revision"), "");
+        assert.equal(await read("intake-prior"), "");
+      } else {
+        assert.match(await read("intake-active-revision"), new RegExp(prior));
+        assert.match(await read("intake-prior"), new RegExp(prior));
+      }
       const revisionsCleared = () => evaluate(
         '["intake-active-revision", "intake-prior"].every(id => {' +
         ' const label = document.getElementById(id); return label.hidden && label.textContent === ""; })');
@@ -168,7 +174,8 @@ async function main(executable, root, prior, mode) {
           await fs.writeFile(intakeHost, authorizedIntake, "utf8");
         }
         await click("#refresh-intake");
-        await until(async () => (await read("intake-prior")).includes(prior), "authorized revisions restored");
+        await until(async () => packaged ? !await evaluate('document.getElementById("intake-form").hidden') :
+          (await read("intake-prior")).includes(prior), "authorized intake restored");
       }
       await evaluate(`(() => {
         const original = window.fetch.bind(window);
@@ -184,7 +191,8 @@ async function main(executable, root, prior, mode) {
       assert.equal(await evaluate('document.getElementById("intake-form").hidden'), true);
       assert.equal(creations, 0);
       await click("#refresh-intake");
-      await until(async () => (await read("intake-prior")).includes(prior), "authorized intake after expiry control");
+      await until(async () => packaged ? !await evaluate('document.getElementById("intake-form").hidden') :
+        (await read("intake-prior")).includes(prior), "authorized intake after expiry control");
       ordered.push({stage: "Start a run", role: await read("role"), sessionCount: 0});
       assert.equal(await fs.readdir(path.join(fixture, "state", "sessions")).then(rows => rows.length).catch(() => 0), 0);
       await tabTo("#source-pair");
@@ -289,7 +297,11 @@ async function main(executable, root, prior, mode) {
     if (workspace) ordered.push({runId, action: "Advance this repository job", stage: await read("stage"),
       role: await read("role"), completedJobs: 1});
     await act("Advance this repository job", "Staged for approval");
-    assert.match(await read("facts"), new RegExp(prior));
+    if (packaged) {
+      await assert.rejects(fs.stat(path.join(fixture, "state", "publication", "active.json")), {code:"ENOENT"});
+    } else {
+      assert.match(await read("facts"), new RegExp(prior));
+    }
     await enter("publisher", "Candidate staged. Review and approval are pending.");
     assert.equal(await evaluate("document.getElementById('action').hidden"), true);
     await enter("knowledge-reviewer", "Candidate staged. Review and approval are pending.");

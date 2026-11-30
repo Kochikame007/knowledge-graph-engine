@@ -1,0 +1,246 @@
+"""Prepare a disposable fabricated pair and launch the existing browser roles."""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from queue import Empty, Queue
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+from threading import Thread
+
+
+PACKAGE = Path(__file__).resolve().parent
+ENTERPRISE = "enterprise:local-demo"
+OBJECTIVE = "Trace one volume lookup."
+FIXTURES = (("frontend", "repo:catalog-ui", "catalog.service.ts"),
+            ("backend", "repo:catalog-api", "VolumeController.java"))
+ROLES = ("operator", "native-reviewer", "knowledge-reviewer", "publisher", "reader")
+WINDOWS_ENVIRONMENT = {"SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATH", "PATHEXT",
+                       "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
+                       "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA"}
+
+
+class DemoError(Exception):
+    """A sanitized error suitable for the local setup terminal."""
+
+
+def prerequisites():
+    if os.name != "nt":
+        raise DemoError("Use Windows to run the local demo.")
+    if sys.version_info < (3, 11):
+        raise DemoError("Install Python 3.11 or newer, then open a new PowerShell window.")
+    git = shutil.which("git")
+    if not git:
+        raise DemoError("Install Git for Windows with Git available on PATH, then reopen PowerShell.")
+    try:
+        version = subprocess.check_output([git, "--version"], stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        raise DemoError("Git could not start. Check the Git for Windows installation.") from None
+    match = re.match(rb"git version (\d+)\.(\d+)", version)
+    if not match or tuple(map(int, match.groups())) < (2, 29):
+        raise DemoError("Use Git for Windows 2.29 or newer.")
+    edge = shutil.which("msedge")
+    roots = [os.environ.get(name) for name in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    if not edge and not any((Path(root) / "Microsoft" / "Edge" / "Application" / "msedge.exe").is_file()
+                            for root in roots if root):
+        raise DemoError("Install Microsoft Edge, then run the launcher again.")
+    if not (PACKAGE / "kge_v5" / "__main__.py").is_file():
+        raise DemoError("Extract the entire demo ZIP into one folder before starting.")
+    return git
+
+
+def _environment():
+    return {name: value for name, value in os.environ.items() if name.upper() in WINDOWS_ENVIRONMENT}
+
+
+def _fixture(run, git, side, repository, filename):
+    from kge_v5.sources.source import _git_environment
+
+    root = run / side
+    root.mkdir()
+    (root / filename).write_bytes((PACKAGE / "fixtures" / side / filename).read_bytes())
+    origin = f"https://fixture.invalid/catalog/{'caller' if side == 'frontend' else 'provider'}.git"
+    environment = {**_git_environment(), "GIT_AUTHOR_NAME": "Fixture", "GIT_COMMITTER_NAME": "Fixture",
+                   "GIT_AUTHOR_EMAIL": "fixture@example.invalid", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+                   "GIT_AUTHOR_DATE": "2025-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2025-01-01T00:00:00Z"}
+
+    def local_git(*args):
+        try:
+            return subprocess.check_output([git, "-C", str(root), *args], env=environment,
+                                           stderr=subprocess.DEVNULL, timeout=15).decode("ascii").strip()
+        except (OSError, subprocess.SubprocessError):
+            raise DemoError(f"Could not prepare the fabricated {side} Git repository.") from None
+
+    local_git("init", "--quiet", "--object-format=sha1", "--initial-branch=main", "--template=")
+    local_git("config", "core.autocrlf", "false")
+    local_git("config", "remote.origin.url", origin)
+    local_git("add", "--", filename)
+    local_git("-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Fixture")
+    return ({"repositoryId": repository, "commit": local_git("rev-parse", "HEAD"),
+             "tree": local_git("rev-parse", "HEAD^{tree}"), "origin": origin}, root)
+
+
+def _prepare(run, git):
+    from kge_v5.graph.conditional_http import literal_service_key
+    from kge_v5.orchestration.direct_http_profile import SyntheticDirectHttp
+    from kge_v5.sources.onboarding import SourceOnboarding
+    from kge_v5.sources.registry import approve_registry, setup
+    from kge_v5.sources.source import LocalBinding, propose_source_scope
+
+    (caller, caller_root), (provider, provider_root) = (_fixture(run, git, *item) for item in FIXTURES)
+    workspace, state = run / "workspace", run / "state"
+    workspace.mkdir()
+    service = literal_service_key("localhost", 8080)
+    enrollment = {"version": 1, "caller": caller, "provider": provider,
+                  "callerPath": FIXTURES[0][2], "objective": OBJECTIVE, "serviceKey": service,
+                  "limits": {"maxFiles": 50, "timeout": 30}}
+    profile = SyntheticDirectHttp.from_host(ENTERPRISE, enrollment)
+    provisioning = {"fixture-preparer": {"propose_registry", "bind_local_source", "propose_source_scope"},
+                    "fixture-source-reviewer": {"approve_registry", "approve_source_scope"}}
+
+    def setup_policy(actor, operation, scope):
+        enterprise = scope[0] if isinstance(scope, tuple) else scope
+        return enterprise == ENTERPRISE and operation in provisioning.get(actor, ())
+
+    preparer = {"actor": "fixture-preparer", "policy": setup_policy}
+    reviewer = {"actor": "fixture-source-reviewer", "policy": setup_policy}
+    proposal = setup(workspace, {"enterpriseId": ENTERPRISE,
+                                "repositories": [{"id": row["repositoryId"], "name": name}
+                                                 for row, name in ((caller, "Volume UI"), (provider, "Volume API"))],
+                                "providerMappings": [{"serviceKey": service, "repositoryId": provider["repositoryId"]}]},
+                     **preparer)
+    registry = approve_registry(workspace, proposal, proposal["digest"], **reviewer)
+    onboarding = SourceOnboarding(workspace, state / "source", ENTERPRISE)
+    approvals = []
+    for row, root in ((caller, caller_root), (provider, provider_root)):
+        repository = row["repositoryId"]
+        onboarding.bind(LocalBinding(repository, root, row["origin"]), **preparer)
+        request = propose_source_scope(workspace, ENTERPRISE, repository, row["commit"], **preparer)
+        approvals.append(onboarding.approve(request, request["digest"], **reviewer))
+
+    pairs = [list(profile.caller), list(profile.provider)]
+    grants = {
+        "operator": {**dict.fromkeys(("guide_ingestion", "use_guided_session", "review_change",
+                                     "read_publication_history", "include_registry_revision"), True),
+                     "resume_source_onboarding": [[approval] for approval in approvals],
+                     "read_local_source": pairs, "stage_change": pairs,
+                     "qualify_guided_http": [[*pair, profile.digest] for pair in pairs]},
+        "native-reviewer": dict.fromkeys(("review_native_http_selection", "approve_native_http_selection"), True),
+        "knowledge-reviewer": dict.fromkeys(("review_change", "approve_change", "read_publication_history"), True),
+        "publisher": {"publish_change": True, "publish_source_revision": pairs},
+        "reader": dict.fromkeys(("query_knowledge", "query_concept", "query_assertion", "query_binding",
+                                 "query_evidence", "query_reference_state", "read_publication_history"), True),
+    }
+    tokens = {role: secrets.token_hex(32) for role in ROLES}
+    auth_path = run / "host.json"
+    with auth_path.open("x", encoding="utf-8") as output:
+        json.dump({"enterpriseId": ENTERPRISE, "workspace": str(workspace), "stateDirectory": str(state),
+                   "principals": {role: {"tokenSha256": sha256(tokens[role].encode()).hexdigest(),
+                                         "grants": grants[role]} for role in ROLES},
+                   "syntheticDirectHttp": enrollment,
+                   "browserNativeWorkspace": {"catalogId": "volume-pair", "sourceApprovals": approvals,
+                                              "mappingApproval": registry["providerMappings"][0]["approvalId"],
+                                              "roles": {role: role for role in ROLES}}}, output)
+    return workspace, auth_path, tokens
+
+
+class RoleLaunchers:
+    def __init__(self, workspace, host, tokens):
+        self.workspace, self.host, self.tokens = workspace, host, tokens
+        self.children = {}
+        self.pairing = {}
+
+    def start(self, role):
+        entry = "import sys; sys.path.insert(0, sys.argv.pop(1)); from kge_v5.__main__ import main; sys.exit(main())"
+        args = [sys.executable, "-I", "-B", "-c", entry, str(PACKAGE), "--workspace", str(self.workspace),
+                "--host-config", str(self.host), "--json", "guide", "serve-native-workspace", role]
+        process = subprocess.Popen(args, cwd=PACKAGE, env={**_environment(), "KGE_ACCESS_TOKEN": self.tokens[role]},
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   text=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW)
+        self.children[role] = process
+        ready = Queue(1)
+        Thread(target=lambda: ready.put(process.stdout.readline()), daemon=True).start()
+        try:
+            pairing = json.loads(ready.get(timeout=20))
+            if (not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+/pilot/[A-Za-z0-9_-]{16}", pairing["url"])
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{12}", pairing["pairCode"])):
+                raise ValueError
+        except (Empty, ValueError, KeyError, TypeError):
+            raise DemoError(f"The {role} launcher did not start. Check that local loopback is available.") from None
+        self.pairing[role] = pairing
+
+    def stop(self, role):
+        process = self.children.pop(role, None)
+        self.pairing.pop(role, None)
+        if process is None:
+            return
+        try:
+            if process.poll() is None:
+                process.terminate()
+            process.wait(timeout=10)
+        finally:
+            process.stdout.close()
+
+    def close(self):
+        for role in tuple(self.children):
+            self.stop(role)
+
+
+def _console(launchers):
+    print("Roles: " + ", ".join(ROLES), flush=True)
+    print("Type a role name to show its pairing details. Pair all five before working through the run.", flush=True)
+    print("Type restart followed by a role name to replace only that launcher, or quit when done.", flush=True)
+    while True:
+        command = input("Demo> ").strip().lower()
+        if command == "quit":
+            return
+        role = command.removeprefix("restart ")
+        if role not in ROLES:
+            print("Enter a role name, restart followed by a role name, or quit.")
+            continue
+        if command.startswith("restart ") or launchers.children[role].poll() is not None:
+            launchers.stop(role)
+            launchers.start(role)
+        pairing = launchers.pairing[role]
+        print(f"{role} URL: {pairing['url']}\n{role} pairing code: {pairing['pairCode']}", flush=True)
+
+
+def main():
+    try:
+        git = prerequisites()
+    except DemoError as error:
+        print(error, file=sys.stderr)
+        return 2
+    sys.path.insert(0, str(PACKAGE))
+    from kge_v5.sources.registry import RegistryError
+
+    launchers = None
+    try:
+        run = Path(tempfile.mkdtemp(prefix="kge-demo-")).resolve()
+        print(f"Run state: {run}", flush=True)
+        launchers = RoleLaunchers(*_prepare(run, git))
+        for role in ROLES:
+            launchers.start(role)
+        _console(launchers)
+        return 0
+    except (EOFError, KeyboardInterrupt):
+        return 0
+    except (DemoError, RegistryError, OSError, subprocess.SubprocessError) as error:
+        detail = (str(error) if isinstance(error, DemoError)
+                  else f"Fixture setup failed ({error.code})." if isinstance(error, RegistryError)
+                  else "Local setup failed. Check the prerequisites and available temporary space.")
+        print(detail, file=sys.stderr)
+        return 1
+    finally:
+        if launchers:
+            launchers.close()
+            print("Demo launchers closed. Run state remains at the printed path.", flush=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
