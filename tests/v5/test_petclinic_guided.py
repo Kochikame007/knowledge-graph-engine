@@ -23,8 +23,8 @@ from kge_v5.graph.query import GraphQuery, TraversalBudget
 from kge_v5.graph.reconcile import reconcile
 from kge_v5.lifecycle import GuidedSessions, preflight
 from kge_v5.onboarding import SourceOnboarding
-from kge_v5.proof.angular_http_caller import prove_get_method
-from kge_v5.proof.guided_http import _role_witness
+from kge_v5.proof.angular_http_caller import prove_get_method, prove_get_occurrence
+from kge_v5.proof.guided_http import _angular_selection, admit_angular_caller
 from kge_v5.proof.verification import VerificationLedger
 from kge_v5.providers.local_http_prompt import MODEL_DIGEST, PETCLINIC_HTTP_METHODS, prompt_bound
 from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, MODEL, PETCLINIC_OBJECTIVE
@@ -69,6 +69,21 @@ export class BookService {
         for variant in variants:
             with self.subTest(source=variant):
                 self.assertIsNone(prove(variant))
+
+    def test_selected_occurrence_derives_route_and_owner_for_renamed_source(self):
+        path = "src/book.service.ts"
+        self.assertEqual(prove_get_occurrence(path, self.service, (8, 9)),
+                         ("/books/{book}", "BookService.find", (7, 9), (8, 9)))
+        renamed = (self.service.replace("BookService", "LibraryService").replace("find(", "getCopy(")
+                   .replace("'books'", "'copies'").replace("book", "copy"))
+        self.assertEqual(prove_get_occurrence(path, renamed, (8, 9)),
+                         ("/copies/{copy}", "LibraryService.getCopy", (7, 9), (8, 9)))
+        self.assertIsNone(prove_get_occurrence(path, self.service, (9, 9)))
+        same_route = self.service.replace("  find(book", "  duplicate(book: number): Observable<Book> {\n"
+                                         "    return this.http.get<Book>(this.base + '/' + book);\n  }\n  find(book")
+        self.assertIsNone(prove_get_occurrence(path, same_route, (11, 12)))
+        different_method = self.service.replace(".get<Book>", ".put<Book>")
+        self.assertIsNone(prove_get_occurrence(path, different_method, (8, 9)))
 
 
 class PetclinicFirstReadTests(TestCase):
@@ -214,8 +229,8 @@ class PetclinicFirstReadTests(TestCase):
 
     @staticmethod
     def claim(packet_map):
-        return {"kind": "angular-http-call", "attributes": {"method": "GET", "path": "/book/{id}",
-                "symbol": "Books.find"}, "observationIds": list(packet_map), "anchorObservationId": list(packet_map)[-1]}
+        return {"kind": "angular-http-call", "attributes": {"method": "GET", "firstLine": 2, "lastLine": 3},
+                "observationIds": list(packet_map), "anchorObservationId": list(packet_map)[-1]}
 
     def test_handle_and_method_choices_are_packet_local_and_exact(self):
         request = self.packet("generation")
@@ -224,6 +239,7 @@ class PetclinicFirstReadTests(TestCase):
         stale = self.attempts._packet_map({**request, "remaining": {**request["remaining"], "modelCalls": 3}})
         schema = self.attempts.envelope(request)["format"]["properties"]["candidates"]["items"]["properties"]
         self.assertEqual(schema["attributes"]["properties"]["method"]["enum"], list(PETCLINIC_HTTP_METHODS))
+        self.assertEqual(schema["attributes"]["required"], ["method", "firstLine", "lastLine"])
         self.assertEqual(schema["anchorObservationId"]["enum"], list(current))
         self.assertTrue(set(current).isdisjoint(foreign))
         self.assertTrue(set(current).isdisjoint(stale))
@@ -236,6 +252,9 @@ class PetclinicFirstReadTests(TestCase):
                          {**raw, "observationIds": [*list(current)[:3], "unknown"]},
                          self.claim(foreign), self.claim(stale), expected,
                          {**raw, "anchorObservationId": next(iter(foreign))},
+                         {**raw, "attributes": {"method": "GET", "firstLine": 2}},
+                         {**raw, "attributes": {"method": "GET", "firstLine": True, "lastLine": 3}},
+                         {**raw, "attributes": {"method": "GET", "firstLine": 4, "lastLine": 3}},
                          {**raw, "attributes": {**raw["attributes"], "method": "get"}}):
             with self.assertRaisesRegex(RegistryError, "INVALID_PETCLINIC_RESPONSE"):
                 self.attempts._canonical_claims([modified], current)
@@ -377,37 +396,45 @@ class PinnedPetclinicTests(TestCase):
             self.assertEqual(len(reads_by_role[provider.destination]), 4)
             self.assertNotIn(reads_by_role[provider.destination][0]["result"]["observationId"], text)
             plan.update(status="SUBMIT")
-            capture_claim = {"kind": "angular-http-call", "attributes": {"method": "GET", "path": route,
-                "symbol": symbol}, "observationIds": [key for key, _ in reads],
+            capture_claim = {"kind": "angular-http-call", "attributes": {"method": "GET", "firstLine": 30,
+                    "lastLine": 31}, "observationIds": [key for key, _ in reads],
                     "anchorObservationId": next(key for key, file in reads if file == profile.caller_path)}
             if captures:
-                # A compliant scripted replay of the captured interpretation, distinct from the raw negative.
+                # Historical replies remain unchanged. The scripted reply selects an occurrence independently.
                 ordinal = 1 if field == "candidates" else 2
                 original = json.loads((Path(captures) / f"chat-{ordinal}-result.json").read_bytes())
                 original_plan = json.loads(original["reply"]["message"]["content"])
                 submitted, = original_plan[field]
-                incoming = {identity.removeprefix("observation:"): file for identity, file in original["offeredExcerpts"]}
-                new_handles = {file: label for label, file in reads}
                 self.assertEqual(original_plan["status"], "SUBMIT")
                 self.assertEqual(original_plan["actions"], [])
-                self.assertEqual(submitted["attributes"]["method"], "GET" if ordinal == 1 else "get")
                 with self.assertRaisesRegex(RegistryError, "INVALID_PETCLINIC_RESPONSE"):
                     LocalHttpAttempts._canonical_claims([submitted], dict(reads))
-                capture_claim = {**submitted, "attributes": {**submitted["attributes"], "method": "GET"},
-                                 "observationIds": [new_handles[incoming[key]] for key in submitted["observationIds"]],
-                                 "anchorObservationId": new_handles[incoming[submitted["anchorObservationId"]]]}
             plan[field] = [capture_claim]
             return {"done": True, "model": MODEL, "message": {"role": "assistant", "content": json.dumps(plan)},
                     "prompt_eval_count": 40, "eval_count": 20}
 
         with (patch.object(OllamaProvider, "_request", autospec=True, side_effect=respond),
-              patch.object(InvestigationTools, "execute", new=record_read)):
+              patch.object(InvestigationTools, "execute", new=record_read),
+              patch("kge_v5.acquisition.adaptive_execution.admit_angular_caller", wraps=admit_angular_caller) as admit):
             sessions.run(session, ready["planDigest"], runtime, repository=server, policy_version="offline", **operator)
             self.assertEqual(calls, [])
             session = sessions.read(session["id"], **operator)
             staged = sessions.run(session, ready["planDigest"], runtime, repository=client, policy_version="offline",
                                   **operator)
         self.assertEqual([field for field, _, _ in calls], ["candidates", "witnesses"])
+        admit.assert_called_once()
+        proof_inputs, receipt_inputs = admit.call_args
+        proof_reader, baseline, proof_ledger, enrolled, investigations, independent = proof_inputs
+        altered = deepcopy(independent)
+        next(iter(altered.values()))["candidates"][0]["attributes"]["lastLine"] = 30
+        withheld, reason = admit_angular_caller(proof_reader, baseline, proof_ledger, enrolled,
+                                               investigations, altered, **receipt_inputs)
+        self.assertIs(withheld, baseline)
+        self.assertEqual(reason, "INDEPENDENT_HTTP_WITNESS_REQUIRED")
+        exact_receipts = receipt_inputs["receipts"]
+        swapped = {"generation": exact_receipts["verification"], "verification": exact_receipts["generation"]}
+        with self.assertRaisesRegex(RegistryError, "VERIFICATION_MISMATCH"):
+            admit_angular_caller(*proof_inputs, receipts=swapped, run_binding=receipt_inputs["run_binding"])
         proposal = store.review(staged["proposalId"], **operator)
         contribution = proposal["contributions"][client]
         self.assertEqual(contribution["guidedHttpProof"]["kind"], "angular-caller", contribution.get("adaptiveAssessment"))
@@ -416,8 +443,12 @@ class PinnedPetclinicTests(TestCase):
         self.assertEqual([row["sourceBytes"] for row in attempts], [1613, 1613])
         scope, binding = onboarding.resume(approvals[0], **operator)
         reader = SnapshotReader(workspace, scope, binding, **operator)
-        native_symbol, native_lines, _ = prove_get_method(profile.caller_path, reader.read(Locator(profile.caller_path)), route)
-        expected = {"method": "GET", "path": route, "symbol": native_symbol}
+        source = reader.read(Locator(profile.caller_path))
+        selected = contribution["guidedHttpProof"]["selectedCall"]
+        self.assertEqual((selected["route"], selected["symbol"], selected["startLine"], selected["endLine"]),
+                         (route, symbol, 53, 54))
+        self.assertEqual(contribution["guidedHttpProof"]["terminalReceipts"],
+                         {row["role"]: row["terminalReceipt"] for row in attempts})
         for attempt in attempts:
             role = attempt["role"]
             field = "candidates" if role == "generation" else "witnesses"
@@ -427,12 +458,16 @@ class PinnedPetclinicTests(TestCase):
             wrong_anchor = next(key for key in claim_ids if key != claim["anchorObservationId"])
             for modified in ({**claim, "anchorObservationId": wrong_anchor},
                              {**claim, "attributes": {**claim["attributes"], "method": "POST"}},
-                             {**claim, "attributes": {**claim["attributes"], "path": "/wrong"}}):
+                             {**claim, "attributes": {**claim["attributes"], "lastLine": 30}},
+                             {**claim, "attributes": {**claim["attributes"], "firstLine": 24, "lastLine": 25}}):
                 canonical = LocalHttpAttempts._canonical_claims([modified], receipt["handleMap"])
                 result = {"status": "AWAITING_VERIFICATION", "candidates": canonical,
                           "results": reads_by_role[roles[role]["destination"]]}
-                self.assertIsNone(_role_witness(reader, result, profile, kind="angular-http-call",
-                                  attributes=expected, path=profile.caller_path, lines=native_lines))
+                wrong = _angular_selection(result, profile.caller_path)
+                if wrong is not None:
+                    self.assertIsNone(prove_get_occurrence(profile.caller_path, source, wrong[1]))
+        with self.assertRaisesRegex(RegistryError, "APPROVAL_REQUIRED"):
+            store.publish(proposal["id"], actor="publisher", policy=policy)
         store.approve(proposal["id"], proposal["digest"], **review)
         store.publish(proposal["id"], actor="publisher", policy=policy)
         graph = store.published(**read)

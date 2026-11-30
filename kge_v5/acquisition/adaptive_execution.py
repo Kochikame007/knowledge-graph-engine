@@ -443,8 +443,13 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     if http and investigations:
         reason = "GUIDED_HTTP_EXISTING_SEMANTIC_REVIEW" if prior_review is not None else None
         if not reason:
-            admit = admit_angular_caller if angular else admit_caller
-            extraction, reason = admit(reader, extraction, ledger, http, investigations, independent)
+            if angular:
+                receipts = {row["role"]: row["terminalReceipt"] for row in local.report()["attempts"]
+                            if row.get("terminalReceipt")}
+                extraction, reason = admit_angular_caller(reader, extraction, ledger, http, investigations, independent,
+                                                           receipts=receipts, run_binding=local.record["binding"])
+            else:
+                extraction, reason = admit_caller(reader, extraction, ledger, http, investigations, independent)
         for row in summaries:
             if row["status"] == "AWAITING_VERIFICATION":
                 row.update(status="INSUFFICIENT_EVIDENCE" if reason else "VERIFIED_AWAITING_PUBLICATION",

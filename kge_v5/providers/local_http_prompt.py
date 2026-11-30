@@ -32,9 +32,10 @@ def compact_messages(packet, *, evidence_handles=None):
         lines.extend((task,
                       "Use only the four inspected source excerpts below. The host already obtained them for this role.",
                       'Set "actions" to []. To submit, set "status" to "SUBMIT" and provide one claim.',
-                      'Use "kind" equal to "angular-http-call". In "attributes" give "method", "path", and "symbol".',
-                      'Use the relative route template with a leading slash and source-named parameters in braces, and the enclosing Class.method.',
-                      'Use all four evidence handles in "observationIds" and the handle for the enclosing method and call in "anchorObservationId".',
+                      'Use "kind" equal to "angular-http-call". In "attributes" give "method", "firstLine", and "lastLine".',
+                      'Select the exact inclusive numbered span of the HTTP call, from its receiver through the closing argument parenthesis.',
+                      'Use the relative integer line labels in the anchor excerpt. Exclude the enclosing method declaration and chained calls.',
+                      'Use all four evidence handles in "observationIds" and the excerpt containing the method and call in "anchorObservationId".',
                       f'If evidence is insufficient, use "UNSUPPORTED" or "DEFER" and set "{field}" to [].'))
     else:
         lines.extend((
@@ -56,7 +57,8 @@ def compact_messages(packet, *, evidence_handles=None):
             raise RegistryError("INVALID_LOCAL_HTTP_PACKET")
         e = result["evidence"]
         label = evidence_handles[key] if evidence_handles is not None else key
-        lines.extend((f"Excerpt {label} {e['path']} {e['startLine']} {e['endLine']} ({len(text.encode())} bytes)", text))
+        lines.append(f"Excerpt {label} {e['path']} {e['startLine']} {e['endLine']} ({len(text.encode())} bytes)")
+        lines.append("\n".join(f"{line}: {value}" for line, value in enumerate(text.split("\n"), 1)) if angular else text)
     lines.append("End of evidence.")
     return [{"role": "system", "content": _SYSTEM}, {"role": "user", "content": "\n".join(lines)}]
 

@@ -200,7 +200,7 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         feedback = [{"action": item["action"], "result": item["result"]} for item in state["results"]]
         kinds = supported_kinds(requirement["category"], native=verification, results=state["results"])
         if http_call == "angular":
-            kinds = {"angular-http-call": {"required": ["method", "path", "symbol"], "optional": []}}
+            kinds = {"angular-http-call": {"required": ["method", "firstLine", "lastLine"], "optional": []}}
         elif http_call:
             kinds = {"http-call": {"required": ["method", "path", "serviceKey"], "optional": []}}
         request = {
@@ -223,9 +223,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         }
         if http_call:
             request["instructions"] += ((
-                " For the local Angular call, submit one angular-http-call with a canonical method, the"
-                " relative route template and the enclosing Class.method. Cite every inspected extent and"
-                " anchor the method and call using your own packet's handles."
+                " Submit one angular-http-call with the canonical method and exact inclusive firstLine"
+                " and lastLine of the call. Use your own packet's anchor handle and its relative line labels."
             ) if http_call == "angular" else (
                 " Use the exact path and line ranges in requirement.readExtents. For an evidenced POST,"
                 " submit an http-call with method, the full path template and serviceKey. Cite every offered"

@@ -21,6 +21,16 @@ _METHOD = re.compile(rf"""(?mx)
 
 def prove_get_method(path, source, target_path):
     """Return the unique enclosing method and call range for an existing GET reference."""
+    proof = _prove_get(path, source, target_path=target_path)
+    return proof[1:] if proof else None
+
+
+def prove_get_occurrence(path, source, call_lines):
+    """Derive a route and owner from one exactly selected pinned call range."""
+    return _prove_get(path, source, call_lines=call_lines)
+
+
+def _prove_get(path, source, *, target_path=None, call_lines=None):
     text, code = typescript_source_views(source)
     imports = re.findall(r"(?m)^import\s+\{([^}\n]*)\}\s+from\s+['\"]@angular/core['\"];", text)
     if ("`" in text or any(token in code for token in ("\\", "/", "'", '"'))
@@ -43,11 +53,17 @@ def prove_get_method(path, source, target_path):
     else:
         return None
     candidates, _ = parse(PurePosixPath(path), text, code)
-    ranges = [row["sourceSpans"][-1] for row in candidates
-              if row.get("method") == "GET" and row.get("path") == target_path]
-    if len(ranges) != 1:
+    if call_lines is None:
+        matches = [row for row in candidates if row["method"] == "GET" and row["path"] == target_path]
+    else:
+        matches = [row for row in candidates if tuple(row["sourceSpans"][-1]) == call_lines]
+    if len(matches) != 1 or matches[0]["method"] != "GET":
         return None
-    first, last = ranges[0]
+    selected, = matches
+    route = selected["path"]
+    if sum(row["method"] == "GET" and row["path"] == route for row in candidates) != 1:
+        return None
+    first, last = selected["sourceSpans"][-1]
     for method in _METHOD.finditer(code, service.end(), class_end):
         prefix = code[service.end():method.start()]
         if prefix.count("{") != prefix.count("}"):
@@ -61,5 +77,5 @@ def prove_get_method(path, source, target_path):
                                    rf"{re.escape(method['member'])}[ \t]*\(", code)
         if len(member_starts) == 1:
             method_line = code.count("\n", 0, method.start()) + 1
-            return f"{service[1]}.{method['member']}", (method_line, last), (first, last)
+            return route, f"{service[1]}.{method['member']}", (method_line, last), (first, last)
     return None

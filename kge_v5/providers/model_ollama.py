@@ -90,8 +90,9 @@ def _plan_schema(claims, requirement_id, tools, kinds, *, evidence_handles=None)
         claim.update({
             "attributes": {"type": "object", "additionalProperties": False,
                            "properties": {"method": {"enum": list(PETCLINIC_HTTP_METHODS)},
-                                          "path": string, "symbol": string},
-                           "required": ["method", "path", "symbol"]},
+                                          "firstLine": {"type": "integer", "minimum": 1, "maximum": 64},
+                                          "lastLine": {"type": "integer", "minimum": 1, "maximum": 64}},
+                           "required": ["method", "firstLine", "lastLine"]},
             "observationIds": {"type": "array", "items": choices, "minItems": len(evidence_handles),
                                "maxItems": len(evidence_handles)},
             "anchorObservationId": choices,

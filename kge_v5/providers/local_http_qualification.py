@@ -149,7 +149,7 @@ class AngularLocalHttpQualification(LiveLocalHttpQualification):
 
     @property
     def digest(self):
-        return _digest((self._budget_digest("petclinic-local-http/live/4"), PETCLINIC_OBJECTIVE,
+        return _digest((self._budget_digest("petclinic-local-http/live/5"), PETCLINIC_OBJECTIVE,
                         self.caller_origin, self.provider_origin, MODEL_DIGEST, DAEMON_DIGEST, RUNNER_DIGEST,
                         TEMPLATE_DIGEST, OUTPUT_LIMIT))
 
@@ -218,8 +218,9 @@ class LocalHttpAttempts:
                 raise RegistryError("INVALID_PETCLINIC_RESPONSE")
             attrs = claim["attributes"]
             handles, anchor = claim["observationIds"], claim["anchorObservationId"]
-            if (set(attrs) != {"method", "path", "symbol"} or any(not isinstance(value, str) for value in attrs.values())
-                    or attrs["method"] not in PETCLINIC_HTTP_METHODS or not isinstance(handles, list)
+            if (set(attrs) != {"method", "firstLine", "lastLine"} or attrs["method"] not in PETCLINIC_HTTP_METHODS
+                    or type(attrs["firstLine"]) is not int or type(attrs["lastLine"]) is not int
+                    or not 1 <= attrs["firstLine"] <= attrs["lastLine"] <= 64 or not isinstance(handles, list)
                     or len(handles) != len(packet_map) or any(not isinstance(key, str) for key in handles)
                     or set(handles) != packet_map.keys() or not isinstance(anchor, str) or anchor not in packet_map):
                 raise RegistryError("INVALID_PETCLINIC_RESPONSE")
