@@ -2,6 +2,7 @@
 
 from collections import Counter
 from copy import deepcopy
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -346,3 +347,50 @@ class NativeGuidedTests(unittest.TestCase):
             reply = role.run({"role": "adaptive-verifier"})
         self.assertEqual(reply, AdaptiveReply(plan, 23))
         self.assertEqual(transport.call_args.kwargs, {"response_header": "X-KGE-Total-Tokens"})
+
+    def test_trusted_host_provider_composes_both_independent_guided_roles(self):
+        self.prepare("protobuf")
+        token = "test-access-token" * 3
+        config = {"enterpriseId": ENTERPRISE, "workspace": str(self.workspace),
+                  "stateDirectory": str(self.root / "host-state"),
+                  "principals": {"operator": {"tokenSha256": sha256(token.encode()).hexdigest()}},
+                  "models": {"fixture": {
+                      "generation": {"type": "in-process", "slot": "generation"},
+                      "verification": {"type": "in-process", "slot": "verification"},
+                  }}}
+        callbacks = {"generation": self.planner, "verification": self.verifier}
+
+        def build(settings):
+            if settings.keys() != {"type", "slot"} or settings["slot"] not in callbacks:
+                raise RegistryError("INVALID_HOST_CONFIG")
+            slot = settings["slot"]
+            return RoleAdapter(f"in-process-{slot}", slot, callbacks[slot])
+
+        with patch.dict(os.environ, {"KGE_ACCESS_TOKEN": token}):
+            with self.assertRaisesRegex(RegistryError, "INVALID_HOST_CONFIG"):
+                LocalHost(config, self.workspace, model_providers={"ollama": build})
+            config_only = LocalHost({**config, "modelProviders": {"in-process": "tests.v5"}}, self.workspace)
+            with self.assertRaisesRegex(RegistryError, "MODEL_ADAPTER_UNAVAILABLE"):
+                config_only.adapter_factory().role("fixture", "generation")
+            host = LocalHost(config, self.workspace, model_providers={"in-process": build})
+
+        self.runtime.adapter_factory = host.adapter_factory()
+        self.verifier_egress = False
+        _, denied = self.preflight()
+        self.assertFalse(denied["readyForGeneration"])
+        self.assertIn("VERIFICATION_EGRESS_DENIED", [item.get("reason") for item in denied["checks"]])
+        self.assertEqual(self.calls, [])
+        self.verifier_egress = True
+        session, ready = self.preflight()
+        self.assertTrue(ready["readyForGeneration"], ready["checks"])
+        staged = self.run_step(session, ready)
+        self.assertEqual(staged["state"], "AWAITING_APPROVAL")
+        self.assertEqual({item["role"] for item in self.calls}, {"adaptive-planner", "adaptive-verifier"})
+        self.assertTrue(all(item["reportedTokens"] == 17 for item in self.calls))
+        proposal = self.store.review(staged["proposalId"], **self.auth)
+        with self.assertRaisesRegex(RegistryError, "APPROVAL_REQUIRED"):
+            self.store.publish(proposal["id"], actor="publisher", policy=self.policy)
+        self.store.approve(proposal["id"], proposal["digest"], actor="reviewer", policy=self.policy)
+        self.store.publish(proposal["id"], actor="publisher", policy=self.policy)
+        self.assertEqual(observed_knowledge(self.store.published(actor="reader", policy=self.policy)),
+                         EXPECTED["protobuf"])

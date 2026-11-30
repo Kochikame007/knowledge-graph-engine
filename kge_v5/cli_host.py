@@ -4,18 +4,16 @@ import hashlib
 import hmac
 import json
 import os
-import re
 from pathlib import Path
 from time import monotonic
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from types import MappingProxyType
+from urllib.request import Request
 
 from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.acquisition.adaptive_execution import adaptive_role, adaptive_verifier_role
-from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.sources.inventory import FixtureInventory, GitHubInventory
+from kge_v5.providers.model_https import adapter as https_adapter, transport as _transport
 from kge_v5.providers.model_ollama import OllamaProvider
 from kge_v5.providers.local_http_qualification import LiveLocalHttpQualification
 from kge_v5.sources.registry import RegistryError, _authorize, _valid_id
@@ -35,28 +33,16 @@ def read_json(path):
     return value
 
 
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *_args, **_kwargs):
-        return None
-
-
-def _transport(request, timeout, *, response_header="Link"):
-    try:
-        with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
-            raw = response.read(1024 * 1024 + 1)
-            if len(raw) > 1024 * 1024:
-                raise RegistryError("BUDGET_EXCEEDED")
-            return response.status, json.loads(raw), response.headers.get(response_header)
-    except HTTPError as error:
-        return error.code, None, None
-    except (URLError, OSError, ValueError):
-        raise RegistryError("HOST_TRANSPORT_FAILED") from None
-
-
 class LocalHost:
     """Authenticate against deployment-owned config with explicit operation grants."""
 
-    def __init__(self, config, workspace):
+    _model_providers = MappingProxyType({
+        "https": lambda settings: https_adapter(settings, lambda request, timeout, **options:
+                                                 _transport(request, timeout, **options)),
+        "ollama": lambda settings: OllamaProvider(settings).adapter(),
+    })
+
+    def __init__(self, config, workspace, *, model_providers=None):
         self.config = config
         self.workspace = Path(workspace).resolve()
         self.enterprise = config.get("enterpriseId")
@@ -82,6 +68,13 @@ class LocalHost:
         if len(matches) != 1 or matches[0] == self.service_actor:
             raise RegistryError("AUTHENTICATION_REQUIRED")
         self.actor = matches[0]
+        if model_providers is not None:
+            if (not isinstance(model_providers, dict) or self._model_providers.keys() & model_providers.keys()
+                    or any(not isinstance(name, str) or not name.strip() or not callable(constructor)
+                           for name, constructor in model_providers.items())):
+                raise RegistryError("INVALID_HOST_CONFIG")
+            # Only trusted Python callers can register constructors. Config selects a name.
+            self._model_providers = MappingProxyType({**self._model_providers, **model_providers})
 
     def policy(self, actor, operation, scope):
         parts = scope if isinstance(scope, tuple) else (scope,)
@@ -123,34 +116,10 @@ class LocalHost:
         profiles = {}
 
         def constructor(settings):
-            kind = settings.get("type", "https")
-            if kind == "ollama":
-                return OllamaProvider(settings).adapter()
-            if kind != "https":
+            build = self._model_providers.get(settings.get("type", "https"))
+            if build is None:
                 raise RegistryError("INVALID_HOST_CONFIG")
-            url = settings["url"]
-            address = urlsplit(url)
-            if (address.scheme != "https" or not address.hostname or address.username is not None
-                    or address.password is not None or address.fragment or address.query):
-                raise RegistryError("INVALID_HOST_CONFIG")
-
-            def invoke(payload):
-                headers = {"Content-Type": "application/json"}
-                if token_env := settings.get("tokenEnv"):
-                    if not (token := os.environ.get(token_env)):
-                        raise RegistryError("MODEL_ADAPTER_UNAVAILABLE")
-                    headers["Authorization"] = "Bearer " + token
-                data = json.dumps(payload, ensure_ascii=True).encode("ascii")
-                adaptive = payload.get("role") in {"adaptive-planner", "adaptive-verifier"}
-                status, response, usage = _transport(Request(url, data=data, headers=headers), 30,
-                                                     response_header="X-KGE-Total-Tokens" if adaptive else "Link")
-                if status != 200:
-                    raise RegistryError("MODEL_ADAPTER_FAILED")
-                if adaptive and isinstance(usage, str) and re.fullmatch(r"[0-9]{1,12}", usage):
-                    return AdaptiveReply(response, int(usage))
-                return response
-
-            return RoleAdapter(settings["identity"], settings["destination"], invoke, settings["version"])
+            return build(settings)
 
         models = self.config.get("models", {})
         enrollments = self.config.get("sockShopLocalHttp", {})
