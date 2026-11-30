@@ -4,11 +4,14 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 import math
+from pathlib import PurePosixPath
 import re
 from time import monotonic, time
 
 from kge_v5.acquisition.adaptive import AdaptiveReply
+from kge_v5.acquisition.angular import parse
 from kge_v5.acquisition.http_profile import GuidedHttpProfile
+from kge_v5.acquisition.javascript_declarations import typescript_source_views
 from kge_v5.agents import RoleAdapter
 from kge_v5.providers.fixture_qualification import ROLES
 from kge_v5.providers.fixture_qualification import ReportedUsage
@@ -199,6 +202,31 @@ class NativePetclinicHttp:
         return _digest(("petclinic-http/native/1", self.enterprise, self.caller, self.provider, _PETCLINIC_EXTENTS))
 
 
+@dataclass(frozen=True)
+class PetclinicRelevance(AngularLocalHttpQualification):
+    endpoint: tuple[str, int] = ("", 0)
+
+    @property
+    def digest(self):
+        return _digest(("petclinic-http/relevance/1", super().digest, self.endpoint))
+
+    def authorize_run(self, scope, actor, policy, session, binding):
+        # Only the guided receipt boundary can authorize this profile.
+        raise RegistryError("APPROVAL_REQUIRED")
+
+
+def relevance_occurrences(path, excerpt):
+    """Inventory observed GET calls, including calls outside the stronger caller proof."""
+    text, code = typescript_source_views(excerpt)
+    facts, _ = parse(PurePosixPath(path), text, code)
+    calls = sorted((tuple(row["sourceSpans"][-1]), row["path"]) for row in facts if row["method"] == "GET")
+    if (not 2 <= len(calls) <= 8 or len({lines for lines, _ in calls}) != len(calls)
+            or len({route for _, route in calls}) != len(calls)
+            or any(not 1 <= lines[0] <= lines[1] <= len(excerpt.splitlines()) for lines, _ in calls)):
+        raise RegistryError("PETCLINIC_RELEVANCE_AMBIGUOUS")
+    return calls
+
+
 def _wire(value):
     try:
         return json.dumps(value, ensure_ascii=True, allow_nan=False).encode("ascii")
@@ -220,11 +248,14 @@ class LocalHttpAttempts:
         from kge_v5.providers.model_ollama import chat_envelope
 
         packet_map = self._packet_map(request) if isinstance(self.profile, AngularLocalHttpQualification) else None
+        relevance = isinstance(self.profile, PetclinicRelevance)
         choices = tuple(packet_map) if packet_map is not None else None
-        envelope = chat_envelope(request, MODEL, CONTEXT, False, evidence_handles=choices)
+        envelope = chat_envelope(request, MODEL, CONTEXT, False, evidence_handles=None if relevance else choices,
+                                 candidate_handles=choices if relevance else None)
         if isinstance(self.profile, LiveLocalHttpQualification):
-            labels = {value: key for key, value in packet_map.items()} if packet_map is not None else None
-            envelope["messages"] = compact_messages(request, evidence_handles=labels)
+            labels = {value: key for key, value in packet_map.items()} if packet_map is not None and not relevance else None
+            envelope["messages"] = compact_messages(request, evidence_handles=labels,
+                                                    candidates=packet_map if relevance else None)
             envelope["options"]["num_predict"] = OUTPUT_LIMIT
         return envelope
 
@@ -240,6 +271,23 @@ class LocalHttpAttempts:
         tag = _digest((self.record["binding"], role, request["requirement"]["requirementId"],
                        request["remaining"]["modelCalls"], ids))[:12]
         prefix = "g" if role == "adaptive-planner" else "v"
+        if isinstance(self.profile, PetclinicRelevance):
+            self._feedback_bytes(request)
+            anchor, = [step["result"] for step in request["feedback"]
+                       if step["result"]["evidence"]["path"] == self.profile.caller_path]
+            calls = relevance_occurrences(self.profile.caller_path, anchor["text"])
+            first_line = anchor["evidence"]["startLine"]
+            offered = [{"path": self.profile.caller_path, "method": "GET", "route": route,
+                        "startLine": first_line + first - 1, "endLine": first_line + last - 1}
+                       for (first, last), route in calls]
+            if offered != self.approved_calls:
+                raise RegistryError("PETCLINIC_DISPATCH_STALE")
+            tag = _digest((self.record["binding"], role, request["requirement"]["requirementId"],
+                           request["remaining"]["modelCalls"], ids, calls))[:24]
+            return {f"{prefix}{tag}-{index}": {"route": route, "claim": {
+                "kind": "angular-http-call", "attributes": {"method": "GET", "firstLine": first, "lastLine": last},
+                "observationIds": ids, "anchorObservationId": anchor["observationId"]}}
+                for index, ((first, last), route) in enumerate(calls, 1)}
         return {f"{prefix}{tag}-{index}": key for index, key in enumerate(ids, 1)}
 
     @staticmethod
@@ -267,6 +315,16 @@ class LocalHttpAttempts:
             values = (*values, row.get("handleMapDigest"))
         return _digest(values)
 
+    def _canonical_selection(self, claims, packet_map):
+        if not isinstance(self.profile, PetclinicRelevance):
+            return self._canonical_claims(claims, packet_map)
+        if not claims:
+            return []
+        if (len(claims) != 1 or not isinstance(claims[0], dict) or claims[0].keys() != {"choice"}
+                or not isinstance(claims[0]["choice"], str) or claims[0]["choice"] not in packet_map):
+            raise RegistryError("INVALID_PETCLINIC_RESPONSE")
+        return [packet_map[claims[0]["choice"]]["claim"]]
+
     def _check_packet(self, row, request):
         packet_map = self._packet_map(request)
         wire = _wire(self.envelope(request))
@@ -275,7 +333,7 @@ class LocalHttpAttempts:
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
         return packet_map
 
-    def __init__(self, profile, state, save, session, timeout, authorize, protected, *, ledger=None):
+    def __init__(self, profile, state, save, session, timeout, authorize, protected, *, ledger=None, approved_calls=None):
         if session != profile.session_id:
             raise RegistryError("INVALID_LOCAL_HTTP_SESSION")
         if isinstance(profile, AngularLocalHttpQualification) and ledger is None:
@@ -283,6 +341,7 @@ class LocalHttpAttempts:
         self.profile, self.state, self.save = profile, state, save
         self.authorize, self.protected = authorize, protected
         self.ledger = ledger
+        self.approved_calls = approved_calls
         now, wall = monotonic(), time()
         identity = _digest((profile.digest, session, state["binding"]))
         fresh = "localHttpUsage" not in state
@@ -308,7 +367,7 @@ class LocalHttpAttempts:
             if row["outcome"] == "RESERVED":
                 self.hold("LOCAL_HTTP_ATTEMPT_INTERRUPTED")
         self.require_open()
-        if any(len(self._role_rows(role)) > CALLS_PER_ROLE or
+        if any(len(self._role_rows(role)) > self.call_limit or
                sum(row["sourceBytes"] for row in self._role_rows(role)) > 3 * EXCERPT_BYTES for role in ROLES):
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
         if fresh:
@@ -321,6 +380,10 @@ class LocalHttpAttempts:
     def require_open(self):
         if reason := self.record.get("hold"):
             raise RegistryError(reason)
+
+    @property
+    def call_limit(self):
+        return 1 if isinstance(self.profile, PetclinicRelevance) else CALLS_PER_ROLE
 
     def require_current(self, role, deadline=None):
         self.require_open()
@@ -366,6 +429,8 @@ class LocalHttpAttempts:
             if (sha256(body).hexdigest() != row["packetDigest"] or len(body) != row["payloadBytes"]
                     or _digest((row["reservationDigest"], row.get("reply"))) != row.get("replyDigest")):
                 raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
+            if isinstance(self.profile, PetclinicRelevance):
+                self._check_measured_reply(row, row["reply"])
             return AdaptiveReply(**row["reply"])
         return None
 
@@ -378,7 +443,7 @@ class LocalHttpAttempts:
         if attempts and attempts[-1]["outcome"] != "APPLIED":
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
         rows = self._role_rows(role)
-        remaining = min(CALLS_PER_ROLE - len(rows), 2 * CALLS_PER_ROLE - len(attempts))
+        remaining = min(self.call_limit - len(rows), 2 * self.call_limit - len(attempts))
         if remaining <= 0 or request["remaining"]["modelCalls"] != remaining:
             raise RegistryError("LOCAL_HTTP_CALL_LIMIT")
         if request["requirement"]["readExtents"] != self.profile.extents():
@@ -430,6 +495,20 @@ class LocalHttpAttempts:
             if len(_wire(wire)) > BYTES_PER_PACKET:
                 raise RegistryError("LOCAL_HTTP_BYTE_LIMIT")
             reject_sensitive_intake(response.plan, self.protected)
+            if isinstance(self.profile, PetclinicRelevance):
+                field = "candidates" if role == "generation" else "witnesses"
+                claims = response.plan.get(field)
+                status = response.plan.get("status")
+                if (status not in ("SUBMIT", "DEFER", "UNSUPPORTED") or response.plan.get("actions") != []
+                        or not isinstance(claims, list) or (status == "SUBMIT") != bool(claims)):
+                    raise RegistryError("INVALID_PETCLINIC_RESPONSE")
+                self._canonical_selection(claims, self._packet_map(request))
+            reply = {"plan": response.plan, "total_tokens": response.total_tokens,
+                     "prompt_tokens": count[0], "completion_tokens": count[1]}
+            row["replyDigest"] = _digest((row["reservationDigest"], reply))
+            if isinstance(self.profile, PetclinicRelevance):
+                self.require_current(role, deadline)
+                row["measuredReplyReceipt"] = self.ledger._record("petclinic-model-reply", self._measured_reply(row, reply))
         except RegistryError as error:
             usage = getattr(error, "usage", None)
             if isinstance(usage, ReportedUsage):
@@ -440,11 +519,18 @@ class LocalHttpAttempts:
         except Exception:
             self.hold("LOCAL_HTTP_TRANSPORT_FAILED")
             raise RegistryError("LOCAL_HTTP_TRANSPORT_FAILED") from None
-        reply = {"plan": response.plan, "total_tokens": response.total_tokens,
-                 "prompt_tokens": count[0], "completion_tokens": count[1]}
-        row.update(outcome="REPLIED", reply=reply, replyDigest=_digest((row["reservationDigest"], reply)))
+        row.update(outcome="REPLIED", reply=reply)
         self.save(self.state)
         return response
+
+    def _measured_reply(self, row, reply):
+        return {"runBinding": self.record["binding"], "role": row["role"],
+                "reservationDigest": row["reservationDigest"], "replyDigest": row["replyDigest"], "reply": reply}
+
+    def _check_measured_reply(self, row, reply):
+        stored = self.ledger._get("petclinic-model-reply", row.get("measuredReplyReceipt"))
+        if any(stored.get(key) != value for key, value in self._measured_reply(row, reply).items()):
+            raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
 
     def _terminal_record(self, row, checkpoint):
         return {"runBinding": self.record["binding"], "role": row["role"],
@@ -465,9 +551,13 @@ class LocalHttpAttempts:
             expected = self._terminal_record(row, checkpoint)
             packet_map = self._check_packet(row, request)
             reply = saved["rawReply"]
+            if isinstance(self.profile, PetclinicRelevance):
+                self._check_measured_reply(row, reply)
+                if row["measuredReplyReceipt"] != saved.get("measuredReplyReceipt"):
+                    raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
             field = "candidates" if role == "generation" else "witnesses"
             if (saved["handleMap"] != packet_map or _digest((row["reservationDigest"], reply)) != row["replyDigest"]
-                    or self._canonical_claims(reply["plan"].get(field, []), packet_map) != checkpoint["candidates"]):
+                    or self._canonical_selection(reply["plan"].get(field, []), packet_map) != checkpoint["candidates"]):
                 raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
         except (RegistryError, KeyError, TypeError, ValueError):
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE") from None
@@ -489,8 +579,11 @@ class LocalHttpAttempts:
                     or terminal["candidates"] != reply["plan"].get(field, [])):
                 raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
             packet_map = self._check_packet(row, request)
-            terminal["candidates"] = self._canonical_claims(terminal["candidates"], packet_map)
+            terminal["candidates"] = self._canonical_selection(terminal["candidates"], packet_map)
             received = {**self._terminal_record(row, terminal), "handleMap": packet_map, "rawReply": reply}
+            if isinstance(self.profile, PetclinicRelevance):
+                self._check_measured_reply(row, reply)
+                received["measuredReplyReceipt"] = row["measuredReplyReceipt"]
             row["terminalReceipt"] = self.ledger._record("local-http-terminal", received)
         row["outcome"] = "APPLIED"
         del row["reply"]

@@ -15,7 +15,8 @@ from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerpri
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
 from kge_v5.proof.deployment_declaration import DeploymentDeclarationProfile, prove_declaration
 from kge_v5.proof.deployment_impact import prove_deployment
-from kge_v5.proof.guided_http import admit_angular_native_selection, admit_provider, prepare_angular_native_selection
+from kge_v5.proof.guided_http import (admit_angular_native_selection, admit_provider, prepare_angular_native_selection,
+                                     relevance_dispatch_request)
 from kge_v5.sources.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
 
 
@@ -46,15 +47,21 @@ class IngestionRuntime:
         self.deployment_declaration = deployment_declaration
         self.native_http = native_http
 
-    def prepare_native_http(self, scope, binding, context, *, actor, policy):
+    def prepare_native_http(self, scope, binding, context, *, actor, policy, relevance=None):
         registry = _load(self.onboarding.workspace, scope.enterprise)
         _, _, modules = repository_ownership(registry, scope.repository_id)
         independent = independent_modules(registry, scope.repository_id)
         reader = SnapshotReader(self.onboarding.workspace, scope, binding, actor=actor, policy=policy,
                                 protected_values=self.protected_values)
         ledger = self.store.verification_ledger
-        extraction = extract_snapshot(reader, module_paths=modules.keys() | independent.keys(), ledger=ledger,
-                                      max_files=context["ready"]["limits"]["maxFiles"])
+        options = {"module_paths": modules.keys() | independent.keys(), "ledger": ledger,
+                   "max_files": context["ready"]["limits"]["maxFiles"]}
+        if relevance:
+            extraction = extract_snapshot(reader, replayable=True, **options)
+            request = relevance_dispatch_request(reader, extraction, ledger, relevance, **context)
+            key = ledger._record("petclinic-dispatch-request", request)
+            return {"id": key, "digest": key.removeprefix("petclinic-dispatch-request:"), **request}
+        extraction = extract_snapshot(reader, **options)
         return prepare_angular_native_selection(reader, extraction, ledger, self.native_http, **context)
 
     def declaration_profile(self, scope):

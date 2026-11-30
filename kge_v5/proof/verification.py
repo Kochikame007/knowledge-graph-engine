@@ -131,6 +131,44 @@ class VerificationLedger:
                     or request["profileDigest"] != proof["profileDigest"]
                     or proof["selectedCall"]["snapshotId"] != contribution["snapshotId"]):
                 raise RegistryError("VERIFICATION_MISMATCH")
+        if proof.get("mode") == "model-relevance-qualified":
+            self._check_relevance_proof(contribution, proof)
+
+    def _check_relevance_proof(self, contribution, proof):
+        approval = self._get("petclinic-dispatch-approval", proof["dispatchApproval"])
+        request = self._get("petclinic-dispatch-request", approval["requestId"])
+        selected = proof["selectedCall"]
+        matching = [row for row in request["nativeCandidates"] if
+                    all(row["selectedCall"].get(key) == value for key, value in selected.items())]
+        invocations = [edge for edge in contribution["assertions"] if edge.get("angularHttpCaller") == 1]
+        roles = {"generation": "candidates", "verification": "witnesses"}
+        if (approval["requestId"] != proof["dispatchRequest"] or approval["reviewedBy"] == request["operator"]
+                or request["profileDigest"] != proof["profileDigest"] or request["roles"] != proof["roles"]
+                or proof["runBinding"] != _digest((request["profileDigest"], request["sessionId"],
+                                                   _digest((request["jobBinding"], proof["dispatchApproval"]))))
+                or selected["snapshotId"] != contribution["snapshotId"] or len(matching) != 1
+                or matching[0]["mapping"] != proof["selectionMapping"] or len(invocations) != 1
+                or matching[0]["evidenceIds"] != sorted(invocations[0]["evidenceIds"])
+                or proof["terminalReceipts"].keys() != roles.keys()
+                or len(set(proof["terminalReceipts"].values())) != 2):
+            raise RegistryError("VERIFICATION_MISMATCH")
+        anchor, = [row for row in request["extents"] if row["path"] == selected["path"]]
+        for role, field in roles.items():
+            terminal = self._get("local-http-terminal", proof["terminalReceipts"][role])
+            measured = self._get("petclinic-model-reply", terminal.get("measuredReplyReceipt"))
+            plan = terminal["rawReply"]["plan"]
+            choice = plan[field][0].get("choice") if len(plan[field]) == 1 else None
+            mapped = terminal["handleMap"].get(choice, {})
+            attributes = mapped.get("claim", {}).get("attributes", {})
+            if (terminal["role"] != role or plan["status"] != "SUBMIT"
+                    or terminal["runBinding"] != proof["runBinding"] or mapped.get("route") != selected["route"]
+                    or any(measured[key] != terminal[key] for key in
+                           ("runBinding", "role", "reservationDigest", "replyDigest"))
+                    or measured["reply"] != terminal["rawReply"]
+                    or attributes != {"method": selected["method"],
+                                      "firstLine": selected["startLine"] - anchor["startLine"] + 1,
+                                      "lastLine": selected["endLine"] - anchor["startLine"] + 1}):
+                raise RegistryError("VERIFICATION_MISMATCH")
 
     def _attest_extraction(self, extraction, scope):
         return self._record("extraction", {

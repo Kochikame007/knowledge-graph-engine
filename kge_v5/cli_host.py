@@ -1,6 +1,7 @@
 """Local host configuration and authorization for the command-line entry point."""
 
 import hashlib
+from dataclasses import replace
 import hmac
 import json
 import os
@@ -15,7 +16,7 @@ from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.sources.inventory import FixtureInventory, GitHubInventory
 from kge_v5.providers.model_https import adapter as https_adapter, transport as _transport
 from kge_v5.providers.model_ollama import OllamaProvider
-from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, LiveLocalHttpQualification
+from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, LiveLocalHttpQualification, PetclinicRelevance
 from kge_v5.sources.registry import RegistryError, _authorize, _valid_id
 
 
@@ -139,9 +140,18 @@ class LocalHost:
                 if len({(provider.host, provider.port) for provider in providers.values()}) != 1:
                     raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
                 specs = tuple((role.identity, role.version, role.destination) for role in adapters)
+                enrollment = angular[profile] if profile in angular else enrollments[profile]
                 qualification = AngularLocalHttpQualification if profile in angular else LiveLocalHttpQualification
+                if profile in angular and isinstance(enrollment, dict) and "selectionMode" in enrollment:
+                    if enrollment["selectionMode"] != "relevance":
+                        raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+                    qualification = PetclinicRelevance
+                    enrollment = {key: value for key, value in enrollment.items() if key != "selectionMode"}
                 live[profile] = qualification.from_host_profile(
-                    self.enterprise, specs, angular[profile] if profile in angular else enrollments[profile])
+                    self.enterprise, specs, enrollment)
+                if qualification is PetclinicRelevance:
+                    live[profile] = replace(live[profile], endpoint=(providers["generation"].host,
+                                                                     providers["generation"].port))
                 profiles[profile] = {name: provider.live_http_adapter for name, provider in providers.items()}
                 continue
             profiles[profile] = {name: lambda settings=settings: constructor(settings)

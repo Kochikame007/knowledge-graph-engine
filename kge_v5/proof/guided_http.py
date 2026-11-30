@@ -1,6 +1,7 @@
 """Trusted same-snapshot admission for the scoped guided HTTP qualification."""
 
 from copy import deepcopy
+from time import time
 
 from kge_v5.acquisition.investigation import investigation_producer
 from kge_v5.acquisition.java_spring import spring_post_inventory
@@ -8,6 +9,8 @@ from kge_v5.observations import captured_fragment
 from kge_v5.proof.angular_http_caller import enumerate_get_occurrences, prove_get_occurrence
 from kge_v5.proof.commonjs_http_caller import prove_caller
 from kge_v5.proof.commonjs_resolution import CommonJsTree
+from kge_v5.providers.local_http_qualification import PetclinicRelevance, relevance_occurrences
+from kge_v5.providers.local_http_prompt import DAEMON_DIGEST, MODEL_DIGEST, RUNNER_DIGEST, TEMPLATE_DIGEST
 from kge_v5.sources.evidence import EvidenceRegistry, Locator, reject_sensitive_intake
 from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load
 
@@ -126,7 +129,8 @@ def _angular_reference(reader, extraction, registry, modules, route, call_lines)
     return reference
 
 
-def admit_angular_caller(reader, extraction, ledger, profile, investigations, independent, *, receipts, run_binding):
+def admit_angular_caller(reader, extraction, ledger, profile, investigations, independent, *, receipts, run_binding,
+                         dispatch=None):
     """Seal one caller relation only when both roles independently cite the trusted call."""
     ledger.check_extraction(extraction, reader._scope.repository_id)
     reason = "INDEPENDENT_HTTP_WITNESS_REQUIRED"
@@ -176,6 +180,17 @@ def admit_angular_caller(reader, extraction, ledger, profile, investigations, in
                                                   "method": "GET", "snapshotId": reader.snapshot_id,
                                                   "route": route, "symbol": symbol}}
     audit.update(profileDigest=profile.digest, kind="angular-caller")
+    if isinstance(profile, PetclinicRelevance):
+        supported = [row for row in dispatch["request"]["nativeCandidates"] if
+                     row["selectedCall"]["path"] == call_path and row["selectedCall"]["route"] == route
+                     and row["selectedCall"]["symbol"] == symbol
+                     and (row["selectedCall"]["startLine"], row["selectedCall"]["endLine"]) == call_lines
+                     and row["evidenceIds"] == sorted({caller["id"], *reference["evidenceIds"]})]
+        if len(supported) != 1:
+            return extraction, "HTTP_CALLER_UNPROVED"
+        audit.update(mode="model-relevance-qualified", selectionMapping=supported[0]["mapping"],
+                     dispatchApproval=dispatch["approvalId"], dispatchRequest=dispatch["requestId"],
+                     runBinding=run_binding)
     return _seal_angular_caller(reader, extraction, ledger, reference, caller, audit), None
 
 
@@ -298,6 +313,63 @@ def admit_angular_native_selection(reader, extraction, ledger, profile, *, appro
              "selectionMapping": selected["mapping"],
              "selectionRequest": approval["requestId"], "selectionApproval": approval_id}
     return _seal_angular_caller(reader, extraction, ledger, reference, caller, audit)
+
+
+def adaptive_job_binding(reader, extraction, job, objective):
+    return _digest((job, objective, extraction["receiptId"], reader._scope.registry_revision,
+                    sorted(set(reader._protected_values))))
+
+
+def relevance_dispatch_request(reader, extraction, ledger, profile, *, session, ready, objective):
+    if not isinstance(profile, PetclinicRelevance) or session != profile.session_id or time() >= profile.expires:
+        raise RegistryError("PETCLINIC_DISPATCH_STALE")
+    native, _ = _native_selection(reader, extraction, ledger, profile, session=session, ready=ready, objective=objective)
+    job, = [row for row in ready["jobs"] if row.get("petclinicRelevance")]
+    anchor, = [location for location, _, _ in profile.reads if location.path == profile.caller_path]
+    choices = relevance_occurrences(anchor.path, reader.read(anchor))
+    offered = [{"route": route, "path": anchor.path, "method": "GET",
+                "startLine": anchor.start_line + first - 1, "endLine": anchor.start_line + last - 1}
+               for (first, last), route in choices]
+    if not native["candidates"] or any(not any(all(row["selectedCall"][key] == value for key, value in choice.items())
+                for choice in offered) for row in native["candidates"]):
+        raise RegistryError("PETCLINIC_RELEVANCE_AMBIGUOUS")
+    return {**{key: value for key, value in native.items() if key not in {"mode", "candidates"}},
+            "mode": "model-relevance", "nativeCandidates": native["candidates"], "offeredCalls": offered,
+            "jobBinding": adaptive_job_binding(reader, extraction, job, objective), "expires": profile.expires,
+            "runId": profile.run_id, "runtimeDigest": profile.runtime_digest, "deploymentDigest": profile.deployment_digest,
+            "endpoint": list(profile.endpoint), "roles": [list(role) for role in profile.roles], "extents": profile.extents(),
+            "provider": {"version": "0.40.16", "daemonDigest": DAEMON_DIGEST, "runnerDigest": RUNNER_DIGEST,
+                         "modelDigest": MODEL_DIGEST, "templateDigest": TEMPLATE_DIGEST}}
+
+
+def review_relevance_dispatch(ledger, request_id, *, actor, policy):
+    request = ledger._get("petclinic-dispatch-request", request_id)
+    _authorize(actor, policy, "review_petclinic_dispatch", (ledger.enterprise, request["sessionId"], request["planDigest"]))
+    return {"id": request_id, "digest": request_id.removeprefix("petclinic-dispatch-request:"), **request}
+
+
+def approve_relevance_dispatch(ledger, request_id, digest, *, actor, policy):
+    request = ledger._get("petclinic-dispatch-request", request_id)
+    _authorize(actor, policy, "approve_petclinic_dispatch", (ledger.enterprise, request["sessionId"], request["planDigest"]))
+    if actor == request["operator"]:
+        raise RegistryError("SELF_APPROVAL")
+    if digest != request_id.removeprefix("petclinic-dispatch-request:"):
+        raise RegistryError("APPROVAL_MISMATCH")
+    if time() >= request["expires"]:
+        raise RegistryError("PETCLINIC_DISPATCH_STALE")
+    return ledger._record("petclinic-dispatch-approval", {"requestId": request_id, "reviewedBy": actor})
+
+
+def check_relevance_dispatch(ledger, approval_id, *, actor, policy, session, ready, profile):
+    approval = ledger._get("petclinic-dispatch-approval", approval_id)
+    request = ledger._get("petclinic-dispatch-request", approval["requestId"])
+    if (not isinstance(profile, PetclinicRelevance) or request["mode"] != "model-relevance"
+            or request["operator"] != actor or approval["reviewedBy"] == actor or session != request["sessionId"]
+            or request["readyDigest"] != _digest(ready) or request["planDigest"] != ready["planDigest"]
+            or request["profileDigest"] != profile.digest or time() >= min(profile.expires, request["expires"])):
+        raise RegistryError("PETCLINIC_DISPATCH_STALE")
+    _authorize(approval["reviewedBy"], policy, "approve_petclinic_dispatch", (ledger.enterprise, session, ready["planDigest"]))
+    return {"requestId": approval["requestId"], "approvalId": approval_id, "request": request}
 
 
 def admit_provider(reader, extraction, ledger, profile):

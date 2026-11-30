@@ -55,7 +55,7 @@ def explorer_payload(graph, roots, *, allowed, max_views=40, max_bytes=2 * 1024 
         decisive = graph["assertions"][assertion_id].get("evidenceIds", ())
         if (edge["type"] == "INVOKES" and type(edge.get("angularHttpCaller")) is int
                 and edge["angularHttpCaller"] == 1 and isinstance(properties, dict)
-                and properties.get("selectionMode") == "native-operator-reviewed"
+                and properties.get("selectionMode") in ("native-operator-reviewed", "model-relevance-qualified")
                 and decisive and set(decisive) <= set(record["evidenceIds"])):
             record["selectionMode"] = properties["selectionMode"]
         if len(citations) > section_limit:

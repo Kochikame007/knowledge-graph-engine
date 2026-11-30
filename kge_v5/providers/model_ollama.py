@@ -72,7 +72,7 @@ class _DeadlineSocket:
         self._socket.sendall(data)
 
 
-def _plan_schema(claims, requirement_id, tools, kinds, *, evidence_handles=None):
+def _plan_schema(claims, requirement_id, tools, kinds, *, evidence_handles=None, candidate_handles=None):
     string = {"type": "string"}
     object_fields = {"type": "object", "additionalProperties": True}
     items = {
@@ -104,20 +104,26 @@ def _plan_schema(claims, requirement_id, tools, kinds, *, evidence_handles=None)
         return {"type": "array", "items": {"type": "object", "properties": properties,
                                           "required": list(properties), "additionalProperties": False}}
 
+    status = list(_STATUSES)
+    actions = records(items, tools)
+    choices = records(claim, kinds)
+    if candidate_handles is not None:
+        status = ["SUBMIT", "UNSUPPORTED", "DEFER"]
+        actions = {"type": "array", "maxItems": 0}
+        choices = {**records({"choice": {"enum": list(candidate_handles)}}, True), "maxItems": 1}
     return {"type": "object", "properties": {"requirementId": {"const": requirement_id},
-                                            "status": {"enum": list(_STATUSES)},
-                                            "actions": records(items, tools), claims: records(claim, kinds)},
+                                            "status": {"enum": status}, "actions": actions, claims: choices},
             "required": ["requirementId", "status", "actions", claims], "additionalProperties": False}
 
 
-def chat_envelope(payload, model, context, think, *, evidence_handles=None):
+def chat_envelope(payload, model, context, think, *, evidence_handles=None, candidate_handles=None):
     role = payload.get("role")
     claims = _ROLES.get(role)
     if claims is None:
         raise ModelProviderError("MODEL_ROLE_UNSUPPORTED")
     schema = _plan_schema(claims, payload["requirement"]["requirementId"],
                           sorted(tool["id"] for tool in payload["tools"]), sorted(payload["semanticKinds"]),
-                          evidence_handles=evidence_handles)
+                          evidence_handles=evidence_handles, candidate_handles=candidate_handles)
     options = {"temperature": 0}
     if context is not None:
         options["num_ctx"] = context

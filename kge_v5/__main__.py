@@ -26,7 +26,8 @@ from kge_v5.graph.query import GraphQuery, TraversalBudget
 from kge_v5.orchestration.queue import IngestionQueue
 from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load, approve_registry, setup
 from kge_v5.orchestration.runtime import IngestionRuntime
-from kge_v5.proof.guided_http import approve_angular_native_selection, review_angular_native_selection
+from kge_v5.proof.guided_http import (approve_angular_native_selection, approve_relevance_dispatch,
+                                     review_angular_native_selection, review_relevance_dispatch)
 from kge_v5.providers.local_http_qualification import NativePetclinicHttp
 from kge_v5.sources.source import LocalBinding, propose_source_scope
 from kge_v5.providers.supervised_exchange import read_response
@@ -70,6 +71,8 @@ def parser():
                               "preflight": "id", "run": "id", "cancel": "id", "discover": "id app_code",
                               "prepare-native": "id digest", "review-native": "id",
                               "approve-native": "id digest candidate",
+                              "prepare-relevance": "id digest", "review-relevance": "id",
+                              "approve-relevance": "id digest",
                               "defer": "id repository", "retry": "id repository",
                               "structure": "id approval", "structure-propose": "id approval"})
     for decision in ("accept", "reject", "defer"):
@@ -79,6 +82,7 @@ def parser():
     guide["run"].add_argument("--repository")
     guide["run"].add_argument("--response-file")
     guide["run"].add_argument("--native-approval")
+    guide["run"].add_argument("--dispatch-approval")
     guide["resume"].add_argument("--objective-review")
     for item in (guide["start"], guide["resume"]):
         item.add_argument("--manifest")
@@ -277,6 +281,11 @@ class Commands:
             return answer or None
 
     def _guide(self, args):
+        if args.action in {"review-relevance", "approve-relevance"}:
+            ledger = self.store.verification_ledger
+            if args.action == "review-relevance":
+                return review_relevance_dispatch(ledger, args.id, **self.auth)
+            return {"approvalId": approve_relevance_dispatch(ledger, args.id, args.digest, **self.auth)}
         if args.action in {"review-native", "approve-native"}:
             if self.runtime.native_http is None:
                 raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
@@ -338,13 +347,15 @@ class Commands:
         version = self._guided_policy_version(self.host.actor)
         if args.action == "assess":
             return self.guided.assess(session, self.runtime, policy_version=version, **self.auth)
-        if args.action == "prepare-native":
-            return self.guided.prepare_native(session, args.digest, self.runtime, policy_version=version, **self.auth)
+        if args.action in {"prepare-native", "prepare-relevance"}:
+            return self.guided.prepare_native(session, args.digest, self.runtime, policy_version=version,
+                                              relevance=args.action == "prepare-relevance", **self.auth)
         if args.action == "run":
             response_file = getattr(args, "response_file", None)
             return self.guided.run(session, args.digest, self.runtime, policy_version=version,
                                    repository=getattr(args, "repository", None),
                                    native_approval=getattr(args, "native_approval", None),
+                                   dispatch_approval=getattr(args, "dispatch_approval", None),
                                    supervised_response=read_response(response_file) if response_file else None,
                                    **self.auth)
         if args.action == "preflight":

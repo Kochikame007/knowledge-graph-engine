@@ -18,7 +18,8 @@ from kge_v5.acquisition.declarative import ACQUISITION_CATEGORIES, available_cap
 from kge_v5.sources.evidence import SnapshotReader, reject_sensitive_intake
 from kge_v5.execution import ingestion_settings
 from kge_v5.providers.fixture_qualification import fixture_usage_report
-from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, LocalHttpQualification
+from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, LocalHttpQualification, PetclinicRelevance
+from kge_v5.proof.guided_http import check_relevance_dispatch
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.acquisition.ingestion_plan import (
     DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT, acquisition_requirements, assess_acquisition,
@@ -345,7 +346,7 @@ class GuidedSessions:
     def control_job(self, current, repository, action, *, actor, policy):
         if (current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"}
                 or "supervisedExchange" in current["intake"]
-                or any(job.get("nativeHttpSelection") for job in current["readiness"]["jobs"])):
+                or any(job.get("nativeHttpSelection") or job.get("petclinicRelevance") for job in current["readiness"]["jobs"])):
             raise RegistryError("INVALID_TRANSITION")
         _authorize(actor, policy, "control_ingestion",
                    (self.enterprise, current["queuePlanId"], repository, action))
@@ -426,10 +427,11 @@ class GuidedSessions:
                 "requirementsTotal": len(assessments), "requirements": assessments[:256],
                 "openRequiredRequirementCount": len(open_required), "openRequiredRequirementIds": open_required[:256]}
 
-    def prepare_native(self, current, digest, runtime, *, actor, policy, policy_version):
+    def prepare_native(self, current, digest, runtime, *, actor, policy, policy_version, relevance=False):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         ready = current.get("readiness", {})
-        jobs = [job for job in ready.get("jobs", ()) if job.get("nativeHttpSelection")]
+        marker = "petclinicRelevance" if relevance else "nativeHttpSelection"
+        jobs = [job for job in ready.get("jobs", ()) if job.get(marker)]
         if (current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"} or not digest
                 or ready.get("planDigest") != digest or len(jobs) != 1):
             raise RegistryError("PLAN_MISMATCH")
@@ -445,10 +447,13 @@ class GuidedSessions:
                 raise RegistryError("PLAN_STALE")
             scope, binding = runtime.onboarding.resume(job["approvalId"], actor=actor, policy=policy)
             context = {"session": current["id"], "ready": ready, "objective": current["intake"]["objective"]}
-            return runtime.prepare_native_http(scope, binding, context, actor=actor, policy=policy)
+            profile = runtime.adapter_factory.guided_http_profile(ready["profile"]) if relevance else None
+            if relevance and not isinstance(profile, PetclinicRelevance):
+                raise RegistryError("PLAN_STALE")
+            return runtime.prepare_native_http(scope, binding, context, actor=actor, policy=policy, relevance=profile)
 
     def run(self, current, digest, runtime, *, actor, policy, policy_version, repository=None,
-            supervised_response=None, trusted_usage=None, native_approval=None):
+            supervised_response=None, trusted_usage=None, native_approval=None, dispatch_approval=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         supervised = current["intake"].get("supervisedExchange")
         live = supervised and supervised.get("version") == LIVE_VERSION
@@ -498,10 +503,22 @@ class GuidedSessions:
                 raise RegistryError("JOB_CONFLICT")
             next_job = pending.get(repository) if repository else next(iter(pending.values()), None)
             native_job = next_job and next_job.get("nativeHttpSelection")
+            relevance_job = next_job and next_job.get("petclinicRelevance")
             if native_job and native_approval is None:
                 raise RegistryError("APPROVAL_REQUIRED")
             if native_approval is not None and not native_job:
                 raise RegistryError("INVALID_TRANSITION")
+            if relevance_job and dispatch_approval is None:
+                raise RegistryError("APPROVAL_REQUIRED")
+            if dispatch_approval is not None and not relevance_job:
+                raise RegistryError("INVALID_TRANSITION")
+            if relevance_job:
+                profile = factory.guided_http_profile(ready["profile"])
+                def authorize_dispatch():
+                    return check_relevance_dispatch(runtime.store.verification_ledger, dispatch_approval,
+                                                    actor=actor, policy=policy, session=current["id"], ready=ready,
+                                                    profile=profile)
+                authorize_dispatch()
             if next_job is not None:
                 repo = next_job["repositoryId"]
                 attempts = {**current.get("attempts", {})}
@@ -561,6 +578,8 @@ class GuidedSessions:
                                         "checkpoint": save_adaptive}
                             if local_http:
                                 adaptive["session"] = current["id"]
+                            if relevance_job:
+                                adaptive.update(dispatch_authority=authorize_dispatch, ready_plan=ready)
                             if supervised:
                                 adaptive.update(supervised=supervised, session=current["id"],
                                                 response=supervised_response, trusted_usage=trusted_usage)
@@ -948,6 +967,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                 raise RegistryError("NEEDS_INPUT")
             if isinstance(http, LocalHttpQualification) and http.session_id != session["id"]:
                 raise RegistryError("INVALID_LOCAL_HTTP_SESSION")
+            if isinstance(http, PetclinicRelevance) and limits["maxFiles"] > 500:
+                raise RegistryError("INVALID_BUDGET")
             roles = _guided_roles(runtime, scope, intake, actor, policy)
             native_caller = bool(native and repo == native.caller[0])
             if native:
@@ -1004,7 +1025,9 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             reusable_declarative = not declarative or (
                 before.get("declarativeAssessment", {}).get("status") == "VERIFIED_AWAITING_PUBLICATION"
                 and not before["declarativeAssessment"]["diagnostics"])
-            if (policy_version and not declaration and not native_caller and not (supervised and "routes" in supervised)
+            relevance_caller = isinstance(http, PetclinicRelevance) and repo == http.caller[0]
+            if (policy_version and not declaration and not native_caller and not relevance_caller
+                    and not (supervised and "routes" in supervised)
                     and before.get("guidedFingerprint") == fingerprint
                     and before.get("mechanismFingerprint") == mechanism_contract and reusable_adaptive
                     and reusable_declarative):
@@ -1032,6 +1055,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                 job["fixtureQualification"] = fixture.digest
             if http:
                 job["guidedHttpProfile"] = http.digest
+            if relevance_caller:
+                job["petclinicRelevance"] = True
             if native_caller:
                 job["guidedHttpProfile"] = native.digest
                 job["nativeHttpSelection"] = True

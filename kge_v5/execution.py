@@ -10,7 +10,7 @@ from kge_v5.acquisition.http_profile import GuidedHttpProfile
 from kge_v5.sources.evidence import Locator
 from kge_v5.providers.fixture_qualification import FixtureQualification, ROLES
 from kge_v5.providers.local_http_qualification import (AngularLocalHttpQualification, DummyLocalHttpRole, LiveLocalHttpQualification,
-                                                       LiveLocalHttpRole, LocalHttpQualification)
+                                                       LiveLocalHttpRole, LocalHttpQualification, PetclinicRelevance)
 from kge_v5.sources.registry import RegistryError, _authorize
 
 
@@ -46,7 +46,7 @@ class AdapterFactory:
         if (set(local_http) & self._guided_http.keys()
                 or set(live_http) & (local_http.keys() | self._guided_http.keys())
                 or any(type(profile) is not LocalHttpQualification for profile in local_http.values())
-                or any(type(profile) not in {LiveLocalHttpQualification, AngularLocalHttpQualification}
+                or any(type(profile) not in {LiveLocalHttpQualification, AngularLocalHttpQualification, PetclinicRelevance}
                        for profile in live_http.values())
                 or any(isinstance(profile, LocalHttpQualification) for profile in self._guided_http.values())):
             raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
@@ -110,6 +110,10 @@ class AdapterFactory:
             if (type(adapter) is not LiveLocalHttpRole or adapter.run_until is not None
                     or getattr(adapter.run, "__func__", None) is not OllamaProvider.invoke_live_http):
                 raise RegistryError("LOCAL_HTTP_LIVE_DISABLED")
+            if isinstance(enrollment, PetclinicRelevance):
+                endpoint = (adapter.run.__self__.host, adapter.run.__self__.port)
+                if endpoint != enrollment.endpoint:
+                    raise RegistryError("LOCAL_HTTP_DEPLOYMENT_MISMATCH")
         elif isinstance(enrollment, LocalHttpQualification) and (
                 type(adapter) is not DummyLocalHttpRole or adapter.run_until is not None):
             raise RegistryError("LOCAL_HTTP_LIVE_DISABLED")

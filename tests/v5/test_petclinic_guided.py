@@ -7,16 +7,20 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from time import time
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
+from kge_v5.__main__ import Commands, parser
 from kge_v5.cli_host import LocalHost
 from kge_v5.acquisition.adaptive import AdaptiveBudget, run_investigation
 from kge_v5.acquisition.investigation import InvestigationTools
 from kge_v5.graph.compiler import compile_graph
+from kge_v5.graph.explorer import explorer_payload
 from kge_v5.graph.ontology import ModelError
 from kge_v5.graph.publication import RevisionStore
 from kge_v5.graph.query import GraphQuery, TraversalBudget
@@ -25,11 +29,12 @@ from kge_v5.lifecycle import GuidedSessions, preflight
 from kge_v5.onboarding import SourceOnboarding
 from kge_v5.proof.angular_http_caller import enumerate_get_occurrences, prove_get_method, prove_get_occurrence
 from kge_v5.proof.guided_http import (_angular_selection, admit_angular_caller, admit_angular_native_selection,
-                                      approve_angular_native_selection, prepare_angular_native_selection)
+                                      approve_angular_native_selection, check_relevance_dispatch, prepare_angular_native_selection)
 from kge_v5.proof.verification import VerificationLedger
 from kge_v5.providers.local_http_prompt import MODEL_DIGEST, PETCLINIC_HTTP_METHODS, prompt_bound
 from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, MODEL, PETCLINIC_OBJECTIVE
 from kge_v5.providers.local_http_qualification import LocalHttpAttempts
+from kge_v5.providers.local_http_qualification import PetclinicRelevance, relevance_occurrences
 from kge_v5.providers.model_ollama import OllamaProvider
 from kge_v5.queue import IngestionQueue
 from kge_v5.registry import RegistryError, _digest, _load, approve_registry, setup
@@ -100,6 +105,20 @@ export class BookService {
         self.assertEqual(enumerate_get_occurrences("src/library.service.ts", source.replace(".get<Book>(this.other",
                          ".put<Book>(this.other")), pool[:1])
 
+    def test_renamed_relevance_fixture_can_distinguish_collection_from_detail(self):
+        path = "src/library.service.ts"
+        text = self.service.replace("BookService", "LibraryService").replace("'books'", "'volumes'")
+        nearby = ("  list(): Observable<Book[]> {\n"
+                  "    return this.http.get<Book[]>(this.base);\n"
+                  "  }\n")
+        text = "\n\n" + text[:text.rindex("}")] + nearby + "}\n"
+        choices = relevance_occurrences(path, text)
+        self.assertEqual([route for _, route in choices], ["/volumes/{book}", "/volumes"])
+        self.assertEqual(prove_get_occurrence(path, text, choices[0][0])[1], "LibraryService.find")
+        self.assertIsNone(prove_get_occurrence(path, text, choices[1][0]))
+        with self.assertRaisesRegex(RegistryError, "PETCLINIC_RELEVANCE_AMBIGUOUS"):
+            relevance_occurrences(path, text[:text.rindex("}")] + nearby + "}\n")
+
 
 class PetclinicFirstReadTests(TestCase):
     def setUp(self):
@@ -126,6 +145,26 @@ class PetclinicFirstReadTests(TestCase):
                 self.attempts.invoke(role, request, self.transport, {})
         self.transport.assert_not_called()
         self.assertEqual(self.attempts.report()["attempts"], [])
+
+    def test_relevance_restored_reply_requires_immutable_measured_receipt(self):
+        profile = PetclinicRelevance(**vars(self.profile))
+        attempts = LocalHttpAttempts(profile, {"binding": "approved-job"}, Mock(), "session", 30, Mock(), (),
+                                     ledger=self.ledger)
+        envelope = {"dummy": "offline"}
+        body = json.dumps(envelope, ensure_ascii=True).encode("ascii")
+        row = {"role": "generation", "outcome": "REPLIED", "payloadBytes": len(body),
+               "packetDigest": sha256(body).hexdigest(), "reservationDigest": "reservation",
+               "reply": {"plan": {"candidates": [{"choice": "first"}]}, "total_tokens": 7,
+                         "prompt_tokens": 4, "completion_tokens": 3}}
+        row["replyDigest"] = _digest((row["reservationDigest"], row["reply"]))
+        row["measuredReplyReceipt"] = self.ledger._record("petclinic-model-reply",
+                                                         attempts._measured_reply(row, row["reply"]))
+        attempts.record["attempts"].append(row)
+        self.assertEqual(attempts.resume("generation", 1, 0, lambda: envelope).plan, row["reply"]["plan"])
+        row["reply"]["plan"]["candidates"][0]["choice"] = "other"
+        row["replyDigest"] = _digest((row["reservationDigest"], row["reply"]))
+        with self.assertRaisesRegex(RegistryError, "LOCAL_HTTP_CHECKPOINT_STALE"):
+            attempts.resume("generation", 1, 0, lambda: envelope)
 
     def tools(self, role, execute):
         reader = SimpleNamespace(_scope=SimpleNamespace(enterprise="enterprise:petclinic-test", registry_revision="r"),
@@ -283,7 +322,14 @@ class PinnedPetclinicTests(TestCase):
         with TemporaryDirectory() as directory:
             self._replay(Path(directory), Path(configured).resolve())
 
-    def _replay(self, root, pins):
+    def test_exact_relevance_pair_uses_reviewed_handle_choices(self):
+        configured = os.environ.get("KGE_PETCLINIC_PINS")
+        if not configured:
+            self.skipTest("KGE_PETCLINIC_PINS is required for exact offline replay")
+        with TemporaryDirectory() as directory:
+            self._replay(Path(directory), Path(configured).resolve(), relevance=True)
+
+    def _replay(self, root, pins, relevance=False):
         enterprise = "enterprise:petclinic-offline"
         client, server = "repo:angular", "repo:rest"
         commits = {client: "9b5c39c0ec4f04b2ceee40611ccf4a39af46e4fe",
@@ -309,7 +355,7 @@ class PinnedPetclinicTests(TestCase):
             if isinstance(scope, tuple) and (operation, scope[-1]) in denied:
                 return False
             if operation in {"approve_registry", "approve_source_scope", "approve_change",
-                             "approve_native_http_selection"}:
+                             "approve_native_http_selection", "approve_petclinic_dispatch", "review_petclinic_dispatch"}:
                 return actor == "reviewer"
             if operation in {"publish_change", "publish_source_revision"}:
                 return actor == "publisher"
@@ -327,7 +373,8 @@ class PinnedPetclinicTests(TestCase):
             "repositories": [{"id": repo, "name": repo} for repo in commits],
             "providerMappings": [{"serviceKey": service_key, "repositoryId": server}]}, **operator)
         approve_registry(workspace, draft, draft["digest"], **review)
-        store = RevisionStore(root / "published", enterprise)
+        state = root / "cli-review" if relevance else root
+        store = RevisionStore(state / ("publication" if relevance else "published"), enterprise)
         queue = IngestionQueue(root / "queue", workspace, enterprise, store)
         onboarding = SourceOnboarding(workspace, root / "sources", enterprise)
         sessions = GuidedSessions(root / "sessions", workspace, enterprise, queue)
@@ -352,7 +399,8 @@ class PinnedPetclinicTests(TestCase):
                     "operator": {"tokenSha256": sha256(token.encode()).hexdigest()}}, "models": {"petclinic": roles},
                 "petclinicLocalHttp": {"petclinic": {"callerRepositoryId": client, "providerRepositoryId": server,
                     "runId": "offline-test", "sessionId": session["id"], "runtimeDigest": "1" * 64,
-                    "deploymentDigest": "2" * 64, "expires": int(time()) + 900}}}, workspace)
+                    "deploymentDigest": "2" * 64, "expires": int(time()) + 900,
+                    **({"selectionMode": "relevance"} if relevance else {})}}}, workspace)
         factory = host.adapter_factory()
         runtime = IngestionRuntime(onboarding, queue, store, adapter_factory=factory)
         profile = factory.guided_http_profile("petclinic")
@@ -383,6 +431,7 @@ class PinnedPetclinicTests(TestCase):
             return result
 
         route, symbol = "/owners/{ownerId}", "OwnerService.getOwnerById"
+        handles = {}
 
         def respond(provider, path, _deadline, payload=None, **options):
             if path == "/api/version":
@@ -396,6 +445,23 @@ class PinnedPetclinicTests(TestCase):
             schema = payload["format"]
             field = "candidates" if "candidates" in schema["required"] else "witnesses"
             text = payload["messages"][1]["content"]
+            if relevance:
+                prefix = "g" if field == "candidates" else "v"
+                self.assertIn("Remaining calls 1", text)
+                offered = dict(re.findall(r"(?m)^([gv][0-9a-f]{24}-[1-8]) GET (\S+) lines ", text))
+                self.assertEqual(list(offered.values()), ["/owners", route])
+                self.assertEqual(schema["properties"][field]["items"]["properties"]["choice"]["enum"], list(offered))
+                self.assertTrue(all(key.startswith(prefix) for key in offered))
+                self.assertNotIn("OwnerRestControllerV1", text)
+                self.assertNotIn(PETCLINIC_OBJECTIVE, text)
+                self.assertEqual(len(reads_by_role[provider.destination]), 4)
+                self.assertNotIn(reads_by_role[provider.destination][0]["result"]["observationId"], text)
+                handles[field] = offered
+                calls.append((field, prompt_bound(payload), len(json.dumps(payload, ensure_ascii=True).encode("ascii"))))
+                plan = {"requirementId": schema["properties"]["requirementId"]["const"], "actions": [],
+                        "status": "SUBMIT", field: [{"choice": next(key for key, value in offered.items() if value == route)}]}
+                return {"done": True, "model": MODEL, "message": {"role": "assistant", "content": json.dumps(plan)},
+                        "prompt_eval_count": 40, "eval_count": 20}
             self.assertNotIn(PETCLINIC_OBJECTIVE, text)
             self.assertIn("local Angular owner-detail HTTP call", text)
             self.assertNotIn("…", text)
@@ -429,14 +495,20 @@ class PinnedPetclinicTests(TestCase):
             return {"done": True, "model": MODEL, "message": {"role": "assistant", "content": json.dumps(plan)},
                     "prompt_eval_count": 40, "eval_count": 20}
 
-        with (patch.object(OllamaProvider, "_request", autospec=True, side_effect=respond),
+        with (patch.object(OllamaProvider, "_request", autospec=True, side_effect=respond) as transport,
               patch.object(InvestigationTools, "execute", new=record_read),
               patch("kge_v5.acquisition.adaptive_execution.admit_angular_caller", wraps=admit_angular_caller) as admit):
             sessions.run(session, ready["planDigest"], runtime, repository=server, policy_version="offline", **operator)
             self.assertEqual(calls, [])
             session = sessions.read(session["id"], **operator)
+            options = {}
+            if relevance:
+                self.assertIsInstance(profile, PetclinicRelevance)
+                options["dispatch_approval"] = self._approve_relevance_cli(
+                    runtime, sessions, store, session, ready, operator, review, client, denied)
+                transport.assert_not_called()
             staged = sessions.run(session, ready["planDigest"], runtime, repository=client, policy_version="offline",
-                                  **operator)
+                                  **options, **operator)
         self.assertEqual([field for field, _, _ in calls], ["candidates", "witnesses"])
         admit.assert_called_once()
         proof_inputs, receipt_inputs = admit.call_args
@@ -450,7 +522,16 @@ class PinnedPetclinicTests(TestCase):
         exact_receipts = receipt_inputs["receipts"]
         swapped = {"generation": exact_receipts["verification"], "verification": exact_receipts["generation"]}
         with self.assertRaisesRegex(RegistryError, "VERIFICATION_MISMATCH"):
-            admit_angular_caller(*proof_inputs, receipts=swapped, run_binding=receipt_inputs["run_binding"])
+            admit_angular_caller(*proof_inputs, **{**receipt_inputs, "receipts": swapped})
+        if relevance:
+            self.assertTrue(handles["candidates"].keys().isdisjoint(handles["witnesses"].keys()))
+            adjacent_generation, adjacent_verified = deepcopy(investigations), deepcopy(independent)
+            for role in (adjacent_generation[0][1], next(iter(adjacent_verified.values()))):
+                role["candidates"][0]["attributes"].update(firstLine=24, lastLine=25)
+            withheld, reason = admit_angular_caller(proof_reader, baseline, proof_ledger, enrolled,
+                                                   adjacent_generation, adjacent_verified, **receipt_inputs)
+            self.assertIs(withheld, baseline)
+            self.assertEqual(reason, "HTTP_CALLER_UNPROVED")
         proposal = store.review(staged["proposalId"], **operator)
         contribution = proposal["contributions"][client]
         self.assertEqual(contribution["guidedHttpProof"]["kind"], "angular-caller", contribution.get("adaptiveAssessment"))
@@ -470,6 +551,16 @@ class PinnedPetclinicTests(TestCase):
             field = "candidates" if role == "generation" else "witnesses"
             receipt = store.verification_ledger._get("local-http-terminal", attempt["terminalReceipt"])
             claim, = receipt["rawReply"]["plan"][field]
+            if relevance:
+                self.assertIn(claim["choice"], handles[field])
+                measured = store.verification_ledger._get("petclinic-model-reply", receipt["measuredReplyReceipt"])
+                self.assertEqual(measured["reply"], receipt["rawReply"])
+                attempts_object = object.__new__(LocalHttpAttempts)
+                attempts_object.profile = profile
+                other_handle = next(iter(handles["witnesses" if role == "generation" else "candidates"]))
+                with self.assertRaisesRegex(RegistryError, "INVALID_PETCLINIC_RESPONSE"):
+                    attempts_object._canonical_selection([{"choice": other_handle}], receipt["handleMap"])
+                continue
             claim_ids = claim["observationIds"]
             wrong_anchor = next(key for key in claim_ids if key != claim["anchorObservationId"])
             for modified in ({**claim, "anchorObservationId": wrong_anchor},
@@ -504,6 +595,11 @@ class PinnedPetclinicTests(TestCase):
                 self.assertEqual(path["nodeIds"], names)
                 self.assertEqual(path["resolvedBindings"][0]["bindingId"], binding["id"])
             self.assertFalse(query.paths(ref, handler, budget=TraversalBudget(depth=1))["paths"])
+            if relevance:
+                payload = explorer_payload(graph, [caller, handler], allowed=lambda *_: True)
+                self.assertEqual(payload["proof"][invoke["id"]]["selectionMode"], "model-relevance-qualified")
+                self.assertNotIn("model-relevance-qualified", json.dumps(explorer_payload(
+                    graph, [caller, handler], allowed=lambda kind, key: (kind, key) != ("evidence", invoke["evidenceIds"][0]))))
             for blocked in [("binding", binding["id"]), ("reference_state", ref), ("assertion", invoke["id"]),
                             ("assertion", handler_edge["id"]),
                             *(("evidence", key) for key in {*invoke["evidenceIds"], *binding["evidenceIds"]})]:
@@ -515,8 +611,9 @@ class PinnedPetclinicTests(TestCase):
                 else:
                     self.assertFalse(scoped.paths(caller, handler)["paths"], blocked)
         registry = _load(workspace, enterprise)
-        self._native_replay(root, proof_reader, baseline, enrolled, session["id"], ready, operator, review,
-                            read, registry, proposal, onboarding, approvals, caller, handler)
+        if not relevance:
+            self._native_replay(root, proof_reader, baseline, enrolled, session["id"], ready, operator, review,
+                                read, registry, proposal, onboarding, approvals, caller, handler)
         wrong = setup(workspace, {"enterpriseId": enterprise,
                                   "providerMappings": [{"serviceKey": service_key, "repositoryId": client}]}, **operator)
         updated = approve_registry(workspace, wrong, wrong["digest"], **review)
@@ -527,6 +624,70 @@ class PinnedPetclinicTests(TestCase):
         print(f"Offline Petclinic {graph['revision']}, rendered token bounds and wire bytes {calls}, "
               f"{len(set(invoke['evidenceIds']) | set(binding['evidenceIds']))} decisive citations, "
               "four graph-only paths and three mapping denials")
+
+    def _approve_relevance_cli(self, runtime, sessions, store, session, ready, operator, reviewer, client, denied):
+        def command(auth, *args):
+            local = SimpleNamespace(runtime=runtime, guided=sessions, store=store, auth=auth,
+                                    host=SimpleNamespace(actor=auth["actor"]),
+                                    _guided_policy_version=lambda _: "offline")
+            parsed = parser().parse_args(["--workspace", "fixture", "--host-config", "fixture", "guide", *args])
+            return Commands._guide(local, parsed)
+
+        session_id, plan = session["id"], ready["planDigest"]
+        args = ("run", session_id, plan, "--repository", client)
+        before = store._pointer()
+        with self.assertRaisesRegex(RegistryError, "APPROVAL_REQUIRED"):
+            command(operator, *args)
+        with self.assertRaisesRegex(RegistryError, "INVALID_TRANSITION"):
+            command(operator, *args, "--native-approval", "native-call-approval:" + "0" * 64)
+        with self.assertRaisesRegex(RegistryError, "VERIFICATION_REQUIRED"):
+            command(operator, *args, "--dispatch-approval", "petclinic-dispatch-approval:" + "0" * 64)
+        request = command(operator, "prepare-relevance", session_id, plan)
+        self.assertEqual(command(reviewer, "review-relevance", request["id"])["digest"], request["digest"])
+        self.assertEqual([row["route"] for row in request["offeredCalls"]], ["/owners", "/owners/{ownerId}"])
+        with self.assertRaisesRegex(RegistryError, "APPROVAL_MISMATCH"):
+            command(reviewer, "approve-relevance", request["id"], "0" * 64)
+        with self.assertRaisesRegex(RegistryError, "ACCESS_DENIED"):
+            command(operator, "approve-relevance", request["id"], request["digest"])
+        token = "offline-dispatch-review-token-" * 2
+        workspace = str(runtime.onboarding.workspace)
+        host_config = store.directory.parent / "review-host.json"
+        host_config.write_text(json.dumps({"workspace": workspace, "stateDirectory": str(store.directory.parent),
+            "enterpriseId": store.enterprise, "principals": {"reviewer": {
+                "tokenSha256": sha256(token.encode()).hexdigest(), "grants": {
+                    operation: [[session_id, plan]] for operation in ("review_petclinic_dispatch", "approve_petclinic_dispatch")
+                }}}}), encoding="utf-8")
+
+        def reviewer_process(*params):
+            trap = ("from unittest.mock import patch\nfrom kge_v5.__main__ import main\n"
+                    "with patch('kge_v5.providers.model_ollama.OllamaProvider._request', side_effect=AssertionError):\n"
+                    "    raise SystemExit(main())")
+            result = subprocess.run([sys.executable, "-B", "-c", trap, "--workspace", workspace,
+                                     "--host-config", str(host_config), "--json", "guide", *params],
+                                    env={**os.environ, "KGE_ACCESS_TOKEN": token}, capture_output=True,
+                                    text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        self.assertEqual(reviewer_process("review-relevance", request["id"])["digest"], request["digest"])
+        approval = reviewer_process("approve-relevance", request["id"], request["digest"])["approvalId"]
+        profile = runtime.adapter_factory.guided_http_profile(ready["profile"])
+        for wrong_session, wrong_ready in (("session:other", ready), (session_id, {**ready, "policyVersion": "stale"})):
+            with self.assertRaisesRegex(RegistryError, "PETCLINIC_DISPATCH_STALE"):
+                check_relevance_dispatch(store.verification_ledger, approval, session=wrong_session,
+                                         ready=wrong_ready, profile=profile, **operator)
+        denied.add(("approve_petclinic_dispatch", plan))
+        try:
+            with self.assertRaisesRegex(RegistryError, "ACCESS_DENIED"):
+                command(operator, *args, "--dispatch-approval", approval)
+        finally:
+            denied.clear()
+        with patch("kge_v5.proof.guided_http.time", return_value=request["expires"]):
+            with self.assertRaisesRegex(RegistryError, "PETCLINIC_DISPATCH_STALE"):
+                command(operator, *args, "--dispatch-approval", approval)
+        self.assertEqual(store._pointer(), before)
+        self.assertEqual(sessions.read(session_id, **operator)["readiness"]["planDigest"], plan)
+        return approval
 
     def _native_replay(self, root, reader, baseline, profile, session, ready, operator, reviewer, read,
                        registry, historical, onboarding, approvals, caller, handler):

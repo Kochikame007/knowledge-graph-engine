@@ -11,12 +11,13 @@ from kge_v5.acquisition.adaptive import (
 from kge_v5.proof.adaptive_verification import (
     NATIVE_VERIFIER, needs_independent_review, review_adaptive, verifier_contract,
 )
-from kge_v5.proof.guided_http import admit_angular_caller, admit_caller
+from kge_v5.proof.guided_http import adaptive_job_binding, admit_angular_caller, admit_caller
 from kge_v5.agents import validate_role_declarations
 from kge_v5.sources.evidence import reject_sensitive_intake
 from kge_v5.providers.fixture_qualification import FixtureAttempts, ReportedUsage, fixture_usage_report
-from kge_v5.providers.local_http_qualification import (AngularLocalHttpQualification, BYTES_PER_PACKET, CALLS_PER_ROLE, CONTEXT,
-                                                       PINNED_BLOB_BYTES, LocalHttpAttempts, LocalHttpQualification)
+from kge_v5.providers.local_http_qualification import (AngularLocalHttpQualification, BYTES_PER_PACKET, CONTEXT,
+                                                       PINNED_BLOB_BYTES, LocalHttpAttempts, LocalHttpQualification,
+                                                       PetclinicRelevance)
 from kge_v5.acquisition.ingestion_plan import publication_assessment
 from kge_v5.acquisition.investigation import InvestigationTools, TOOL_VERSION
 from kge_v5.sources.registry import RegistryError, _authorize, _digest
@@ -250,7 +251,8 @@ def _excluded_roots(path, boundaries):
 
 def execute_adaptive_job(reader, extraction, job, *, factory, settings, objective, previous, prior, ledger,
                          actor, policy, resume, checkpoint, supervised=None, session=None, response=None,
-                         trusted_usage=None, relay_authorize=None, relay_accept=None, relay_digest=None):
+                         trusted_usage=None, relay_authorize=None, relay_accept=None, relay_digest=None,
+                         dispatch_authority=None, ready_plan=None):
     """Execute only assessed scopes. Whole-scope preflight and publication remain in GuidedSessions."""
     qualification = None
     if supervised:
@@ -278,8 +280,17 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     reader.authorize(role.destination)
     if verifier_role:
         reader.authorize(verifier_role.destination)
-    binding = _digest((job, objective, extraction["receiptId"], reader._scope.registry_revision,
-                       sorted(set(reader._protected_values))))
+    binding = adaptive_job_binding(reader, extraction, job, objective)
+    dispatch = None
+    if isinstance(http, PetclinicRelevance):
+        if dispatch_authority is None or ready_plan is None:
+            raise RegistryError("APPROVAL_REQUIRED")
+        dispatch = dispatch_authority()
+        if (dispatch["request"]["jobBinding"] != binding or dispatch["request"]["objective"] != objective
+                or dispatch["request"]["extractionReceipt"] != extraction["receiptId"]
+                or dispatch["request"]["readyDigest"] != _digest(ready_plan)):
+            raise RegistryError("PETCLINIC_DISPATCH_STALE")
+        binding = _digest((binding, dispatch["approvalId"]))
     if resume is not None and resume.get("binding") != binding:
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     state = deepcopy(resume) if resume is not None else {"binding": binding, "scopes": {}}
@@ -287,13 +298,17 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     if isinstance(http, LocalHttpQualification):
         def authorize_local(name):
             scope = reader._scope
-            http.authorize_run(scope, actor, policy, session, binding)
+            if dispatch is None:
+                http.authorize_run(scope, actor, policy, session, binding)
+            elif dispatch_authority() != dispatch:
+                raise RegistryError("PETCLINIC_DISPATCH_STALE")
             for operation in ("generate_candidates", "verify_candidates"):
                 _authorize(actor, policy, operation, (scope.enterprise, scope.repository_id, scope.commit))
             reader.authorize(role.destination if name == "generation" else verifier_role.destination)
 
         local = LocalHttpAttempts(http, state, checkpoint, session, settings["limits"]["timeoutSeconds"],
-                                  authorize_local, reader._protected_values, ledger=ledger)
+                                  authorize_local, reader._protected_values, ledger=ledger,
+                                  approved_calls=dispatch["request"]["offeredCalls"] if dispatch else None)
     if supervised:
         if not set(supervised["paths"]) <= {item["path"] for item in reader.inventory["files"]}:
             raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
@@ -331,7 +346,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     if exchange:
         base = replace(base, reported_tokens=ROLE_CALLS * RESERVED_TOKENS + 1, model_calls=ROLE_CALLS)
     if local:
-        base = replace(base, reported_tokens=CALLS_PER_ROLE * CONTEXT + 1, model_calls=CALLS_PER_ROLE,
+        base = replace(base, reported_tokens=local.call_limit * CONTEXT + 1, model_calls=local.call_limit,
                        input_bytes=BYTES_PER_PACKET, output_bytes=BYTES_PER_PACKET, candidates=1, tool_calls=4)
     time_started = monotonic()
     used = _job_metrics()
@@ -446,8 +461,11 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             if angular:
                 receipts = {row["role"]: row["terminalReceipt"] for row in local.report()["attempts"]
                             if row.get("terminalReceipt")}
+                if dispatch is not None and dispatch_authority() != dispatch:
+                    raise RegistryError("PETCLINIC_DISPATCH_STALE")
                 extraction, reason = admit_angular_caller(reader, extraction, ledger, http, investigations, independent,
-                                                           receipts=receipts, run_binding=local.record["binding"])
+                                                           receipts=receipts, run_binding=local.record["binding"],
+                                                           **({"dispatch": dispatch} if dispatch is not None else {}))
             else:
                 extraction, reason = admit_caller(reader, extraction, ledger, http, investigations, independent)
         for row in summaries:
@@ -495,6 +513,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
     if exchange and exchange.live and (len(summaries) != 3 or any(
             row["status"] != "VERIFIED_AWAITING_PUBLICATION" or row["insufficient"] for row in summaries)):
         raise RegistryError("SUPERVISED_ROUTE_INCOMPLETE")
+    if dispatch is not None and extraction.get("guidedHttpProof", {}).get("mode") != "model-relevance-qualified":
+        raise RegistryError("PETCLINIC_RELEVANCE_UNPROVED")
     return extraction, verified, preserve, {"planner": {"identity": role.identity, "version": role.version},
             "requirements": summaries, "metrics": used, "verificationMetrics": verification_metrics,
             **({"independentVerification": {"identity": verifier_identity, **independent_metrics}} if independent else {}),
