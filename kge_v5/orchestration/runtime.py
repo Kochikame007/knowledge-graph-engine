@@ -13,10 +13,11 @@ from kge_v5.freshness import refresh_inputs, refresh_proposal, spring_authority_
 from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
+from kge_v5.orchestration.direct_http_review import prepare_direct_request
 from kge_v5.proof.deployment_declaration import DeploymentDeclarationProfile, prove_declaration
 from kge_v5.proof.deployment_impact import prove_deployment
 from kge_v5.proof.guided_http import (admit_angular_native_selection, admit_provider, prepare_angular_native_selection,
-                                     relevance_dispatch_request)
+                                     record_native_request, relevance_dispatch_request)
 from kge_v5.sources.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
 
 
@@ -31,7 +32,7 @@ def _ownership(registry, repository_id):
 class IngestionRuntime:
     def __init__(self, onboarding, queue, store, *, adapter_factory=None, acquisition=None, protected_values=(),
                  assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE, supervised_authority=None,
-                 deployment_declaration=None, native_http=None):
+                 deployment_declaration=None, native_http=None, direct_native_http=None):
         if type(assessment_batch_size) is not int or not 1 <= assessment_batch_size <= GUIDED_REPOSITORY_LIMIT:
             raise RegistryError("INVALID_BUDGET", ("assessmentBatchSize",))
         self.onboarding = onboarding
@@ -46,8 +47,16 @@ class IngestionRuntime:
             raise RegistryError("INVALID_DEPLOYMENT_DECLARATION_PROFILE")
         self.deployment_declaration = deployment_declaration
         self.native_http = native_http
+        self.direct_native_http = direct_native_http
+
+    def native_profile(self, name):
+        return next((profile for profile in (self.native_http, self.direct_native_http)
+                     if profile is not None and profile.profile == name), None)
 
     def prepare_native_http(self, scope, binding, context, *, actor, policy, relevance=None):
+        if self.direct_native_http and context["ready"]["profile"] == self.direct_native_http.profile:
+            request, _ = prepare_direct_request(self, self.direct_native_http, **context, actor=actor, policy=policy)
+            return record_native_request(self.store.verification_ledger, request)
         registry = _load(self.onboarding.workspace, scope.enterprise)
         _, _, modules = repository_ownership(registry, scope.repository_id)
         independent = independent_modules(registry, scope.repository_id)
@@ -118,9 +127,12 @@ class IngestionRuntime:
 
     def stage(self, scope, binding, settings, previous, existing, checkpoint, *,
               actor, policy, review_source=None, fingerprint=None, configuration=None, adaptive=None, declarative=None,
-              native_selection=None):
+              native_selection=None, direct_selection=None):
         if native_selection is not None and (self.native_http is None or not settings
                                              or settings["mode"] != "deterministic" or settings["refreshFrom"]):
+            raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+        if direct_selection is not None and (self.direct_native_http is None or not settings or native_selection
+                                            or settings["mode"] != "deterministic" or settings["refreshFrom"]):
             raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
         repository_id = scope.repository_id
         registry = _load(self.onboarding.workspace, scope.enterprise)
@@ -145,12 +157,13 @@ class IngestionRuntime:
         source_base = settings["refreshFrom"].get(repository_id) if settings is not None else None
         prior = existing.get(repository_id)
         http_provider = (self.adapter_factory.guided_http_provider(scope)
-                         if self.adapter_factory and settings and settings["mode"] == "deterministic" else None)
+                         if direct_selection is None and self.adapter_factory and settings
+                         and settings["mode"] == "deterministic" else None)
         if http_provider:
             http_provider.authorize(scope, actor, policy, provider=True)
         same_mechanisms = bool(prior and prior.get("mechanismFingerprint") == mechanism_fingerprint())
         reusable = (settings is not None and settings["mode"] == "deterministic" and source_base is None
-                    and native_selection is None
+                    and native_selection is None and direct_selection is None
                     and prior is not None and prior["snapshotId"] == reader.snapshot_id
                     and http_provider is None and not prior.get("guidedHttpProof")
                     and fingerprint is None and "coverageReport" in prior and previous.get("registry")
@@ -198,9 +211,14 @@ class IngestionRuntime:
                         "correlationCoverage": contribution["correlationCoverage"],
                         "extractorVersions": report["adapterVersions"], "operation": "reuse"})
         else:
-            extracted = extract_snapshot(reader, module_paths=modules.keys() | independent.keys(), paths=paths, ledger=ledger,
-                                         max_files=settings["limits"]["maxFiles"] if settings else 500,
-                                         replayable=adaptive_mode)
+            if direct_selection is None:
+                extracted = extract_snapshot(reader, module_paths=modules.keys() | independent.keys(), paths=paths,
+                                             ledger=ledger, max_files=settings["limits"]["maxFiles"] if settings else 500,
+                                             replayable=adaptive_mode)
+            else:
+                extracted, direct_review = direct_selection
+                if ledger.check_extraction(extracted, repository_id)["snapshotId"] != reader.snapshot_id:
+                    raise RegistryError("VERIFICATION_MISMATCH")
             if http_provider:
                 extracted = admit_provider(reader, extracted, ledger, http_provider)
             if native_selection is not None:
@@ -250,6 +268,8 @@ class IngestionRuntime:
                 contribution = ledger._seal_contribution({**contribution, "adaptiveAssessment": adaptive_report})
             if declarative_report:
                 contribution = ledger._seal_contribution({**contribution, "declarativeAssessment": declarative_report})
+            if direct_selection is not None:
+                contribution = ledger._seal_contribution({**contribution, "directNativeReview": direct_review})
         structural, witnesses, diagnostics = structure.contribution_evidence(reader, registry)
         if structural:
             report = contribution.get("coverageReport", {})

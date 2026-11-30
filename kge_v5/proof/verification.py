@@ -117,6 +117,17 @@ class VerificationLedger:
         for key in contribution["extractionReceipts"]:
             if self._get("extraction", key).get("repositoryId") != contribution["repositoryId"]:
                 raise RegistryError("VERIFICATION_MISMATCH")
+        if audit := contribution.get("directNativeReview"):
+            approval = self._get("native-call-approval", audit["approvalId"])
+            request = self._get("native-call-request", audit["requestId"])
+            repository = contribution["repositoryId"]
+            if (approval["requestId"] != audit["requestId"] or approval["candidateId"] != audit["candidateId"]
+                    or approval["reviewedBy"] == request["operator"]
+                    or request.get("proofKind") != "getabreak-synthetic"
+                    or request["extractions"].get(repository) not in contribution["extractionReceipts"]
+                    or not any(row[0] == repository and row[4] == contribution["snapshotId"] for row in request["pins"])
+                    or not any(row["id"] == audit["candidateId"] for row in request["candidates"])):
+                raise RegistryError("VERIFICATION_MISMATCH")
         proof = contribution.get("guidedHttpProof", {})
         if proof.get("mode") == "native-operator-reviewed":
             approval = self._get("native-call-approval", proof.get("selectionApproval"))

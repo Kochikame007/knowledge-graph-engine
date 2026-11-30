@@ -271,6 +271,10 @@ def _native_selection(reader, extraction, ledger, profile, *, session, ready, ob
 
 def prepare_angular_native_selection(reader, extraction, ledger, profile, **context):
     request, _ = _native_selection(reader, extraction, ledger, profile, **context)
+    return record_native_request(ledger, request)
+
+
+def record_native_request(ledger, request):
     key = ledger._record("native-call-request", request)
     return {"id": key, "digest": key.removeprefix("native-call-request:"), **request}
 
@@ -297,22 +301,30 @@ def approve_angular_native_selection(ledger, request_id, reviewed_digest, candid
 
 def admit_angular_native_selection(reader, extraction, ledger, profile, *, approval_id, **context):
     """Apply only the exact reviewed selection, re-proved against current evidence."""
-    approval = ledger._get("native-call-approval", approval_id)
-    stored = ledger._get("native-call-request", approval["requestId"])
+    approval, stored = native_approval_records(ledger, approval_id)
     request, inputs = _native_selection(reader, extraction, ledger, profile, **context)
-    metadata = {"schemaVersion": stored["schemaVersion"], "enterpriseId": ledger.enterprise}
-    key = approval["candidateId"]
-    if stored != {**metadata, **request} or key not in inputs or approval["reviewedBy"] == request["operator"]:
-        raise RegistryError("APPROVAL_MISMATCH")
-    _authorize(approval["reviewedBy"], reader._policy, "approve_native_http_selection",
-               (ledger.enterprise, request["sessionId"], request["planDigest"]))
-    selected = next(row for row in request["candidates"] if row["id"] == key)
-    reference, caller = inputs[key]
+    selected = check_native_request(ledger, approval, stored, request, policy=reader._policy)
+    reference, caller = inputs[selected["id"]]
     audit = {"kind": "angular-caller", "mode": request["mode"], "provider": list(profile.provider),
              "profileDigest": profile.digest, "selectedCall": selected["selectedCall"],
              "selectionMapping": selected["mapping"],
              "selectionRequest": approval["requestId"], "selectionApproval": approval_id}
     return _seal_angular_caller(reader, extraction, ledger, reference, caller, audit)
+
+
+def native_approval_records(ledger, approval_id):
+    approval = ledger._get("native-call-approval", approval_id)
+    return approval, ledger._get("native-call-request", approval["requestId"])
+
+
+def check_native_request(ledger, approval, stored, request, *, policy):
+    metadata = {"schemaVersion": stored["schemaVersion"], "enterpriseId": ledger.enterprise}
+    selected = next((row for row in request["candidates"] if row["id"] == approval["candidateId"]), None)
+    if stored != {**metadata, **request} or selected is None or approval["reviewedBy"] == request["operator"]:
+        raise RegistryError("APPROVAL_MISMATCH")
+    _authorize(approval["reviewedBy"], policy, "approve_native_http_selection",
+               (ledger.enterprise, request["sessionId"], request["planDigest"]))
+    return selected
 
 
 def adaptive_job_binding(reader, extraction, job, objective):

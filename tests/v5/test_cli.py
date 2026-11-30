@@ -18,15 +18,203 @@ from kge_v5.__main__ import Commands
 from kge_v5.agents import RoleAdapter
 from kge_v5.cli_host import LocalHost
 from kge_v5.execution import AdapterFactory
+from kge_v5.graph.conditional_http import literal_service_key
 from kge_v5.graph.publication import RevisionStore
+from kge_v5.orchestration.direct_http_profile import SyntheticDirectHttp
 from kge_v5.providers.local_http_qualification import NativePetclinicHttp, PETCLINIC_OBJECTIVE
 from kge_v5.extraction import extract_snapshot
 from kge_v5.registry import RegistryError
+from test_direct_angular_http import CLIENT, SERVER
 from test_end_to_end import PROVIDER, _fixture_git
 from test_source import git
 
 
 class CliTests(unittest.TestCase):
+    def test_synthetic_direct_http_rejects_real_origin_and_known_real_tree(self):
+        enrollment = {"version": 1, "callerPath": "catalog.service.ts", "objective": "Trace a lookup.",
+                      "serviceKey": literal_service_key("localhost", 8080), "limits": {"maxFiles": 30, "timeout": 30}}
+        for name, commit, tree in (("caller", "a" * 40, "b" * 40), ("provider", "c" * 40, "d" * 40)):
+            enrollment[name] = {"repositoryId": f"repo:{name}", "commit": commit, "tree": tree,
+                                "origin": f"https://fixture.invalid/catalog/{name}.git"}
+        config = json.loads(self.host.read_text())
+        caller = enrollment["caller"]
+        for override in ({"origin": "https://github.com/InigoSanz/TFM-Frontend.git"},
+                         {"tree": "68200cb41c3edd52e958de53dda11ad004035b41"}):
+            with self.subTest(override=override):
+                config["syntheticDirectHttp"] = {**enrollment, "caller": {**caller, **override}}
+                self.write(self.host, config)
+                self.cli("operator", "guide", "status", "session:" + "0" * 64, error="INVALID_LOCAL_HTTP_PROFILE")
+
+    def test_synthetic_direct_http_requires_paired_review_across_processes(self):
+        self.native_transport_trap = True
+        config = json.loads(self.host.read_text())
+        enterprise = config["enterpriseId"]
+        operator = config["principals"]["operator"]["grants"]
+        reviewer = config["principals"]["reviewer"]["grants"]
+        reader = config["principals"]["reader"]["grants"]
+        client, server = "repo:catalog-ui", "repo:catalog-api"
+        prior = "repo:prior"
+        mapping = {"serviceKey": literal_service_key("localhost", 8080), "repositoryId": server}
+        registry = self.root / "registry.json"
+
+        def approve_registry(mappings):
+            self.write(registry, {"repositories": [{"id": repo, "name": repo} for repo in (client, server, prior)],
+                                  "providerMappings": mappings})
+            change = self.cli("operator", "setup", "--manifest", registry, "--non-interactive")
+            self.cli("reviewer", "registry", "approve", change["id"], change["digest"])
+
+        approve_registry([])
+        prior_root = self.root / "previous"
+        prior_commit = _fixture_git(prior_root, "provider")
+        self.cli("operator", "scope", "bind", prior, prior_root)
+        prior_approval = self.approve_source(prior, prior_commit)
+        manifest = self.root / "intake.json"
+        self.write(manifest, {"mode": "deterministic", "sources": [{"repositoryId": prior, "location": str(prior_root)}]})
+        session = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+        ready = self.cli("operator", "guide", "preflight", session, prior_approval)
+        staged = self.cli("operator", "guide", "run", session, ready["planDigest"])
+        prior_publication = self.publish(staged["proposalId"])
+        store = RevisionStore(self.root / "state" / "publication", enterprise)
+        active = store._pointer()
+
+        client_path = "catalog.service.ts"
+        extents = (("caller", client, client_path, "\n\n" + CLIENT.replace("Unit", "Volume").replace("/units", "/volumes")),
+                   ("provider", server, "VolumeController.java",
+                    "\n" + SERVER.replace("Unit", "Volume").replace("/units", "/volumes")))
+        enrollment = {"version": 1, "callerPath": client_path, "objective": "Trace one volume lookup.",
+                      "serviceKey": mapping["serviceKey"], "limits": {"maxFiles": 50, "timeout": 30}}
+        approvals, sources = [], []
+        for role, repo, path, source in extents:
+            checkout = self.root / role
+            checkout.mkdir()
+            (checkout / path).write_text(source, encoding="utf-8", newline="\n")
+            origin = f"https://fixture.invalid/catalog/{role}.git"
+            git(checkout, "init", "--quiet", "--object-format=sha1")
+            git(checkout, "config", "core.autocrlf", "false")
+            git(checkout, "config", "core.hooksPath", str(self.root / "disabled-hooks"))
+            git(checkout, "config", "user.name", "Fixture")
+            git(checkout, "config", "user.email", "fixture@example.invalid")
+            git(checkout, "config", "remote.origin.url", origin)
+            git(checkout, "add", "--", path)
+            env = {**os.environ, "GIT_AUTHOR_DATE": "2025-01-01T00:00:00Z",
+                   "GIT_COMMITTER_DATE": "2025-01-01T00:00:00Z"}
+            subprocess.run(["git", "-C", str(checkout), "-c", "commit.gpgsign=false", "commit", "--quiet",
+                            "-m", "Fixture"], env=env, check=True)
+            commit = git(checkout, "rev-parse", "HEAD")
+            enrollment[role] = {"repositoryId": repo, "origin": origin, "commit": commit,
+                                "tree": git(checkout, "rev-parse", "HEAD^{tree}")}
+            self.cli("operator", "scope", "bind", repo, checkout, "--expected-origin", origin)
+            approvals.append(self.approve_source(repo, commit))
+            sources.append({"repositoryId": repo, "location": origin, "commit": commit})
+        profile = SyntheticDirectHttp.from_host(enterprise, enrollment)
+        config["syntheticDirectHttp"] = enrollment
+        operator["qualify_guided_http"] = [[*pair, profile.digest] for pair in (profile.caller, profile.provider)]
+        reviewer.update(review_native_http_selection=True, approve_native_http_selection=True)
+        reader["query_reference_state"] = True
+        self.write(self.host, config)
+        self.write(manifest, {"mode": "deterministic", "profile": profile.profile, "sources": sources,
+                              "objective": profile.objective, "limits": enrollment["limits"],
+                              "knowledgeRequirements": [{"repositoryId": client, "category": "call", "format": ".ts"}]})
+
+        def start():
+            return self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+
+        def preflight(session):
+            result = self.cli("operator", "guide", "preflight", session, *approvals)
+            self.assertTrue(result["readyForGeneration"], result)
+            return result["planDigest"]
+
+        unmapped = start()
+        missing = self.cli("operator", "guide", "preflight", unmapped, approvals[0])
+        self.assertFalse(missing["readyForGeneration"])
+        unmapped_plan = preflight(unmapped)
+        self.cli("operator", "guide", "prepare-native", unmapped, unmapped_plan, error="HTTP_CALLER_UNPROVED")
+        approve_registry([mapping])
+        self.cli("operator", "guide", "prepare-native", unmapped, unmapped_plan, error="PLAN_STALE")
+        approvals = [self.approve_source(row["repositoryId"], row["commit"]) for row in sources]
+        denied = start()
+        read_grant = operator["read_local_source"]
+        operator["read_local_source"] = [[client]]
+        self.write(self.host, config)
+        denied_plan = self.cli("operator", "guide", "preflight", denied, *approvals)
+        self.assertFalse(denied_plan["readyForGeneration"])
+        operator["read_local_source"] = read_grant
+        self.write(self.host, config)
+        session = start()
+        plan = preflight(session)
+        prepare = "guide", "prepare-native", session, plan
+        request = self.cli("operator", *prepare)
+        self.assertEqual(self.cli("operator", *prepare), request)
+        choice, = request["candidates"]
+        self.assertEqual((choice["callerRoute"], choice["providerRoute"]), ("/volumes/{unit}", "/volumes/{unit-id}"))
+        self.assertEqual((choice["caller"], choice["handler"]), ("VolumeService.fetch", "getVolume"))
+        self.assertEqual({row["repositoryId"] for row in choice["citations"]}, {client, server})
+        self.assertEqual(request["baseRevision"], prior_publication["revision"])
+        self.assertEqual(request["profileDigest"], profile.digest)
+        self.cli("reader", "guide", "review-native", request["id"], error="ACCESS_DENIED")
+        reviewed = self.cli("reviewer", "guide", "review-native", request["id"])
+        self.assertEqual(reviewed["digest"], request["digest"])
+        approve = "guide", "approve-native", request["id"]
+        self.cli("operator", *approve, reviewed["digest"], choice["id"], error="ACCESS_DENIED")
+        self.cli("reviewer", *approve, "0" * 64, choice["id"], error="APPROVAL_MISMATCH")
+        approval = self.cli("reviewer", *approve, reviewed["digest"], choice["id"])["approvalId"]
+        run = "guide", "run", session, plan
+        self.cli("operator", *run, "--repository", server, error="APPROVAL_REQUIRED")
+        other_session = start()
+        self.cli("operator", "guide", "run", other_session, preflight(other_session), "--native-approval", approval,
+                 error="APPROVAL_MISMATCH")
+        partial = self.cli("operator", *run, "--repository", server, "--native-approval", approval)
+        self.assertEqual(set(partial["completed"]), {server})
+        self.assertNotIn("proposalId", partial)
+        reviewer["approve_native_http_selection"] = False
+        self.write(self.host, config)
+        resume = (*run, "--repository", client, "--native-approval", approval)
+        self.cli("operator", *resume, error="ACCESS_DENIED")
+        self.assertEqual(store._pointer(), active)
+        reviewer["approve_native_http_selection"] = True
+        self.write(self.host, config)
+        staged = self.cli("operator", *resume)
+        self.assertEqual(store._pointer(), active)
+        proposal = staged["proposalId"]
+        reviewed = self.cli("operator", "knowledge", "review", proposal)
+        self.cli("publisher", "knowledge", "publish", proposal, error="APPROVAL_REQUIRED")
+        self.cli("reviewer", "knowledge", "approve", proposal, reviewed["digest"])
+        reviewer["approve_native_http_selection"] = False
+        self.write(self.host, config)
+        self.cli("publisher", "knowledge", "publish", proposal, error="PLAN_STALE")
+        self.assertEqual(store._pointer(), active)
+        reviewer["approve_native_http_selection"] = True
+        self.write(self.host, config)
+        publication = self.cli("publisher", "knowledge", "publish", proposal)
+        graph = store._graph(publication["revision"])
+        binding = choice["binding"]
+        self.assertEqual(graph["bindings"][binding["id"]], binding)
+        caller = graph["assertions"][binding["assertionId"]]["from"]
+        handler, = [edge["to"] for edge in graph["assertions"].values()
+                    if edge["from"] == binding["apiId"] and edge["type"] == "HANDLED_BY"]
+        collection, = [item["id"] for item in graph["concepts"].values()
+                       if item["kind"] == "APIOperation" and item["properties"].get("path") == "/volumes"]
+        self.native_graph_only = True
+        forward = ("traverse", caller, "--target", handler)
+        for query in (forward, ("traverse", handler, "--target", caller, "--direction", "incoming")):
+            self.assertFalse(self.cli("reader", *query)["paths"])
+            trace, = self.cli("reader", *query, "--include-conditional")["paths"]
+            resolution, = trace["resolutions"]
+            self.assertEqual(resolution["bindingId"], binding["id"])
+            self.assertEqual(resolution["conditions"]["segment"],
+                             {"alphabet": "[A-Za-z0-9_-]", "minimum": 1, "maximum": 64})
+            self.assertCountEqual(resolution["evidenceIds"], binding["evidenceIds"])
+        self.assertFalse(self.cli("reader", "traverse", caller, "--target", collection, "--include-conditional")["paths"])
+        reader["query_binding"] = False
+        self.write(self.host, config)
+        self.assertFalse(self.cli("reader", *forward, "--include-conditional")["paths"])
+        reader["query_binding"] = True
+        decisive = next(row["id"] for row in choice["citations"] if row["repositoryId"] == server)
+        reader["query_evidence"] = [[publication["revision"], key] for key in graph["evidence"]
+                                    if key != decisive]
+        self.write(self.host, config)
+        self.assertFalse(self.cli("reader", *forward, "--include-conditional")["paths"])
+
     def test_pinned_native_petclinic_requires_exact_review_across_processes(self):
         pins = os.environ.get("KGE_PETCLINIC_PINS")
         if not pins:

@@ -26,6 +26,8 @@ from kge_v5.graph.query import GraphQuery, TraversalBudget
 from kge_v5.orchestration.queue import IngestionQueue
 from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load, approve_registry, setup
 from kge_v5.orchestration.runtime import IngestionRuntime
+from kge_v5.orchestration.direct_http_profile import SyntheticDirectHttp
+from kge_v5.orchestration.direct_http_review import check_direct_request
 from kge_v5.proof.guided_http import (approve_angular_native_selection, approve_relevance_dispatch,
                                      review_angular_native_selection, review_relevance_dispatch)
 from kge_v5.providers.local_http_qualification import NativePetclinicHttp
@@ -181,9 +183,13 @@ class Commands:
         values = [os.environ.get(name, "") for name in credential_names if name]
         native = NativePetclinicHttp.from_host(self.enterprise, host.config["petclinicNativeHttp"]) \
             if "petclinicNativeHttp" in host.config else None
+        direct = SyntheticDirectHttp.from_host(self.enterprise, host.config["syntheticDirectHttp"]) \
+            if "syntheticDirectHttp" in host.config else None
+        if direct and direct.profile in host.config.get("models", {}):
+            raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
         self.runtime = IngestionRuntime(self.onboarding, self.queue, self.store, adapter_factory=host.adapter_factory(),
                                         acquisition=self.acquisition,
-                                        native_http=native,
+                                        native_http=native, direct_native_http=direct,
                                         protected_values=[value for value in values if value],
                                         assessment_batch_size=host.config.get("assessmentBatchSize",
                                                                               DEFAULT_ASSESSMENT_BATCH_SIZE))
@@ -287,7 +293,7 @@ class Commands:
                 return review_relevance_dispatch(ledger, args.id, **self.auth)
             return {"approvalId": approve_relevance_dispatch(ledger, args.id, args.digest, **self.auth)}
         if args.action in {"review-native", "approve-native"}:
-            if self.runtime.native_http is None:
+            if self.runtime.native_http is None and self.runtime.direct_native_http is None:
                 raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
             ledger = self.store.verification_ledger
             if args.action == "review-native":
@@ -574,6 +580,15 @@ class Commands:
                                 validate_only=True)
             if report["planDigest"] != expected["planDigest"] or expected != checked:
                 raise RegistryError("PLAN_STALE")
+            direct = self.runtime.direct_native_http
+            if direct and expected["profile"] == direct.profile:
+                audit, extracts, binding = check_direct_request(self.runtime, direct, session,
+                                                                session.get("directNativeApproval"),
+                                                                actor=actor, policy=policy)
+                if (proposal["graph"]["bindings"].get(binding["id"]) != binding
+                        or any(proposal["contributions"].get(repo, {}).get("directNativeReview") != audit
+                               for repo in extracts)):
+                    raise RegistryError("PLAN_STALE")
         except RegistryError:
             raise RegistryError("PLAN_STALE") from None
 
