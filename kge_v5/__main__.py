@@ -71,6 +71,7 @@ def parser():
     entry.add_argument("--manifest")
     entry.add_argument("--non-interactive", action="store_true")
     guide = actions("guide", {"start": "", "resume": "id", "status": "id", "export-status": "id",
+                              "serve-pilot": "id digest",
                               "assess": "id", "registry": "id",
                               "preflight": "id", "run": "id", "cancel": "id", "discover": "id app_code",
                               "prepare-native": "id digest", "review-native": "id",
@@ -330,6 +331,18 @@ class Commands:
                     session = self.guided.save({field: value}, session=session["id"], **self.auth)
             return session
         session = self.guided.read(args.id, **self.auth)
+        if args.action == "serve-pilot":
+            from kge_v5.orchestration.pilot_browser import serve_pilot
+
+            identity = self.host.actor, self.enterprise, self.workspace, self.state
+
+            def reload_operator():
+                current = Commands(LocalHost(read_json(args.host_config), args.workspace))
+                if (current.host.actor, current.enterprise, current.workspace, current.state) != identity:
+                    raise RegistryError("ACCESS_DENIED")
+                return current
+
+            return serve_pilot(self, reload_operator, session, args.digest)
         if args.action == "export-status":
             version = self._guided_policy_version(self.host.actor)
             html = export_status(session, self.guided, self.store, self.auth, version,

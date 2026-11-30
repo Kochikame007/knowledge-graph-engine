@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from time import monotonic
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -456,7 +457,8 @@ class GuidedSessions:
             return runtime.prepare_native_http(scope, binding, context, actor=actor, policy=policy, relevance=profile)
 
     def run(self, current, digest, runtime, *, actor, policy, policy_version, repository=None,
-            supervised_response=None, trusted_usage=None, native_approval=None, dispatch_approval=None):
+            supervised_response=None, trusted_usage=None, native_approval=None, dispatch_approval=None,
+            expected_checkpoint=None, dispatch_deadline=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         supervised = current["intake"].get("supervisedExchange")
         live = supervised and supervised.get("version") == LIVE_VERSION
@@ -474,8 +476,15 @@ class GuidedSessions:
         factory = runtime.adapter_factory if not supervised and ready.get("profile") else None
         local_http = factory and isinstance(factory.guided_http_profile(ready.get("profile")), LocalHttpQualification)
         with _locked(self.directory, self._path(current["id"]).stem + ".run.lock"):
-            if (supervised or local_http or native) and self._read(current["id"], actor, policy) != current:
+            if ((supervised or local_http or native or expected_checkpoint is not None)
+                    and self._read(current["id"], actor, policy) != current):
                 raise RegistryError("SESSION_STALE")
+            if expected_checkpoint is not None:
+                if dispatch_deadline is not None and monotonic() >= dispatch_deadline:
+                    raise RegistryError("SESSION_REQUIRED")
+                first = next(iter(pending_guided_jobs(current)), None)
+                if expected_checkpoint != _digest(current) or first is None or repository != first:
+                    raise RegistryError("SESSION_STALE")
             if supervised and "routes" in supervised:
                 saved = current.get("adaptiveCheckpoints", {}).get(supervised["repositoryId"], {}).get(
                     "supervisedUsage", {})
@@ -493,6 +502,8 @@ class GuidedSessions:
             approvals = [job["approvalId"] for job in ready["jobs"]]
             checked = preflight(current, approvals, runtime, actor=actor, policy=policy,
                                 policy_version=policy_version, validate_only=True)
+            if dispatch_deadline is not None and monotonic() >= dispatch_deadline:
+                raise RegistryError("SESSION_REQUIRED")
             if checked != ready:
                 self.update(current, actor=actor, policy=policy, state="BLOCKED", invalidated=checked)
                 raise RegistryError("PLAN_STALE")
@@ -502,8 +513,7 @@ class GuidedSessions:
             existing = previous.get("contributions", {})
             completed = current.get("completed", {})
             deferred = set(current.get("deferred", ()))
-            pending = {job["repositoryId"]: job for job in ready["jobs"]
-                       if job["repositoryId"] not in completed and job["repositoryId"] not in deferred}
+            pending = pending_guided_jobs(current)
             if repository is not None and repository not in pending:
                 raise RegistryError("JOB_CONFLICT")
             next_job = pending.get(repository) if repository else next(iter(pending.values()), None)
@@ -528,6 +538,8 @@ class GuidedSessions:
                                                     profile=profile)
                 authorize_dispatch()
             if next_job is not None:
+                if dispatch_deadline is not None and monotonic() >= dispatch_deadline:
+                    raise RegistryError("SESSION_REQUIRED")
                 repo = next_job["repositoryId"]
                 attempts = {**current.get("attempts", {})}
                 if supervised:
@@ -762,6 +774,12 @@ class GuidedSessions:
             result.pop("jobFailures", None)
             result.pop("attempts", None)
         return result
+
+
+def pending_guided_jobs(current):
+    return {job["repositoryId"]: job for job in current["readiness"]["jobs"]
+            if job["repositoryId"] not in current.get("completed", {})
+            and job["repositoryId"] not in current.get("deferred", ())}
 
 
 def _large_assessment(readiness):
