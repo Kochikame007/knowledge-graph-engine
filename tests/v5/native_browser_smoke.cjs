@@ -32,6 +32,7 @@ async function main(executable, root, prior, mode) {
   ], { windowsHide: true, stdio: "ignore" });
   const exited = new Promise(resolve => { browser.once("close", resolve); browser.once("error", resolve); });
   let socket, sequence = 0;
+  const detachedSources = [];
   try {
     const port = await until(async () => {
       try { return (await fs.readFile(path.join(profile, "DevToolsActivePort"), "utf8")).split(/\r?\n/)[0]; }
@@ -167,7 +168,9 @@ async function main(executable, root, prior, mode) {
         try {
           await fs.writeFile(intakeHost, JSON.stringify(reduced), "utf8");
           await click("#refresh-intake");
-          await until(revisionsCleared, "revision labels cleared after removing " + grant);
+          await until(async () => await revisionsCleared() &&
+            await evaluate('document.getElementById("intake-form").hidden') === !scopeAvailable,
+          "revision labels cleared after removing " + grant);
           assert.equal(await evaluate('document.getElementById("intake-form").hidden'), !scopeAvailable);
           if (scopeAvailable) assert.match(await read("selected-pins"), /repo:catalog-ui/);
         } finally {
@@ -313,6 +316,15 @@ async function main(executable, root, prior, mode) {
     await act("Approve knowledge proposal", "Candidate approved. Publication is pending.");
     await enter("publisher", "Candidate approved. Publication is pending.");
     await act("Activate approved proposal", "Published");
+    if (packaged) {
+      for (const side of ["frontend", "backend"]) {
+        const checkout = path.join(fixture, side);
+        assert.equal(await fs.realpath(checkout), checkout);
+        const held = path.join(fixture, side + "-held-for-reader-check");
+        await fs.rename(checkout, held);
+        detachedSources.push([held, checkout]);
+      }
+    }
     await enter("reader", "Published");
     const pathRows = () => evaluate("Array.from(document.querySelectorAll('#path > li > p:first-child'), row => row.innerText)");
     const forward = await pathRows();
@@ -423,8 +435,13 @@ async function main(executable, root, prior, mode) {
     assert.deepEqual(external, []);
     console.log(JSON.stringify({actions: advances, externalRequests: external.length, revision,
       roles: paired.size, keptLastConfirmed: true, forwardAndReverse: true, citations: 3,
-      ...(workspace ? {runId, publicationId, creations, scopeReviews, ordered, history, citationLocators: citations} : {})}));
+      ...(workspace ? {runId, publicationId, creations, scopeReviews, ordered, history, citationLocators: citations} : {}),
+      ...(packaged ? {readerWithoutCheckouts: detachedSources.length === 2} : {})}));
   } finally {
+    for (const [held, checkout] of detachedSources) {
+      assert.equal(await fs.realpath(held), held);
+      await fs.rename(held, checkout);
+    }
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({id: ++sequence, method: "Browser.close"}));
     await Promise.race([exited, delay(3000, undefined, {ref:false})]);
     socket?.close();

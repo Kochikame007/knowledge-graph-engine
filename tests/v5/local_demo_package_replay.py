@@ -41,6 +41,16 @@ def replay(archive_path, edge):
                                      env={**environment, "PATH": str(runtime)}, text=True, capture_output=True)
         assert missing_git.returncode == 2 and "Install Git for Windows" in missing_git.stderr
         assert not list(runtime.iterdir()), "Prerequisite failure created run state"
+        fixture_path = package / "fixtures" / "frontend" / "catalog.service.ts"
+        original = fixture_path.read_bytes()
+        try:
+            fixture_path.write_bytes(original + b"\n")
+            changed = subprocess.run([sys.executable, "-I", "-B", "launch.py"], cwd=package, env=environment,
+                                     text=True, capture_output=True)
+            assert changed.returncode == 2 and "The packaged frontend fixture changed" in changed.stderr
+            assert not list(runtime.iterdir()), "Modified fixture created run state"
+        finally:
+            fixture_path.write_bytes(original)
 
         powershell = shutil.which("pwsh") or shutil.which("powershell")
         edge_replay = Path(__file__).with_name("native_browser_smoke.cjs")
@@ -93,6 +103,21 @@ def replay(archive_path, edge):
             record = json.loads(result.stdout)
             assert (record["roles"], record["creations"], record["actions"], record["citations"],
                     record["externalRequests"]) == (5, 1, 8, 3, 0)
+            assert record["readerWithoutCheckouts"]
+            repositories = {config["syntheticDirectHttp"][key]["repositoryId"]: (side, key)
+                            for side, key in (("frontend", "caller"), ("backend", "provider"))}
+            for citation in record["citationLocators"]:
+                repository, pin, locator, digest = citation.split(" • ")
+                side, key = repositories[repository]
+                assert pin == config["syntheticDirectHttp"][key]["commit"]
+                if locator.endswith(" (whole file)"):
+                    data = (root / side / locator.removesuffix(" (whole file)")).read_bytes()
+                else:
+                    filename, span = locator.rsplit(":", 1)
+                    first, last = map(int, span.split("–"))
+                    data = "\n".join((root / side / filename).read_text(encoding="utf-8")
+                                     .split("\n")[first - 1:last]).encode()
+                assert digest == "SHA-256 " + sha256(data).hexdigest()
             publication = json.loads((root / "state" / "publication" / "active.json").read_bytes())
             assert (publication["publicationId"], publication["revision"]) == (
                 record["publicationId"], record["revision"])
@@ -110,6 +135,8 @@ def replay(archive_path, edge):
                     connection.close()
             assert snapshot(package) == files
             return {**record, "engineCommit": manifest["engineCommit"], "prerequisiteDenial": True,
+                    "modifiedFixtureDenied": True,
+                    "citationsRehashed": True,
                     "launcherProcessesClosed": True, "extractionUnchanged": True,
                     "packageEntries": len(files), "fixturePins": [config["syntheticDirectHttp"][key]["commit"]
                                                                 for key in ("caller", "provider")]}

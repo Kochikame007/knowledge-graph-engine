@@ -17,8 +17,12 @@ from threading import Thread
 PACKAGE = Path(__file__).resolve().parent
 ENTERPRISE = "enterprise:local-demo"
 OBJECTIVE = "Trace one volume lookup."
-FIXTURES = (("frontend", "repo:catalog-ui", "catalog.service.ts"),
-            ("backend", "repo:catalog-api", "VolumeController.java"))
+FIXTURES = (("frontend", "repo:catalog-ui", "catalog.service.ts",
+             "f4e5773e95dd00e6251a05940461b4f6f79932bc804372b65427f187a129ca47",
+             "adabda5db8cc7274284a78390fa0ae83a501a1e2"),
+            ("backend", "repo:catalog-api", "VolumeController.java",
+             "af3c95eaaa4f8c64108fb39d586d543b8d3502b269fceeb9a4ff74127dca137a",
+             "99080f325a5281c716bb6888ad874420564d61e4"))
 ROLES = ("operator", "native-reviewer", "knowledge-reviewer", "publisher", "reader")
 WINDOWS_ENVIRONMENT = {"SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATH", "PATHEXT",
                        "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
@@ -51,6 +55,8 @@ def prerequisites():
         raise DemoError("Install Microsoft Edge, then run the launcher again.")
     if not (PACKAGE / "kge_v5" / "__main__.py").is_file():
         raise DemoError("Extract the entire demo ZIP into one folder before starting.")
+    for side, _, filename, digest, _ in FIXTURES:
+        _verified_fixture(side, filename, digest)
     return git
 
 
@@ -58,12 +64,22 @@ def _environment():
     return {name: value for name, value in os.environ.items() if name.upper() in WINDOWS_ENVIRONMENT}
 
 
-def _fixture(run, git, side, repository, filename):
+def _verified_fixture(side, filename, digest):
+    try:
+        contents = (PACKAGE / "fixtures" / side / filename).read_bytes()
+    except OSError:
+        contents = b""
+    if sha256(contents).hexdigest() != digest:
+        raise DemoError(f"The packaged {side} fixture changed. Extract a fresh copy of the ZIP.")
+    return contents
+
+
+def _fixture(run, git, side, repository, filename, digest, expected_commit):
     from kge_v5.sources.source import _git_environment
 
     root = run / side
     root.mkdir()
-    (root / filename).write_bytes((PACKAGE / "fixtures" / side / filename).read_bytes())
+    (root / filename).write_bytes(_verified_fixture(side, filename, digest))
     origin = f"https://fixture.invalid/catalog/{'caller' if side == 'frontend' else 'provider'}.git"
     environment = {**_git_environment(), "GIT_AUTHOR_NAME": "Fixture", "GIT_COMMITTER_NAME": "Fixture",
                    "GIT_AUTHOR_EMAIL": "fixture@example.invalid", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
@@ -81,7 +97,10 @@ def _fixture(run, git, side, repository, filename):
     local_git("config", "remote.origin.url", origin)
     local_git("add", "--", filename)
     local_git("-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Fixture")
-    return ({"repositoryId": repository, "commit": local_git("rev-parse", "HEAD"),
+    commit = local_git("rev-parse", "HEAD")
+    if commit != expected_commit:
+        raise DemoError(f"The generated {side} commit did not match the approved fixture pin.")
+    return ({"repositoryId": repository, "commit": commit,
              "tree": local_git("rev-parse", "HEAD^{tree}"), "origin": origin}, root)
 
 
