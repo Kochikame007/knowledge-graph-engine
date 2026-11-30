@@ -181,7 +181,7 @@ On approved public source, QE reran deterministic KGE at `44c844b` and reproduce
 
 ### Current task
 
-**INT-01 Sock Shop local benchmark profile.** The synthetic Qwen run passed live at 10/10, and guided Sock Shop HTTP proof passed independently offline at `88202a6`. Developer is authorized to implement the local enrollment and a separate third-repository deployment declaration receipt for independent offline QE. Trusted context and real host source containment remain open. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#active-next-task--sock-shop-local-benchmark-profile)
+**INT-01 Owner-directed Sock Shop end-to-end run.** Developer delivered dummy reservation and deployment declaration checkpoints for independent QE. The Owner waived independent process isolation for this one pinned public run. Developer must complete the distinct live-local profile and trusted context and usage admission before QE can dispatch. Codex remains in place. [Active task specification](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/INT-01-governed-model-provider-integration.md#owner-directed-public-sock-shop-run)
 
 **BENCH-02R Codex live setup remains held.** QE confirmed prompt-free destinations and synthetic reply matching. Real role capability restrictions, workspace identity and trusted turn observation remain open. [Codex setup disposition](KGE-implementation-pack-v5/KGE-implementation-pack-v5/tasks/BENCH-02R-semantic-comparator.md#architect-disposition--prompt-free-setup-verified)
 
