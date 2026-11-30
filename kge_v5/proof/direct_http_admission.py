@@ -203,7 +203,8 @@ def admit_spring_get_slots(reader, extraction, ledger):
     """Keep only existing Spring facts with complete bounded Java authority."""
     _verified_extraction(reader, extraction, ledger)
     files = [item for item in reader.inventory["files"] if item["path"].endswith(".java")]
-    if (reader.inventory["truncated"] or reader.inventory.get("excludedCount", 0)
+    if (reader.inventory["truncated"]
+            or reader.inventory.get("excludedCount", 0) and not reader.has_reviewed_java_inventory()
             or len(files) > 128 or sum(item["bytes"] for item in files) > 2 * 1024 * 1024):
         return extraction
     inspected = {row["path"] for row in extraction["coverage"] if row["state"] == "INSPECTED"}

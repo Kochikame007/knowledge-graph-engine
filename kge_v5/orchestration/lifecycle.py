@@ -21,6 +21,7 @@ from kge_v5.providers.fixture_qualification import fixture_usage_report
 from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, LocalHttpQualification, PetclinicRelevance
 from kge_v5.proof.guided_http import check_relevance_dispatch
 from kge_v5.orchestration.direct_http_review import check_direct_request
+from kge_v5.orchestration.direct_http_profile import EXACT_DIRECT_HTTP
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.acquisition.ingestion_plan import (
     DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT, acquisition_requirements, assess_acquisition,
@@ -400,7 +401,8 @@ class GuidedSessions:
             repo = job["repositoryId"]
             scope, binding = runtime.onboarding.resume(job["approvalId"], actor=actor, policy=policy)
             _authorize(actor, policy, "stage_change", (self.enterprise, repo, scope.commit))
-            binding_digest = _revalidate_checkout(scope, binding, validated_checkouts)
+            binding_digest = _revalidate_checkout(scope, binding, validated_checkouts,
+                                                   metadata_only=ready["profile"] == EXACT_DIRECT_HTTP)
             if (scope.repository_id != repo or snapshot_identity(scope) != job["snapshotId"]
                     or binding_digest != job["bindingDigest"]):
                 raise RegistryError("ASSESSMENT_STALE")
@@ -465,9 +467,8 @@ class GuidedSessions:
             raise RegistryError("INVALID_SUPERVISED_RESPONSE")
         ready = current["readiness"]
         native = any(job.get("nativeHttpSelection") for job in ready["jobs"])
-        direct = runtime.direct_native_http
-        if direct and ready["profile"] != direct.profile:
-            direct = None
+        direct = runtime.paired_native_profile(ready["profile"])
+        exact = runtime.exact_native_http if ready["profile"] == EXACT_DIRECT_HTTP else None
         if digest != ready["planDigest"]:
             raise RegistryError("PLAN_MISMATCH")
         factory = runtime.adapter_factory if not supervised and ready.get("profile") else None
@@ -608,6 +609,7 @@ class GuidedSessions:
                         staged, _ = runtime.stage(scope, binding, settings, previous, existing, checkpoint.update,
                                                   actor=actor, policy=policy, fingerprint=next_job["fingerprint"],
                                                   configuration=next_job["configuration"], adaptive=adaptive,
+                                                  exact_profile=exact,
                                                   **({"direct_selection": (direct_extracts[repo], audit)} if direct else
                                                      {"native_selection": native_selection} if native_job else {}),
                                                   **({"declarative": next_job} if ready["mode"] == "declarative" else {}))
@@ -828,10 +830,10 @@ def _guided_roles(runtime, scope, intake, actor, policy):
     return [[role.identity, role.version, role.destination] for role in roles]
 
 
-def _revalidate_checkout(scope, binding, validated):
+def _revalidate_checkout(scope, binding, validated, *, metadata_only=False):
     checkout = (binding.root, scope.commit, binding.expected_origin)
     if checkout not in validated:
-        _checked_commit(_checkout_root(binding), scope.commit, binding.expected_origin)
+        _checked_commit(_checkout_root(binding), scope.commit, binding.expected_origin, metadata_only=metadata_only)
         validated.add(checkout)
     return _digest((str(binding.root.resolve()), binding.expected_origin))
 
@@ -874,7 +876,10 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
     mechanism_contract = mechanism_fingerprint()
     limits = {"maxFiles": 500, "timeout": 30, **intake.get("limits", {})}
     native = runtime.native_profile(intake.get("profile"))
-    direct = native and native is runtime.direct_native_http
+    direct = runtime.paired_native_profile(intake.get("profile"))
+    exact = runtime.exact_native_http if intake.get("profile") == EXACT_DIRECT_HTTP else None
+    if intake.get("profile") == EXACT_DIRECT_HTTP and exact is None:
+        raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
     if intake.get("mode") and "profile" not in session["questions"]:
         try:
             if native:
@@ -995,7 +1000,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                 capabilities = available_capabilities(runtime.acquisition, repo, by_repo.get(repo, ()), ontology,
                                                        actor=actor, policy=policy)
                 references = capability_refs(capabilities)
-            binding_digest = _revalidate_checkout(scope, binding, validated_checkouts)
+            binding_digest = _revalidate_checkout(scope, binding, validated_checkouts, metadata_only=exact is not None)
             if direct:
                 native.check_checkout(scope, binding)
             snapshot = snapshot_identity(scope)
@@ -1076,6 +1081,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                 job["petclinicRelevance"] = True
             if native_caller or direct:
                 job["guidedHttpProfile"] = native.digest
+            if exact:
+                job["reviewedInventoryDigest"] = exact.inventory_digest
             if native_caller:
                 job["nativeHttpSelection"] = True
             if supervised:
@@ -1092,8 +1099,11 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
     for repo in sorted(selection):
         job, scope, binding, roles = eligible[repo]
         try:
-            reader = SnapshotReader(runtime.onboarding.workspace, scope, binding, actor=actor, policy=policy,
-                                    protected_values=runtime.protected_values)
+            if exact:
+                reader = runtime.snapshot_reader(scope, binding, actor=actor, policy=policy, exact_profile=exact)
+            else:
+                reader = SnapshotReader(runtime.onboarding.workspace, scope, binding, actor=actor, policy=policy,
+                                        protected_values=runtime.protected_values)
             qualified_routes = ({route_key(route): route for route in supervised["routes"]}
                                 if supervised and "routes" in supervised else None)
             caller_http = http if not job.get("deterministicHttpProvider") else None

@@ -123,7 +123,7 @@ class VerificationLedger:
             repository = contribution["repositoryId"]
             if (approval["requestId"] != audit["requestId"] or approval["candidateId"] != audit["candidateId"]
                     or approval["reviewedBy"] == request["operator"]
-                    or request.get("proofKind") != "getabreak-synthetic"
+                    or request.get("proofKind") not in {"getabreak-synthetic", "getabreak-exact-native"}
                     or request["extractions"].get(repository) not in contribution["extractionReceipts"]
                     or not any(row[0] == repository and row[4] == contribution["snapshotId"] for row in request["pins"])
                     or not any(row["id"] == audit["candidateId"] for row in request["candidates"])):

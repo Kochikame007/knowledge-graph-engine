@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 from pathlib import PurePosixPath
 import re
+from types import MappingProxyType
 
 from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load
 from kge_v5.sources.source import _checkout_root, _checked_commit, _git, discover_local_source, snapshot_identity
@@ -71,20 +72,41 @@ class Locator:
             raise RegistryError("INVALID_LOCATOR")
 
 
+@dataclass(frozen=True)
+class ReviewedInventory:
+    """Exact content allowlist and expected discovery metadata for one snapshot."""
+
+    content: MappingProxyType
+    excluded: MappingProxyType
+    java_paths: frozenset
+    file_count: int
+    byte_count: int
+
+    def check(self, files, excluded):
+        if (len(files) != self.file_count or sum(size for _, size in files.values()) != self.byte_count
+                or excluded != self.excluded
+                or not self.java_paths <= self.content.keys()
+                or any(files.get(path) != identity for path, identity in self.content.items())
+                or {path for path in files if path.casefold().endswith(".java")} != self.java_paths):
+            raise RegistryError("REVIEWED_INVENTORY_MISMATCH")
+
+
 class SnapshotReader:
     """Trusted host view of a pinned, bounded inventory and its redacted source."""
 
     def __init__(self, workspace, scope, binding, *, actor, policy, protected_values=(),
-                 max_entries=10000, max_file_bytes=1024 * 1024):
+                 max_entries=10000, max_file_bytes=1024 * 1024, reviewed=None):
         inventory = discover_local_source(
             workspace, scope, binding, actor=actor, policy=policy,
-            max_entries=max_entries, max_file_bytes=max_file_bytes,
+            max_entries=max_entries, max_file_bytes=max_file_bytes, reviewed=reviewed,
         )
         self._protected_values = tuple(protected_values)
         def path_is_public(path):
             return redact(path, self._protected_values) == path
 
         files = [item for item in inventory["files"] if path_is_public(item["path"])]
+        if reviewed is not None and len(files) != len(inventory["files"]):
+            raise RegistryError("REVIEWED_INVENTORY_MISMATCH")
         inventory["excludedCount"] += len(inventory["files"]) - len(files)
         inventory["files"] = files
         inventory["moduleCandidates"] = [
@@ -101,7 +123,16 @@ class SnapshotReader:
         self._binding = binding
         self._actor = actor
         self._policy = policy
+        self._reviewed = reviewed
+        self._reviewed_reads = 0
+        self._reviewed_bytes = 0
         self.snapshot_id = snapshot_identity(scope)
+
+    def reviewed_usage(self):
+        return {"reads": self._reviewed_reads, "rawBytes": self._reviewed_bytes}
+
+    def has_reviewed_java_inventory(self):
+        return self._reviewed is not None
 
     def authorize(self, destination=None):
         """Recheck authority for metadata as well as content in this snapshot."""
@@ -111,6 +142,8 @@ class SnapshotReader:
         if _load(self._workspace, scope.enterprise)["revision"] != scope.registry_revision:
             raise RegistryError("REGISTRY_STALE_BASE")
         if destination is not None:
+            if self._reviewed is not None:
+                raise RegistryError("MODEL_EGRESS_DENIED")
             if not isinstance(destination, str) or not destination.strip():
                 raise RegistryError("INVALID_SCOPE", ("modelDestination",))
             _authorize(self._actor, self._policy, "model_egress",
@@ -121,11 +154,16 @@ class SnapshotReader:
             raise RegistryError("INVALID_LOCATOR")
         self.authorize()
         scope = self._scope
+        if self._reviewed is not None and locator.path not in self._reviewed.content:
+            raise RegistryError("REVIEWED_SOURCE_READ_DENIED")
         if locator.path not in self._files:
             raise RegistryError("EVIDENCE_MISSING")
         root = _checkout_root(self._binding)
-        _checked_commit(root, scope.commit, self._binding.expected_origin)
-        data = _git(root, "cat-file", "blob", f"{scope.commit}:{locator.path}", error="EVIDENCE_MISSING")
+        _checked_commit(root, scope.commit, self._binding.expected_origin, metadata_only=self._reviewed is not None)
+        if self._reviewed is None:
+            data = _git(root, "cat-file", "blob", f"{scope.commit}:{locator.path}", error="EVIDENCE_MISSING")
+        else:
+            data = self._read_reviewed_blob(root, scope.commit, locator.path)
         if len(data) != self._files[locator.path]:
             raise RegistryError("EVIDENCE_CHANGED")
         try:
@@ -144,6 +182,23 @@ class SnapshotReader:
                 raise RegistryError("EVIDENCE_MISSING")
             text = "\n".join(lines[locator.start_line - 1:locator.end_line])
         return text
+
+    def _read_reviewed_blob(self, root, commit, path):
+        object_id, size = self._reviewed.content[path]
+        expected = {f"{mode} blob {object_id} {size}\t{path}".encode("utf-8") for mode in ("100644", "100755")}
+        row = _git(root, "ls-tree", "-r", "-z", "-l", "--full-tree", commit, "--", f":(literal){path}")
+        header, tab, name = row.removesuffix(b"\x00").partition(b"\t")
+        if not tab or b" ".join(header.split()) + tab + name not in expected:
+            raise RegistryError("REVIEWED_INVENTORY_MISMATCH")
+        data = _git(root, "cat-file", "blob", object_id, error="EVIDENCE_MISSING")
+        self._reviewed_reads += 1
+        self._reviewed_bytes += len(data)
+        digest = hashlib.new("sha1" if len(object_id) == 40 else "sha256")
+        digest.update(f"blob {len(data)}\0".encode("ascii"))
+        digest.update(data)
+        if len(data) != size or digest.hexdigest() != object_id:
+            raise RegistryError("EVIDENCE_CHANGED")
+        return data
 
     def read(self, locator):
         """Return redacted text to a trusted local extractor."""

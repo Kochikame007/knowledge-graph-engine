@@ -123,7 +123,7 @@ def _git(root, *args, error="SOURCE_IDENTITY_MISMATCH"):
     return result.stdout
 
 
-def _checked_commit(root, commit, origin):
+def _checked_commit(root, commit, origin, *, metadata_only=False):
     config = _git(root, "config", "--local", "--no-includes", "--null", "--name-only", "--list")
     risky = (b"include.", b"includeif.", b"filter.", b"core.worktree",
              b"extensions.worktreeconfig", b"extensions.partialclone")
@@ -137,8 +137,10 @@ def _checked_commit(root, commit, origin):
     head = _git(root, "rev-parse", "--verify", "HEAD", error="REVISION_UNAVAILABLE").strip()
     if head != commit.encode("ascii"):
         raise RegistryError("REVISION_UNAVAILABLE")
-    status = _git(root, "status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=all")
-    if status:
+    # The reviewed inventory authorizes pinned objects only. Git status can
+    # read changed working-tree bytes when its cached stat information is stale.
+    if not metadata_only and _git(root, "status", "--porcelain=v1", "--untracked-files=normal",
+                                 "--ignore-submodules=all"):
         raise RegistryError("DIRTY_CHECKOUT")
 
 
@@ -242,7 +244,7 @@ def snapshot_identity(scope):
 
 
 def discover_local_source(workspace, scope, binding, *, actor, policy,
-                          max_entries=10000, max_file_bytes=1024 * 1024):
+                          max_entries=10000, max_file_bytes=1024 * 1024, reviewed=None):
     """Inventory tracked metadata after the host supplies an approved scope and binding."""
     if not isinstance(scope, SourceScope):
         raise RegistryError("SOURCE_SCOPE_REQUIRED")
@@ -256,17 +258,33 @@ def discover_local_source(workspace, scope, binding, *, actor, policy,
             or type(max_file_bytes) is not int or max_file_bytes < 1):
         raise RegistryError("INVALID_BUDGET")
     root = _checkout_root(binding)
-    _checked_commit(root, scope.commit, binding.expected_origin)
-    entries, truncated = _tree(root, scope.commit, min(max_entries * 4096, 8 * 1024 * 1024))
+    _checked_commit(root, scope.commit, binding.expected_origin, metadata_only=reviewed is not None)
+    raw_limit = max_entries if reviewed is None else max_entries + len(reviewed.excluded)
+    entries, truncated = _tree(root, scope.commit, min(raw_limit * 4096, 8 * 1024 * 1024))
+    if reviewed is not None and (truncated or len(entries) > raw_limit):
+        raise RegistryError("REVIEWED_INVENTORY_MISMATCH")
     files = []
     modules = {}
     seen = {}
     excluded = 0
     dependency_links = 0
-    for item in entries[:max_entries]:
+    reviewed_files, reviewed_exclusions = {}, {}
+    for item in entries[:raw_limit]:
         metadata, raw_path = item.split(b"\t", 1)
         mode, kind, object_id, size = metadata.split()
         parts = _portable_parts(raw_path, seen)
+        path = PurePosixPath(*parts)
+        if reviewed is not None:
+            if mode not in {b"100644", b"100755"} or kind != b"blob":
+                raise RegistryError("REVIEWED_INVENTORY_MISMATCH")
+            record = object_id.decode("ascii"), int(size)
+            if _excluded(parts) or int(size) > max_file_bytes:
+                if (path.suffix.casefold() not in {".pdf", ".docx"} or _excluded(parts)
+                        or reviewed.excluded.get(str(path)) != record):
+                    raise RegistryError("REVIEWED_INVENTORY_MISMATCH")
+                reviewed_exclusions[str(path)] = record
+            else:
+                reviewed_files[str(path)] = record
         if mode == b"120000":
             if not _excluded_dependency_link(root, parts, object_id, int(size)):
                 raise RegistryError("UNSAFE_PATH")
@@ -284,11 +302,12 @@ def discover_local_source(workspace, scope, binding, *, actor, policy,
                     raise RegistryError("UNSAFE_PATH")
             except (FileNotFoundError, NotADirectoryError, PermissionError):
                 raise RegistryError("CHECKOUT_CHANGED") from None
-        path = PurePosixPath(*parts)
         files.append({"path": str(path), "bytes": int(size)})
         if technology := _MANIFESTS.get(path.name.casefold()):
             modules.setdefault(str(path.parent), []).append({"path": str(path), "technology": technology})
-    _checked_commit(root, scope.commit, binding.expected_origin)
+    if reviewed is not None:
+        reviewed.check(reviewed_files, reviewed_exclusions)
+    _checked_commit(root, scope.commit, binding.expected_origin, metadata_only=reviewed is not None)
     return {
         "repositoryId": scope.repository_id,
         "commit": scope.commit,

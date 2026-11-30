@@ -32,7 +32,7 @@ def _ownership(registry, repository_id):
 class IngestionRuntime:
     def __init__(self, onboarding, queue, store, *, adapter_factory=None, acquisition=None, protected_values=(),
                  assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE, supervised_authority=None,
-                 deployment_declaration=None, native_http=None, direct_native_http=None):
+                 deployment_declaration=None, native_http=None, direct_native_http=None, exact_native_http=None):
         if type(assessment_batch_size) is not int or not 1 <= assessment_batch_size <= GUIDED_REPOSITORY_LIMIT:
             raise RegistryError("INVALID_BUDGET", ("assessmentBatchSize",))
         self.onboarding = onboarding
@@ -48,14 +48,28 @@ class IngestionRuntime:
         self.deployment_declaration = deployment_declaration
         self.native_http = native_http
         self.direct_native_http = direct_native_http
+        self.exact_native_http = exact_native_http
 
     def native_profile(self, name):
-        return next((profile for profile in (self.native_http, self.direct_native_http)
+        return next((profile for profile in (self.native_http, self.direct_native_http, self.exact_native_http)
                      if profile is not None and profile.profile == name), None)
 
+    def paired_native_profile(self, name):
+        profile = self.native_profile(name)
+        return profile if profile is not self.native_http else None
+
+    def snapshot_reader(self, scope, binding, *, actor, policy, exact_profile=None):
+        options = {}
+        if exact_profile is not None:
+            exact_profile.authorize(scope, actor, policy, provider=scope.repository_id == exact_profile.provider[0])
+            exact_profile.check_checkout(scope, binding)
+            options = {"max_entries": exact_profile.max_files, "reviewed": exact_profile.inventory_for(scope)}
+        return SnapshotReader(self.onboarding.workspace, scope, binding, actor=actor, policy=policy,
+                              protected_values=self.protected_values, **options)
+
     def prepare_native_http(self, scope, binding, context, *, actor, policy, relevance=None):
-        if self.direct_native_http and context["ready"]["profile"] == self.direct_native_http.profile:
-            request, _ = prepare_direct_request(self, self.direct_native_http, **context, actor=actor, policy=policy)
+        if profile := self.paired_native_profile(context["ready"]["profile"]):
+            request, _ = prepare_direct_request(self, profile, **context, actor=actor, policy=policy)
             return record_native_request(self.store.verification_ledger, request)
         registry = _load(self.onboarding.workspace, scope.enterprise)
         _, _, modules = repository_ownership(registry, scope.repository_id)
@@ -127,12 +141,15 @@ class IngestionRuntime:
 
     def stage(self, scope, binding, settings, previous, existing, checkpoint, *,
               actor, policy, review_source=None, fingerprint=None, configuration=None, adaptive=None, declarative=None,
-              native_selection=None, direct_selection=None):
+              native_selection=None, direct_selection=None, exact_profile=None):
         if native_selection is not None and (self.native_http is None or not settings
                                              or settings["mode"] != "deterministic" or settings["refreshFrom"]):
             raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
-        if direct_selection is not None and (self.direct_native_http is None or not settings or native_selection
+        if direct_selection is not None and (not (self.direct_native_http or self.exact_native_http)
+                                            or not settings or native_selection
                                             or settings["mode"] != "deterministic" or settings["refreshFrom"]):
+            raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+        if exact_profile is not None and (exact_profile is not self.exact_native_http or direct_selection is None):
             raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
         repository_id = scope.repository_id
         registry = _load(self.onboarding.workspace, scope.enterprise)
@@ -147,8 +164,7 @@ class IngestionRuntime:
         declarative_mode = bool(settings and settings["mode"] == "declarative")
         if adaptive_mode != (adaptive is not None) or declarative_mode != (declarative is not None):
             raise RegistryError("GUIDED_LIFECYCLE_REQUIRED")
-        reader = SnapshotReader(self.onboarding.workspace, scope, binding, actor=actor, policy=policy,
-                                protected_values=self.protected_values)
+        reader = self.snapshot_reader(scope, binding, actor=actor, policy=policy, exact_profile=exact_profile)
         ledger = self.store.verification_ledger
         if settings is not None:
             checkpoint({"snapshotId": reader.snapshot_id})
@@ -270,7 +286,7 @@ class IngestionRuntime:
                 contribution = ledger._seal_contribution({**contribution, "declarativeAssessment": declarative_report})
             if direct_selection is not None:
                 contribution = ledger._seal_contribution({**contribution, "directNativeReview": direct_review})
-        structural, witnesses, diagnostics = structure.contribution_evidence(reader, registry)
+        structural, witnesses, diagnostics = ({}, {}, []) if exact_profile else structure.contribution_evidence(reader, registry)
         if structural:
             report = contribution.get("coverageReport", {})
             contribution = ledger._seal_contribution({
@@ -279,7 +295,7 @@ class IngestionRuntime:
                 **({"coverageReport": {**report, "diagnostics": sorted(set(report.get("diagnostics", [])) | set(diagnostics))}}
                    if report and diagnostics else {}),
             })
-        if contribution["snapshotId"] == reader.snapshot_id:
+        if not exact_profile and contribution["snapshotId"] == reader.snapshot_id:
             declaration = (self.declaration_profile(scope) if fingerprint is not None and settings
                            and settings["mode"] == "deterministic" else None)
             deployment, proof_evidence = (prove_declaration(reader, declaration, actor, policy) if declaration else

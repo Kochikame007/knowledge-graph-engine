@@ -20,7 +20,7 @@ from kge_v5.cli_host import LocalHost
 from kge_v5.execution import AdapterFactory
 from kge_v5.graph.conditional_http import literal_service_key
 from kge_v5.graph.publication import RevisionStore
-from kge_v5.orchestration.direct_http_profile import SyntheticDirectHttp
+from kge_v5.orchestration.direct_http_profile import ExactDirectHttp, SyntheticDirectHttp
 from kge_v5.providers.local_http_qualification import NativePetclinicHttp, PETCLINIC_OBJECTIVE
 from kge_v5.extraction import extract_snapshot
 from kge_v5.registry import RegistryError
@@ -46,6 +46,12 @@ class CliTests(unittest.TestCase):
                 self.cli("operator", "guide", "status", "session:" + "0" * 64, error="INVALID_LOCAL_HTTP_PROFILE")
 
     def test_synthetic_direct_http_requires_paired_review_across_processes(self):
+        self._paired_direct_http_replay(exact=False)
+
+    def test_exact_direct_http_inventory_is_bound_across_processes(self):
+        self._paired_direct_http_replay(exact=True)
+
+    def _paired_direct_http_replay(self, *, exact):
         self.native_transport_trap = True
         config = json.loads(self.host.read_text())
         enterprise = config["enterpriseId"]
@@ -83,6 +89,8 @@ class CliTests(unittest.TestCase):
                     "\n" + SERVER.replace("Unit", "Volume").replace("/units", "/volumes")))
         enrollment = {"version": 1, "callerPath": client_path, "objective": "Trace one volume lookup.",
                       "serviceKey": mapping["serviceKey"], "limits": {"maxFiles": 50, "timeout": 30}}
+        inventory = {"version": 1, "mode": "native-only-proposed",
+                     "mapping": {"target": "backend", "serviceKey": mapping["serviceKey"]}}
         approvals, sources = [], []
         for role, repo, path, source in extents:
             checkout = self.root / role
@@ -95,7 +103,10 @@ class CliTests(unittest.TestCase):
             git(checkout, "config", "user.name", "Fixture")
             git(checkout, "config", "user.email", "fixture@example.invalid")
             git(checkout, "config", "remote.origin.url", origin)
-            git(checkout, "add", "--", path)
+            if exact:
+                (checkout / "outside.txt").write_bytes(b"OUTSIDE THE REVIEWED CONTENT")
+                (checkout / "notes.pdf").write_bytes(b"x" * (1024 * 1024 + 1))
+            git(checkout, "add", "--", ".")
             env = {**os.environ, "GIT_AUTHOR_DATE": "2025-01-01T00:00:00Z",
                    "GIT_COMMITTER_DATE": "2025-01-01T00:00:00Z"}
             subprocess.run(["git", "-C", str(checkout), "-c", "commit.gpgsign=false", "commit", "--quiet",
@@ -103,17 +114,46 @@ class CliTests(unittest.TestCase):
             commit = git(checkout, "rev-parse", "HEAD")
             enrollment[role] = {"repositoryId": repo, "origin": origin, "commit": commit,
                                 "tree": git(checkout, "rev-parse", "HEAD^{tree}")}
+            if exact:
+                rows = []
+                for line in git(checkout, "ls-tree", "-r", "-l", "HEAD").splitlines():
+                    header, filename = line.split("\t")
+                    _, _, blob, size = header.split()
+                    rows.append({"path": filename, "gitObject": blob, "bytes": int(size)})
+                contents = [row for row in rows if row["path"] == path]
+                meta = [row for row in rows if row["path"] != "notes.pdf"]
+                inventory["frontend" if role == "caller" else "backend"] = {
+                    **{key: enrollment[role][key] for key in ("commit", "origin", "tree")},
+                    "baselineContents": contents, "proofContents": contents, "decisive": {"path": path},
+                    "excluded": [row for row in rows if row["path"] == "notes.pdf"],
+                    "inventory": {"files": len(meta), "bytes": sum(row["bytes"] for row in meta)},
+                    "contentUpperBound": {"files": len(contents), "bytes": sum(row["bytes"] for row in contents)},
+                }
             self.cli("operator", "scope", "bind", repo, checkout, "--expected-origin", origin)
             approvals.append(self.approve_source(repo, commit))
             sources.append({"repositoryId": repo, "location": origin, "commit": commit})
-        profile = SyntheticDirectHttp.from_host(enterprise, enrollment)
-        config["syntheticDirectHttp"] = enrollment
+        if exact:
+            inventory_path = self.root / "reviewed-inventory.json"
+            self.write(inventory_path, inventory)
+            original_inventory = inventory_path.read_bytes()
+            self.exact_inventory_digest = hashlib.sha256(original_inventory).hexdigest()
+            self.exact_blob_ids = {row["gitObject"] for side in ("frontend", "backend")
+                                   for row in inventory[side]["baselineContents"]}
+            exact_host = {"version": 1, "callerRepositoryId": client, "providerRepositoryId": server,
+                          "objective": enrollment["objective"], "inventoryPath": str(inventory_path)}
+            config["getabreakExactHttp"] = exact_host
+            with patch("kge_v5.orchestration.direct_http_profile._EXACT_INVENTORY_DIGEST", self.exact_inventory_digest):
+                profile = ExactDirectHttp.from_host(enterprise, exact_host)
+        else:
+            profile = SyntheticDirectHttp.from_host(enterprise, enrollment)
+            config["syntheticDirectHttp"] = enrollment
         operator["qualify_guided_http"] = [[*pair, profile.digest] for pair in (profile.caller, profile.provider)]
         reviewer.update(review_native_http_selection=True, approve_native_http_selection=True)
         reader["query_reference_state"] = True
         self.write(self.host, config)
         self.write(manifest, {"mode": "deterministic", "profile": profile.profile, "sources": sources,
-                              "objective": profile.objective, "limits": enrollment["limits"],
+                              "objective": profile.objective, "limits": {"maxFiles": profile.max_files,
+                                                                        "timeout": profile.timeout},
                               "knowledgeRequirements": [{"repositoryId": client, "category": "call", "format": ".ts"}]})
 
         def start():
@@ -122,6 +162,9 @@ class CliTests(unittest.TestCase):
         def preflight(session):
             result = self.cli("operator", "guide", "preflight", session, *approvals)
             self.assertTrue(result["readyForGeneration"], result)
+            if exact:
+                self.assertEqual({job["reviewedInventoryDigest"] for job in result["jobs"]},
+                                 {self.exact_inventory_digest})
             return result["planDigest"]
 
         unmapped = start()
@@ -145,6 +188,13 @@ class CliTests(unittest.TestCase):
         prepare = "guide", "prepare-native", session, plan
         request = self.cli("operator", *prepare)
         self.assertEqual(self.cli("operator", *prepare), request)
+        if exact:
+            self.assertEqual(request["reviewedInventoryDigest"], self.exact_inventory_digest)
+            for repo, side in ((client, "frontend"), (server, "backend")):
+                usage = request["contentUsage"][repo]
+                self.assertGreater(usage["reads"], 1)
+                self.assertEqual(usage["rawBytes"], usage["reads"] * inventory[side]["contentUpperBound"]["bytes"])
+            self.cli("operator", "guide", "structure", session, approvals[0], error="GUIDED_HTTP_SCOPE_MISMATCH")
         choice, = request["candidates"]
         self.assertEqual((choice["callerRoute"], choice["providerRoute"]), ("/volumes/{unit}", "/volumes/{unit-id}"))
         self.assertEqual((choice["caller"], choice["handler"]), ("VolumeService.fetch", "getVolume"))
@@ -173,6 +223,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(store._pointer(), active)
         reviewer["approve_native_http_selection"] = True
         self.write(self.host, config)
+        if exact:
+            inventory_path.write_bytes(original_inventory + b"\n")
+            self.cli("operator", *resume, error="REVIEWED_INVENTORY_MISMATCH")
+            self.assertEqual(store._pointer(), active)
+            inventory_path.write_bytes(original_inventory)
         staged = self.cli("operator", *resume)
         self.assertEqual(store._pointer(), active)
         proposal = staged["proposalId"]
@@ -818,6 +873,19 @@ with patch('kge_v5.providers.model_ollama.OllamaProvider._request', side_effect=
                 script = script.replace("    raise SystemExit(main())",
                                         "    with patch('kge_v5.sources.evidence.SnapshotReader.read', side_effect=message):\n"
                                         "        raise SystemExit(main())")
+            if digest := getattr(self, "exact_inventory_digest", None):
+                prologue = f"""from unittest.mock import patch
+from kge_v5.sources import source, evidence
+git = source._git
+allowed = {sorted(self.exact_blob_ids)!r}
+def guarded_git(root, *args, **kwargs):
+    if args[0] == 'status' or (args[:2] == ('cat-file', 'blob') and args[2] not in allowed):
+        raise AssertionError('read outside the reviewed pinned objects')
+    return git(root, *args, **kwargs)
+source._git = evidence._git = guarded_git
+patch('kge_v5.orchestration.direct_http_profile._EXACT_INVENTORY_DIGEST', {digest!r}).start()
+"""
+                script = prologue + script
             entry = ["-c", script]
         process = subprocess.run([
             sys.executable, "-B", *entry, "--workspace", str(self.workspace),
