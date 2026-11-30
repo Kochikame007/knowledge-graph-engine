@@ -104,24 +104,24 @@ def _get_inventory_count(source):
         return len(shortcuts) + sum(match[2] == "GET" for match in requests)
 
 
-def spring_get_slot(source, fact, package_sources):
-    """Narrow eligibility check over an existing Spring operation fact."""
+def _spring_get_declaration(source, fact):
+    """Return the package of a fully visible, supported Spring GET declaration."""
     if (fact.get("kind") != "api.operation" or fact.get("method") != "GET"
             or fact.get("routeOwnerKind") != "controller" or fact.get("version", "")
             or not (route := split_literal_get(fact.get("path"), "provider"))):
-        return False
+        return None
     text = _COMMENTS_OR_LITERALS.sub(lambda match: _blank(match) if match[0].startswith("/") else match[0], source)
     code = _java_code(source)
     package = _JAVA_PACKAGE.match(code)
     owner = _TYPE_DECLARATION.search(code)
-    if not package or not owner or len(_DECLARED_TYPES.findall(code)) != 1 or "\\u" in source or "[REDACTED]" in source:
-        return False
+    if not package or not owner or len(_DECLARED_TYPES.findall(code)) != 1 or "\\u" in source:
+        return None
     name = re.sub(r"\s+", "", package[1])
     if f"{name}.{owner[1]}" != fact.get("routeOwner"):
-        return False
+        return None
     # Inherited member types and controller type parameters can shadow String.
     if not re.match(r"\s*\{", code[owner.end():]):
-        return False
+        return None
     imports = []
     position = package.end()
     while match := _JAVA_IMPORT.match(code, position):
@@ -130,12 +130,32 @@ def spring_get_slot(source, fact, package_sources):
     for simple in _ANNOTATIONS:
         if [(static, imported) for static, imported in imports if imported.rpartition(".")[2] == simple] != [
                 (False, _SPRING_ANNOTATIONS + simple)]:
-            return False
+            return None
     string_imports = [item for item in imports if item[1].rpartition(".")[2] == "String"]
     if (string_imports not in ([], [(False, "java.lang.String")])
             or any(imported.endswith(".*") and (static or imported != "java.lang.*")
                    for static, imported in imports)
             or re.search(r"\bimport\b", code[position:owner.start()])):
+        return None
+    prefix = "/" + "/".join(route[0])
+    class_routes = [match for match in re.compile(r'(?m)^[ \t]*@RequestMapping\(\s*"([^"\n]+)"\s*\)[ \t]*$')
+                    .finditer(text, position, owner.start())
+                    if code[match.start():match.end()].lstrip().startswith("@RequestMapping")]
+    header = code[position:owner.start()]
+    if ("[REDACTED]" in text[:owner.end()]
+            or len(re.findall(r"(?m)^\s*@RestController\s*$", header)) != 1
+            or len(re.findall(r"@\s*RequestMapping\b", header)) != 1
+            or len(class_routes) != 1 or class_routes[0][1] != prefix):
+        return None
+    matches = [match for match in _ordinary_get_declarations(source, code, owner.end())
+               if match["handler"] == fact["handler"] and match[1] == "/{" + route[1] + "}"
+               and match["variable"] == route[1]]
+    return name if len(matches) == 1 else None
+
+
+def spring_get_slot(source, fact, package_sources):
+    """Narrow eligibility check over an existing Spring operation fact."""
+    if "[REDACTED]" in source or not (name := _spring_get_declaration(source, fact)):
         return False
     owner_present = False
     for other in package_sources:
@@ -147,21 +167,27 @@ def spring_get_slot(source, fact, package_sources):
         if other_package and re.sub(r"\s+", "", other_package[1]) == name and _SLOT_NAMES.intersection(
                 _DECLARED_TYPES.findall(other_code)):
             return False
-    if not owner_present:
-        return False
-    prefix = "/" + "/".join(route[0])
-    class_routes = [match for match in re.compile(r'(?m)^[ \t]*@RequestMapping\(\s*"([^"\n]+)"\s*\)[ \t]*$')
-                    .finditer(text, position, owner.start())
-                    if code[match.start():match.end()].lstrip().startswith("@RequestMapping")]
-    header = code[position:owner.start()]
-    if (len(re.findall(r"(?m)^\s*@RestController\s*$", header)) != 1
-            or len(re.findall(r"@\s*RequestMapping\b", header)) != 1
-            or len(class_routes) != 1 or class_routes[0][1] != prefix):
-        return False
-    matches = [match for match in _ordinary_get_declarations(source, code, owner.end())
-               if match["handler"] == fact["handler"] and match[1] == "/{" + route[1] + "}"
-               and match["variable"] == route[1]]
-    return len(matches) == 1
+    return owner_present
+
+
+def _spring_get_observations(sources):
+    """Account for every active GET before graph deduplication."""
+    observed = {}
+    for path, source in sources.items():
+        expected = _get_inventory_count(source)
+        if expected is None:
+            return None
+        try:
+            facts = _java(PurePosixPath(path), source)
+        except (PartialInspection, ValueError):
+            return None
+        gets = [fact for fact in facts if fact.get("kind") == "api.operation" and fact.get("method") == "GET"]
+        if len(gets) != expected:
+            return None
+        for fact in gets:
+            key = fact["path"], fact.get("version", "")
+            observed.setdefault(key, []).append(path)
+    return observed
 
 
 def _verified_extraction(reader, extraction, ledger):
@@ -210,35 +236,31 @@ def admit_spring_get_slots(reader, extraction, ledger):
     inspected = {row["path"] for row in extraction["coverage"] if row["state"] == "INSPECTED"}
     if any(item["path"] not in inspected for item in files):
         return extraction
-    sources = {item["path"]: reader.read(Locator(item["path"])) for item in files}
-    # Reuse the existing Spring extractor to count occurrences before graph deduplication.
-    observed = {}
-    for path, source in sources.items():
-        expected = _get_inventory_count(source)
-        if expected is None:
-            return extraction
-        try:
-            facts = _java(PurePosixPath(path), source)
-        except (PartialInspection, ValueError):
-            return extraction
-        gets = [fact for fact in facts if fact.get("kind") == "api.operation" and fact.get("method") == "GET"]
-        if len(gets) != expected:
-            return extraction
-        for fact in gets:
-            key = fact["path"], fact.get("version", "")
-            observed.setdefault(key, []).append(path)
     result = deepcopy(extraction)
+    candidates = [fact for fact in result["candidates"] if fact.get("kind") == "api.operation" and fact.get("method") == "GET"]
+    if reader.has_reviewed_java_inventory():
+        requests = []
+        for fact in candidates:
+            evidence = [extraction["evidence"][key] for key in fact["evidenceIds"]]
+            whole = {row["path"] for row in evidence if row["startLine"] is None and row["endLine"] is None}
+            path = next(iter(whole)) if len(whole) == 1 and whole == {row["path"] for row in evidence} else None
+            requests.append((path, fact))
+        verdicts = reader.reviewed_spring_get_slots(requests)
+        proven = ((fact, path) for (path, fact), supported in zip(requests, verdicts, strict=True) if supported)
+    else:
+        sources = {item["path"]: reader.read(Locator(item["path"])) for item in files}
+        observed = _spring_get_observations(sources)
+        if observed is None:
+            return extraction
+        proven = ((fact, paths[0]) for fact in candidates
+                  if len(paths := observed.get((fact["path"], fact.get("version", "")), ())) == 1
+                  and spring_get_slot(sources[paths[0]], fact, sources.values()))
     registry = EvidenceRegistry()
     found = False
-    for fact in result["candidates"]:
-        if fact.get("kind") != "api.operation" or fact.get("method") != "GET":
-            continue
-        paths = observed.get((fact["path"], fact.get("version", "")), ())
-        if len(paths) != 1 or not spring_get_slot(sources[paths[0]], fact, sources.values()):
-            continue
+    for fact, path in proven:
         for key in fact["evidenceIds"]:
             evidence = extraction["evidence"][key]
-            if evidence["path"] != paths[0]:
+            if evidence["path"] != path:
                 raise RegistryError("VERIFICATION_MISMATCH")
             registry.read_verified(reader, evidence)
         fact["springGetSlot"] = True

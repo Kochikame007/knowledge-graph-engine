@@ -105,6 +105,10 @@ class CliTests(unittest.TestCase):
             git(checkout, "config", "remote.origin.url", origin)
             if exact:
                 (checkout / "outside.txt").write_bytes(b"OUTSIDE THE REVIEWED CONTENT")
+                if role == "provider":
+                    self.forbidden_fixture_value = "fabricated-only-spring-marker"
+                    support = f'package example;\nclass Support {{ String password = "{self.forbidden_fixture_value}"; }}\n'
+                    (checkout / "Support.java").write_bytes(support.encode())
                 exclusions = {"notes.pdf", "appendix.docx"} if role == "caller" else {"notes.pdf"}
                 for name in exclusions:
                     (checkout / name).write_bytes(b"x" * (1024 * 1024 + 1))
@@ -125,7 +129,7 @@ class CliTests(unittest.TestCase):
                     header, filename = line.split("\t")
                     _, _, blob, size = header.split()
                     rows.append({"path": filename, "gitObject": blob, "bytes": int(size)})
-                contents = [row for row in rows if row["path"] == path]
+                contents = [row for row in rows if row["path"] == path or row["path"] == "Support.java"]
                 meta = [row for row in rows if row["path"] not in exclusions]
                 inventory["frontend" if role == "caller" else "backend"] = {
                     **{key: enrollment[role][key] for key in ("commit", "origin", "tree")},
@@ -219,7 +223,7 @@ class CliTests(unittest.TestCase):
             for repo, side in ((client, "frontend"), (server, "backend")):
                 usage = request["contentUsage"][repo]
                 self.assertGreater(usage["reads"], 1)
-                self.assertEqual(usage["rawBytes"], usage["reads"] * inventory[side]["contentUpperBound"]["bytes"])
+                self.assertGreater(usage["rawBytes"], inventory[side]["contentUpperBound"]["bytes"])
             self.cli("operator", "guide", "structure", session, approvals[0], error="GUIDED_HTTP_SCOPE_MISMATCH")
         choice, = request["candidates"]
         self.assertEqual((choice["callerRoute"], choice["providerRoute"]), ("/volumes/{unit}", "/volumes/{unit-id}"))
@@ -289,6 +293,9 @@ class CliTests(unittest.TestCase):
         reader["query_binding"] = False
         self.write(self.host, config)
         self.assertFalse(self.cli("reader", *forward, "--include-conditional")["paths"])
+        if exact:
+            for stored in (self.root / "state").rglob("*.json"):
+                self.assertNotIn(self.forbidden_fixture_value.encode(), stored.read_bytes(), stored.name)
         reader["query_binding"] = True
         decisive = next(row["id"] for row in choice["citations"] if row["repositoryId"] == server)
         reader["query_evidence"] = [[publication["revision"], key] for key in graph["evidence"]
@@ -897,7 +904,9 @@ with patch('kge_v5.providers.model_ollama.OllamaProvider._request', side_effect=
 """
             if getattr(self, "native_graph_only", False):
                 script = script.replace("    raise SystemExit(main())",
-                                        "    with patch('kge_v5.sources.evidence.SnapshotReader.read', side_effect=message):\n"
+                                        "    with (patch('kge_v5.sources.evidence.SnapshotReader.read', side_effect=message),\n"
+                                        "          patch('kge_v5.sources.evidence.SnapshotReader.reviewed_spring_get_slots',\n"
+                                        "                side_effect=message, create=True)):\n"
                                         "        raise SystemExit(main())")
             if digest := getattr(self, "exact_inventory_digest", None):
                 prologue = f"""from unittest.mock import patch
@@ -922,6 +931,9 @@ patch('kge_v5.orchestration.direct_http_profile._EXACT_INVENTORY_DIGEST', {diges
             "--host-config", str(self.host), "--json", *map(str, args),
         ], env=environment, cwd=checkout,
             capture_output=True, timeout=180 if getattr(self, "native_transport_trap", False) else 60, text=True)
+        if value := getattr(self, "forbidden_fixture_value", None):
+            self.assertNotIn(value, process.stdout)
+            self.assertNotIn(value, process.stderr)
         if error is not None:
             self.assertNotEqual(process.returncode, 0)
             self.assertEqual(json.loads(process.stderr)["error"], error)

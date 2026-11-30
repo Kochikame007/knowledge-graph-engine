@@ -61,8 +61,89 @@ class ReviewedSourceTests(unittest.TestCase):
                                  MappingProxyType({"guide.pdf": contents["guide.pdf"]}),
                                  frozenset(java), len(eligible), sum(map(len, eligible)))
 
-    def reader(self, reviewed):
-        return SnapshotReader(self.workspace, self.scope, self.binding, reviewed=reviewed, max_entries=108, **self.auth)
+    def reader(self, reviewed, protected_values=()):
+        return SnapshotReader(self.workspace, self.scope, self.binding, reviewed=reviewed, max_entries=108,
+                              protected_values=protected_values, **self.auth)
+
+    def spring_slot(self, additional, *, protected_values=()):
+        reviewed = self.fixture(additional)
+        reader = self.reader(reviewed, protected_values)
+        ledger = VerificationLedger(self.root / "ledger", self.enterprise)
+        baseline = extract_snapshot(reader, ledger=ledger, paths=reviewed.content)
+        return reader, baseline, admit_spring_get_slots(reader, baseline, ledger)
+
+    def test_spring_structure_accepts_unrelated_redaction_and_keeps_citations_redacted(self):
+        decoy = "fabricated-unrelated-value"
+        support = f'package example;\nclass Support {{ String password = "{decoy}"; }}\n'
+        controller = SERVER.replace('return "";', f'String password = "{decoy}"; return "";', 1)
+        reader, baseline, proven = self.spring_slot({"Support.java": support.encode(),
+                                                     "CatalogController.java": controller.encode()})
+        detail, = [row for row in proven["candidates"] if row.get("springGetSlot")]
+        self.assertEqual(detail["path"], "/units/{unit-id}")
+        self.assertEqual(proven["evidence"], baseline["evidence"])
+        for reference in detail["evidenceIds"]:
+            cited = EvidenceRegistry().read_verified(reader, proven["evidence"][reference])
+            self.assertIn("[REDACTED]", cited)
+            self.assertNotIn(decoy, cited)
+        self.assertNotIn(decoy, str(proven))
+
+    def test_spring_structure_withholds_for_a_hidden_overlapping_get(self):
+        hidden = '@GetMapping("/classified-fixture")'
+        competitor = SERVER.replace("UnitController", "OtherController")
+        competitor = competitor[:competitor.index("    @GetMapping")] + (
+            f'    {hidden}\n    public String hidden() {{ return ""; }}\n}}\n')
+        _, baseline, proven = self.spring_slot({"OtherController.java": competitor.encode()}, protected_values=(hidden,))
+        self.assertTrue(any(row["path"] == "OtherController.java" and row["state"] == "INSPECTED"
+                            for row in baseline["coverage"]))
+        self.assertFalse(any(row.get("handler") == "hidden" for row in baseline["candidates"]))
+        self.assertEqual(proven, baseline)
+
+    def test_spring_structure_withholds_for_a_hidden_package_type(self):
+        hidden = "public class String"
+        _, baseline, proven = self.spring_slot({"String.java": f"package example;\n{hidden} {{}}\n".encode()},
+                                                protected_values=(hidden,))
+        self.assertTrue(any(row["path"] == "String.java" and row["state"] == "INSPECTED"
+                            for row in baseline["coverage"]))
+        self.assertEqual(proven, baseline)
+
+    def test_spring_structure_cannot_restore_a_redacted_decisive_parameter(self):
+        _, baseline, proven = self.spring_slot({}, protected_values=("String value",))
+        self.assertTrue(any(row.get("handler") == "getUnit" for row in baseline["candidates"]))
+        self.assertEqual(proven, baseline)
+
+    def test_spring_structure_rechecks_scope_and_does_not_offer_raw_source(self):
+        allowed = True
+        self.auth["policy"] = lambda *_: allowed
+        reviewed = self.fixture()
+        reader = self.reader(reviewed)
+        ledger = VerificationLedger(self.root / "ledger", self.enterprise)
+        baseline = extract_snapshot(reader, ledger=ledger, paths=reviewed.content)
+        detail, = [row for row in baseline["candidates"] if row.get("handler") == "getUnit"]
+        candidate = ("CatalogController.java", detail)
+        self.assertEqual(reader.reviewed_spring_get_slots([candidate]), (True,))
+        original = evidence._git
+
+        def changed_tree(root, *args, **kwargs):
+            if args[0] == "ls-tree":
+                return b""
+            if args[0] == "cat-file":
+                self.fail("structural proof reached blob read after metadata mismatch")
+            return original(root, *args, **kwargs)
+
+        with patch.object(evidence, "_git", side_effect=changed_tree):
+            with self.assertRaisesRegex(RegistryError, "REVIEWED_INVENTORY_MISMATCH"):
+                reader.reviewed_spring_get_slots([candidate])
+        allowed = False
+        with patch.object(evidence, "_git", side_effect=AssertionError("Git reached after denial")):
+            with self.assertRaisesRegex(RegistryError, "ACCESS_DENIED"):
+                reader.reviewed_spring_get_slots([candidate])
+        allowed = True
+        proposal = setup(self.workspace, {"enterpriseId": self.enterprise, "repositories": [
+            {"id": self.repo, "name": "Catalog"}, {"id": "repo:other", "name": "Other"}]}, **self.auth)
+        approve_registry(self.workspace, proposal, proposal["digest"], actor="reviewer", policy=self.auth["policy"])
+        with patch.object(evidence, "_git", side_effect=AssertionError("Git reached with stale authority")):
+            with self.assertRaisesRegex(RegistryError, "REGISTRY_STALE_BASE"):
+                reader.reviewed_spring_get_slots([candidate])
 
     def test_reviewed_cap_counts_eligible_files_and_keeps_raw_bound(self):
         size = 1024 * 1024 + 1

@@ -152,27 +152,7 @@ class SnapshotReader:
     def _read(self, locator):
         if not isinstance(locator, Locator):
             raise RegistryError("INVALID_LOCATOR")
-        self.authorize()
-        scope = self._scope
-        if self._reviewed is not None and locator.path not in self._reviewed.content:
-            raise RegistryError("REVIEWED_SOURCE_READ_DENIED")
-        if locator.path not in self._files:
-            raise RegistryError("EVIDENCE_MISSING")
-        root = _checkout_root(self._binding)
-        _checked_commit(root, scope.commit, self._binding.expected_origin, metadata_only=self._reviewed is not None)
-        if self._reviewed is None:
-            data = _git(root, "cat-file", "blob", f"{scope.commit}:{locator.path}", error="EVIDENCE_MISSING")
-        else:
-            data = self._read_reviewed_blob(root, scope.commit, locator.path)
-        if len(data) != self._files[locator.path]:
-            raise RegistryError("EVIDENCE_CHANGED")
-        try:
-            text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
-        except UnicodeDecodeError:
-            raise RegistryError("UNSUPPORTED_FORMAT") from None
-        if "\x00" in text:
-            raise RegistryError("UNSUPPORTED_FORMAT")
-        text = redact(text, self._protected_values)
+        text = redact(self.__source_text(locator.path), self._protected_values)
         if locator.start_line is not None:
             # Use LF boundaries because that is the normalized evidence format.
             lines = text.split("\n")
@@ -182,6 +162,61 @@ class SnapshotReader:
                 raise RegistryError("EVIDENCE_MISSING")
             text = "\n".join(lines[locator.start_line - 1:locator.end_line])
         return text
+
+    def __source_text(self, path):
+        """Normalize verified content inside the reader before proof or redaction."""
+        self.authorize()
+        scope = self._scope
+        if self._reviewed is not None and path not in self._reviewed.content:
+            raise RegistryError("REVIEWED_SOURCE_READ_DENIED")
+        if path not in self._files:
+            raise RegistryError("EVIDENCE_MISSING")
+        root = _checkout_root(self._binding)
+        _checked_commit(root, scope.commit, self._binding.expected_origin, metadata_only=self._reviewed is not None)
+        if self._reviewed is None:
+            data = _git(root, "cat-file", "blob", f"{scope.commit}:{path}", error="EVIDENCE_MISSING")
+        else:
+            data = self._read_reviewed_blob(root, scope.commit, path)
+        if len(data) != self._files[path]:
+            raise RegistryError("EVIDENCE_CHANGED")
+        try:
+            text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        except UnicodeDecodeError:
+            raise RegistryError("UNSUPPORTED_FORMAT") from None
+        if "\x00" in text:
+            raise RegistryError("UNSUPPORTED_FORMAT")
+        return text
+
+    def reviewed_spring_get_slots(self, candidates):
+        """Return one structural verdict per redacted candidate for this reviewed snapshot."""
+        from kge_v5.graph.conditional_http import literal_get_routes_overlap
+        from kge_v5.proof.direct_http_admission import _spring_get_declaration, _spring_get_observations, spring_get_slot
+
+        self.authorize()
+        if self._reviewed is None:
+            raise RegistryError("REVIEWED_SOURCE_READ_DENIED")
+        paths = self._reviewed.java_paths
+        if len(paths) > 128 or sum(self._files[path] for path in paths) > 2 * 1024 * 1024:
+            return (False,) * len(candidates)
+        try:
+            sources = {path: self.__source_text(path) for path in sorted(paths)}
+        except RegistryError as error:
+            if error.code != "UNSUPPORTED_FORMAT":
+                raise
+            return (False,) * len(candidates)
+        observed = _spring_get_observations(sources)
+        if observed is None:
+            return (False,) * len(candidates)
+
+        verdicts = []
+        for path, fact in candidates:
+            key = fact["path"], fact.get("version", "")
+            visible = path in sources and _spring_get_declaration(redact(sources[path], self._protected_values), fact)
+            verdicts.append(bool(visible and observed.get(key) == [path]
+                                 and not any(other != key and literal_get_routes_overlap(key[0], other[0])
+                                             for other in observed)
+                                 and spring_get_slot(sources[path], fact, sources.values())))
+        return tuple(verdicts)
 
     def _read_reviewed_blob(self, root, commit, path):
         object_id, size = self._reviewed.content[path]

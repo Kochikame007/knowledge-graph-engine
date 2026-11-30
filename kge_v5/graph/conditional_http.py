@@ -89,10 +89,13 @@ def _could_overlap(reference, operation):
 
 def _could_overlap_literal_get(reference, operation):
     target = operation["properties"]
-    if target.get("method") != "GET":
-        return False
-    expected = reference["properties"]["path"].split("/")[1:]
-    offered = target["path"].split("/")[1:]
+    return target.get("method") == "GET" and literal_get_routes_overlap(reference["properties"]["path"], target["path"])
+
+
+def literal_get_routes_overlap(expected, offered):
+    """Check whether a competing route could accept the same legal slot."""
+    expected = expected.split("/")[1:]
+    offered = offered.split("/")[1:]
     # Wildcards or unclear segment boundaries cannot establish disjointness.
     if any(not (_STATIC.fullmatch(part) or _VARIABLE["provider"].fullmatch(part)) for part in offered):
         return True
