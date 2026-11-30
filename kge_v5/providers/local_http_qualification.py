@@ -166,6 +166,39 @@ class AngularLocalHttpQualification(LiveLocalHttpQualification):
                    (scope.enterprise, scope.repository_id, scope.commit, self.digest, session, binding))
 
 
+@dataclass(frozen=True)
+class NativePetclinicHttp:
+    """Host enrollment for the same pinned proof inputs with no model roles."""
+
+    profile = "petclinic-native"
+    caller_origin = AngularLocalHttpQualification.caller_origin
+    provider_origin = AngularLocalHttpQualification.provider_origin
+    modules = tuple(row[0] for row in _PETCLINIC_EXTENTS)
+    reads = tuple((Locator(path, first, last), digest, size)
+                  for path, first, last, size, digest in _PETCLINIC_EXTENTS)
+    check_reads = GuidedHttpProfile.check_reads
+    authorize = GuidedHttpProfile.authorize
+    check_intake = AngularLocalHttpQualification.check_intake
+
+    enterprise: str
+    caller: tuple[str, str]
+    provider: tuple[str, str]
+
+    @classmethod
+    def from_host(cls, enterprise, record):
+        if (not isinstance(record, dict) or record.keys() != {"callerRepositoryId", "providerRepositoryId"}
+                or not all(isinstance(value, str) and re.fullmatch(r"repo:[A-Za-z0-9][A-Za-z0-9._:-]*", value)
+                           for value in record.values())
+                or record["callerRepositoryId"] == record["providerRepositoryId"]):
+            raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+        return cls(enterprise, (record["callerRepositoryId"], _PETCLINIC_ANGULAR),
+                   (record["providerRepositoryId"], _PETCLINIC_REST))
+
+    @property
+    def digest(self):
+        return _digest(("petclinic-http/native/1", self.enterprise, self.caller, self.provider, _PETCLINIC_EXTENTS))
+
+
 def _wire(value):
     try:
         return json.dumps(value, ensure_ascii=True, allow_nan=False).encode("ascii")

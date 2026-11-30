@@ -26,6 +26,8 @@ from kge_v5.graph.query import GraphQuery, TraversalBudget
 from kge_v5.orchestration.queue import IngestionQueue
 from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load, approve_registry, setup
 from kge_v5.orchestration.runtime import IngestionRuntime
+from kge_v5.proof.guided_http import approve_angular_native_selection, review_angular_native_selection
+from kge_v5.providers.local_http_qualification import NativePetclinicHttp
 from kge_v5.sources.source import LocalBinding, propose_source_scope
 from kge_v5.providers.supervised_exchange import read_response
 
@@ -66,6 +68,8 @@ def parser():
     entry.add_argument("--non-interactive", action="store_true")
     guide = actions("guide", {"start": "", "resume": "id", "status": "id", "assess": "id", "registry": "id",
                               "preflight": "id", "run": "id", "cancel": "id", "discover": "id app_code",
+                              "prepare-native": "id digest", "review-native": "id",
+                              "approve-native": "id digest candidate",
                               "defer": "id repository", "retry": "id repository",
                               "structure": "id approval", "structure-propose": "id approval"})
     for decision in ("accept", "reject", "defer"):
@@ -74,6 +78,7 @@ def parser():
     guide["run"].add_argument("digest")
     guide["run"].add_argument("--repository")
     guide["run"].add_argument("--response-file")
+    guide["run"].add_argument("--native-approval")
     guide["resume"].add_argument("--objective-review")
     for item in (guide["start"], guide["resume"]):
         item.add_argument("--manifest")
@@ -170,8 +175,11 @@ class Commands:
         credential_names.update(role.get("tokenEnv") for profile in host.config.get("models", {}).values()
                                 for role in profile.values())
         values = [os.environ.get(name, "") for name in credential_names if name]
+        native = NativePetclinicHttp.from_host(self.enterprise, host.config["petclinicNativeHttp"]) \
+            if "petclinicNativeHttp" in host.config else None
         self.runtime = IngestionRuntime(self.onboarding, self.queue, self.store, adapter_factory=host.adapter_factory(),
                                         acquisition=self.acquisition,
+                                        native_http=native,
                                         protected_values=[value for value in values if value],
                                         assessment_batch_size=host.config.get("assessmentBatchSize",
                                                                               DEFAULT_ASSESSMENT_BATCH_SIZE))
@@ -269,6 +277,14 @@ class Commands:
             return answer or None
 
     def _guide(self, args):
+        if args.action in {"review-native", "approve-native"}:
+            if self.runtime.native_http is None:
+                raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+            ledger = self.store.verification_ledger
+            if args.action == "review-native":
+                return review_angular_native_selection(ledger, args.id, **self.auth)
+            approval = approve_angular_native_selection(ledger, args.id, args.digest, args.candidate, **self.auth)
+            return {"approvalId": approval}
         if args.action in ("start", "resume"):
             intake = read_json(args.manifest) if args.manifest else {}
             for key in ("mode", "profile", "objective"):
@@ -322,10 +338,13 @@ class Commands:
         version = self._guided_policy_version(self.host.actor)
         if args.action == "assess":
             return self.guided.assess(session, self.runtime, policy_version=version, **self.auth)
+        if args.action == "prepare-native":
+            return self.guided.prepare_native(session, args.digest, self.runtime, policy_version=version, **self.auth)
         if args.action == "run":
             response_file = getattr(args, "response_file", None)
             return self.guided.run(session, args.digest, self.runtime, policy_version=version,
                                    repository=getattr(args, "repository", None),
+                                   native_approval=getattr(args, "native_approval", None),
                                    supervised_response=read_response(response_file) if response_file else None,
                                    **self.auth)
         if args.action == "preflight":

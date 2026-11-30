@@ -15,7 +15,7 @@ from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerpri
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
 from kge_v5.proof.deployment_declaration import DeploymentDeclarationProfile, prove_declaration
 from kge_v5.proof.deployment_impact import prove_deployment
-from kge_v5.proof.guided_http import admit_provider
+from kge_v5.proof.guided_http import admit_angular_native_selection, admit_provider, prepare_angular_native_selection
 from kge_v5.sources.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
 
 
@@ -30,7 +30,7 @@ def _ownership(registry, repository_id):
 class IngestionRuntime:
     def __init__(self, onboarding, queue, store, *, adapter_factory=None, acquisition=None, protected_values=(),
                  assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE, supervised_authority=None,
-                 deployment_declaration=None):
+                 deployment_declaration=None, native_http=None):
         if type(assessment_batch_size) is not int or not 1 <= assessment_batch_size <= GUIDED_REPOSITORY_LIMIT:
             raise RegistryError("INVALID_BUDGET", ("assessmentBatchSize",))
         self.onboarding = onboarding
@@ -44,6 +44,18 @@ class IngestionRuntime:
         if deployment_declaration is not None and not isinstance(deployment_declaration, DeploymentDeclarationProfile):
             raise RegistryError("INVALID_DEPLOYMENT_DECLARATION_PROFILE")
         self.deployment_declaration = deployment_declaration
+        self.native_http = native_http
+
+    def prepare_native_http(self, scope, binding, context, *, actor, policy):
+        registry = _load(self.onboarding.workspace, scope.enterprise)
+        _, _, modules = repository_ownership(registry, scope.repository_id)
+        independent = independent_modules(registry, scope.repository_id)
+        reader = SnapshotReader(self.onboarding.workspace, scope, binding, actor=actor, policy=policy,
+                                protected_values=self.protected_values)
+        ledger = self.store.verification_ledger
+        extraction = extract_snapshot(reader, module_paths=modules.keys() | independent.keys(), ledger=ledger,
+                                      max_files=context["ready"]["limits"]["maxFiles"])
+        return prepare_angular_native_selection(reader, extraction, ledger, self.native_http, **context)
 
     def declaration_profile(self, scope):
         profile = self.deployment_declaration
@@ -98,7 +110,11 @@ class IngestionRuntime:
         return active, previous
 
     def stage(self, scope, binding, settings, previous, existing, checkpoint, *,
-              actor, policy, review_source=None, fingerprint=None, configuration=None, adaptive=None, declarative=None):
+              actor, policy, review_source=None, fingerprint=None, configuration=None, adaptive=None, declarative=None,
+              native_selection=None):
+        if native_selection is not None and (self.native_http is None or not settings
+                                             or settings["mode"] != "deterministic" or settings["refreshFrom"]):
+            raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
         repository_id = scope.repository_id
         registry = _load(self.onboarding.workspace, scope.enterprise)
         explicit, apps, modules = repository_ownership(registry, repository_id)
@@ -127,6 +143,7 @@ class IngestionRuntime:
             http_provider.authorize(scope, actor, policy, provider=True)
         same_mechanisms = bool(prior and prior.get("mechanismFingerprint") == mechanism_fingerprint())
         reusable = (settings is not None and settings["mode"] == "deterministic" and source_base is None
+                    and native_selection is None
                     and prior is not None and prior["snapshotId"] == reader.snapshot_id
                     and http_provider is None and not prior.get("guidedHttpProof")
                     and fingerprint is None and "coverageReport" in prior and previous.get("registry")
@@ -179,6 +196,10 @@ class IngestionRuntime:
                                          replayable=adaptive_mode)
             if http_provider:
                 extracted = admit_provider(reader, extracted, ledger, http_provider)
+            if native_selection is not None:
+                context, approval = native_selection
+                extracted = admit_angular_native_selection(reader, extracted, ledger, self.native_http,
+                                                          approval_id=approval, **context)
             reviewed = semantic_review = adaptive_report = declarative_report = None
             preserve = False
             if settings is not None:

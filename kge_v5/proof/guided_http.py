@@ -8,7 +8,7 @@ from kge_v5.observations import captured_fragment
 from kge_v5.proof.angular_http_caller import enumerate_get_occurrences, prove_get_occurrence
 from kge_v5.proof.commonjs_http_caller import prove_caller
 from kge_v5.proof.commonjs_resolution import CommonJsTree
-from kge_v5.sources.evidence import EvidenceRegistry, Locator
+from kge_v5.sources.evidence import EvidenceRegistry, Locator, reject_sensitive_intake
 from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load
 
 
@@ -212,6 +212,7 @@ def _native_selection(reader, extraction, ledger, profile, *, session, ready, ob
             or not isinstance(objective, str) or not objective.strip()):
         raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
     _authorize(actor, policy, "stage_change", (scope.enterprise, scope.repository_id, scope.commit))
+    reject_sensitive_intake({"objective": objective}, reader._protected_values)
     if reader.inventory["truncated"]:
         raise RegistryError("HTTP_CALLER_UNPROVED")
     profile.check_reads(reader)
@@ -235,13 +236,17 @@ def _native_selection(reader, extraction, ledger, profile, *, session, ready, ob
         selected = {"path": call_path, "startLine": call_lines[0], "endLine": call_lines[1],
                     "method": "GET", "snapshotId": reader.snapshot_id, "route": route, "symbol": symbol,
                     "version": reference.get("version", "")}
-        candidate = {"selectedCall": selected, "evidenceIds": sorted({caller["id"], *reference["evidenceIds"]}),
+        records = {key: extraction["evidence"][key] for key in reference["evidenceIds"]}
+        records[caller["id"]] = caller
+        citations = [{field: records[key][field] for field in ("id", "path", "startLine", "endLine", "contentDigest")}
+                     for key in sorted(records)]
+        candidate = {"selectedCall": selected, "evidenceIds": sorted(records), "citations": citations,
                      "mapping": mappings[0]}
         key = "native-call:" + _digest(candidate)
         candidates.append({"id": key, **candidate})
         inputs[key] = (reference, caller)
     request = {"mode": "native-operator-reviewed", "operator": actor, "sessionId": session,
-               "objectiveDigest": _digest(objective), "planDigest": ready["planDigest"], "readyDigest": _digest(ready),
+               "objective": objective, "planDigest": ready["planDigest"], "readyDigest": _digest(ready),
                "baseRevision": ready["baseRevision"], "extractionReceipt": extraction["receiptId"],
                "profileDigest": profile.digest, "registryRevision": scope.registry_revision,
                "pins": [[row["repositoryId"], row["commit"], row["approvalId"], row["bindingDigest"]] for row in jobs],
@@ -251,7 +256,15 @@ def _native_selection(reader, extraction, ledger, profile, *, session, ready, ob
 
 def prepare_angular_native_selection(reader, extraction, ledger, profile, **context):
     request, _ = _native_selection(reader, extraction, ledger, profile, **context)
-    return {"id": ledger._record("native-call-request", request), **request}
+    key = ledger._record("native-call-request", request)
+    return {"id": key, "digest": key.removeprefix("native-call-request:"), **request}
+
+
+def review_angular_native_selection(ledger, request_id, *, actor, policy):
+    request = ledger._get("native-call-request", request_id)
+    _authorize(actor, policy, "review_native_http_selection",
+               (ledger.enterprise, request["sessionId"], request["planDigest"]))
+    return {"id": request_id, "digest": request_id.removeprefix("native-call-request:"), **request}
 
 
 def approve_angular_native_selection(ledger, request_id, reviewed_digest, candidate_id, *, actor, policy):

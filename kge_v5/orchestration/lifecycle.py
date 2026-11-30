@@ -344,7 +344,8 @@ class GuidedSessions:
 
     def control_job(self, current, repository, action, *, actor, policy):
         if (current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"}
-                or "supervisedExchange" in current["intake"]):
+                or "supervisedExchange" in current["intake"]
+                or any(job.get("nativeHttpSelection") for job in current["readiness"]["jobs"])):
             raise RegistryError("INVALID_TRANSITION")
         _authorize(actor, policy, "control_ingestion",
                    (self.enterprise, current["queuePlanId"], repository, action))
@@ -425,8 +426,29 @@ class GuidedSessions:
                 "requirementsTotal": len(assessments), "requirements": assessments[:256],
                 "openRequiredRequirementCount": len(open_required), "openRequiredRequirementIds": open_required[:256]}
 
+    def prepare_native(self, current, digest, runtime, *, actor, policy, policy_version):
+        _authorize(actor, policy, "guide_ingestion", self.enterprise)
+        ready = current.get("readiness", {})
+        jobs = [job for job in ready.get("jobs", ()) if job.get("nativeHttpSelection")]
+        if (current["state"] not in {"PLAN_REVIEW", "RUNNING", "FAILED"} or not digest
+                or ready.get("planDigest") != digest or len(jobs) != 1):
+            raise RegistryError("PLAN_MISMATCH")
+        job, = jobs
+        with _locked(self.directory, self._path(current["id"]).stem + ".run.lock"):
+            if self._read(current["id"], actor, policy) != current:
+                raise RegistryError("SESSION_STALE")
+            if job["repositoryId"] in current.get("completed", {}) or job["repositoryId"] in current.get("deferred", ()):
+                raise RegistryError("JOB_CONFLICT")
+            checked = preflight(current, [row["approvalId"] for row in ready["jobs"]], runtime,
+                                actor=actor, policy=policy, policy_version=policy_version, validate_only=True)
+            if ready != checked:
+                raise RegistryError("PLAN_STALE")
+            scope, binding = runtime.onboarding.resume(job["approvalId"], actor=actor, policy=policy)
+            context = {"session": current["id"], "ready": ready, "objective": current["intake"]["objective"]}
+            return runtime.prepare_native_http(scope, binding, context, actor=actor, policy=policy)
+
     def run(self, current, digest, runtime, *, actor, policy, policy_version, repository=None,
-            supervised_response=None, trusted_usage=None):
+            supervised_response=None, trusted_usage=None, native_approval=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         supervised = current["intake"].get("supervisedExchange")
         live = supervised and supervised.get("version") == LIVE_VERSION
@@ -436,12 +458,13 @@ class GuidedSessions:
         if trusted_usage is not None and (supervised_response is None or live):
             raise RegistryError("INVALID_SUPERVISED_RESPONSE")
         ready = current["readiness"]
+        native = any(job.get("nativeHttpSelection") for job in ready["jobs"])
         if digest != ready["planDigest"]:
             raise RegistryError("PLAN_MISMATCH")
         factory = runtime.adapter_factory if not supervised and ready.get("profile") else None
         local_http = factory and isinstance(factory.guided_http_profile(ready.get("profile")), LocalHttpQualification)
         with _locked(self.directory, self._path(current["id"]).stem + ".run.lock"):
-            if (supervised or local_http) and self._read(current["id"], actor, policy) != current:
+            if (supervised or local_http or native) and self._read(current["id"], actor, policy) != current:
                 raise RegistryError("SESSION_STALE")
             if supervised and "routes" in supervised:
                 saved = current.get("adaptiveCheckpoints", {}).get(supervised["repositoryId"], {}).get(
@@ -474,6 +497,11 @@ class GuidedSessions:
             if repository is not None and repository not in pending:
                 raise RegistryError("JOB_CONFLICT")
             next_job = pending.get(repository) if repository else next(iter(pending.values()), None)
+            native_job = next_job and next_job.get("nativeHttpSelection")
+            if native_job and native_approval is None:
+                raise RegistryError("APPROVAL_REQUIRED")
+            if native_approval is not None and not native_job:
+                raise RegistryError("INVALID_TRANSITION")
             if next_job is not None:
                 repo = next_job["repositoryId"]
                 attempts = {**current.get("attempts", {})}
@@ -514,7 +542,7 @@ class GuidedSessions:
                         refresh = {repo: next_job["refreshFrom"]} if next_job.get("refreshFrom") else None
                         deterministic_provider = next_job.get("deterministicHttpProvider") is True
                         mode = "deterministic" if deterministic_provider else ready["mode"]
-                        settings = ingestion_settings(mode, None if deterministic_provider else ready["profile"], RoleBudget(),
+                        settings = ingestion_settings(mode, None if deterministic_provider or native else ready["profile"], RoleBudget(),
                                                       ready["limits"]["maxFiles"], ready["limits"]["timeout"], refresh)
                         adaptive = None
                         if mode == "adaptive":
@@ -548,9 +576,12 @@ class GuidedSessions:
 
                                 adaptive.update(relay_authorize=authorize_relay, relay_accept=accept_relay,
                                                 relay_digest=approval_digest)
+                        native_selection = ({"session": current["id"], "ready": ready,
+                                             "objective": current["intake"]["objective"]}, native_approval) if native_job else None
                         staged, _ = runtime.stage(scope, binding, settings, previous, existing, checkpoint.update,
                                                   actor=actor, policy=policy, fingerprint=next_job["fingerprint"],
                                                   configuration=next_job["configuration"], adaptive=adaptive,
+                                                  **({"native_selection": native_selection} if native_job else {}),
                                                   **({"declarative": next_job} if ready["mode"] == "declarative" else {}))
                         candidate = staged["contributions"][repo]
                 except ExchangeWaiting:
@@ -811,9 +842,14 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
     versions = mechanism_versions()
     mechanism_contract = mechanism_fingerprint()
     limits = {"maxFiles": 500, "timeout": 30, **intake.get("limits", {})}
+    native = runtime.native_http if runtime.native_http and intake.get("profile") == runtime.native_http.profile else None
     if intake.get("mode") and "profile" not in session["questions"]:
         try:
-            ingestion_settings(intake["mode"], intake.get("profile"), RoleBudget(),
+            if native:
+                if intake["mode"] != "deterministic" or limits["maxFiles"] > 500 or limits["timeout"] > 120:
+                    raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+                native.check_intake(intake)
+            ingestion_settings(intake["mode"], None if native else intake.get("profile"), RoleBudget(),
                                limits["maxFiles"], limits["timeout"], None)
         except RegistryError as error:
             checks.append({"check": "mode", "status": "BLOCKED", "reason": error.code})
@@ -861,6 +897,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
         assessment_inputs = (*assessment_inputs, fixture.digest)
     if http:
         assessment_inputs = (*assessment_inputs, http.digest)
+    if native:
+        assessment_inputs = (*assessment_inputs, native.digest)
     if intake.get("mode") == "deterministic" and runtime.deployment_declaration:
         assessment_inputs = (*assessment_inputs, runtime.deployment_declaration.digest)
     assessment_input = _digest((*assessment_inputs, adaptive) if adaptive else assessment_inputs)
@@ -911,6 +949,9 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             if isinstance(http, LocalHttpQualification) and http.session_id != session["id"]:
                 raise RegistryError("INVALID_LOCAL_HTTP_SESSION")
             roles = _guided_roles(runtime, scope, intake, actor, policy)
+            native_caller = bool(native and repo == native.caller[0])
+            if native:
+                native.authorize(scope, actor, policy, provider=not native_caller)
             if declarative:
                 for permission in ("generate_candidates", "verify_candidates"):
                     _authorize(actor, policy, permission, (scope.enterprise, repo, scope.commit))
@@ -941,6 +982,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                 inputs = (*inputs, fixture.digest)
             if http:
                 inputs = (*inputs, http.digest)
+            if native:
+                inputs = (*inputs, native.digest)
             if supervised:
                 inputs = (*inputs, profile_digest(supervised))
             if declarative:
@@ -961,7 +1004,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             reusable_declarative = not declarative or (
                 before.get("declarativeAssessment", {}).get("status") == "VERIFIED_AWAITING_PUBLICATION"
                 and not before["declarativeAssessment"]["diagnostics"])
-            if (policy_version and not declaration and not (supervised and "routes" in supervised)
+            if (policy_version and not declaration and not native_caller and not (supervised and "routes" in supervised)
                     and before.get("guidedFingerprint") == fingerprint
                     and before.get("mechanismFingerprint") == mechanism_contract and reusable_adaptive
                     and reusable_declarative):
@@ -989,6 +1032,9 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                 job["fixtureQualification"] = fixture.digest
             if http:
                 job["guidedHttpProfile"] = http.digest
+            if native_caller:
+                job["guidedHttpProfile"] = native.digest
+                job["nativeHttpSelection"] = True
             if supervised:
                 job["supervisedExchange"] = profile_digest(supervised)
             if declarative:

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,8 @@ from kge_v5.__main__ import Commands
 from kge_v5.agents import RoleAdapter
 from kge_v5.cli_host import LocalHost
 from kge_v5.execution import AdapterFactory
+from kge_v5.graph.publication import RevisionStore
+from kge_v5.providers.local_http_qualification import NativePetclinicHttp, PETCLINIC_OBJECTIVE
 from kge_v5.extraction import extract_snapshot
 from kge_v5.registry import RegistryError
 from test_end_to_end import PROVIDER, _fixture_git
@@ -23,6 +26,99 @@ from test_source import git
 
 
 class CliTests(unittest.TestCase):
+    def test_pinned_native_petclinic_requires_exact_review_across_processes(self):
+        pins = os.environ.get("KGE_PETCLINIC_PINS")
+        if not pins:
+            self.skipTest("KGE_PETCLINIC_PINS is required for exact offline replay")
+        config = json.loads(self.host.read_text())
+        client, server = "repo:angular", "repo:rest"
+        enrollment = {"callerRepositoryId": client, "providerRepositoryId": server}
+        config["petclinicNativeHttp"] = enrollment
+        config["principals"]["operator"]["grants"]["qualify_guided_http"] = True
+        config["principals"]["reviewer"]["grants"].update(review_native_http_selection=True,
+                                                         approve_native_http_selection=True)
+        config["principals"]["reader"]["grants"].update(query_reference_state=True, explorer_reference_state=True)
+        self.write(self.host, config)
+        self.native_transport_trap = True
+        profile = NativePetclinicHttp.from_host(config["enterpriseId"], enrollment)
+        scope = self.root / "native-registry.json"
+        self.write(scope, {"repositories": [{"id": key, "name": key} for key in (client, server)],
+                           "providerMappings": [{"serviceKey": "http-" + hashlib.sha256(
+                               b"http://localhost:9966/petclinic/api/").hexdigest(), "repositoryId": server}]})
+        registration = self.cli("operator", "setup", "--manifest", scope, "--non-interactive")
+        self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        sources, approvals = [], []
+        for (repo, pin), name, origin in ((profile.caller, "angular", profile.caller_origin),
+                                          (profile.provider, "rest", profile.provider_origin)):
+            checkout = self.root / name
+            shutil.copytree(Path(pins).resolve() / name, checkout)
+            self.assertEqual(git(checkout, "rev-parse", "HEAD"), pin)
+            git(checkout, "config", "--local", "remote.origin.url", origin)
+            self.cli("operator", "scope", "bind", repo, checkout, "--expected-origin", origin)
+            approvals.append(self.approve_source(repo, pin))
+            sources.append({"repositoryId": repo, "commit": pin, "location": origin})
+        manifest = self.root / "native-intake.json"
+        intake = {"mode": "deterministic", "sources": sources, "objective": PETCLINIC_OBJECTIVE,
+                  "knowledgeRequirements": [{"repositoryId": client, "category": "call", "format": ".ts"}]}
+        self.write(manifest, intake)
+        baseline_id = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+        baseline_digest = self.cli("operator", "guide", "preflight", baseline_id, *approvals)["planDigest"]
+        self.cli("operator", "guide", "run", baseline_id, baseline_digest, "--repository", server)
+        staged = self.cli("operator", "guide", "run", baseline_id, baseline_digest, "--repository", client)
+        active = self.publish(staged["proposalId"])
+        self.write(manifest, {**intake, "profile": profile.profile})
+        session = self.cli("operator", "guide", "start", "--manifest", manifest)["id"]
+        ready = self.cli("operator", "guide", "preflight", session, *approvals)
+        self.assertTrue(ready["readyForGeneration"], ready)
+        digest = ready["planDigest"]
+        store = RevisionStore(self.root / "state" / "publication", config["enterpriseId"])
+        self.assertEqual(store._pointer(), active)
+        guide_run = "guide", "run", session, digest
+        self.cli("operator", *guide_run, "--repository", client, error="APPROVAL_REQUIRED")
+        request = self.cli("operator", "guide", "prepare-native", session, digest)
+        self.assertEqual(request, self.cli("operator", "guide", "prepare-native", session, digest))
+        self.assertEqual(request["objective"], PETCLINIC_OBJECTIVE)
+        choice, = request["candidates"]
+        self.assertEqual([row["id"] for row in choice["citations"]], choice["evidenceIds"])
+        self.cli("reader", "guide", "review-native", request["id"], error="ACCESS_DENIED")
+        self.assertEqual(request["digest"], self.cli("reviewer", "guide", "review-native", request["id"])["digest"])
+        decision = "guide", "approve-native", request["id"]
+        self.cli("operator", *decision, request["digest"], choice["id"], error="ACCESS_DENIED")
+        self.cli("reviewer", *decision, request["digest"], "native-call:" + "0" * 64, error="APPROVAL_MISMATCH")
+        self.cli("reviewer", *decision, "0" * 64, choice["id"], error="APPROVAL_MISMATCH")
+        approval = self.cli("reviewer", *decision, request["digest"], choice["id"])["approvalId"]
+        self.cli("operator", *guide_run, "--repository", server)
+        self.cli("operator", *guide_run, "--repository", client, "--native-approval", "native-call-approval:" + "0" * 64,
+                 error="VERIFICATION_REQUIRED")
+        config["principals"]["reviewer"]["grants"]["approve_native_http_selection"] = False
+        self.write(self.host, config)
+        approved_run = (*guide_run, "--repository", client, "--native-approval", approval)
+        self.cli("operator", *approved_run, error="ACCESS_DENIED")
+        self.assertEqual(store._pointer(), active)
+        config["principals"]["reviewer"]["grants"]["approve_native_http_selection"] = True
+        self.write(self.host, config)
+        staged = self.cli("operator", *approved_run)
+        proposal = self.cli("operator", "knowledge", "review", staged["proposalId"])
+        proof = proposal["contributions"][client]["guidedHttpProof"]
+        self.assertEqual((proof["mode"], proof["selectionApproval"]), ("native-operator-reviewed", approval))
+        self.assertEqual(store._pointer(), active)
+        publication = self.publish(staged["proposalId"])
+        graph = store._graph(publication["revision"])
+        invocation, = [row for row in graph["assertions"].values() if row.get("angularHttpCaller") == 1]
+        binding, = [row for row in graph["bindings"].values() if row["referenceId"] == invocation["to"]]
+        handler, = [row for row in graph["assertions"].values()
+                    if row["from"] == binding["apiId"] and row["type"] == "HANDLED_BY"]
+        self.native_graph_only = True
+        for start, end, direction in ((invocation["from"], handler["to"], "outgoing"),
+                                      (handler["to"], invocation["from"], "incoming")):
+            trace = self.cli("reader", "traverse", start, "--target", end, "--direction", direction,
+                             "--type", "INVOKES", "--type", "HANDLED_BY")
+            self.assertEqual(len(trace["paths"]), 1)
+        export = self.root / "native-pilot.html"
+        self.cli("reader", "explore", invocation["from"], invocation["to"], binding["apiId"], handler["to"],
+                 "--output", export)
+        self.assertGreater(export.stat().st_size, 0)
+
     def test_acquisition_objective_review_and_governed_publication_assessment(self):
         root = self.root / "acquisition-source"
         commit = _fixture_git(root, "provider")
@@ -508,11 +604,26 @@ class CliTests(unittest.TestCase):
         path.write_text(json.dumps(value), encoding="utf-8")
 
     def cli(self, actor, *args, error=None):
+        entry = ["-m", "kge_v5"]
+        if getattr(self, "native_transport_trap", False):
+            script = """from unittest.mock import patch
+from kge_v5.__main__ import main
+message = AssertionError('native pilot accessed a forbidden transport or source reader')
+with patch('kge_v5.providers.model_ollama.OllamaProvider._request', side_effect=message), \
+     patch('kge_v5.cli_host._transport', side_effect=message), \
+     patch('kge_v5.sources.evidence.SnapshotReader.for_model', side_effect=message):
+    raise SystemExit(main())
+"""
+            if getattr(self, "native_graph_only", False):
+                script = script.replace("    raise SystemExit(main())",
+                                        "    with patch('kge_v5.sources.evidence.SnapshotReader.read', side_effect=message):\n"
+                                        "        raise SystemExit(main())")
+            entry = ["-c", script]
         process = subprocess.run([
-            sys.executable, "-B", "-m", "kge_v5", "--workspace", str(self.workspace),
+            sys.executable, "-B", *entry, "--workspace", str(self.workspace),
             "--host-config", str(self.host), "--json", *map(str, args),
         ], env={**os.environ, "KGE_ACCESS_TOKEN": self.tokens.get(actor, "")},
-            capture_output=True, timeout=60, text=True)
+            capture_output=True, timeout=180 if getattr(self, "native_transport_trap", False) else 60, text=True)
         if error is not None:
             self.assertNotEqual(process.returncode, 0)
             self.assertEqual(json.loads(process.stderr)["error"], error)
