@@ -1,5 +1,6 @@
 """Pinned Qwen prompt sizing for the distinct live-local HTTP role."""
 
+import json
 import re
 
 from kge_v5.sources.registry import RegistryError
@@ -27,7 +28,12 @@ def compact_messages(packet, *, evidence_handles=None, candidates=None):
         f"Return only JSON with requirementId (above), status, actions, and {field}.",
     ]
     if candidates is not None:
-        lines.extend(("Independently select the call relevant to an Angular owner-detail request.",
+        objective = requirement.get("objective")
+        if (not isinstance(objective, str) or not objective.strip()
+                or any(marker in objective for marker in ("<|", "</tool_response>", "\x00"))):
+            raise RegistryError("INVALID_LOCAL_HTTP_PACKET")
+        lines.extend(("Independently select the call relevant to the reviewed objective.",
+                      f"Reviewed objective: {json.dumps(objective, ensure_ascii=False)}",
                       "Each choice is a GET found in the current excerpts. Use the excerpts to decide.",
                       f'SUBMIT with one {field} item {{"choice":"offered handle"}} and actions [].',
                       f'If ambiguous or unsupported, set status to DEFER or UNSUPPORTED and {field} and actions to [].'))

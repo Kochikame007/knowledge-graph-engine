@@ -31,7 +31,7 @@ from kge_v5.proof.angular_http_caller import enumerate_get_occurrences, prove_ge
 from kge_v5.proof.guided_http import (_angular_selection, admit_angular_caller, admit_angular_native_selection,
                                       approve_angular_native_selection, check_relevance_dispatch, prepare_angular_native_selection)
 from kge_v5.proof.verification import VerificationLedger
-from kge_v5.providers.local_http_prompt import MODEL_DIGEST, PETCLINIC_HTTP_METHODS, prompt_bound
+from kge_v5.providers.local_http_prompt import MODEL_DIGEST, PETCLINIC_HTTP_METHODS, compact_messages, prompt_bound
 from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, MODEL, PETCLINIC_OBJECTIVE
 from kge_v5.providers.local_http_qualification import LocalHttpAttempts
 from kge_v5.providers.local_http_qualification import PetclinicRelevance, relevance_occurrences
@@ -119,6 +119,25 @@ export class BookService {
         with self.assertRaisesRegex(RegistryError, "PETCLINIC_RELEVANCE_AMBIGUOUS"):
             relevance_occurrences(path, text[:text.rindex("}")] + nearby + "}\n")
 
+    def test_relevance_renderer_preserves_reviewed_goal_with_reversed_call_order(self):
+        options = {key: {"route": route, "claim": {"attributes": {"firstLine": line, "lastLine": line}}}
+                   for key, route, line in (("first", "/copies/{code}", 7), ("second", "/loans/{code}", 12))}
+        goals = ("Which request retrieves an individual copy?", "Which request retrieves an individual loan?")
+        for role, choices in (("adaptive-planner", options), ("adaptive-verifier", dict(reversed(list(options.items()))))):
+            packet = {"role": role, "requirement": {"requirementId": "renamed"}, "feedback": [],
+                      "remaining": {"modelCalls": 1, "toolCalls": 0}}
+            rendered = []
+            for goal in goals:
+                packet["requirement"]["objective"] = goal
+                rendered.append(compact_messages(packet, candidates=choices)[1]["content"])
+            self.assertNotEqual(*rendered)
+            for index, message in enumerate(rendered):
+                self.assertIn(goals[index], message)
+                self.assertNotIn(goals[1 - index], message)
+                self.assertNotIn("owner-detail", message)
+                self.assertEqual([line.split()[2] for line in message.splitlines() if " GET /" in line],
+                                 [row["route"] for row in choices.values()])
+
 
 class PetclinicFirstReadTests(TestCase):
     def setUp(self):
@@ -165,6 +184,24 @@ class PetclinicFirstReadTests(TestCase):
         row["replyDigest"] = _digest((row["reservationDigest"], row["reply"]))
         with self.assertRaisesRegex(RegistryError, "LOCAL_HTTP_CHECKPOINT_STALE"):
             attempts.resume("generation", 1, 0, lambda: envelope)
+
+    def test_relevance_packet_rejects_missing_changed_or_sensitive_reviewed_goal(self):
+        profile = PetclinicRelevance(**vars(self.profile))
+        protected = "isolated-review-protected-value"
+        goal = "Which request retrieves an individual copy?"
+        attempts = LocalHttpAttempts(profile, {"binding": "approved-job"}, Mock(), "session", 30, Mock(), (protected,),
+                                     ledger=self.ledger, approved_objective=goal)
+        feedback = [{"result": {"observationId": "observation:" + str(index) * 64}} for index in range(4)]
+        for role in ("adaptive-planner", "adaptive-verifier"):
+            packet = {"role": role, "requirement": {"requirementId": "fixture"}, "feedback": feedback,
+                      "remaining": {"modelCalls": 1}}
+            for objective in ({}, {"objective": "Which request retrieves a loan?"}):
+                with self.assertRaisesRegex(RegistryError, "PETCLINIC_DISPATCH_STALE"):
+                    attempts.envelope({**packet, "requirement": {**packet["requirement"], **objective}})
+        attempts.approved_objective = protected
+        packet["requirement"]["objective"] = protected
+        with self.assertRaisesRegex(RegistryError, "SENSITIVE_INTAKE"):
+            attempts.envelope(packet)
 
     def tools(self, role, execute):
         reader = SimpleNamespace(_scope=SimpleNamespace(enterprise="enterprise:petclinic-test", registry_revision="r"),
@@ -453,7 +490,8 @@ class PinnedPetclinicTests(TestCase):
                 self.assertEqual(schema["properties"][field]["items"]["properties"]["choice"]["enum"], list(offered))
                 self.assertTrue(all(key.startswith(prefix) for key in offered))
                 self.assertNotIn("OwnerRestControllerV1", text)
-                self.assertNotIn(PETCLINIC_OBJECTIVE, text)
+                self.assertIn(f"Reviewed objective: {json.dumps(PETCLINIC_OBJECTIVE)}", text)
+                self.assertNotIn("Angular owner-detail request", text)
                 self.assertEqual(len(reads_by_role[provider.destination]), 4)
                 self.assertNotIn(reads_by_role[provider.destination][0]["result"]["observationId"], text)
                 handles[field] = offered

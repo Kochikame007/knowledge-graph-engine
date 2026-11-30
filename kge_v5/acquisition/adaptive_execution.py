@@ -208,6 +208,8 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
                                    max_bytes=PINNED_BLOB_BYTES if local else min(256 * 1024, remaining["sourceBytes"]),
                                    excluded_roots=_excluded_roots(path, boundaries), **options)
         scope = {field: request[field] for field in ("requirementId", "scope", "scopeId", "category", "format")}
+        if local and local.approved_objective is not None:
+            scope["objective"] = local.approved_objective
         if exchange:
             scope["samplePaths"] = sorted(path for path in tools.allowed_paths if tools._visible(path))
             if exchange.routes:
@@ -308,7 +310,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
 
         local = LocalHttpAttempts(http, state, checkpoint, session, settings["limits"]["timeoutSeconds"],
                                   authorize_local, reader._protected_values, ledger=ledger,
-                                  approved_calls=dispatch["request"]["offeredCalls"] if dispatch else None)
+                                  approved_calls=dispatch["request"]["offeredCalls"] if dispatch else None,
+                                  approved_objective=dispatch["request"]["objective"] if dispatch else None)
     if supervised:
         if not set(supervised["paths"]) <= {item["path"] for item in reader.inventory["files"]}:
             raise RegistryError("SUPERVISED_SCOPE_MISMATCH")
@@ -395,7 +398,8 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                                        ledger=ledger, verified=[known for (_, root), known in reuse.items() if root == path],
                                        **options)
             request = {"requirementId": item["requirementId"], "scope": path, "category": category,
-                       **({} if angular else {"objective": objective}), "required": item["required"], "scopeId": scope["scopeId"],
+                       **({"objective": objective} if dispatch or not angular else {}),
+                       "required": item["required"], "scopeId": scope["scopeId"],
                        "samplePaths": [sample for sample in scope["samplePaths"] if tools._visible(sample)],
                        "capabilityReasons": scope["reasons"], "format": item["requirement"].get("format")}
             if exchange and exchange.routes:

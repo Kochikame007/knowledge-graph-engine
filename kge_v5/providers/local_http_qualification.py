@@ -208,7 +208,7 @@ class PetclinicRelevance(AngularLocalHttpQualification):
 
     @property
     def digest(self):
-        return _digest(("petclinic-http/relevance/1", super().digest, self.endpoint))
+        return _digest(("petclinic-http/relevance/2", super().digest, self.endpoint))
 
     def authorize_run(self, scope, actor, policy, session, binding):
         # Only the guided receipt boundary can authorize this profile.
@@ -272,6 +272,10 @@ class LocalHttpAttempts:
                        request["remaining"]["modelCalls"], ids))[:12]
         prefix = "g" if role == "adaptive-planner" else "v"
         if isinstance(self.profile, PetclinicRelevance):
+            objective = request["requirement"].get("objective")
+            if not isinstance(objective, str) or not objective.strip() or objective != self.approved_objective:
+                raise RegistryError("PETCLINIC_DISPATCH_STALE")
+            reject_sensitive_intake(objective, self.protected)
             self._feedback_bytes(request)
             anchor, = [step["result"] for step in request["feedback"]
                        if step["result"]["evidence"]["path"] == self.profile.caller_path]
@@ -283,7 +287,7 @@ class LocalHttpAttempts:
             if offered != self.approved_calls:
                 raise RegistryError("PETCLINIC_DISPATCH_STALE")
             tag = _digest((self.record["binding"], role, request["requirement"]["requirementId"],
-                           request["remaining"]["modelCalls"], ids, calls))[:24]
+                           objective, request["remaining"]["modelCalls"], ids, calls))[:24]
             return {f"{prefix}{tag}-{index}": {"route": route, "claim": {
                 "kind": "angular-http-call", "attributes": {"method": "GET", "firstLine": first, "lastLine": last},
                 "observationIds": ids, "anchorObservationId": anchor["observationId"]}}
@@ -333,7 +337,8 @@ class LocalHttpAttempts:
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
         return packet_map
 
-    def __init__(self, profile, state, save, session, timeout, authorize, protected, *, ledger=None, approved_calls=None):
+    def __init__(self, profile, state, save, session, timeout, authorize, protected, *, ledger=None,
+                 approved_calls=None, approved_objective=None):
         if session != profile.session_id:
             raise RegistryError("INVALID_LOCAL_HTTP_SESSION")
         if isinstance(profile, AngularLocalHttpQualification) and ledger is None:
@@ -342,6 +347,7 @@ class LocalHttpAttempts:
         self.authorize, self.protected = authorize, protected
         self.ledger = ledger
         self.approved_calls = approved_calls
+        self.approved_objective = approved_objective
         now, wall = monotonic(), time()
         identity = _digest((profile.digest, session, state["binding"]))
         fresh = "localHttpUsage" not in state
