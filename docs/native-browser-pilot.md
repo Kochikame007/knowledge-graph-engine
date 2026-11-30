@@ -62,6 +62,7 @@ The implementation pin is `1cac1711c53741fe117dec04dfcb19c0d0214279`. Its `kge_v
 - The frozen Edge replay passed in 37.978 seconds. Five separately paired launcher roles performed eight explicit browser actions. Edge recorded zero non-loopback page requests. A dropped job acknowledgment retained the last confirmed count and required refresh. The trace rows kept the original relationship direction in both readings. Keyboard Back restored its endpoint control and citation disclosure. A wrong-revision result cleared the finding and export controls. Typed access denial reread authorized status, and an expired session directed the user to pair with a fresh launcher.
 - The authorized disposable fixture revision was `rev:799120a51d34bd09e1dbb0d42f92421d1fca2fe857b6fcb637f7ec299d0a1982`. The browser downloaded the finding with that exact revision, its publication ID and three decisive citations.
 - Four accepted GetaBreak and Petclinic demos, three accepted offline pilot HTML files and the accepted fixture-browser reader HTML all matched their recorded hashes. The GitHub smoke workflow stayed disabled.
+- The broader `1cac171` replay ran 54 tests. Fifty passed and three optional real-pin tests were skipped. The existing oversized-body admission case hit Windows socket abort `10053` before the client read the response. Its isolated rerun passed. The request-body guard and original test were preserved.
 
 ### Recorded failure and pairing replay
 
@@ -73,3 +74,11 @@ python -B -m unittest -v test_cli.CliTests.test_native_browser_workflow test_cli
 ```
 
 Copy the original independent scripts `independent-failure.py` and `independent-edge.py` from `demo-output/getabreak-browser-1cac-qe` into disposable scratch. Run the first without Edge configured and the second with `KGE_NATIVE_PILOT_BROWSER` set. Run both from the frozen engine root with `PYTHONPATH=.;tests/v5`. The probes write scratch beside their script files.
+
+The replacement pin is `5e99923a62271a72dadf53bf514946e24ecd6ab9`, with production tree `8188046f596971967414f5ac8efbb8602029c1e6`.
+
+- Developer replayed the unchanged independent failure probe in 18.547 seconds. The first reservation durably recorded a failed result. The browser returned `409 JOB_FAILED` and status stayed `FAILED` through refresh and fresh pairing, with no action after either. A captured replay was denied and the prior revision was preserved.
+- Developer replayed the unchanged independent Edge probe in 37.159 seconds. Initial and paired expiry asked for a fresh launcher. Evidence preceded both endpoints in keyboard order in each trace direction, Back restored focus and open evidence, and a mismatched publication cleared the finding. Five roles performed eight actual lifecycle requests without any external page request. The published fixture revision matched `1cac171`, and the downloaded fixture finding hashed to `3a1e8b310d484f9fad5644c448bf1d00ff85b2454c338be4940963a2b91e8268`.
+- All three tracked native HTTP controls passed in 131.963 seconds. The genuinely interrupted attempt and the interleaved CLI failure stayed unconfirmed and withheld a new action. The recorded browser failure stayed confirmed across relaunch. The existing CLI settled the interrupted job before the browser offered the distinct remaining job.
+- Ten prior fixture HTTP and publication checks passed in 28.906 seconds from the replacement archive, including the oversized-body admission case and the unresolved-attempt restart control. To repeat this narrower compatibility set, run `python -B -m unittest -v test_pilot_browser.PilotBrowserTests.test_http_admission_revocation_and_expiry test_pilot_browser.PilotBrowserTests.test_unresolved_persisted_attempt_requires_cli_reconciliation_across_launchers test_publication`.
+- The engine archive, browser profiles, fixture data and probe copies were disposable. The actual GetaBreak run remains gated on independent fixture acceptance.
