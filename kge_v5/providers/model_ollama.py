@@ -9,7 +9,7 @@ from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import ModelProviderError
 from kge_v5.providers.fixture_qualification import ReportedUsage
-from kge_v5.providers.local_http_prompt import MODEL_DIGEST, OUTPUT_LIMIT, prompt_bound
+from kge_v5.providers.local_http_prompt import MODEL_DIGEST, OUTPUT_LIMIT, PETCLINIC_HTTP_METHODS, prompt_bound
 from kge_v5.sources.registry import _digest
 from kge_v5.semantic import valid_name
 
@@ -72,7 +72,7 @@ class _DeadlineSocket:
         self._socket.sendall(data)
 
 
-def _plan_schema(claims, requirement_id, tools, kinds):
+def _plan_schema(claims, requirement_id, tools, kinds, *, evidence_handles=None):
     string = {"type": "string"}
     object_fields = {"type": "object", "additionalProperties": True}
     items = {
@@ -85,6 +85,17 @@ def _plan_schema(claims, requirement_id, tools, kinds):
         "observationIds": {"type": "array", "items": string},
         "anchorObservationId": string,
     }
+    if evidence_handles is not None:
+        choices = {"enum": list(evidence_handles)}
+        claim.update({
+            "attributes": {"type": "object", "additionalProperties": False,
+                           "properties": {"method": {"enum": list(PETCLINIC_HTTP_METHODS)},
+                                          "path": string, "symbol": string},
+                           "required": ["method", "path", "symbol"]},
+            "observationIds": {"type": "array", "items": choices, "minItems": len(evidence_handles),
+                               "maxItems": len(evidence_handles)},
+            "anchorObservationId": choices,
+        })
 
     def records(properties, allowed):
         if not allowed:
@@ -98,13 +109,14 @@ def _plan_schema(claims, requirement_id, tools, kinds):
             "required": ["requirementId", "status", "actions", claims], "additionalProperties": False}
 
 
-def chat_envelope(payload, model, context, think):
+def chat_envelope(payload, model, context, think, *, evidence_handles=None):
     role = payload.get("role")
     claims = _ROLES.get(role)
     if claims is None:
         raise ModelProviderError("MODEL_ROLE_UNSUPPORTED")
     schema = _plan_schema(claims, payload["requirement"]["requirementId"],
-                          sorted(tool["id"] for tool in payload["tools"]), sorted(payload["semanticKinds"]))
+                          sorted(tool["id"] for tool in payload["tools"]), sorted(payload["semanticKinds"]),
+                          evidence_handles=evidence_handles)
     options = {"temperature": 0}
     if context is not None:
         options["num_ctx"] = context

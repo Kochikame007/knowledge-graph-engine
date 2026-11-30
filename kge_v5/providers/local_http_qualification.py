@@ -13,7 +13,7 @@ from kge_v5.agents import RoleAdapter
 from kge_v5.providers.fixture_qualification import ROLES
 from kge_v5.providers.fixture_qualification import ReportedUsage
 from kge_v5.providers.local_http_prompt import (DAEMON_DIGEST, MODEL_DIGEST, OUTPUT_LIMIT, RUNNER_DIGEST,
-                                              TEMPLATE_DIGEST, compact_messages, prompt_bound)
+                                              PETCLINIC_HTTP_METHODS, TEMPLATE_DIGEST, compact_messages, prompt_bound)
 from kge_v5.sources.evidence import Locator, reject_sensitive_intake
 from kge_v5.sources.registry import RegistryError, _authorize, _digest
 
@@ -149,7 +149,7 @@ class AngularLocalHttpQualification(LiveLocalHttpQualification):
 
     @property
     def digest(self):
-        return _digest((self._budget_digest("petclinic-local-http/live/3"), PETCLINIC_OBJECTIVE,
+        return _digest((self._budget_digest("petclinic-local-http/live/4"), PETCLINIC_OBJECTIVE,
                         self.caller_origin, self.provider_origin, MODEL_DIGEST, DAEMON_DIGEST, RUNNER_DIGEST,
                         TEMPLATE_DIGEST, OUTPUT_LIMIT))
 
@@ -186,14 +186,60 @@ class LocalHttpAttempts:
     def envelope(self, request):
         from kge_v5.providers.model_ollama import chat_envelope
 
-        envelope = chat_envelope(request, MODEL, CONTEXT, False)
+        packet_map = self._packet_map(request) if isinstance(self.profile, AngularLocalHttpQualification) else None
+        choices = tuple(packet_map) if packet_map is not None else None
+        envelope = chat_envelope(request, MODEL, CONTEXT, False, evidence_handles=choices)
         if isinstance(self.profile, LiveLocalHttpQualification):
-            envelope["messages"] = compact_messages(request)
+            labels = {value: key for key, value in packet_map.items()} if packet_map is not None else None
+            envelope["messages"] = compact_messages(request, evidence_handles=labels)
             envelope["options"]["num_predict"] = OUTPUT_LIMIT
         return envelope
 
+    def _packet_map(self, request):
+        role = request.get("role")
+        if role not in ("adaptive-planner", "adaptive-verifier"):
+            raise RegistryError("INVALID_LOCAL_HTTP_PACKET")
+        ids = [step["result"].get("observationId") for step in request["feedback"]]
+        if (len(ids) != len(self.profile.reads)
+                or any(not isinstance(key, str) or not re.fullmatch(r"observation:[0-9a-f]{64}", key) for key in ids)
+                or len(ids) != len(set(ids))):
+            raise RegistryError("GUIDED_HTTP_EVIDENCE_MISMATCH")
+        tag = _digest((self.record["binding"], role, request["requirement"]["requirementId"],
+                       request["remaining"]["modelCalls"], ids))[:12]
+        prefix = "g" if role == "adaptive-planner" else "v"
+        return {f"{prefix}{tag}-{index}": key for index, key in enumerate(ids, 1)}
+
+    @staticmethod
+    def _canonical_claims(claims, packet_map):
+        canonical = []
+        for claim in claims:
+            if (not isinstance(claim, dict) or set(claim) != {"kind", "attributes", "observationIds", "anchorObservationId"}
+                    or claim["kind"] != "angular-http-call" or not isinstance(claim["attributes"], dict)):
+                raise RegistryError("INVALID_PETCLINIC_RESPONSE")
+            attrs = claim["attributes"]
+            handles, anchor = claim["observationIds"], claim["anchorObservationId"]
+            if (set(attrs) != {"method", "path", "symbol"} or any(not isinstance(value, str) for value in attrs.values())
+                    or attrs["method"] not in PETCLINIC_HTTP_METHODS or not isinstance(handles, list)
+                    or len(handles) != len(packet_map) or any(not isinstance(key, str) for key in handles)
+                    or set(handles) != packet_map.keys() or not isinstance(anchor, str) or anchor not in packet_map):
+                raise RegistryError("INVALID_PETCLINIC_RESPONSE")
+            canonical.append({**claim, "observationIds": [packet_map[key] for key in handles],
+                              "anchorObservationId": packet_map[anchor]})
+        return canonical
+
     def _reservation_digest(self, row):
-        return _digest((self.record["binding"], *(row.get(key) for key in self._RESERVED_FIELDS)))
+        values = (self.record["binding"], *(row.get(key) for key in self._RESERVED_FIELDS))
+        if isinstance(self.profile, AngularLocalHttpQualification):
+            values = (*values, row.get("handleMapDigest"))
+        return _digest(values)
+
+    def _check_packet(self, row, request):
+        packet_map = self._packet_map(request)
+        wire = _wire(self.envelope(request))
+        if (_digest(packet_map) != row.get("handleMapDigest") or sha256(wire).hexdigest() != row.get("packetDigest")
+                or len(wire) != row.get("payloadBytes")):
+            raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
+        return packet_map
 
     def __init__(self, profile, state, save, session, timeout, authorize, protected, *, ledger=None):
         if session != profile.session_id:
@@ -310,6 +356,8 @@ class LocalHttpAttempts:
                 or sum(row["sourceBytes"] for row in attempts) + source > 6 * EXCERPT_BYTES):
             raise RegistryError("LOCAL_HTTP_BYTE_LIMIT")
         body = _wire(envelope)
+        if isinstance(self.profile, AngularLocalHttpQualification) and envelope != self.envelope(request):
+            raise RegistryError("INVALID_LOCAL_HTTP_PACKET")
         reject_sensitive_intake(envelope, self.protected)
         if len(body) > BYTES_PER_PACKET:
             raise RegistryError("LOCAL_HTTP_BYTE_LIMIT")
@@ -321,6 +369,8 @@ class LocalHttpAttempts:
                "reservedTokens": CONTEXT}
         if live:
             row["inputTokenBound"] = bound
+        if isinstance(self.profile, AngularLocalHttpQualification):
+            row["handleMapDigest"] = _digest(self._packet_map(request))
         row["reservationDigest"] = self._reservation_digest(row)
         attempts.append(row)
         self.save(self.state)
@@ -365,11 +415,12 @@ class LocalHttpAttempts:
     def _terminal_record(self, row, checkpoint):
         return {"runBinding": self.record["binding"], "role": row["role"],
                 "reservationDigest": row["reservationDigest"], "replyDigest": row["replyDigest"],
+                "packetDigest": row["packetDigest"], "handleMapDigest": row["handleMapDigest"],
                 "usage": [row["reportedTokens"], row["promptTokens"], row["completionTokens"]],
                 "checkpointBinding": checkpoint["binding"],
                 "terminalDigest": _digest((checkpoint["status"], checkpoint["reason"], checkpoint["candidates"]))}
 
-    def check_terminal(self, role, checkpoint):
+    def check_terminal(self, role, checkpoint, request):
         self.require_current(role)
         rows = self._role_rows(role)
         row = rows[-1] if rows else {}
@@ -378,26 +429,35 @@ class LocalHttpAttempts:
         try:
             saved = self.ledger._get("local-http-terminal", row["terminalReceipt"])
             expected = self._terminal_record(row, checkpoint)
+            packet_map = self._check_packet(row, request)
+            reply = saved["rawReply"]
+            field = "candidates" if role == "generation" else "witnesses"
+            if (saved["handleMap"] != packet_map or _digest((row["reservationDigest"], reply)) != row["replyDigest"]
+                    or self._canonical_claims(reply["plan"].get(field, []), packet_map) != checkpoint["candidates"]):
+                raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
         except (RegistryError, KeyError, TypeError, ValueError):
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE") from None
         if any(saved.get(key) != value for key, value in expected.items()):
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
 
-    def finish(self, role, reason, *, terminal=None):
+    def finish(self, role, reason, *, terminal=None, request=None):
         row = self._role_rows(role)[-1]
         self.require_current(role)
         if reason:
             self.hold(reason)
             return
         if isinstance(self.profile, AngularLocalHttpQualification):
-            if terminal is None or row["outcome"] != "REPLIED":
+            if terminal is None or request is None or row["outcome"] != "REPLIED":
                 raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
             reply = row["reply"]
             field = "candidates" if role == "generation" else "witnesses"
             if (_digest((row["reservationDigest"], reply)) != row["replyDigest"]
                     or terminal["candidates"] != reply["plan"].get(field, [])):
                 raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
-            row["terminalReceipt"] = self.ledger._record("local-http-terminal", self._terminal_record(row, terminal))
+            packet_map = self._check_packet(row, request)
+            terminal["candidates"] = self._canonical_claims(terminal["candidates"], packet_map)
+            received = {**self._terminal_record(row, terminal), "handleMap": packet_map, "rawReply": reply}
+            row["terminalReceipt"] = self.ledger._record("local-http-terminal", received)
         row["outcome"] = "APPLIED"
         del row["reply"]
 

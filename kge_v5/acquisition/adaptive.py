@@ -155,21 +155,7 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                            or item.get("firstReadDigest") != _digest((binding, role, expected, item["result"]))
                            for item, expected in zip(results, approved))):
                 raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
-    if state["status"] != "RUNNING":
-        if local_attempts:
-            metrics = state["metrics"]
-            if initial_reads and state["status"] == "AWAITING_VERIFICATION":
-                if not metrics["modelCalls"] or metrics["measuredCalls"] != metrics["modelCalls"]:
-                    raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
-            local_attempts.resume(role, metrics["modelCalls"], metrics["measuredCalls"], lambda: None)
-            if initial_reads and metrics["measuredCalls"]:
-                local_attempts.check_terminal(role, state)
-        return state
     metrics = state["metrics"]
-    for key in ("promptTokens", "completionTokens", "splitMeasuredCalls"):
-        metrics.setdefault(key, 0)
-    tools.source_reads, tools.source_bytes = metrics["sourceReads"], metrics["sourceBytes"]
-    started, prior_ms = monotonic(), metrics["elapsedMs"]
 
     def save():
         metrics.update(sourceReads=tools.source_reads, sourceBytes=tools.source_bytes,
@@ -181,21 +167,33 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         save()
         return state
 
-    def finish_plan(reason, *, terminal=None):
+    def finish_plan(reason, *, terminal=None, request=None):
         if exchange:
             exchange.finish(reason)
             state.pop("awaitingExchange")
         elif local_attempts:
-            local_attempts.finish(role, reason, terminal=terminal)
+            local_attempts.finish(role, reason, terminal=terminal, request=request)
         elif on_plan:
             on_plan(reason)
 
     requirement_id = requirement["requirementId"]
     claim_field = "witnesses" if verification else "candidates"
 
-    def finish_stop(status, reason):
-        terminal = {"binding": binding, "status": status, "reason": reason, "candidates": state["candidates"]}
-        finish_plan(None, terminal=terminal if initial_reads else None)
+    def finish_stop(status, reason, candidates=None):
+        if initial_reads:
+            terminal = {"binding": binding, "status": status, "reason": reason, "candidates": candidates or []}
+            try:
+                finish_plan(None, terminal=terminal, request=make_request(metrics["modelCalls"] - 1))
+            except RegistryError as error:
+                if error.code != "INVALID_PETCLINIC_RESPONSE":
+                    raise
+                finish_plan(error.code)
+                return stop("FAILED", error.code)
+            state["candidates"] = terminal["candidates"]
+        else:
+            if candidates is not None:
+                state["candidates"] = candidates
+            finish_plan(None)
         return stop(status, reason)
 
     def make_request(calls):
@@ -225,14 +223,14 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         }
         if http_call:
             request["instructions"] += ((
-                " Use the exact offered read extents. For the requested evidenced Angular GET, submit one"
-                " angular-http-call with method, the relative route template and the owning Class.method."
-                " Cite every extent by observation ID and anchor the method and call. Submit only your own reads."
+                " For the local Angular call, submit one angular-http-call with a canonical method, the"
+                " relative route template and the enclosing Class.method. Cite every inspected extent and"
+                " anchor the method and call using your own packet's handles."
             ) if http_call == "angular" else (
                 " Use the exact path and line ranges in requirement.readExtents. For an evidenced POST,"
                 " submit an http-call with method, the full path template and serviceKey. Cite every offered"
                 " extent by observation ID and anchor to the call extent. Submit only your own readings."))
-            if local_attempts:
+            if local_attempts and not initial_reads:
                 request["instructions"] += (
                     " Start with reads of the offered extents. Do not repeat a read. Reserve the final call "
                     "for tool-free submission, or stop if the evidence is insufficient."
@@ -256,6 +254,21 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             if verification:
                 request["instructions"] += " Independently enumerate operations in your own approved reads."
         return request
+
+    if state["status"] != "RUNNING":
+        if local_attempts:
+            if initial_reads and state["status"] == "AWAITING_VERIFICATION":
+                if not metrics["modelCalls"] or metrics["measuredCalls"] != metrics["modelCalls"]:
+                    raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
+            local_attempts.resume(role, metrics["modelCalls"], metrics["measuredCalls"], lambda: None)
+            if initial_reads and metrics["measuredCalls"]:
+                local_attempts.check_terminal(role, state, make_request(metrics["modelCalls"] - 1))
+        return state
+
+    for key in ("promptTokens", "completionTokens", "splitMeasuredCalls"):
+        metrics.setdefault(key, 0)
+    tools.source_reads, tools.source_bytes = metrics["sourceReads"], metrics["sourceBytes"]
+    started, prior_ms = monotonic(), metrics["elapsedMs"]
 
     while True:
         awaiting = exchange and state.get("awaitingExchange")
@@ -367,8 +380,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                 finish_plan("TOOL_LIMIT")
                 return stop("DEFERRED", "TOOL_LIMIT")
         if status == "SUBMIT":
-            state["candidates"] = candidates
-            return finish_stop("AWAITING_VERIFICATION" if candidates else "INSUFFICIENT_EVIDENCE", "PLANNER_SUBMISSION")
+            return finish_stop("AWAITING_VERIFICATION" if candidates else "INSUFFICIENT_EVIDENCE", "PLANNER_SUBMISSION",
+                               candidates)
         if status in {"DEFER", "UNSUPPORTED"}:
             return finish_stop("DEFERRED" if status == "DEFER" else "UNSUPPORTED_INTERPRETATION", "PLANNER_STOP")
         if not pending:

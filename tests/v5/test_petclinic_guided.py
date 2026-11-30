@@ -24,14 +24,16 @@ from kge_v5.graph.reconcile import reconcile
 from kge_v5.lifecycle import GuidedSessions, preflight
 from kge_v5.onboarding import SourceOnboarding
 from kge_v5.proof.angular_http_caller import prove_get_method
+from kge_v5.proof.guided_http import _role_witness
 from kge_v5.proof.verification import VerificationLedger
-from kge_v5.providers.local_http_prompt import MODEL_DIGEST, prompt_bound
+from kge_v5.providers.local_http_prompt import MODEL_DIGEST, PETCLINIC_HTTP_METHODS, prompt_bound
 from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, MODEL, PETCLINIC_OBJECTIVE
 from kge_v5.providers.local_http_qualification import LocalHttpAttempts
 from kge_v5.providers.model_ollama import OllamaProvider
 from kge_v5.queue import IngestionQueue
 from kge_v5.registry import RegistryError, _digest, _load, approve_registry, setup
 from kge_v5.runtime import IngestionRuntime
+from kge_v5.sources.evidence import Locator, SnapshotReader
 from kge_v5.source import LocalBinding, propose_source_scope
 from test_source import git
 
@@ -171,27 +173,72 @@ class PetclinicFirstReadTests(TestCase):
         self.transport.assert_not_called()
 
     def test_measured_reply_receipt_rejects_changed_claims_and_disposition(self):
-        claim = {"kind": "angular-http-call", "attributes": {"method": "GET", "path": "/book/{id}",
-                 "symbol": "Books.find"}, "observationIds": ["observation:test"],
-                 "anchorObservationId": "observation:test"}
         for role, field in (("generation", "candidates"), ("verification", "witnesses")):
             with self.subTest(role=role):
+                request = self.packet(role)
+                packet_map = self.attempts._packet_map(request)
+                claim = self.claim(packet_map)
                 reply = {"plan": {"requirementId": "fixture", "status": "SUBMIT", "actions": [], field: [claim]},
                          "total_tokens": 24, "prompt_tokens": 19, "completion_tokens": 5}
+                encoded = json.dumps(self.attempts.envelope(request), ensure_ascii=True, allow_nan=False).encode("ascii")
                 row = {"role": role, "outcome": "REPLIED", "reply": reply,
-                       "reportedTokens": 24, "promptTokens": 19, "completionTokens": 5}
+                       "reportedTokens": 24, "promptTokens": 19, "completionTokens": 5,
+                       "handleMapDigest": _digest(packet_map), "packetDigest": sha256(encoded).hexdigest(),
+                       "payloadBytes": len(encoded)}
                 row["reservationDigest"] = self.attempts._reservation_digest(row)
                 row["replyDigest"] = _digest((row["reservationDigest"], reply))
                 self.attempts.record["attempts"].append(row)
                 terminal = {"binding": role + ":scope", "status": "AWAITING_VERIFICATION",
                             "reason": "PLANNER_SUBMISSION", "candidates": [claim]}
-                self.attempts.finish(role, None, terminal=terminal)
-                self.attempts.check_terminal(role, terminal)
+                self.attempts.finish(role, None, terminal=terminal, request=request)
+                self.attempts.check_terminal(role, terminal, request)
+                self.assertEqual(terminal["candidates"][0]["observationIds"], list(packet_map.values()))
+                durable = self.ledger._get("local-http-terminal", row["terminalReceipt"])
+                self.assertEqual(durable["rawReply"]["plan"][field], [claim])
+                self.assertEqual(durable["handleMap"], packet_map)
                 for modified in ({**terminal, "candidates": []}, {**terminal, "status": "DEFERRED"},
                                  {**terminal, "binding": "different-scope"}):
                     with self.assertRaisesRegex(RegistryError, "LOCAL_HTTP_CHECKPOINT_STALE"):
-                        self.attempts.check_terminal(role, modified)
+                        self.attempts.check_terminal(role, modified, request)
+                stale = {**request, "remaining": {**request["remaining"], "modelCalls": 3}}
+                with self.assertRaisesRegex(RegistryError, "LOCAL_HTTP_CHECKPOINT_STALE"):
+                    self.attempts.check_terminal(role, terminal, stale)
                 self.assertNotIn("reply", self.attempts.report()["attempts"][-1])
+
+    def packet(self, role):
+        feedback = [{"result": {"observationId": "observation:" + str(index) * 64, "text": "fixture",
+                                 "evidence": extent}} for index, extent in enumerate(self.profile.extents(), 1)]
+        return {"role": "adaptive-planner" if role == "generation" else "adaptive-verifier",
+                "requirement": self.requirement, "feedback": feedback, "tools": [],
+                "semanticKinds": {"angular-http-call": {}}, "remaining": {"modelCalls": 4, "toolCalls": 0}}
+
+    @staticmethod
+    def claim(packet_map):
+        return {"kind": "angular-http-call", "attributes": {"method": "GET", "path": "/book/{id}",
+                "symbol": "Books.find"}, "observationIds": list(packet_map), "anchorObservationId": list(packet_map)[-1]}
+
+    def test_handle_and_method_choices_are_packet_local_and_exact(self):
+        request = self.packet("generation")
+        current = self.attempts._packet_map(request)
+        foreign = self.attempts._packet_map(self.packet("verification"))
+        stale = self.attempts._packet_map({**request, "remaining": {**request["remaining"], "modelCalls": 3}})
+        schema = self.attempts.envelope(request)["format"]["properties"]["candidates"]["items"]["properties"]
+        self.assertEqual(schema["attributes"]["properties"]["method"]["enum"], list(PETCLINIC_HTTP_METHODS))
+        self.assertEqual(schema["anchorObservationId"]["enum"], list(current))
+        self.assertTrue(set(current).isdisjoint(foreign))
+        self.assertTrue(set(current).isdisjoint(stale))
+        raw = self.claim(current)
+        expected = self.attempts._canonical_claims([raw], current)[0]
+        self.assertEqual(expected["observationIds"], list(current.values()))
+        self.assertEqual(expected["anchorObservationId"], list(current.values())[-1])
+        for modified in ({**raw, "observationIds": list(current)[:3]},
+                         {**raw, "observationIds": [next(iter(current))] * 4},
+                         {**raw, "observationIds": [*list(current)[:3], "unknown"]},
+                         self.claim(foreign), self.claim(stale), expected,
+                         {**raw, "anchorObservationId": next(iter(foreign))},
+                         {**raw, "attributes": {**raw["attributes"], "method": "get"}}):
+            with self.assertRaisesRegex(RegistryError, "INVALID_PETCLINIC_RESPONSE"):
+                self.attempts._canonical_claims([modified], current)
 
 
 class PinnedPetclinicTests(TestCase):
@@ -290,13 +337,14 @@ class PinnedPetclinicTests(TestCase):
                          [server])
         session = sessions.save_readiness(session, ready, **operator)
         calls = []
+        captures = os.environ.get("KGE_PETCLINIC_RESPONSE_CAPTURES")
         reads_by_role = {roles[name]["destination"]: [] for name in roles}
         execute = InvestigationTools.execute
 
         def record_read(tools, name, arguments):
             result = execute(tools, name, arguments)
             self.assertEqual(name, "read")
-            reads_by_role[tools.destination].append(result["observationId"])
+            reads_by_role[tools.destination].append({"result": result})
             return result
 
         route, symbol = "/owners/{ownerId}", "OwnerService.getOwnerById"
@@ -319,16 +367,36 @@ class PinnedPetclinicTests(TestCase):
             self.assertNotIn(route, text)
             self.assertNotIn("OwnerRestControllerV1", text)
             self.assertNotIn(symbol, text)
-            calls.append((field, prompt_bound(payload)))
-            reads = re.findall(r"(?m)^Excerpt (observation:[0-9a-f]+) (\S+) ", text)
+            calls.append((field, prompt_bound(payload), len(json.dumps(payload, ensure_ascii=True).encode("ascii"))))
+            reads = re.findall(r"(?m)^Excerpt ([gv][0-9a-f]{12}-[1-4]) (\S+) ", text)
             plan = {"requirementId": schema["properties"]["requirementId"]["const"], "actions": [], field: []}
             self.assertEqual(schema["properties"]["actions"]["maxItems"], 0)
             self.assertEqual(len(reads), 4)
-            self.assertEqual([key for key, _ in reads], reads_by_role[provider.destination])
+            choices = schema["properties"][field]["items"]["properties"]
+            self.assertEqual([key for key, _ in reads], choices["anchorObservationId"]["enum"])
+            self.assertEqual(len(reads_by_role[provider.destination]), 4)
+            self.assertNotIn(reads_by_role[provider.destination][0]["result"]["observationId"], text)
             plan.update(status="SUBMIT")
-            plan[field] = [{"kind": "angular-http-call", "attributes": {"method": "GET", "path": route,
+            capture_claim = {"kind": "angular-http-call", "attributes": {"method": "GET", "path": route,
                 "symbol": symbol}, "observationIds": [key for key, _ in reads],
-                "anchorObservationId": next(key for key, file in reads if file == profile.caller_path)}]
+                    "anchorObservationId": next(key for key, file in reads if file == profile.caller_path)}
+            if captures:
+                # A compliant scripted replay of the captured interpretation, distinct from the raw negative.
+                ordinal = 1 if field == "candidates" else 2
+                original = json.loads((Path(captures) / f"chat-{ordinal}-result.json").read_bytes())
+                original_plan = json.loads(original["reply"]["message"]["content"])
+                submitted, = original_plan[field]
+                incoming = {identity.removeprefix("observation:"): file for identity, file in original["offeredExcerpts"]}
+                new_handles = {file: label for label, file in reads}
+                self.assertEqual(original_plan["status"], "SUBMIT")
+                self.assertEqual(original_plan["actions"], [])
+                self.assertEqual(submitted["attributes"]["method"], "GET" if ordinal == 1 else "get")
+                with self.assertRaisesRegex(RegistryError, "INVALID_PETCLINIC_RESPONSE"):
+                    LocalHttpAttempts._canonical_claims([submitted], dict(reads))
+                capture_claim = {**submitted, "attributes": {**submitted["attributes"], "method": "GET"},
+                                 "observationIds": [new_handles[incoming[key]] for key in submitted["observationIds"]],
+                                 "anchorObservationId": new_handles[incoming[submitted["anchorObservationId"]]]}
+            plan[field] = [capture_claim]
             return {"done": True, "model": MODEL, "message": {"role": "assistant", "content": json.dumps(plan)},
                     "prompt_eval_count": 40, "eval_count": 20}
 
@@ -339,13 +407,32 @@ class PinnedPetclinicTests(TestCase):
             session = sessions.read(session["id"], **operator)
             staged = sessions.run(session, ready["planDigest"], runtime, repository=client, policy_version="offline",
                                   **operator)
-        self.assertEqual([field for field, _ in calls], ["candidates", "witnesses"])
+        self.assertEqual([field for field, _, _ in calls], ["candidates", "witnesses"])
         proposal = store.review(staged["proposalId"], **operator)
         contribution = proposal["contributions"][client]
         self.assertEqual(contribution["guidedHttpProof"]["kind"], "angular-caller", contribution.get("adaptiveAssessment"))
         attempts = contribution["adaptiveAssessment"]["localHttpUsage"]["attempts"]
         self.assertEqual([row["reportedTokens"] for row in attempts], [60, 60])
         self.assertEqual([row["sourceBytes"] for row in attempts], [1613, 1613])
+        scope, binding = onboarding.resume(approvals[0], **operator)
+        reader = SnapshotReader(workspace, scope, binding, **operator)
+        native_symbol, native_lines, _ = prove_get_method(profile.caller_path, reader.read(Locator(profile.caller_path)), route)
+        expected = {"method": "GET", "path": route, "symbol": native_symbol}
+        for attempt in attempts:
+            role = attempt["role"]
+            field = "candidates" if role == "generation" else "witnesses"
+            receipt = store.verification_ledger._get("local-http-terminal", attempt["terminalReceipt"])
+            claim, = receipt["rawReply"]["plan"][field]
+            claim_ids = claim["observationIds"]
+            wrong_anchor = next(key for key in claim_ids if key != claim["anchorObservationId"])
+            for modified in ({**claim, "anchorObservationId": wrong_anchor},
+                             {**claim, "attributes": {**claim["attributes"], "method": "POST"}},
+                             {**claim, "attributes": {**claim["attributes"], "path": "/wrong"}}):
+                canonical = LocalHttpAttempts._canonical_claims([modified], receipt["handleMap"])
+                result = {"status": "AWAITING_VERIFICATION", "candidates": canonical,
+                          "results": reads_by_role[roles[role]["destination"]]}
+                self.assertIsNone(_role_witness(reader, result, profile, kind="angular-http-call",
+                                  attributes=expected, path=profile.caller_path, lines=native_lines))
         store.approve(proposal["id"], proposal["digest"], **review)
         store.publish(proposal["id"], actor="publisher", policy=policy)
         graph = store.published(**read)
@@ -384,6 +471,6 @@ class PinnedPetclinicTests(TestCase):
                      mapping for mapping in updated["providerMappings"] if mapping["repositoryId"] == client]}, updated):
             unbound = compile_graph(reconcile(view, proposal["contributions"], ledger=store.verification_ledger))
             self.assertFalse(GraphQuery(unbound, allowed=lambda *_: True).paths(caller, handler)["paths"])
-        print(f"Offline Petclinic {graph['revision']}, model transport double bounds {[bound for _, bound in calls]}, "
+        print(f"Offline Petclinic {graph['revision']}, rendered token bounds and wire bytes {calls}, "
               f"{len(set(invoke['evidenceIds']) | set(binding['evidenceIds']))} decisive citations, "
               "four graph-only paths and three mapping denials")
