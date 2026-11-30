@@ -5,11 +5,11 @@ from copy import deepcopy
 from kge_v5.acquisition.investigation import investigation_producer
 from kge_v5.acquisition.java_spring import spring_post_inventory
 from kge_v5.observations import captured_fragment
-from kge_v5.proof.angular_http_caller import prove_get_occurrence
+from kge_v5.proof.angular_http_caller import enumerate_get_occurrences, prove_get_occurrence
 from kge_v5.proof.commonjs_http_caller import prove_caller
 from kge_v5.proof.commonjs_resolution import CommonJsTree
 from kge_v5.sources.evidence import EvidenceRegistry, Locator
-from kge_v5.sources.registry import RegistryError, _digest
+from kge_v5.sources.registry import RegistryError, _authorize, _digest, _load
 
 
 def _role_witness(reader, result, profile, *, kind, attributes, path, lines):
@@ -110,6 +110,22 @@ def _angular_selection(result, path):
     return attrs, (anchor["startLine"] + attrs["firstLine"] - 1, anchor["startLine"] + attrs["lastLine"] - 1)
 
 
+def _angular_reference(reader, extraction, registry, modules, route, call_lines):
+    references = [fact for fact in extraction["candidates"] if fact.get("angularHttp") is True
+                  and fact.get("method") == "GET" and fact.get("path") == route]
+    if len(references) != 1:
+        return None
+    reference, = references
+    records = [extraction["evidence"][key] for key in reference["evidenceIds"]]
+    if ({row["path"] for row in records} != set(modules)
+            or not any(row["path"] == modules[-1] and (row["startLine"], row["endLine"]) == call_lines
+                       for row in records)):
+        return None
+    for row in records:
+        registry.read_verified(reader, row)
+    return reference
+
+
 def admit_angular_caller(reader, extraction, ledger, profile, investigations, independent, *, receipts, run_binding):
     """Seal one caller relation only when both roles independently cite the trusted call."""
     ledger.check_extraction(extraction, reader._scope.repository_id)
@@ -133,17 +149,9 @@ def admit_angular_caller(reader, extraction, ledger, profile, investigations, in
         if not proof:
             return extraction, "HTTP_CALLER_UNPROVED"
         route, symbol, method_lines, call_lines = proof
-        references = [fact for fact in extraction["candidates"] if fact.get("angularHttp") is True
-                      and fact.get("method") == "GET" and fact.get("path") == route]
-        if len(references) != 1:
+        reference = _angular_reference(reader, extraction, registry, profile.modules, route, call_lines)
+        if not reference:
             return extraction, "HTTP_CALLER_UNPROVED"
-        reference, = references
-        records = [extraction["evidence"][key] for key in reference["evidenceIds"]]
-        if ({row["path"] for row in records} != set(profile.modules)
-                or not any(row["path"] == call_path and (row["startLine"], row["endLine"]) == call_lines for row in records)):
-            return extraction, "HTTP_CALLER_UNPROVED"
-        for row in records:
-            registry.read_verified(reader, row)
         witness = {"kind": "angular-http-call", "attributes": attributes, "path": call_path, "lines": method_lines}
         discovery = _role_witness(reader, generation, profile, **witness)
         verification = _role_witness(reader, verifier, profile, **witness)
@@ -160,23 +168,123 @@ def admit_angular_caller(reader, extraction, ledger, profile, investigations, in
         if error.code not in {"EVIDENCE_CHANGED", "EVIDENCE_MISSING", "INVALID_LOCATOR", "UNSAFE_PATH"}:
             raise
         return extraction, "GUIDED_HTTP_EVIDENCE_MISMATCH"
-    result = deepcopy(extraction)
-    result["evidence"][caller["id"]] = caller
-    result["candidates"].append({"kind": "call.observed", "method": "GET", "handler": symbol,
-        "serviceKey": reference["serviceKey"], "path": reference["path"], "version": reference.get("version", ""),
-        "callSite": f"{call_path}:angular-http:{call_lines[0]}", "callerEvidenceIds": [caller["id"]],
-        "referenceEvidenceIds": list(reference["evidenceIds"]),
-        "evidenceIds": sorted({caller["id"], *reference["evidenceIds"]}), "angularHttpCallerProof": True})
-    result["guidedHttpProof"] = {"profileDigest": profile.digest, "kind": "angular-caller",
+    audit = {
                                  "provider": list(profile.provider), "roles": [list(role) for role in profile.roles],
                                  "generationWitnessDigest": discovery, "verificationWitnessDigest": verification,
                                  "terminalReceipts": dict(receipts),
                                  "selectedCall": {"path": call_path, "startLine": call_lines[0], "endLine": call_lines[1],
                                                   "method": "GET", "snapshotId": reader.snapshot_id,
                                                   "route": route, "symbol": symbol}}
+    audit.update(profileDigest=profile.digest, kind="angular-caller")
+    return _seal_angular_caller(reader, extraction, ledger, reference, caller, audit), None
+
+
+def _seal_angular_caller(reader, extraction, ledger, reference, caller, audit):
+    selected = audit["selectedCall"]
+    result = deepcopy(extraction)
+    result["evidence"][caller["id"]] = caller
+    result["candidates"].append({"kind": "call.observed", "method": "GET", "handler": selected["symbol"],
+        "serviceKey": reference["serviceKey"], "path": reference["path"], "version": reference.get("version", ""),
+        "callSite": f"{selected['path']}:angular-http:{selected['startLine']}", "callerEvidenceIds": [caller["id"]],
+        "referenceEvidenceIds": list(reference["evidenceIds"]),
+        "evidenceIds": sorted({caller["id"], *reference["evidenceIds"]}), "angularHttpCallerProof": True})
+    result["guidedHttpProof"] = audit
     result["receiptId"] = ledger._attest_extraction({key: value for key, value in result.items()
                                                      if key != "receiptId"}, reader._scope)
-    return result, None
+    return result
+
+
+def _native_selection(reader, extraction, ledger, profile, *, session, ready, objective):
+    """Reconstruct the selectable facts from the current trusted guided inputs."""
+    scope = reader._scope
+    actor, policy = reader._actor, reader._policy
+    profile.authorize(scope, actor, policy)
+    sealed = ledger.check_extraction(extraction, scope.repository_id)
+    if (sealed["snapshotId"] != reader.snapshot_id or sealed["commit"] != scope.commit
+            or sealed["registryRevision"] != scope.registry_revision or extraction.get("guidedHttpProof")):
+        raise RegistryError("VERIFICATION_MISMATCH")
+    jobs = ready["jobs"]
+    caller_jobs = [row for row in jobs if row["repositoryId"] == scope.repository_id]
+    if (len(jobs) != 2 or {(row["repositoryId"], row["commit"]) for row in jobs} != {profile.caller, profile.provider}
+            or len(caller_jobs) != 1 or caller_jobs[0]["snapshotId"] != reader.snapshot_id
+            or caller_jobs[0].get("guidedHttpProfile") != profile.digest
+            or not isinstance(session, str) or not session
+            or not isinstance(objective, str) or not objective.strip()):
+        raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
+    _authorize(actor, policy, "stage_change", (scope.enterprise, scope.repository_id, scope.commit))
+    if reader.inventory["truncated"]:
+        raise RegistryError("HTTP_CALLER_UNPROVED")
+    profile.check_reads(reader)
+    registry = EvidenceRegistry()
+    mapping_rows = _load(reader._workspace, scope.enterprise).get("providerMappings", ())
+    call_path = profile.modules[-1]
+    candidates, inputs = [], {}
+    for route, symbol, method_lines, call_lines in enumerate_get_occurrences(call_path, reader.read(Locator(call_path))):
+        if not any(location.path == call_path and location.start_line <= method_lines[0] <= method_lines[1]
+                   <= location.end_line for location, _, _ in profile.reads):
+            continue
+        reference = _angular_reference(reader, extraction, registry, profile.modules, route, call_lines)
+        if not reference:
+            continue
+        mappings = [row for row in mapping_rows if row["serviceKey"] == reference["serviceKey"]
+                    and row.get("protocol") is None and row.get("namespace") is None]
+        if (len(mappings) != 1 or mappings[0].get("repositoryId") != profile.provider[0]
+                or not mappings[0].get("approvalId")):
+            continue
+        caller = registry.record(reader, Locator(call_path, *method_lines))
+        selected = {"path": call_path, "startLine": call_lines[0], "endLine": call_lines[1],
+                    "method": "GET", "snapshotId": reader.snapshot_id, "route": route, "symbol": symbol,
+                    "version": reference.get("version", "")}
+        candidate = {"selectedCall": selected, "evidenceIds": sorted({caller["id"], *reference["evidenceIds"]}),
+                     "mapping": mappings[0]}
+        key = "native-call:" + _digest(candidate)
+        candidates.append({"id": key, **candidate})
+        inputs[key] = (reference, caller)
+    request = {"mode": "native-operator-reviewed", "operator": actor, "sessionId": session,
+               "objectiveDigest": _digest(objective), "planDigest": ready["planDigest"], "readyDigest": _digest(ready),
+               "baseRevision": ready["baseRevision"], "extractionReceipt": extraction["receiptId"],
+               "profileDigest": profile.digest, "registryRevision": scope.registry_revision,
+               "pins": [[row["repositoryId"], row["commit"], row["approvalId"], row["bindingDigest"]] for row in jobs],
+               "candidates": candidates}
+    return request, inputs
+
+
+def prepare_angular_native_selection(reader, extraction, ledger, profile, **context):
+    request, _ = _native_selection(reader, extraction, ledger, profile, **context)
+    return {"id": ledger._record("native-call-request", request), **request}
+
+
+def approve_angular_native_selection(ledger, request_id, reviewed_digest, candidate_id, *, actor, policy):
+    request = ledger._get("native-call-request", request_id)
+    _authorize(actor, policy, "approve_native_http_selection",
+               (ledger.enterprise, request["sessionId"], request["planDigest"]))
+    if actor == request["operator"]:
+        raise RegistryError("SELF_APPROVAL")
+    if (reviewed_digest != request_id.removeprefix("native-call-request:")
+            or candidate_id not in {row["id"] for row in request["candidates"]}):
+        raise RegistryError("APPROVAL_MISMATCH")
+    return ledger._record("native-call-approval", {"requestId": request_id, "candidateId": candidate_id,
+                                                   "reviewedBy": actor})
+
+
+def admit_angular_native_selection(reader, extraction, ledger, profile, *, approval_id, **context):
+    """Apply only the exact reviewed selection, re-proved against current evidence."""
+    approval = ledger._get("native-call-approval", approval_id)
+    stored = ledger._get("native-call-request", approval["requestId"])
+    request, inputs = _native_selection(reader, extraction, ledger, profile, **context)
+    metadata = {"schemaVersion": stored["schemaVersion"], "enterpriseId": ledger.enterprise}
+    key = approval["candidateId"]
+    if stored != {**metadata, **request} or key not in inputs or approval["reviewedBy"] == request["operator"]:
+        raise RegistryError("APPROVAL_MISMATCH")
+    _authorize(approval["reviewedBy"], reader._policy, "approve_native_http_selection",
+               (ledger.enterprise, request["sessionId"], request["planDigest"]))
+    selected = next(row for row in request["candidates"] if row["id"] == key)
+    reference, caller = inputs[key]
+    audit = {"kind": "angular-caller", "mode": request["mode"], "provider": list(profile.provider),
+             "profileDigest": profile.digest, "selectedCall": selected["selectedCall"],
+             "selectionMapping": selected["mapping"],
+             "selectionRequest": approval["requestId"], "selectionApproval": approval_id}
+    return _seal_angular_caller(reader, extraction, ledger, reference, caller, audit)
 
 
 def admit_provider(reader, extraction, ledger, profile):

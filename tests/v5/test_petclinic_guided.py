@@ -20,11 +20,12 @@ from kge_v5.graph.compiler import compile_graph
 from kge_v5.graph.ontology import ModelError
 from kge_v5.graph.publication import RevisionStore
 from kge_v5.graph.query import GraphQuery, TraversalBudget
-from kge_v5.graph.reconcile import reconcile
+from kge_v5.graph.reconcile import prepare_contribution, reconcile
 from kge_v5.lifecycle import GuidedSessions, preflight
 from kge_v5.onboarding import SourceOnboarding
-from kge_v5.proof.angular_http_caller import prove_get_method, prove_get_occurrence
-from kge_v5.proof.guided_http import _angular_selection, admit_angular_caller
+from kge_v5.proof.angular_http_caller import enumerate_get_occurrences, prove_get_method, prove_get_occurrence
+from kge_v5.proof.guided_http import (_angular_selection, admit_angular_caller, admit_angular_native_selection,
+                                      approve_angular_native_selection, prepare_angular_native_selection)
 from kge_v5.proof.verification import VerificationLedger
 from kge_v5.providers.local_http_prompt import MODEL_DIGEST, PETCLINIC_HTTP_METHODS, prompt_bound
 from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, MODEL, PETCLINIC_OBJECTIVE
@@ -84,6 +85,20 @@ export class BookService {
         self.assertIsNone(prove_get_occurrence(path, same_route, (11, 12)))
         different_method = self.service.replace(".get<Book>", ".put<Book>")
         self.assertIsNone(prove_get_occurrence(path, different_method, (8, 9)))
+
+    def test_enumeration_preserves_supported_choices_and_omits_a_nearby_unproved_call(self):
+        source = ("\n\n" + self.service.replace("BookService", "LibraryService")
+                  .replace("'books'", "'copies'").replace("find(", "getCopy("))
+        nearby = ("  other = environment.api + 'loans';\n"
+                  "  loan(book: number): Observable<Book> {\n"
+                  "    return this.http.get<Book>(this.other + '/' + book);\n"
+                  "  }\n")
+        source = source[:source.rindex("}")] + nearby + "}\n"
+        pool = enumerate_get_occurrences("src/library.service.ts", source)
+        self.assertEqual(pool, (("/copies/{book}", "LibraryService.getCopy", (9, 11), (10, 11)),
+                                ("/loans/{book}", "LibraryService.loan", (14, 15), (15, 15))))
+        self.assertEqual(enumerate_get_occurrences("src/library.service.ts", source.replace(".get<Book>(this.other",
+                         ".put<Book>(this.other")), pool[:1])
 
 
 class PetclinicFirstReadTests(TestCase):
@@ -293,7 +308,8 @@ class PinnedPetclinicTests(TestCase):
         def policy(actor, operation, scope):
             if isinstance(scope, tuple) and (operation, scope[-1]) in denied:
                 return False
-            if operation in {"approve_registry", "approve_source_scope", "approve_change"}:
+            if operation in {"approve_registry", "approve_source_scope", "approve_change",
+                             "approve_native_http_selection"}:
                 return actor == "reviewer"
             if operation in {"publish_change", "publish_source_revision"}:
                 return actor == "publisher"
@@ -499,6 +515,8 @@ class PinnedPetclinicTests(TestCase):
                 else:
                     self.assertFalse(scoped.paths(caller, handler)["paths"], blocked)
         registry = _load(workspace, enterprise)
+        self._native_replay(root, proof_reader, baseline, enrolled, session["id"], ready, operator, review,
+                            read, registry, proposal, onboarding, approvals, caller, handler)
         wrong = setup(workspace, {"enterpriseId": enterprise,
                                   "providerMappings": [{"serviceKey": service_key, "repositoryId": client}]}, **operator)
         updated = approve_registry(workspace, wrong, wrong["digest"], **review)
@@ -509,3 +527,68 @@ class PinnedPetclinicTests(TestCase):
         print(f"Offline Petclinic {graph['revision']}, rendered token bounds and wire bytes {calls}, "
               f"{len(set(invoke['evidenceIds']) | set(binding['evidenceIds']))} decisive citations, "
               "four graph-only paths and three mapping denials")
+
+    def _native_replay(self, root, reader, baseline, profile, session, ready, operator, reviewer, read,
+                       registry, historical, onboarding, approvals, caller, handler):
+        store = RevisionStore(root / "native-review", reader._scope.enterprise)
+        shutil.copytree(root / "published" / "verification", store.verification_ledger.directory)
+        ledger = store.verification_ledger
+        context = {"session": session, "ready": ready, "objective": PETCLINIC_OBJECTIVE}
+        args = reader, baseline, ledger, profile
+        with patch.object(OllamaProvider, "_request", side_effect=AssertionError("zero native dispatch")), \
+                patch.object(SnapshotReader, "for_model", side_effect=AssertionError("zero model disclosure")):
+            request = prepare_angular_native_selection(*args, **context)
+            self.assertEqual(request, prepare_angular_native_selection(*args, **context))
+            selected, = request["candidates"]
+            self.assertEqual(selected["selectedCall"]["symbol"], "OwnerService.getOwnerById")
+            digest = request["id"].removeprefix("native-call-request:")
+            with self.assertRaisesRegex(RegistryError, "ACCESS_DENIED"):
+                approve_angular_native_selection(ledger, request["id"], digest, selected["id"], **operator)
+            for wrong_digest, wrong_choice in (("0" * 64, selected["id"]), (digest, "native-call:" + "0" * 64)):
+                with self.assertRaisesRegex(RegistryError, "APPROVAL_MISMATCH"):
+                    approve_angular_native_selection(ledger, request["id"], wrong_digest, wrong_choice, **reviewer)
+            with self.assertRaisesRegex(RegistryError, "VERIFICATION_REQUIRED"):
+                admit_angular_native_selection(*args, approval_id=None, **context)
+            approval = approve_angular_native_selection(ledger, request["id"], digest, selected["id"], **reviewer)
+            reopened = RevisionStore(store.directory, ledger.enterprise)
+            args = reader, baseline, reopened.verification_ledger, profile
+            for change in ({"session": "stale-session"}, {"objective": "Different reviewed objective"},
+                           {"ready": {**ready, "planDigest": "0" * 64}}):
+                with self.assertRaisesRegex(RegistryError, "APPROVAL_MISMATCH"):
+                    admit_angular_native_selection(*args, approval_id=approval, **{**context, **change})
+            with patch.object(reader, "read", side_effect=RegistryError("ACCESS_DENIED")):
+                with self.assertRaisesRegex(RegistryError, "ACCESS_DENIED"):
+                    admit_angular_native_selection(*args, approval_id=approval, **context)
+            extraction = admit_angular_native_selection(*args, approval_id=approval, **context)
+            self.assertEqual(extraction["guidedHttpProof"]["mode"], "native-operator-reviewed")
+            self.assertNotIn("terminalReceipts", extraction["guidedHttpProof"])
+            self.assertEqual(extraction["guidedHttpProof"]["selectionApproval"], approval)
+        client, server = profile.caller[0], profile.provider[0]
+        contribution = prepare_contribution(client, None, extraction, repository_scope=True,
+                                            ledger=reopened.verification_ledger)
+        contributions = {client: contribution, server: historical["contributions"][server]}
+        model = reconcile(registry, contributions, ledger=reopened.verification_ledger)
+        client_scope, server_scope = [onboarding.resume(key, **operator)[0] for key in approvals]
+        staged = reopened.propose(model, client_scope, base_revision=None, contributions=contributions,
+                                  registry=registry, additional_scopes=(server_scope,), **operator)
+        publisher = {"actor": "publisher", "policy": operator["policy"]}
+        with self.assertRaisesRegex(RegistryError, "APPROVAL_REQUIRED"):
+            reopened.publish(staged["id"], **publisher)
+        reopened.approve(staged["id"], staged["digest"], **reviewer)
+        reopened.publish(staged["id"], **publisher)
+        published = reopened.published(**read)
+        invoke, = [row for row in published["assertions"].values() if row.get("angularHttpCaller") == 1]
+        self.assertEqual(invoke["properties"]["selectionMode"], "native-operator-reviewed")
+        native_binding, = [row for row in published["bindings"].values() if row["referenceId"] == invoke["to"]]
+        self.assertEqual(set(invoke["evidenceIds"]), set(selected["evidenceIds"]))
+        self.assertEqual((invoke["from"], len(set(invoke["evidenceIds"]) | set(native_binding["evidenceIds"]))),
+                         (caller, 10))
+        unbound = compile_graph(reconcile({**registry, "providerMappings": []}, contributions,
+                                          ledger=reopened.verification_ledger))
+        with patch.object(SnapshotReader, "read", side_effect=AssertionError("graph-only")), \
+                patch.object(SnapshotReader, "for_model", side_effect=AssertionError("graph-only")):
+            query = GraphQuery(published, allowed=lambda *_: True)
+            self.assertTrue(query.paths(caller, handler)["paths"])
+            self.assertTrue(query.paths(handler, caller, direction="incoming")["paths"])
+            self.assertFalse(GraphQuery(unbound, allowed=lambda *_: True).paths(caller, handler)["paths"])
+        print(f"Native reviewed Petclinic {published['revision']}, two graph-only paths, ten decisive citations")

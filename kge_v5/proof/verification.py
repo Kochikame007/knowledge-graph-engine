@@ -117,6 +117,20 @@ class VerificationLedger:
         for key in contribution["extractionReceipts"]:
             if self._get("extraction", key).get("repositoryId") != contribution["repositoryId"]:
                 raise RegistryError("VERIFICATION_MISMATCH")
+        proof = contribution.get("guidedHttpProof", {})
+        if proof.get("mode") == "native-operator-reviewed":
+            approval = self._get("native-call-approval", proof.get("selectionApproval"))
+            request = self._get("native-call-request", proof.get("selectionRequest"))
+            selected = [row for row in request["candidates"] if row["id"] == approval["candidateId"]]
+            invocations = [edge for edge in contribution["assertions"] if edge.get("angularHttpCaller") == 1]
+            if (approval["requestId"] != proof["selectionRequest"] or approval["reviewedBy"] == request["operator"]
+                    or len(selected) != 1 or len(invocations) != 1
+                    or selected[0]["evidenceIds"] != sorted(invocations[0]["evidenceIds"])
+                    or selected[0]["selectedCall"] != proof["selectedCall"]
+                    or selected[0]["mapping"] != proof["selectionMapping"]
+                    or request["profileDigest"] != proof["profileDigest"]
+                    or proof["selectedCall"]["snapshotId"] != contribution["snapshotId"]):
+                raise RegistryError("VERIFICATION_MISMATCH")
 
     def _attest_extraction(self, extraction, scope):
         return self._record("extraction", {

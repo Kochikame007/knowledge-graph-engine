@@ -233,6 +233,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             if angular:
                 concepts[symbol]["angularHttpCaller"] = 1
                 attributes["angularHttpCaller"] = 1
+                if angular_proof.get("mode") == "native-operator-reviewed":
+                    attributes["properties"] = {"selectionMode": angular_proof["mode"]}
             relationship(symbol, "INVOKES", ref, fact, callSite=site, **attributes)
             if guided_http and guided_http["kind"] == "caller" and fact.get("guidedHttpProof") is True:
                 edge = _assertion(symbol, "INVOKES", ref, contributionId=repository_id, callSite=site)
@@ -402,7 +404,7 @@ def _verified_rpc_targets(contributions):
     return targets
 
 
-def _verified_angular_targets(enterprise, contributions, concepts, assertions, evidence):
+def _verified_angular_targets(enterprise, contributions, concepts, assertions, evidence, mappings):
     qualified = [item for item in contributions.values()
                  if item.get("guidedHttpProof", {}).get("kind") == "angular-caller"]
     if not qualified:
@@ -417,6 +419,8 @@ def _verified_angular_targets(enterprise, contributions, concepts, assertions, e
         repo, commit = proof["provider"]
         snapshot = "snap:" + _digest({"enterprise": enterprise, "repository": repo, "commit": commit})
         verified_provider = contributions.get(repo, {}).get("snapshotId") == snapshot
+        if proof.get("mode") == "native-operator-reviewed":
+            verified_provider = verified_provider and proof["selectionMapping"] in mappings
         for edge in contribution["assertions"]:
             if edge.get("angularHttpCaller") != 1:
                 continue
@@ -535,7 +539,8 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
         raise ModelError("MAPPING_APPROVAL_REQUIRED")
     bindings, unresolved = _binding_candidates(
         concepts, scoped, witnessed_targets=_verified_rpc_targets(contributions),
-        angular_targets=_verified_angular_targets(registry["enterpriseId"], contributions, concepts, assertions, evidence))
+        angular_targets=_verified_angular_targets(registry["enterpriseId"], contributions, concepts, assertions,
+                                                  evidence, scoped))
     engineering = engineering_projection(registry, contributions, concepts, assertions, _id, _assertion)
     deployment = deployment_projection(registry, contributions, concepts, assertions, bindings, evidence, _id, _assertion)
     conditional, potential_references = project_conditional_http(contributions, concepts, assertions, scoped)
