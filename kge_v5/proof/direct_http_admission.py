@@ -1,0 +1,155 @@
+"""Offline admission of the bounded direct GET into the verified conditional graph."""
+
+from copy import deepcopy
+from pathlib import PurePosixPath
+import re
+
+from kge_v5.acquisition.java_spring import (
+    _COMMENTS_OR_LITERALS, _DECLARED_TYPES, _JAVA_IMPORT, _JAVA_PACKAGE, _SPRING_ANNOTATIONS, _TYPE_DECLARATION, _java,
+)
+from kge_v5.acquisition.mechanisms import PartialInspection
+from kge_v5.graph.conditional_http import split_literal_get
+from kge_v5.proof.direct_angular_http import prove_direct_get
+from kge_v5.sources.evidence import EvidenceRegistry, Locator
+from kge_v5.sources.registry import RegistryError
+
+
+_ANNOTATIONS = {"GetMapping", "RequestMapping", "RestController", "PathVariable"}
+_DETAIL = re.compile(
+    r'(?m)^[ \t]*@GetMapping\(\s*"(/\{[A-Za-z_][A-Za-z0-9_-]*\})"\s*\)\s*'
+    r'public\s+[\w.<>?, ]+\s+(\w+)\(\s*@PathVariable\(\s*"([A-Za-z_][A-Za-z0-9_-]*)"\s*\)'
+    r'\s+String\s+[A-Za-z_][A-Za-z0-9_]*\s*\)\s*\{'
+)
+
+
+def _blank(match):
+    return re.sub(r"[^\n]", " ", match[0])
+
+
+def _java_code(source):
+    return _COMMENTS_OR_LITERALS.sub(_blank, source)
+
+
+def spring_get_slot(source, fact, package_sources):
+    """Narrow eligibility check over an existing Spring operation fact."""
+    if (fact.get("kind") != "api.operation" or fact.get("method") != "GET"
+            or fact.get("routeOwnerKind") != "controller" or fact.get("version", "")
+            or not (route := split_literal_get(fact.get("path"), "provider"))):
+        return False
+    text = _COMMENTS_OR_LITERALS.sub(lambda match: _blank(match) if match[0].startswith("/") else match[0], source)
+    code = _java_code(source)
+    package = _JAVA_PACKAGE.match(code)
+    owner = _TYPE_DECLARATION.search(code)
+    if not package or not owner or len(_DECLARED_TYPES.findall(code)) != 1 or "\\u" in source or "[REDACTED]" in source:
+        return False
+    name = re.sub(r"\s+", "", package[1])
+    if f"{name}.{owner[1]}" != fact.get("routeOwner"):
+        return False
+    imports = []
+    position = package.end()
+    while match := _JAVA_IMPORT.match(code, position):
+        imports.append((bool(match[1]), re.sub(r"\s+", "", match[2])))
+        position = match.end()
+    for simple in _ANNOTATIONS:
+        if [(static, imported) for static, imported in imports if imported.rpartition(".")[2] == simple] != [
+                (False, _SPRING_ANNOTATIONS + simple)]:
+            return False
+    for other in package_sources:
+        other_code = _java_code(other)
+        other_package = _JAVA_PACKAGE.match(other_code)
+        if other_package and re.sub(r"\s+", "", other_package[1]) == name and _ANNOTATIONS.intersection(
+                _DECLARED_TYPES.findall(other_code)):
+            return False
+    prefix = "/" + "/".join(route[0])
+    class_routes = [match for match in re.compile(r'(?m)^[ \t]*@RequestMapping\(\s*"([^"\n]+)"\s*\)[ \t]*$')
+                    .finditer(text, position, owner.start())
+                    if code[match.start():match.end()].lstrip().startswith("@RequestMapping")]
+    header = code[position:owner.start()]
+    if (len(re.findall(r"(?m)^\s*@RestController\s*$", header)) != 1
+            or len(re.findall(r"@\s*RequestMapping\b", header)) != 1
+            or len(class_routes) != 1 or class_routes[0][1] != prefix):
+        return False
+    matches = [match for match in _DETAIL.finditer(text, owner.end()) if match[2] == fact["handler"]
+               and match[1] == "/{" + route[1] + "}" and match[3] == route[1]
+               and code[match.start():match.end()].lstrip().startswith("@GetMapping")
+               and code[owner.end():match.start()].count("{") - code[owner.end():match.start()].count("}") == 1]
+    return len(matches) == 1
+
+
+def _verified_extraction(reader, extraction, ledger):
+    scope = reader._scope
+    receipt = ledger.check_extraction(extraction, scope.repository_id)
+    if (receipt["snapshotId"], receipt["commit"], receipt["registryRevision"]) != (
+            reader.snapshot_id, scope.commit, scope.registry_revision):
+        raise RegistryError("VERIFICATION_MISMATCH")
+    reader.authorize()
+
+
+def _seal(reader, extraction, ledger):
+    extraction["receiptId"] = ledger._attest_extraction({key: value for key, value in extraction.items()
+                                                          if key != "receiptId"}, reader._scope)
+    return extraction
+
+
+def admit_direct_angular_get(reader, extraction, ledger, path):
+    """Admit one source-approved complete TypeScript service for offline proof."""
+    _verified_extraction(reader, extraction, ledger)
+    if not isinstance(path, str) or not path.endswith(".ts"):
+        raise RegistryError("INVALID_LOCATOR")
+    registry = EvidenceRegistry()
+    source = reader.read(Locator(path))
+    proof = prove_direct_get(source)
+    if not proof:
+        return extraction
+    marker = proof.fact(path)
+    if any(fact.get("callSite") == marker["callSite"] for fact in extraction["candidates"]):
+        raise RegistryError("VERIFICATION_MISMATCH")
+    result = deepcopy(extraction)
+    records = [registry.record(reader, Locator(path)), registry.record(reader, Locator(path, proof.call_line, proof.call_line))]
+    result["evidence"].update({record["id"]: record for record in records})
+    result["candidates"].append({**marker, "evidenceIds": sorted(record["id"] for record in records)})
+    return _seal(reader, result, ledger)
+
+
+def admit_spring_get_slots(reader, extraction, ledger):
+    """Keep only existing Spring facts with complete bounded Java authority."""
+    _verified_extraction(reader, extraction, ledger)
+    files = [item for item in reader.inventory["files"] if item["path"].endswith(".java")]
+    if (reader.inventory["truncated"] or reader.inventory.get("excludedCount", 0)
+            or len(files) > 128 or sum(item["bytes"] for item in files) > 2 * 1024 * 1024):
+        return extraction
+    inspected = {row["path"] for row in extraction["coverage"] if row["state"] == "INSPECTED"}
+    if any(item["path"] not in inspected for item in files):
+        return extraction
+    sources = {item["path"]: reader.read(Locator(item["path"])) for item in files}
+    if any("\\u" in source or "[REDACTED]" in source or re.search(r"@\s*interface\b", _java_code(source))
+           for source in sources.values()):
+        return extraction
+    # Reuse the existing Spring extractor to count occurrences before graph deduplication.
+    observed = {}
+    for path, source in sources.items():
+        try:
+            facts = _java(PurePosixPath(path), source)
+        except (PartialInspection, ValueError):
+            return extraction
+        for fact in facts:
+            if fact.get("kind") == "api.operation" and fact.get("method") == "GET":
+                key = fact["path"], fact.get("version", "")
+                observed.setdefault(key, []).append(path)
+    result = deepcopy(extraction)
+    registry = EvidenceRegistry()
+    found = False
+    for fact in result["candidates"]:
+        if fact.get("kind") != "api.operation" or fact.get("method") != "GET":
+            continue
+        paths = observed.get((fact["path"], fact.get("version", "")), ())
+        if len(paths) != 1 or not spring_get_slot(sources[paths[0]], fact, sources.values()):
+            continue
+        for key in fact["evidenceIds"]:
+            evidence = extraction["evidence"][key]
+            if evidence["path"] != paths[0]:
+                raise RegistryError("VERIFICATION_MISMATCH")
+            registry.read_verified(reader, evidence)
+        fact["springGetSlot"] = True
+        found = True
+    return _seal(reader, result, ledger) if found else extraction

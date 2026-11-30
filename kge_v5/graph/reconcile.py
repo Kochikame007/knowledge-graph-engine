@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import PurePosixPath
 import re
 
-from kge_v5.graph.conditional_http import VERSION as HTTP_VERSION, project as project_conditional_http
+from kge_v5.graph.conditional_http import LITERAL_GET_RULE, VERSION as HTTP_VERSION, project as project_conditional_http
 from kge_v5.graph.deployment import deployment_projection
 from kge_v5.graph.engineering import engineering_projection
 from kge_v5.sources.evidence import Locator
@@ -183,6 +183,10 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                              "APIOperation", fact, properties, owner=owner)
             if guided_http and guided_http["kind"] == "provider" and fact.get("guidedHttpProof") is True:
                 conditional_http.append({"apiId": operation, "ruleVersion": 1, "snapshotId": snapshot_id})
+            if fact.get("springGetSlot") is True:
+                if ledger is None:
+                    raise ModelError("VERIFICATION_REQUIRED")
+                conditional_http.append({"apiId": operation, "ruleVersion": LITERAL_GET_RULE, "snapshotId": snapshot_id})
             source = fact
             implementation_ids = fact.get("controllerEvidenceIds", fact.get("implementationEvidenceIds"))
             if implementation_ids is not None:
@@ -219,7 +223,10 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 continue
             version = fact.get("version", "")
             angular = fact.get("angularHttpCallerProof") is True
+            direct = fact.get("directAngularGet")
             if angular and angular_proof is None:
+                raise ModelError("VERIFICATION_REQUIRED")
+            if direct and ledger is None:
                 raise ModelError("VERIFICATION_REQUIRED")
             caller_citations = fact.get("callerEvidenceIds", citations)
             evidence_paths = sorted({evidence[item_id]["path"] for item_id in caller_citations})
@@ -235,10 +242,17 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 attributes["angularHttpCaller"] = 1
                 if angular_proof.get("mode") in {"native-operator-reviewed", "model-relevance-qualified"}:
                     attributes["properties"] = {"selectionMode": angular_proof["mode"]}
+            if direct:
+                concepts[symbol]["angularHttpCaller"] = 1
+                attributes["angularHttpCaller"] = 1
             relationship(symbol, "INVOKES", ref, fact, callSite=site, **attributes)
             if guided_http and guided_http["kind"] == "caller" and fact.get("guidedHttpProof") is True:
                 edge = _assertion(symbol, "INVOKES", ref, contributionId=repository_id, callSite=site)
                 conditional_http.append({"assertionId": edge["id"], "ruleVersion": 1, "snapshotId": snapshot_id})
+            if direct:
+                edge = _assertion(symbol, "INVOKES", ref, contributionId=repository_id, callSite=site)
+                conditional_http.append({"assertionId": edge["id"], "ruleVersion": LITERAL_GET_RULE,
+                                         "snapshotId": snapshot_id, "conditions": direct})
         elif kind in {"fallback.observed", "condition.observed"}:
             fallback = kind == "fallback.observed"
             handler = fact.get("handler")
@@ -317,9 +331,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             contribution[field] = extraction[field]
     if conditional_http:
         contribution["conditionalHttpProofs"] = conditional_http
+    if guided_http and (conditional_http or angular_proof):
         contribution["guidedHttpProof"] = guided_http
-    if angular_proof:
-        contribution["guidedHttpProof"] = angular_proof
     if report is not None:
         contribution["coverageReport"] = {**report, "snapshotId": snapshot_id, "diagnostics": sorted(diagnostics)}
         if extraction.get("engineeringSchemaVersion") == 1:
@@ -597,7 +610,8 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
 
             def retain(item):
                 if (item.get("semanticSchema") or item.get("angularHttpCaller") == 1
-                        or item.get("angularHttpCallerProof") is True):
+                        or item.get("angularHttpCallerProof") is True or item.get("directAngularGet")
+                        or item.get("springGetSlot") is True):
                     return False
                 citations = set(item.get("evidenceIds", []))
                 expired = bool(citations & retired) if ledger is not None else bool(citations) and citations <= retired
