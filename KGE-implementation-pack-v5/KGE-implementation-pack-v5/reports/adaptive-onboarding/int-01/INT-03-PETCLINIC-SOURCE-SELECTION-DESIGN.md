@@ -1,0 +1,21 @@
+# INT-03 Petclinic exact call selection · Developer design
+
+The live `1c6bb98` response-format gate passed. Both roles used canonical `GET`, all four current role handles and the source extent containing the call as anchor. Both supplied `/{ownerId}` and `getOwnerById`, omitting the URL field's collection segment and the enclosing class. The admitted raw and canonical claims in `demo-output/petclinicqe/actual1c6-approved/contract-audit.json` remain unchanged. The native proof rejected those claims, and the publication stayed at `rev:3ab756fd6f0f5f7b330b8f739a72b47b835a647f1db7375c28d0d84522b521db` with the cross-repository gate at 0/1.
+
+## One exact occurrence per role
+
+Keep the existing complete packet-local handle set and method enum. Replace role-authored composed path and qualified symbol fields with a required canonical method and exact `firstLine` and `lastLine` within the anchor excerpt. Label the original source lines relative to their own excerpt. Preserve the excerpt text and evidence digests separately from those presentation labels. The response schema can require integer bounds without listing a correct range. The prompt explains the exact call expression span. No packet supplies the intended range, route or caller.
+
+Both roles must independently select the same pinned file and exact call span, with the same method. Validate the current role handle and scope, complete observation set, exact in-range bounds, and normalized source anchor. Fail closed if a single range covers multiple recognized occurrences, if one role selects a nearby call, or if class ownership or source expressions remain ambiguous. The existing native Angular recognizer supplies the locally resolved route and enclosing class method only from the explicitly selected unique occurrence. Retain the workspace/environment and approved-mapping gates. A guessed route, partial method name or a handle for an extent containing several calls supplies no occurrence. No fallback search by expected name or route is needed.
+
+Splitting the claim into class, member, URL field, collection literal and parameter would let the host check each source constituent, but forces the model to copy more independent fields. It also needs a separate discriminator when multiple expressions share those constituents. Prefer exact location plus method. If a future review requires additional source parts, validate every supplied part against the same selected occurrence.
+
+Bind the raw role replies and checked role-local handle maps to the reserved packets in the existing terminal receipts. Bind the canonical pinned locator, method, source evidence and derived canonical claim to those receipts at admission. A resumed or altered role request must reproduce the same inputs before proof. Keep the actual historic replies with their original contract and retain the target route and caller only in the independent reference.
+
+## Offline observations
+
+Run [the read-only probe](petclinic_call_selection_probe.py) from the frozen `1c6bb98` archive with `PYTHONPATH=.`, `GIT_CONFIG_COUNT=0` and the absolute `demo-output/petclinicqe` path as the sole argument. It checks the original two live dispositions without rewriting them. A separate synthetic caller selection resolves exact Git lines 53–54, which are lines 30–31 inside the approved caller excerpt. The existing bounded proof confirms the method owner with evidence at Git lines 52–54. A shortened range, an asserted `POST` at the same range and the nearby collection GET at lines 47–48 all withhold the bounded owner-detail result. An in-memory renamed service and route resolves `LibraryService.findCopy` and `/copies/{copyId}` from its own selected call using the same frozen recognizers.
+
+Labeling each line of the four unchanged excerpts in the retained requests moved the conservative in-process bounds from 2,998 to 3,176 and from 3,010 to 3,188 tokens. This measures the presentation overhead alone. Exact final schema and request sizes, governed publication on both pins and the renamed held-out fixture, independent wrong-scope and stale-restore controls, and reader denials remain acceptance work for an authorized implementation.
+
+Production and live dispatch remain outside this design handoff.
