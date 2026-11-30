@@ -17,7 +17,7 @@ Run from a clean checkout of the frozen engine. The exact-profile CLI test subst
 ```powershell
 $env:PYTHONPATH = '.;tests/v5'
 python -B -m unittest -v test_reviewed_source test_cli.CliTests.test_exact_direct_http_inventory_is_bound_across_processes test_cli.CliTests.test_synthetic_direct_http_requires_paired_review_across_processes
-python -B -m unittest -v test_source test_direct_angular_http test_conditional_http test_petclinic_guided
+python -B -m unittest -v test_cli.CliTests.test_synthetic_direct_http_rejects_real_origin_and_known_real_tree test_source test_direct_angular_http test_conditional_http test_petclinic_guided test_adaptive_guided
 $env:KGE_PETCLINIC_PINS = '<absolute path to the existing local Petclinic source pins>'
 python -B -m unittest -v test_petclinic_guided test_cli.CliTests.test_pinned_native_petclinic_requires_exact_review_across_processes
 ```
@@ -33,3 +33,8 @@ Get-ChildItem Env:GIT_CONFIG* |
 ## Scope
 
 Qualification is limited to disposable GetaBreak-shaped fixtures and the existing Petclinic regression. The previously frozen real inventory was read and hashed as metadata. GetaBreak source is still held at the prior fit scope. Real enrollment, real GetaBreak publication, new grants and provider dispatch require separate authorization.
+
+## Developer results
+
+- Frozen engine `88d04051c1d271a1ae753503b68d6ba46609fb9d`, production tree `ef6dfc5ad77068d5913d3c59a3aa7387b46a2993`. An extracted Git archive ran both offline commands as one suite in 237.777 seconds. It passed 52 tests and skipped the three optional source-pin cases. The exact fixture tolerated only its reviewed document exclusions. The controls denied unlisted paths and forged citations before blob lookup, rejected changed blob ID or size on a reread, and withheld on unsupported Java, missing Java, unknown exclusions or truncation. The approved fixture resumed in a fresh process and returned cited graph-only results both ways. The accepted synthetic profile also passed.
+- The shared checkout had the same production changes for the pinned Petclinic replay. All 17 tests passed in 551.562 seconds, including both scripted lanes and the native CLI. The native CLI reproduced revision `rev:977da63da5604d2b5608e71465ba9e04ac27aaece813f055bd83db10fd106039` and reader export SHA-256 `b4c859a81b4e652f9151a1f001988fd5d31a3f62286aea76fd94ab0b168b8f4f`.
