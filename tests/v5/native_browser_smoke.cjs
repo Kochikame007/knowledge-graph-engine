@@ -76,6 +76,10 @@ async function main(executable, root, prior, mode) {
     }
     const evaluate = async expression => (await command("Runtime.evaluate", {expression, returnByValue: true})).result.value;
     const read = id => evaluate(`document.getElementById(${JSON.stringify(id)})?.innerText`);
+    const workflowFacts = () => evaluate(`Object.fromEntries([...document.querySelectorAll("#facts dt")]
+      .filter(term => ["Reviewed plan", "Native review request", "Knowledge proposal", "Review digest",
+        "Reviewed base revision", "Publication ID"].includes(term.innerText))
+      .map(term => [term.innerText, term.nextElementSibling.innerText]))`);
     async function key(name, code) {
       const fields = {key:name, code:name, windowsVirtualKeyCode:code};
       await command("Input.dispatchKeyEvent", {type:name === "Enter" ? "keyDown" : "rawKeyDown", ...fields,
@@ -123,6 +127,7 @@ async function main(executable, root, prior, mode) {
     }
     async function act(label, stage, keyboard = false) {
       await until(async () => await read("action") === label, label);
+      const displayed = workspace && stage ? await workflowFacts() : null;
       if (keyboard) {
         for (let index = 0; index < 6 && await evaluate("document.activeElement.id") !== "action"; index++) {
           await key("Tab", 9);
@@ -131,7 +136,8 @@ async function main(executable, root, prior, mode) {
         await key("Enter", 13);
       } else await click("#action");
       if (stage) await until(async () => await read("stage") === stage, stage);
-      if (workspace && stage) ordered.push({runId, action: label, stage, role: await read("role")});
+      if (workspace && stage) ordered.push({runId, action: label, stage, role: await read("role"),
+        displayed: {...displayed, ...await workflowFacts()}});
     }
     await command("Network.enable");
     await command("Runtime.enable");
@@ -288,7 +294,7 @@ async function main(executable, root, prior, mode) {
     assert.equal(await evaluate("document.querySelector('#evidence').open"), true);
     const revision = /rev:[a-f0-9]{64}/.exec(await read("facts"))[0];
     assert.notEqual(revision, prior);
-    let history;
+    let history, publicationId, citations;
     if (workspace) {
       history = await evaluate("Array.from(document.querySelectorAll('#history-entries li'), item => item.innerText)");
       assert.equal(history.length, 9, history.join("\n"));
@@ -298,7 +304,13 @@ async function main(executable, root, prior, mode) {
         "Knowledge proposal approved · Knowledge reviewer", "Publication activated · Publisher"];
       labels.forEach((label, index) => assert.ok(history[index].startsWith(label), history[index]));
       assert.ok(history.at(-1).includes(revision));
-      ordered.push({runId, stage: "Cited publication opened", revision, role: await read("role")});
+      publicationId = (await workflowFacts())["Publication ID"];
+      const publication = JSON.parse(await fs.readFile(path.join(fixture, "state", "publication", "active.json"),
+        "utf8"));
+      assert.equal(publication.publicationId, publicationId);
+      assert.equal(publication.revision, revision);
+      citations = await evaluate("Array.from(document.querySelectorAll('#citations li'), item => item.textContent)");
+      ordered.push({runId, stage: "Cited publication opened", revision, publicationId, role: await read("role")});
       await command("Page.reload");
       await until(async () => await read("stage") === "Published", "reloaded same-run reader view");
       assert.match(await read("facts"), new RegExp(runId));
@@ -363,7 +375,7 @@ async function main(executable, root, prior, mode) {
     assert.deepEqual(external, []);
     console.log(JSON.stringify({actions: advances, externalRequests: external.length, revision,
       roles: paired.size, keptLastConfirmed: true, forwardAndReverse: true, citations: 3,
-      ...(workspace ? {runId, creations, scopeReviews, ordered, history} : {})}));
+      ...(workspace ? {runId, publicationId, creations, scopeReviews, ordered, history, citationLocators: citations} : {})}));
   } finally {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({id: ++sequence, method: "Browser.close"}));
     await Promise.race([exited, delay(3000, undefined, {ref:false})]);
