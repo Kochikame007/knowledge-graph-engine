@@ -30,3 +30,18 @@ python -B -m unittest -v test_cli.CliTests.test_native_workspace_starts_and_fini
 ```
 
 The HTTP replay uses competing paired launchers and controlled interruption around the ordinary intake write. The Edge replay starts five real CLI launchers, enters intake before a guided session exists, and records the ordered browser stages and cited result under the same run. It traps provider and model source access. The reader process also traps query-time source reads. Real source, inference and external deployment are outside this fixture checkpoint.
+
+## Developer qualification
+
+The frozen engine is `fde703587e4c29ec10610b9cead789907355a9ec`, with production tree `a4620464d20234c082e036262a7b8fb03d75efad`.
+
+- Both focused HTTP controls passed in 28.758 seconds from the isolated archive. They withheld wrong-role, wrong-catalog, wrong-objective, stale-mapping and dirty-source actions. A competing creation lost admission. The successful write recovered the same run even when its acknowledgment was lost. An interrupted write without a confirmed intake withheld further creation and showed no history after restart. The prior publication remained active.
+- The new and existing Edge workflows passed in 78.524 seconds. The new flow started with zero guided sessions, paired five separate roles, and used one scope review, one creation and eight explicit lifecycle actions. The prior active revision remained in place until activation. The authorized reader returned both trace directions and three citations, retained the nine confirmed role-attributed history entries on reload, and withheld the finding when its evidence grant was removed.
+- The [sanitized ordered browser record](../demo-output/native-workspace-dev-fde7035/ordered-browser-record.json) has SHA-256 `616c9f5924989273fdeaa59d29cbb1217f737546902579dbae4f8e4dee8f5864`. It includes twelve observed stages, run `session:569641a3ad83c0c7e5cc18eac70935b5d16fef34fec218568ca6d3d8f645c4df`, publication `pub:db2caca0937d1aaa69febbd9b6a86c07109c4c42187c04e8e064fd6dd845156e`, revision `rev:799120a51d34bd09e1dbb0d42f92421d1fca2fe857b6fcb637f7ec299d0a1982`, and the three authorized locators. Browser requests outside the five loopback origins were zero. The provider and reader source-read traps stayed clear.
+- Four previously accepted GetaBreak and Petclinic demo HTML hashes matched their recorded values. The GitHub smoke workflow stayed disabled.
+- Twelve additional compatibility tests passed in 88.209 seconds from the same archive. They covered the existing recorded and interleaved failure behaviors, fixture HTTP admission, unresolved-attempt restart, and publication and queue recovery. The focused intake, browser and compatibility passes total 16 checks. The disposable archive and browser processes were closed.
+
+```powershell
+Remove-Item Env:KGE_NATIVE_PILOT_BROWSER -ErrorAction SilentlyContinue
+python -B -m unittest -v test_cli.CliTests.test_native_browser_confirms_only_its_recorded_failure test_cli.CliTests.test_native_browser_withholds_an_interleaved_failure test_pilot_browser.PilotBrowserTests.test_http_admission_revocation_and_expiry test_pilot_browser.PilotBrowserTests.test_unresolved_persisted_attempt_requires_cli_reconciliation_across_launchers test_publication
+```
