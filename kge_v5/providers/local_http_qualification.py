@@ -149,7 +149,7 @@ class AngularLocalHttpQualification(LiveLocalHttpQualification):
 
     @property
     def digest(self):
-        return _digest((self._budget_digest("petclinic-local-http/live/2"), PETCLINIC_OBJECTIVE,
+        return _digest((self._budget_digest("petclinic-local-http/live/3"), PETCLINIC_OBJECTIVE,
                         self.caller_origin, self.provider_origin, MODEL_DIGEST, DAEMON_DIGEST, RUNNER_DIGEST,
                         TEMPLATE_DIGEST, OUTPUT_LIMIT))
 
@@ -195,11 +195,14 @@ class LocalHttpAttempts:
     def _reservation_digest(self, row):
         return _digest((self.record["binding"], *(row.get(key) for key in self._RESERVED_FIELDS)))
 
-    def __init__(self, profile, state, save, session, timeout, authorize, protected):
+    def __init__(self, profile, state, save, session, timeout, authorize, protected, *, ledger=None):
         if session != profile.session_id:
             raise RegistryError("INVALID_LOCAL_HTTP_SESSION")
+        if isinstance(profile, AngularLocalHttpQualification) and ledger is None:
+            raise RegistryError("VERIFICATION_REQUIRED")
         self.profile, self.state, self.save = profile, state, save
         self.authorize, self.protected = authorize, protected
+        self.ledger = ledger
         now, wall = monotonic(), time()
         identity = _digest((profile.digest, session, state["binding"]))
         fresh = "localHttpUsage" not in state
@@ -359,12 +362,42 @@ class LocalHttpAttempts:
         self.save(self.state)
         return response
 
-    def finish(self, role, reason):
+    def _terminal_record(self, row, checkpoint):
+        return {"runBinding": self.record["binding"], "role": row["role"],
+                "reservationDigest": row["reservationDigest"], "replyDigest": row["replyDigest"],
+                "usage": [row["reportedTokens"], row["promptTokens"], row["completionTokens"]],
+                "checkpointBinding": checkpoint["binding"],
+                "terminalDigest": _digest((checkpoint["status"], checkpoint["reason"], checkpoint["candidates"]))}
+
+    def check_terminal(self, role, checkpoint):
+        self.require_current(role)
+        rows = self._role_rows(role)
+        row = rows[-1] if rows else {}
+        if row.get("outcome") != "APPLIED" or not isinstance(row.get("terminalReceipt"), str):
+            raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
+        try:
+            saved = self.ledger._get("local-http-terminal", row["terminalReceipt"])
+            expected = self._terminal_record(row, checkpoint)
+        except (RegistryError, KeyError, TypeError, ValueError):
+            raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE") from None
+        if any(saved.get(key) != value for key, value in expected.items()):
+            raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
+
+    def finish(self, role, reason, *, terminal=None):
         row = self._role_rows(role)[-1]
         self.require_current(role)
         if reason:
             self.hold(reason)
             return
+        if isinstance(self.profile, AngularLocalHttpQualification):
+            if terminal is None or row["outcome"] != "REPLIED":
+                raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
+            reply = row["reply"]
+            field = "candidates" if role == "generation" else "witnesses"
+            if (_digest((row["reservationDigest"], reply)) != row["replyDigest"]
+                    or terminal["candidates"] != reply["plan"].get(field, [])):
+                raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
+            row["terminalReceipt"] = self.ledger._record("local-http-terminal", self._terminal_record(row, terminal))
         row["outcome"] = "APPLIED"
         del row["reply"]
 

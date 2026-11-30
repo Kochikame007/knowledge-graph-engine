@@ -293,7 +293,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             reader.authorize(role.destination if name == "generation" else verifier_role.destination)
 
         local = LocalHttpAttempts(http, state, checkpoint, session, settings["limits"]["timeoutSeconds"],
-                                  authorize_local, reader._protected_values)
+                                  authorize_local, reader._protected_values, ledger=ledger)
     if supervised:
         if not set(supervised["paths"]) <= {item["path"] for item in reader.inventory["files"]}:
             raise RegistryError("SUPERVISED_SCOPE_MISMATCH")

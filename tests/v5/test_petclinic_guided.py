@@ -24,12 +24,13 @@ from kge_v5.graph.reconcile import reconcile
 from kge_v5.lifecycle import GuidedSessions, preflight
 from kge_v5.onboarding import SourceOnboarding
 from kge_v5.proof.angular_http_caller import prove_get_method
+from kge_v5.proof.verification import VerificationLedger
 from kge_v5.providers.local_http_prompt import MODEL_DIGEST, prompt_bound
 from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, MODEL, PETCLINIC_OBJECTIVE
 from kge_v5.providers.local_http_qualification import LocalHttpAttempts
 from kge_v5.providers.model_ollama import OllamaProvider
 from kge_v5.queue import IngestionQueue
-from kge_v5.registry import RegistryError, _load, approve_registry, setup
+from kge_v5.registry import RegistryError, _digest, _load, approve_registry, setup
 from kge_v5.runtime import IngestionRuntime
 from kge_v5.source import LocalBinding, propose_source_scope
 from test_source import git
@@ -77,7 +78,11 @@ class PetclinicFirstReadTests(TestCase):
             "expires": int(time()) + 300,
         })
         self.requirement = {"requirementId": "fixture", "category": "call", "readExtents": self.profile.extents()}
-        self.attempts = LocalHttpAttempts(self.profile, {"binding": "job"}, Mock(), "session", 30, Mock(), ())
+        verification = TemporaryDirectory()
+        self.addCleanup(verification.cleanup)
+        self.ledger = VerificationLedger(verification.name, self.profile.enterprise)
+        self.attempts = LocalHttpAttempts(self.profile, {"binding": "job"}, Mock(), "session", 30, Mock(), (),
+                                          ledger=self.ledger)
         self.transport = Mock()
 
     def test_no_partial_feedback_or_wrong_role_at_transport_boundary(self):
@@ -164,6 +169,29 @@ class PetclinicFirstReadTests(TestCase):
                               http_call="angular", local_attempts=self.attempts,
                               resume={**saved[0], "status": "AWAITING_VERIFICATION"})
         self.transport.assert_not_called()
+
+    def test_measured_reply_receipt_rejects_changed_claims_and_disposition(self):
+        claim = {"kind": "angular-http-call", "attributes": {"method": "GET", "path": "/book/{id}",
+                 "symbol": "Books.find"}, "observationIds": ["observation:test"],
+                 "anchorObservationId": "observation:test"}
+        for role, field in (("generation", "candidates"), ("verification", "witnesses")):
+            with self.subTest(role=role):
+                reply = {"plan": {"requirementId": "fixture", "status": "SUBMIT", "actions": [], field: [claim]},
+                         "total_tokens": 24, "prompt_tokens": 19, "completion_tokens": 5}
+                row = {"role": role, "outcome": "REPLIED", "reply": reply,
+                       "reportedTokens": 24, "promptTokens": 19, "completionTokens": 5}
+                row["reservationDigest"] = self.attempts._reservation_digest(row)
+                row["replyDigest"] = _digest((row["reservationDigest"], reply))
+                self.attempts.record["attempts"].append(row)
+                terminal = {"binding": role + ":scope", "status": "AWAITING_VERIFICATION",
+                            "reason": "PLANNER_SUBMISSION", "candidates": [claim]}
+                self.attempts.finish(role, None, terminal=terminal)
+                self.attempts.check_terminal(role, terminal)
+                for modified in ({**terminal, "candidates": []}, {**terminal, "status": "DEFERRED"},
+                                 {**terminal, "binding": "different-scope"}):
+                    with self.assertRaisesRegex(RegistryError, "LOCAL_HTTP_CHECKPOINT_STALE"):
+                        self.attempts.check_terminal(role, modified)
+                self.assertNotIn("reply", self.attempts.report()["attempts"][-1])
 
 
 class PinnedPetclinicTests(TestCase):

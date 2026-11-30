@@ -148,6 +148,7 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
                     or state["metrics"]["toolCalls"] != len(results)
                     or state["metrics"]["sourceReads"] != len(results)
                     or (state["metrics"]["modelCalls"] and state["pending"])
+                    or (state["status"] == "RUNNING" and state["metrics"]["measuredCalls"])
                     or any(not isinstance(item, dict) or not isinstance(item.get("result"), dict)
                            or {key: item.get(key) for key in ("id", "action")} != expected
                            or item["result"].get("status") != "OK"
@@ -160,8 +161,9 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             if initial_reads and state["status"] == "AWAITING_VERIFICATION":
                 if not metrics["modelCalls"] or metrics["measuredCalls"] != metrics["modelCalls"]:
                     raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
-                local_attempts.require_current(role)
             local_attempts.resume(role, metrics["modelCalls"], metrics["measuredCalls"], lambda: None)
+            if initial_reads and metrics["measuredCalls"]:
+                local_attempts.check_terminal(role, state)
         return state
     metrics = state["metrics"]
     for key in ("promptTokens", "completionTokens", "splitMeasuredCalls"):
@@ -179,17 +181,22 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
         save()
         return state
 
-    def finish_plan(reason):
+    def finish_plan(reason, *, terminal=None):
         if exchange:
             exchange.finish(reason)
             state.pop("awaitingExchange")
         elif local_attempts:
-            local_attempts.finish(role, reason)
+            local_attempts.finish(role, reason, terminal=terminal)
         elif on_plan:
             on_plan(reason)
 
     requirement_id = requirement["requirementId"]
     claim_field = "witnesses" if verification else "candidates"
+
+    def finish_stop(status, reason):
+        terminal = {"binding": binding, "status": status, "reason": reason, "candidates": state["candidates"]}
+        finish_plan(None, terminal=terminal if initial_reads else None)
+        return stop(status, reason)
 
     def make_request(calls):
         feedback = [{"action": item["action"], "result": item["result"]} for item in state["results"]]
@@ -359,13 +366,13 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             if len(pending) + metrics["toolCalls"] > budget.tool_calls:
                 finish_plan("TOOL_LIMIT")
                 return stop("DEFERRED", "TOOL_LIMIT")
-        finish_plan(None)
         if status == "SUBMIT":
             state["candidates"] = candidates
-            return stop("AWAITING_VERIFICATION" if candidates else "INSUFFICIENT_EVIDENCE", "PLANNER_SUBMISSION")
+            return finish_stop("AWAITING_VERIFICATION" if candidates else "INSUFFICIENT_EVIDENCE", "PLANNER_SUBMISSION")
         if status in {"DEFER", "UNSUPPORTED"}:
-            return stop("DEFERRED" if status == "DEFER" else "UNSUPPORTED_INTERPRETATION", "PLANNER_STOP")
+            return finish_stop("DEFERRED" if status == "DEFER" else "UNSUPPORTED_INTERPRETATION", "PLANNER_STOP")
         if not pending:
-            return stop("DEFERRED", "NO_PROGRESS")
+            return finish_stop("DEFERRED", "NO_PROGRESS")
+        finish_plan(None)
         state["pending"] = pending
         save()

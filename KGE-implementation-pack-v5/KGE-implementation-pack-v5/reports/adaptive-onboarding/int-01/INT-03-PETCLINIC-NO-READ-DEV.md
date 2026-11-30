@@ -30,4 +30,12 @@ python -m unittest test_local_http_qualification test_model_provider test_query 
 
 The controlled run made one scripted call per role, each with all four independently read extents and 1,613 excerpt bytes. Conservative prompt bounds were 3,190 and 3,202 tokens. REST executed with zero calls. Separate review and publication produced the unchanged controlled graph `rev:e5c550cb25abac85866f6c54fa8483c5c2cdba033eb23820c475e7edcdfcf557`, with ten decisive citations, both directions, and the three mapping denials. The original live capture and partial publication remain intact.
 
+The broader archive regression passed 76 tests at `65363b8219d4c9e2184e5bf5ef3de43104e0d617`. The exact final candidate `420229dddafb95e551c43b3c55f9b1d3b505c60f` passed all 33 tests across `test_petclinic_guided`, `test_local_http_qualification`, and `test_model_provider` from an isolated archive, including the new no-attempt restart control and the pinned graph replay.
+
+## Restored claim integrity correction
+
+QE held `420229d` after showing both roles could restore an injected submission after a measured `UNSUPPORTED` reply. An applied-attempt count alone could not authenticate the disposition or claims. The correction records a content-addressed terminal receipt in the existing trusted verification ledger. It binds the reserved request and actual measured reply digest, role, usage, run and checkpoint identities, and validated terminal status, reason and claims. Restoring a terminal result rechecks the immutable receipt and current role authorization. A checkpoint cannot reopen an already applied result as a new send.
+
+The unchanged QE probe at `demo-output/petclinicqe/first-read-controls-qe.py` rejected the altered terminal checkpoint as `LOCAL_HTTP_CHECKPOINT_STALE` for both roles. Its valid two-plus-two read restarts and eight packet-denial controls remained intact. An additional control restored each unchanged terminal state with zero additional reads or sends. The focused receipt regression also covers changed submitted claims, disposition and scope. No real provider dispatch occurred.
+
 The previous one-run authority was consumed. The Sponsor authorized one fresh repeat after independent candidate and same-launch host qualification. This Developer work used controlled transport only.
