@@ -216,8 +216,6 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
         if http:
             scope["samplePaths"] = sorted(http.modules)
             scope["readExtents"] = http.extents()
-        if angular:
-            scope["objective"] = request["objective"]
 
         def persist(record):
             saved[key] = record
@@ -382,7 +380,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
                                        ledger=ledger, verified=[known for (_, root), known in reuse.items() if root == path],
                                        **options)
             request = {"requirementId": item["requirementId"], "scope": path, "category": category,
-                       "objective": objective, "required": item["required"], "scopeId": scope["scopeId"],
+                       **({} if angular else {"objective": objective}), "required": item["required"], "scopeId": scope["scopeId"],
                        "samplePaths": [sample for sample in scope["samplePaths"] if tools._visible(sample)],
                        "capabilityReasons": scope["reasons"], "format": item["requirement"].get("format")}
             if exchange and exchange.routes:

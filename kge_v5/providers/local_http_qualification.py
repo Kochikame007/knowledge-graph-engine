@@ -149,7 +149,7 @@ class AngularLocalHttpQualification(LiveLocalHttpQualification):
 
     @property
     def digest(self):
-        return _digest((self._budget_digest("petclinic-local-http/live/1"), PETCLINIC_OBJECTIVE,
+        return _digest((self._budget_digest("petclinic-local-http/live/2"), PETCLINIC_OBJECTIVE,
                         self.caller_origin, self.provider_origin, MODEL_DIGEST, DAEMON_DIGEST, RUNNER_DIGEST,
                         TEMPLATE_DIGEST, OUTPUT_LIMIT))
 
@@ -176,6 +176,12 @@ def _wire(value):
 class LocalHttpAttempts:
     _RESERVED_FIELDS = ("role", "ordinal", "deadline", "packetDigest", "payloadBytes", "sourceBytes", "reservedTokens",
                         "inputTokenBound")
+
+    def initial_reads(self):
+        if not isinstance(self.profile, AngularLocalHttpQualification):
+            return ()
+        return tuple({"tool": "read", "args": {key: extent[key] for key in ("path", "startLine", "endLine")}}
+                     for extent in self.profile.extents())
 
     def envelope(self, request):
         from kge_v5.providers.model_ollama import chat_envelope
@@ -262,6 +268,8 @@ class LocalHttpAttempts:
                 raise RegistryError("GUIDED_HTTP_EVIDENCE_MISMATCH")
             seen.add(key)
             size += len(blob)
+        if isinstance(self.profile, AngularLocalHttpQualification) and seen != approved.keys():
+            raise RegistryError("GUIDED_HTTP_EVIDENCE_MISMATCH")
         return size
 
     def resume(self, role, calls, measured, expected_envelope):
@@ -280,6 +288,9 @@ class LocalHttpAttempts:
 
     def invoke(self, role, request, transport, envelope):
         self.require_current(role)
+        if isinstance(self.profile, AngularLocalHttpQualification) and request.get("role") != (
+                "adaptive-planner" if role == "generation" else "adaptive-verifier"):
+            raise RegistryError("INVALID_LOCAL_HTTP_PACKET")
         attempts = self.record["attempts"]
         if attempts and attempts[-1]["outcome"] != "APPLIED":
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
@@ -290,7 +301,7 @@ class LocalHttpAttempts:
         if request["requirement"]["readExtents"] != self.profile.extents():
             raise RegistryError("INVALID_LOCAL_HTTP_PACKET")
         source = self._feedback_bytes(request)
-        if source and not rows:
+        if source and not rows and not isinstance(self.profile, AngularLocalHttpQualification):
             raise RegistryError("INVALID_LOCAL_HTTP_PACKET")
         if (source > EXCERPT_BYTES or sum(row["sourceBytes"] for row in rows) + source > 3 * EXCERPT_BYTES
                 or sum(row["sourceBytes"] for row in attempts) + source > 6 * EXCERPT_BYTES):

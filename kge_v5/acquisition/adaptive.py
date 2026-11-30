@@ -115,12 +115,15 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             or max(budget.iterations, budget.model_calls, budget.tool_calls, budget.candidates) > 64):
         raise RegistryError("INVALID_BUDGET")
     scope = tools.reader._scope
+    initial_reads = local_attempts.initial_reads() if local_attempts else ()
     inputs = (VERSION, TOOL_VERSION, requirement, configuration, scope.enterprise,
               tools.reader.snapshot_id, scope.registry_revision, tools.destination, tools.root,
               tools.excluded_roots, tools.allowed_tools, limits, verification, tools.max_reads, tools.max_bytes)
     binding = _digest((*inputs, "read-samples-first", _OPERATION_GUIDANCE_VERSION) if prefer_sample_reads else inputs)
     if http_call:
         binding = _digest((binding, "guided-angular-http-call/1" if http_call == "angular" else "guided-http-call/1"))
+    if initial_reads:
+        binding = _digest((binding, "governed-first-evidence/1", initial_reads))
     if resume is not None and resume.get("binding") != binding:
         raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
     state = deepcopy(resume) if resume is not None else {
@@ -130,6 +133,27 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
     }
     tools.reader.authorize(tools.destination)
     role = "verification" if verification else "generation"
+    if initial_reads:
+        if len(initial_reads) > budget.tool_calls:
+            raise RegistryError("INVESTIGATION_BUDGET_EXCEEDED")
+        approved = [{"id": _digest((action["tool"], action["args"])), "action": action} for action in initial_reads]
+        if resume is None:
+            for action in initial_reads:
+                tools.validate(action["tool"], action["args"])
+            state["pending"] = approved
+        else:
+            results = state["results"]
+            if (not isinstance(results, list) or len(results) > len(approved)
+                    or state["pending"] != approved[len(results):]
+                    or state["metrics"]["toolCalls"] != len(results)
+                    or state["metrics"]["sourceReads"] != len(results)
+                    or (state["metrics"]["modelCalls"] and state["pending"])
+                    or any(not isinstance(item, dict) or not isinstance(item.get("result"), dict)
+                           or {key: item.get(key) for key in ("id", "action")} != expected
+                           or item["result"].get("status") != "OK"
+                           or item.get("firstReadDigest") != _digest((binding, role, expected, item["result"]))
+                           for item, expected in zip(results, approved))):
+                raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
     if state["status"] != "RUNNING":
         if local_attempts:
             metrics = state["metrics"]
@@ -172,7 +196,7 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             kinds = {"http-call": {"required": ["method", "path", "serviceKey"], "optional": []}}
         request = {
             "role": "adaptive-verifier" if verification else "adaptive-planner", "version": VERSION,
-            "requirement": requirement, "tools": tool_contracts(tools.allowed_tools),
+            "requirement": requirement, "tools": [] if initial_reads else tool_contracts(tools.allowed_tools),
             "semanticKinds": kinds,
             "planFields": {"requirementId": requirement_id, "status": ["CONTINUE", "SUBMIT", "DEFER", "UNSUPPORTED"],
                            "actions": [{"tool": "tool name", "args": {}}],
@@ -243,6 +267,8 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             save()
             if exchange:
                 exchange.require_current(role)
+            if initial_reads:
+                local_attempts.require_current(role)
             tools.on_read = save
             try:
                 result = tools.execute(action["tool"], action["args"])
@@ -258,6 +284,10 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
             finally:
                 tools.on_read = None
             item["result"] = result
+            if initial_reads and (result.get("status") != "OK" or result.get("kind") != "UNTRUSTED_SOURCE"):
+                return stop("FAILED", "GUIDED_HTTP_EVIDENCE_MISMATCH")
+            if initial_reads:
+                item["firstReadDigest"] = _digest((binding, role, {"id": item["id"], "action": action}, result))
             if exchange and exchange.routes and result["status"] != "OK":
                 finish_plan("SUPERVISED_EVIDENCE_MISMATCH")
                 return stop("FAILED", "SUPERVISED_EVIDENCE_MISMATCH")

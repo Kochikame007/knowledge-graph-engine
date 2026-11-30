@@ -1,6 +1,7 @@
 """Offline proof controls and opt-in replay of the exact Petclinic source pair."""
 
 from hashlib import sha256
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -8,10 +9,13 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 from time import time
+from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from kge_v5.cli_host import LocalHost
+from kge_v5.acquisition.adaptive import AdaptiveBudget, run_investigation
+from kge_v5.acquisition.investigation import InvestigationTools
 from kge_v5.graph.compiler import compile_graph
 from kge_v5.graph.ontology import ModelError
 from kge_v5.graph.publication import RevisionStore
@@ -22,6 +26,7 @@ from kge_v5.onboarding import SourceOnboarding
 from kge_v5.proof.angular_http_caller import prove_get_method
 from kge_v5.providers.local_http_prompt import MODEL_DIGEST, prompt_bound
 from kge_v5.providers.local_http_qualification import AngularLocalHttpQualification, MODEL, PETCLINIC_OBJECTIVE
+from kge_v5.providers.local_http_qualification import LocalHttpAttempts
 from kge_v5.providers.model_ollama import OllamaProvider
 from kge_v5.queue import IngestionQueue
 from kge_v5.registry import RegistryError, _load, approve_registry, setup
@@ -61,6 +66,80 @@ export class BookService {
         for variant in variants:
             with self.subTest(source=variant):
                 self.assertIsNone(prove(variant))
+
+
+class PetclinicFirstReadTests(TestCase):
+    def setUp(self):
+        roles = tuple((name, "1", "ollama-local:" + name) for name in ("generation", "verification"))
+        self.profile = AngularLocalHttpQualification.from_host_profile("enterprise:petclinic-test", roles, {
+            "callerRepositoryId": "repo:angular", "providerRepositoryId": "repo:rest", "runId": "run",
+            "sessionId": "session", "runtimeDigest": "1" * 64, "deploymentDigest": "2" * 64,
+            "expires": int(time()) + 300,
+        })
+        self.requirement = {"requirementId": "fixture", "category": "call", "readExtents": self.profile.extents()}
+        self.attempts = LocalHttpAttempts(self.profile, {"binding": "job"}, Mock(), "session", 30, Mock(), ())
+        self.transport = Mock()
+
+    def test_no_partial_feedback_or_wrong_role_at_transport_boundary(self):
+        for role, packet_role, code in (("generation", "adaptive-planner", "GUIDED_HTTP_EVIDENCE_MISMATCH"),
+                                        ("verification", "adaptive-planner", "INVALID_LOCAL_HTTP_PACKET")):
+            request = {"role": packet_role, "requirement": self.requirement, "feedback": [],
+                       "remaining": {"modelCalls": 4}}
+            with self.subTest(role=role), self.assertRaisesRegex(RegistryError, code):
+                self.attempts.invoke(role, request, self.transport, {})
+        self.transport.assert_not_called()
+        self.assertEqual(self.attempts.report()["attempts"], [])
+
+    def tools(self, role, execute):
+        reader = SimpleNamespace(_scope=SimpleNamespace(enterprise="enterprise:petclinic-test", registry_revision="r"),
+                                 snapshot_id="snapshot", _protected_values=(), authorize=Mock())
+        return SimpleNamespace(reader=reader, destination="ollama-local:" + role, root=".", excluded_roots=(),
+                               allowed_tools=("read",), max_reads=4, max_bytes=9002, validate=Mock(), execute=execute)
+
+    def test_missing_read_and_interrupted_checkpoint_block_dispatch_and_resend(self):
+        tools = self.tools("generation", Mock(return_value={"status": "UNAVAILABLE"}))
+        snapshots = []
+        def run(**changes):
+            return run_investigation(self.requirement, tools, self.transport, budget=AdaptiveBudget(tool_calls=4),
+                                     http_call="angular", local_attempts=self.attempts,
+                                     checkpoint=lambda record: snapshots.append(deepcopy(record)), **changes)
+        result = run()
+        self.assertEqual(result["reason"], "GUIDED_HTTP_EVIDENCE_MISMATCH")
+        interrupted = snapshots[0]
+        self.assertEqual(interrupted["results"][0]["result"]["status"], "INTERRUPTED")
+        with self.assertRaisesRegex(RegistryError, "LOCAL_HTTP_CHECKPOINT_STALE"):
+            run(resume=interrupted)
+        with self.assertRaisesRegex(RegistryError, "ADAPTIVE_CHECKPOINT_STALE"):
+            run(resume=interrupted, verification=True)
+        tools.execute.assert_called_once()
+        self.transport.assert_not_called()
+
+    def test_role_revocation_after_checkpoint_prevents_read(self):
+        tools = self.tools("verification", Mock())
+        self.attempts.authorize.side_effect = [None, RegistryError("VERIFICATION_EGRESS_DENIED")]
+        with self.assertRaisesRegex(RegistryError, "VERIFICATION_EGRESS_DENIED"):
+            run_investigation(self.requirement, tools, self.transport, budget=AdaptiveBudget(tool_calls=4),
+                              http_call="angular", local_attempts=self.attempts, verification=True)
+        tools.execute.assert_not_called()
+        self.transport.assert_not_called()
+
+    def test_unsupported_is_a_terminal_choice_after_governed_reads(self):
+        for role, field in (("generation", "candidates"), ("verification", "witnesses")):
+            with self.subTest(role=role):
+                tools = self.tools(role, Mock(return_value={"status": "OK", "kind": "UNTRUSTED_SOURCE"}))
+
+                def reply(packet):
+                    self.assertEqual(tools.execute.call_count, 4)
+                    self.assertEqual(len(packet["feedback"]), 4)
+                    self.assertEqual(packet["tools"], [])
+                    return {"requirementId": "fixture", "status": "UNSUPPORTED", "actions": [], field: []}
+
+                with patch.object(self.attempts, "finish"):
+                    outcome = run_investigation(self.requirement, tools, reply, budget=AdaptiveBudget(tool_calls=4),
+                                                http_call="angular", local_attempts=self.attempts,
+                                                verification=role == "verification")
+                self.assertEqual(outcome["status"], "UNSUPPORTED_INTERPRETATION")
+                self.assertEqual(outcome["candidates"], [])
 
 
 class PinnedPetclinicTests(TestCase):
@@ -159,9 +238,18 @@ class PinnedPetclinicTests(TestCase):
                          [server])
         session = sessions.save_readiness(session, ready, **operator)
         calls = []
+        reads_by_role = {roles[name]["destination"]: [] for name in roles}
+        execute = InvestigationTools.execute
+
+        def record_read(tools, name, arguments):
+            result = execute(tools, name, arguments)
+            self.assertEqual(name, "read")
+            reads_by_role[tools.destination].append(result["observationId"])
+            return result
+
         route, symbol = "/owners/{ownerId}", "OwnerService.getOwnerById"
 
-        def respond(_provider, path, _deadline, payload=None, **options):
+        def respond(provider, path, _deadline, payload=None, **options):
             if path == "/api/version":
                 return {"version": "0.40.16"}
             if path == "/api/status":
@@ -173,37 +261,39 @@ class PinnedPetclinicTests(TestCase):
             schema = payload["format"]
             field = "candidates" if "candidates" in schema["required"] else "witnesses"
             text = payload["messages"][1]["content"]
-            self.assertIn(PETCLINIC_OBJECTIVE, text)
+            self.assertNotIn(PETCLINIC_OBJECTIVE, text)
+            self.assertIn("local Angular owner-detail HTTP call", text)
+            self.assertNotIn("…", text)
             self.assertNotIn(route, text)
             self.assertNotIn("OwnerRestControllerV1", text)
             self.assertNotIn(symbol, text)
             calls.append((field, prompt_bound(payload)))
             reads = re.findall(r"(?m)^Excerpt (observation:[0-9a-f]+) (\S+) ", text)
             plan = {"requirementId": schema["properties"]["requirementId"]["const"], "actions": [], field: []}
-            if not reads:
-                plan.update(status="CONTINUE", actions=[{"tool": "read", "args": {
-                    key: extent[key] for key in ("path", "startLine", "endLine")}} for extent in profile.extents()])
-            else:
-                self.assertEqual(len(reads), 4)
-                plan.update(status="SUBMIT")
-                plan[field] = [{"kind": "angular-http-call", "attributes": {"method": "GET", "path": route,
-                    "symbol": symbol}, "observationIds": [key for key, _ in reads],
-                    "anchorObservationId": next(key for key, file in reads if file == profile.caller_path)}]
+            self.assertEqual(schema["properties"]["actions"]["maxItems"], 0)
+            self.assertEqual(len(reads), 4)
+            self.assertEqual([key for key, _ in reads], reads_by_role[provider.destination])
+            plan.update(status="SUBMIT")
+            plan[field] = [{"kind": "angular-http-call", "attributes": {"method": "GET", "path": route,
+                "symbol": symbol}, "observationIds": [key for key, _ in reads],
+                "anchorObservationId": next(key for key, file in reads if file == profile.caller_path)}]
             return {"done": True, "model": MODEL, "message": {"role": "assistant", "content": json.dumps(plan)},
                     "prompt_eval_count": 40, "eval_count": 20}
 
-        with patch.object(OllamaProvider, "_request", autospec=True, side_effect=respond):
+        with (patch.object(OllamaProvider, "_request", autospec=True, side_effect=respond),
+              patch.object(InvestigationTools, "execute", new=record_read)):
             sessions.run(session, ready["planDigest"], runtime, repository=server, policy_version="offline", **operator)
             self.assertEqual(calls, [])
             session = sessions.read(session["id"], **operator)
             staged = sessions.run(session, ready["planDigest"], runtime, repository=client, policy_version="offline",
                                   **operator)
-        self.assertEqual([field for field, _ in calls], ["candidates", "candidates", "witnesses", "witnesses"])
+        self.assertEqual([field for field, _ in calls], ["candidates", "witnesses"])
         proposal = store.review(staged["proposalId"], **operator)
         contribution = proposal["contributions"][client]
         self.assertEqual(contribution["guidedHttpProof"]["kind"], "angular-caller", contribution.get("adaptiveAssessment"))
         attempts = contribution["adaptiveAssessment"]["localHttpUsage"]["attempts"]
-        self.assertEqual([row["reportedTokens"] for row in attempts], [60] * 4)
+        self.assertEqual([row["reportedTokens"] for row in attempts], [60, 60])
+        self.assertEqual([row["sourceBytes"] for row in attempts], [1613, 1613])
         store.approve(proposal["id"], proposal["digest"], **review)
         store.publish(proposal["id"], actor="publisher", policy=policy)
         graph = store.published(**read)

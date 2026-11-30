@@ -24,22 +24,29 @@ def compact_messages(packet):
         f"{packet['role']} {requirement['requirementId']}",
         f"Remaining calls {remaining['modelCalls']}, reads {remaining['toolCalls']}.",
         f"Return only JSON with requirementId (above), status, actions, and {field}.",
-        f"CONTINUE: {field} empty; actions are {{\"tool\":\"read\",\"args\":{{\"path\":…,\"startLine\":…,\"endLine\":…}}}}.",
-        "Read offered extents first; never reread. Reserve the last call for tool-free submission.",
-        (f"SUBMIT: actions empty; {field} contains one {{kind:'angular-http-call',attributes:{{method:'GET',path,symbol}},"
-         "observationIds,anchorObservationId}. Report the relative route template (exclude the configured base URL) "
-         "and enclosing Class.method. Cite all extents; anchor the method and call. Use only your own evidence."
-         if angular else
-         f"SUBMIT: actions empty; {field} contains one {{kind:'http-call',attributes:{{method:'POST',path,serviceKey}},"
-         "observationIds,anchorObservationId}. Infer full outbound path template and default service key. "
-         "Cite every extent using its exact ID and anchor the call. Supply only your own evidence."),
-        "If unsupported or insufficient, use UNSUPPORTED or DEFER with empty arrays.",
-        "Offered extents, inclusive lines:",
     ]
     if angular:
-        lines.insert(1, requirement["objective"])
-    for extent in requirement["readExtents"]:
-        lines.append(f"{extent['path']} {extent['startLine']} {extent['endLine']}")
+        task = ("Independently verify the local Angular owner-detail HTTP call and its enclosing class method."
+                if field == "witnesses" else "Propose the local Angular owner-detail HTTP call and its enclosing class method.")
+        lines.extend((task,
+                      "Use only the four inspected source excerpts below. The host already obtained them for this role.",
+                      'Set "actions" to []. To submit, set "status" to "SUBMIT" and provide one claim.',
+                      'Use "kind" equal to "angular-http-call". In "attributes" give "method", "path", and "symbol".',
+                      'Use the relative route template without the configured base URL and the enclosing Class.method.',
+                      'Copy all four exact IDs into "observationIds" and the method-and-call ID into "anchorObservationId".',
+                      f'If evidence is insufficient, use "UNSUPPORTED" or "DEFER" and set "{field}" to [].'))
+    else:
+        lines.extend((
+            f"CONTINUE: {field} empty; actions are {{\"tool\":\"read\",\"args\":{{\"path\":…,\"startLine\":…,\"endLine\":…}}}}.",
+            "Read offered extents first; never reread. Reserve the last call for tool-free submission.",
+            f"SUBMIT: actions empty; {field} contains one {{kind:'http-call',attributes:{{method:'POST',path,serviceKey}},"
+            "observationIds,anchorObservationId}. Infer full outbound path template and default service key. "
+            "Cite every extent using its exact ID and anchor the call. Supply only your own evidence.",
+            "If unsupported or insufficient, use UNSUPPORTED or DEFER with empty arrays.",
+            "Offered extents, inclusive lines:",
+        ))
+        for extent in requirement["readExtents"]:
+            lines.append(f"{extent['path']} {extent['startLine']} {extent['endLine']}")
     for step in packet["feedback"]:
         result = step["result"]
         text, key = result.get("text"), result.get("observationId")
