@@ -68,10 +68,13 @@ def replay(archive_path, edge):
         thread.start()
 
         def expect(pattern):
+            diagnostic = None
             while (line := lines.get(timeout=25)) is not None:
                 if match := re.search(pattern, line):
                     return match[1]
-            raise AssertionError("Launcher closed before the expected local readiness marker")
+                if line.startswith(("Fixture setup failed", "The packaged", "Local setup failed", "Install ")):
+                    diagnostic = line.strip()
+            raise AssertionError(diagnostic or "Launcher closed before the expected local readiness marker")
 
         def ask(command):
             process.stdin.write(command + "\n")
@@ -149,7 +152,10 @@ def replay(archive_path, edge):
                     process.terminate()
                     process.wait(timeout=10)
             process.stdout.close()
-            process.stdin.close()
+            try:
+                process.stdin.close()
+            except OSError:
+                pass
             thread.join(timeout=5)
 
 

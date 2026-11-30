@@ -17,7 +17,8 @@ INPUTS = ("Start-Demo.ps1", "README.md", "launch.py", "fixtures/frontend/catalog
 
 
 def git(*args):
-    return subprocess.check_output(["git", "-C", str(ROOT), *args])
+    return subprocess.check_output(["git", "-C", str(ROOT), "-c", "core.autocrlf=false",
+                                    "-c", "core.eol=lf", *args])
 
 
 def build(commit, output):
