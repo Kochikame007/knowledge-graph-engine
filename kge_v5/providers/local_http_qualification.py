@@ -11,7 +11,10 @@ from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.acquisition.http_profile import GuidedHttpProfile
 from kge_v5.agents import RoleAdapter
 from kge_v5.providers.fixture_qualification import ROLES
-from kge_v5.sources.evidence import reject_sensitive_intake
+from kge_v5.providers.fixture_qualification import ReportedUsage
+from kge_v5.providers.local_http_prompt import (DAEMON_DIGEST, MODEL_DIGEST, OUTPUT_LIMIT, RUNNER_DIGEST,
+                                              TEMPLATE_DIGEST, compact_messages, prompt_bound)
+from kge_v5.sources.evidence import Locator, reject_sensitive_intake
 from kge_v5.sources.registry import RegistryError, _authorize, _digest
 
 
@@ -21,6 +24,14 @@ EXCERPT_BYTES = 4852
 PINNED_BLOB_BYTES = 9002
 CONTEXT = 8192
 MODEL = "qwen3.5-9b-8k:latest"
+_SOCK_EXTENTS = (
+    ("server.js", 1, 50, 1392, "b7e763a7f3694c0f98838ed88c293e993da8743e043bdbee11993230b90fd2c3"),
+    ("package.json", 1, 42, 1352, "3fa36215311cc44f2eeadf2c92aad854446f9e61be166f51dc30a3c9cbe23f76"),
+    ("api/cart/index.js", 64, 97, 1171, "c8854e43482b470ca36e6fabbab918fba43742da24c429e83bec13828bc6ac20"),
+    ("api/endpoints.js", 1, 28, 937, "ccbc1734907d07a2a8180d69b5c017bf5e8e34a087457abc95e0f9c7f7035463"),
+)
+_SOCK_CALLER = ("repo:front-end", "52dee656f4423be041619bbb090205f912e00113")
+_SOCK_PROVIDER = ("repo:carts", "f4e80051668c6a83359c41b03a27baefa590adc8")
 
 
 @dataclass(frozen=True)
@@ -44,7 +55,7 @@ class LocalHttpQualification(GuidedHttpProfile):
 
     @property
     def digest(self):
-        return _digest(("sock-shop-local-http/dummy/1", super().digest, self.run_id, self.session_id, self.runtime_digest,
+        return _digest(("sock-shop-local-http/dummy/2", super().digest, self.run_id, self.session_id, self.runtime_digest,
                         self.deployment_digest, self.expires, MODEL, CONTEXT, CALLS_PER_ROLE, 180, 600, 2700,
                         BYTES_PER_PACKET, EXCERPT_BYTES, PINNED_BLOB_BYTES))
 
@@ -59,6 +70,43 @@ class DummyLocalHttpRole(RoleAdapter):
     """Registration marker for trusted in-process test callbacks. LocalHost creates none."""
 
 
+@dataclass(frozen=True)
+class LiveLocalHttpQualification(LocalHttpQualification):
+    """Source-bearing exception for the one explicitly approved public caller pin."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        extents = tuple((p.path, p.start_line, p.end_line, size, digest) for p, digest, size in self.reads)
+        if (self.enterprise != "enterprise:sock-post-control" or self.caller != _SOCK_CALLER
+                or self.provider != _SOCK_PROVIDER
+                or self.modules != tuple(row[0] for row in _SOCK_EXTENTS) or extents != _SOCK_EXTENTS):
+            raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+
+    @classmethod
+    def from_host_profile(cls, enterprise, roles, record):
+        keys = ("runId", "sessionId", "runtimeDigest", "deploymentDigest", "expires")
+        if not isinstance(record, dict) or set(record) != set(keys):
+            raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+        modules = tuple(row[0] for row in _SOCK_EXTENTS)
+        reads = tuple((Locator(path, first, last), digest, size) for path, first, last, size, digest in _SOCK_EXTENTS)
+        return cls(enterprise, _SOCK_CALLER, _SOCK_PROVIDER, roles, modules, reads, *(record[key] for key in keys))
+
+    @property
+    def digest(self):
+        return _digest(("sock-shop-local-http/live/1", super().digest, MODEL_DIGEST, DAEMON_DIGEST, RUNNER_DIGEST,
+                        TEMPLATE_DIGEST, OUTPUT_LIMIT))
+
+    def authorize_run(self, scope, actor, policy, session, binding):
+        self.authorize(scope, actor, policy)
+        _authorize(actor, policy, "qualify_local_http_live",
+                   (scope.enterprise, scope.repository_id, scope.commit, self.digest, session, binding))
+
+
+@dataclass(frozen=True)
+class LiveLocalHttpRole(RoleAdapter):
+    """Registered only from OllamaProvider's exact live-local transport."""
+
+
 def _wire(value):
     try:
         return json.dumps(value, ensure_ascii=True, allow_nan=False).encode("ascii")
@@ -67,6 +115,21 @@ def _wire(value):
 
 
 class LocalHttpAttempts:
+    _RESERVED_FIELDS = ("role", "ordinal", "deadline", "packetDigest", "payloadBytes", "sourceBytes", "reservedTokens",
+                        "inputTokenBound")
+
+    def envelope(self, request):
+        from kge_v5.providers.model_ollama import chat_envelope
+
+        envelope = chat_envelope(request, MODEL, CONTEXT, False)
+        if isinstance(self.profile, LiveLocalHttpQualification):
+            envelope["messages"] = compact_messages(request)
+            envelope["options"]["num_predict"] = OUTPUT_LIMIT
+        return envelope
+
+    def _reservation_digest(self, row):
+        return _digest((self.record["binding"], *(row.get(key) for key in self._RESERVED_FIELDS)))
+
     def __init__(self, profile, state, save, session, timeout, authorize, protected):
         if session != profile.session_id:
             raise RegistryError("INVALID_LOCAL_HTTP_SESSION")
@@ -90,6 +153,7 @@ class LocalHttpAttempts:
         for index, row in enumerate(self.record["attempts"], 1):
             if (not isinstance(row, dict) or row.get("ordinal") != index or row.get("role") not in ROLES
                     or row.get("outcome") not in {"RESERVED", "REPLIED", "APPLIED"}
+                    or row.get("reservationDigest") != self._reservation_digest(row)
                     or type(row.get("sourceBytes")) is not int or not 0 <= row["sourceBytes"] <= EXCERPT_BYTES
                     or row["outcome"] != "APPLIED" and index != len(self.record["attempts"])):
                 raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
@@ -141,14 +205,16 @@ class LocalHttpAttempts:
             size += len(blob)
         return size
 
-    def resume(self, role, calls):
+    def resume(self, role, calls, measured, expected_envelope):
         rows = self._role_rows(role)
-        if len(rows) != calls:
+        if len(rows) != calls or sum(row["outcome"] == "APPLIED" for row in rows) != measured:
             raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
         if rows and rows[-1]["outcome"] == "REPLIED":
             row = rows[-1]
             self.require_current(role)
-            if _digest(row["reply"]) != row["replyDigest"]:
+            body = _wire(expected_envelope())
+            if (sha256(body).hexdigest() != row["packetDigest"] or len(body) != row["payloadBytes"]
+                    or _digest((row["reservationDigest"], row.get("reply"))) != row.get("replyDigest")):
                 raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
             return AdaptiveReply(**row["reply"])
         return None
@@ -156,6 +222,8 @@ class LocalHttpAttempts:
     def invoke(self, role, request, transport, envelope):
         self.require_current(role)
         attempts = self.record["attempts"]
+        if attempts and attempts[-1]["outcome"] != "APPLIED":
+            raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
         rows = self._role_rows(role)
         remaining = min(CALLS_PER_ROLE - len(rows), 2 * CALLS_PER_ROLE - len(attempts))
         if remaining <= 0 or request["remaining"]["modelCalls"] != remaining:
@@ -172,15 +240,21 @@ class LocalHttpAttempts:
         reject_sensitive_intake(envelope, self.protected)
         if len(body) > BYTES_PER_PACKET:
             raise RegistryError("LOCAL_HTTP_BYTE_LIMIT")
+        live = isinstance(self.profile, LiveLocalHttpQualification)
+        bound = prompt_bound(envelope) if live else None
         deadline = min(self.record["deadline"], monotonic() + 180)
         row = {"role": role, "ordinal": len(attempts) + 1, "outcome": "RESERVED", "deadline": deadline,
                "packetDigest": sha256(body).hexdigest(), "payloadBytes": len(body), "sourceBytes": source,
                "reservedTokens": CONTEXT}
+        if live:
+            row["inputTokenBound"] = bound
+        row["reservationDigest"] = self._reservation_digest(row)
         attempts.append(row)
         self.save(self.state)
         try:
             self.require_current(role, deadline)
-            response = transport(request)
+            response = (transport(envelope, deadline, authorize=lambda: self.require_current(role, deadline))
+                        if live else transport(request))
             if not isinstance(response, AdaptiveReply):
                 raise RegistryError("MODEL_USAGE_UNAVAILABLE")
             count = (response.prompt_tokens, response.completion_tokens)
@@ -191,6 +265,8 @@ class LocalHttpAttempts:
             self.require_current(role, deadline)
             if response.total_tokens > CONTEXT:
                 raise RegistryError("LOCAL_HTTP_TOKEN_LIMIT")
+            if live and (count[0] > bound or count[1] > OUTPUT_LIMIT):
+                raise RegistryError("LOCAL_HTTP_TOKEN_LIMIT")
             wire = {"model": MODEL, "done": True, "message": {"role": "assistant",
                     "content": _wire(response.plan).decode("ascii")},
                     "prompt_eval_count": count[0], "eval_count": count[1]}
@@ -198,6 +274,10 @@ class LocalHttpAttempts:
                 raise RegistryError("LOCAL_HTTP_BYTE_LIMIT")
             reject_sensitive_intake(response.plan, self.protected)
         except RegistryError as error:
+            usage = getattr(error, "usage", None)
+            if isinstance(usage, ReportedUsage):
+                row.update(reportedTokens=usage.checked(), promptTokens=usage.input_tokens,
+                           completionTokens=usage.output_tokens)
             self.hold(error.code)
             raise
         except Exception:
@@ -205,7 +285,7 @@ class LocalHttpAttempts:
             raise RegistryError("LOCAL_HTTP_TRANSPORT_FAILED") from None
         reply = {"plan": response.plan, "total_tokens": response.total_tokens,
                  "prompt_tokens": count[0], "completion_tokens": count[1]}
-        row.update(outcome="REPLIED", reply=reply, replyDigest=_digest(reply))
+        row.update(outcome="REPLIED", reply=reply, replyDigest=_digest((row["reservationDigest"], reply)))
         self.save(self.state)
         return response
 

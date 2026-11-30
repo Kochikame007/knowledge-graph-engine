@@ -269,7 +269,7 @@ class GuidedSessions:
             previous = self._read(session, actor, policy) if session else {}
             if previous.get("state") in {"RUNNING", "WAITING_FOR_RESPONSE", "AWAITING_APPROVAL", "CANCELLED", "FAILED"}:
                 raise RegistryError("INVALID_TRANSITION")
-            if any({"fixtureUsage", "supervisedUsage"} & state.keys()
+            if any({"fixtureUsage", "supervisedUsage", "localHttpUsage"} & state.keys()
                    for state in previous.get("adaptiveCheckpoints", {}).values()):
                 raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
             scan = previous.get("inventoryScan")
@@ -321,7 +321,7 @@ class GuidedSessions:
             retained = {job["repositoryId"] for job in checked["jobs"]
                         if prior_jobs.get(job["repositoryId"]) == job}
         plan_repositories = {job["repositoryId"] for job in checked["jobs"]}
-        if any(("supervisedUsage" in state or "fixtureUsage" in state and repo not in retained)
+        if any(("supervisedUsage" in state or ({"fixtureUsage", "localHttpUsage"} & state.keys()) and repo not in retained)
                for repo, state in current.get("adaptiveCheckpoints", {}).items()):
             raise RegistryError("ADAPTIVE_CHECKPOINT_STALE")
         adaptive = ({"adaptiveCheckpoints": {repo: state for repo, state in current.get("adaptiveCheckpoints", {}).items()
@@ -899,6 +899,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             explicit = explicit or bool(independent)
             if not modules and (len(applications) > 1 or not explicit and not applications):
                 raise RegistryError("NEEDS_INPUT")
+            if isinstance(http, LocalHttpQualification) and http.session_id != session["id"]:
+                raise RegistryError("INVALID_LOCAL_HTTP_SESSION")
             roles = _guided_roles(runtime, scope, intake, actor, policy)
             if declarative:
                 for permission in ("generate_candidates", "verify_candidates"):

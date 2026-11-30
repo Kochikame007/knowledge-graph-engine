@@ -8,6 +8,8 @@ from time import monotonic
 from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import ModelProviderError
+from kge_v5.providers.fixture_qualification import ReportedUsage
+from kge_v5.providers.local_http_prompt import MODEL_DIGEST, OUTPUT_LIMIT, prompt_bound
 from kge_v5.sources.registry import _digest
 from kge_v5.semantic import valid_name
 
@@ -54,14 +56,17 @@ def _remaining(deadline):
 class _DeadlineSocket:
     """Guard each HTTP write, including separate headers and body."""
 
-    def __init__(self, socket, deadline):
+    def __init__(self, socket, deadline, authorize=None):
         self._socket = socket
         self._deadline = deadline
+        self._authorize = authorize
 
     def __getattr__(self, name):
         return getattr(self._socket, name)
 
     def sendall(self, data):
+        if self._authorize is not None:
+            self._authorize()
         self._socket.settimeout(_remaining(self._deadline))
         _remaining(self._deadline)
         self._socket.sendall(data)
@@ -160,7 +165,16 @@ class OllamaProvider:
         return RoleAdapter(self.identity, self.destination, self.invoke, self.version, adaptive_only=True,
                            run_until=self.invoke, adaptive_model_calls=self.adaptive_calls)
 
-    def _request(self, path, deadline, payload=None):
+    def live_http_adapter(self):
+        from kge_v5.providers.local_http_qualification import CONTEXT, MODEL, LiveLocalHttpRole
+
+        if (self.host != "127.0.0.1" or self.model != MODEL or self.model_digest != MODEL_DIGEST
+                or self.context != CONTEXT or self.think is not False or self.timeout > 180
+                or self.adaptive_calls is not None or not self.destination.startswith("ollama-local:")):
+            raise ModelProviderError("INVALID_LOCAL_HTTP_PROFILE")
+        return LiveLocalHttpRole(self.identity, self.destination, self.invoke_live_http, self.version, adaptive_only=True)
+
+    def _request(self, path, deadline, payload=None, *, live_response_limit=None, authorize=None):
         if payload is None:
             method, args = "GET", ()
         else:
@@ -172,11 +186,11 @@ class OllamaProvider:
             connection.timeout = _remaining(deadline)
             connection.connect()
             _remaining(deadline)
-            connection.sock = _DeadlineSocket(connection.sock, deadline)
+            connection.sock = _DeadlineSocket(connection.sock, deadline, authorize)
             connection.request(method, path, *args)
             with connection.getresponse() as response:
                 status = response.status
-                raw = response.read(_MAX_RESPONSE + 1)
+                raw = response.read((live_response_limit or _MAX_RESPONSE) + 1)
         except TimeoutError:
             raise ModelProviderError("MODEL_TIMEOUT") from None
         except (ConnectionRefusedError, ConnectionResetError):
@@ -185,7 +199,20 @@ class OllamaProvider:
             raise ModelProviderError("MODEL_TRANSPORT_FAILED") from None
         finally:
             connection.close()
-        _remaining(deadline)
+        if live_response_limit is None:
+            _remaining(deadline)
+        elif status == 200 and len(raw) <= live_response_limit:
+            # Decode complete trusted counters even when the acceptance deadline elapsed in flight.
+            result = _json(raw)
+            try:
+                _remaining(deadline)
+            except ModelProviderError as error:
+                raise ModelProviderError(error.code, usage=self._live_usage(result)) from None
+            return result
+        elif len(raw) > live_response_limit:
+            raise ModelProviderError("LOCAL_HTTP_BYTE_LIMIT")
+        else:
+            _remaining(deadline)
         if len(raw) > _MAX_RESPONSE:
             raise ModelProviderError("BUDGET_EXCEEDED")
         if 300 <= status < 400:
@@ -224,6 +251,45 @@ class OllamaProvider:
         requirement_id = payload["requirement"]["requirementId"]
         chat = chat_envelope(payload, self.model, self.context, self.think)
         result = self._request("/api/chat", deadline, chat)
+        return self._decode_chat(result, requirement_id, claims)
+
+    def _live_usage(self, result):
+        if result.get("model") != self.model or result.get("remote_model") or result.get("remote_host"):
+            return None
+        counts = result.get("prompt_eval_count"), result.get("eval_count")
+        if not all(type(value) is int and value >= 0 for value in counts):
+            return None
+        return ReportedUsage(*counts)
+
+    def invoke_live_http(self, envelope, deadline, *, authorize):
+        from kge_v5.providers.local_http_qualification import BYTES_PER_PACKET
+
+        self.live_http_adapter()  # Recheck the distinct opt-in transport settings.
+        deadline = min(deadline, monotonic() + self.timeout)
+        bound = prompt_bound(envelope)
+        if len(json.dumps(envelope, ensure_ascii=True, allow_nan=False).encode("ascii")) > BYTES_PER_PACKET:
+            raise ModelProviderError("LOCAL_HTTP_BYTE_LIMIT")
+        if (envelope.get("model") != self.model or envelope.get("stream") is not False
+                or self._request("/api/version", deadline).get("version") != "0.40.16"
+                or self._request("/api/status", deadline).get("cloud", {}).get("disabled") is not True):
+            raise ModelProviderError("LOCAL_HTTP_DEPLOYMENT_MISMATCH")
+        self._admit_model(deadline)
+        authorize()
+        result = self._request("/api/chat", deadline, envelope, live_response_limit=BYTES_PER_PACKET, authorize=authorize)
+        usage = self._live_usage(result)
+        if usage is None:
+            raise ModelProviderError("MODEL_USAGE_UNAVAILABLE")
+        if usage.input_tokens > bound or usage.output_tokens > OUTPUT_LIMIT:
+            raise ModelProviderError("LOCAL_HTTP_TOKEN_LIMIT", usage=usage)
+        schema = envelope["format"]
+        claims = "witnesses" if "witnesses" in schema["required"] else "candidates"
+        requirement_id = schema["properties"]["requirementId"]["const"]
+        try:
+            return self._decode_chat(result, requirement_id, claims)
+        except ModelProviderError as error:
+            raise ModelProviderError(error.code, usage=usage) from None
+
+    def _decode_chat(self, result, requirement_id, claims):
         if result.get("done_reason") == "length":
             raise ModelProviderError("MODEL_OUTPUT_LIMIT")
         message = result.get("message")

@@ -155,7 +155,8 @@ def pinned(root):
             "carts", "addToCart", {0: (1, 50), 2: (64, 97)})
 
 
-def run(work, sources, control=None, *, local_benchmark=False, restart=False, deployment=None):
+def run(work, sources, control=None, *, local_benchmark=False, restart=False, deployment=None,
+        live_benchmark=False, restart_corrupt=False):
     isolated = work / "knowledge"
     isolated.mkdir()
     caller, provider, pin_a, pin_b, modules, service, handler, selection = sources
@@ -173,6 +174,7 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False, de
     if control == "digest":
         location, _, length = extents[0]
         extents[0] = (location, "0" * 64, length)
+    local_benchmark = local_benchmark or live_benchmark
     role_specs = ROLES if not local_benchmark else tuple(
         (identity, version, destination.replace("offline:", "ollama-local:")) for identity, version, destination in ROLES)
     enrollment = GuidedHttpProfile(enterprise, (caller_id, pin_a), (provider_id, pin_b), ROLES, modules, tuple(extents))
@@ -237,29 +239,81 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False, de
     if local_benchmark:
         from time import time
         from kge_v5.acquisition.adaptive import AdaptiveReply
-        from kge_v5.providers.local_http_qualification import DummyLocalHttpRole, LocalHttpQualification
-
-        enrollment = LocalHttpQualification(enterprise, (caller_id, pin_a), (provider_id, pin_b), role_specs,
-                                            modules, tuple(extents), "dummy-control", caller_session["id"],
-                                            "1" * 64, "2" * 64, int(time()) + 2700)
+        from kge_v5.providers.local_http_qualification import (DummyLocalHttpRole, LiveLocalHttpQualification,
+                                                               LocalHttpQualification, MODEL)
+        from kge_v5.providers.local_http_prompt import MODEL_DIGEST, prompt_bound
+        from kge_v5.providers.model_ollama import OllamaProvider
 
         def local_reply(name, packet):
             assert packet["remaining"]["modelCalls"] == (3 if packet["feedback"] else 4)
             return AdaptiveReply(respond(name, packet), 150, 100, 50)
 
-        roles = {name: lambda name=name, role=role: DummyLocalHttpRole(
-            role[0], role[2], lambda packet: local_reply(name, packet), role[1], adaptive_only=True)
-            for name, role in zip(("generation", "verification"), role_specs, strict=True)}
+        names = ("generation", "verification")
+        if live_benchmark:
+            providers = {name: OllamaProvider({"url": "http://127.0.0.1:11434", "allowLoopbackHttp": True,
+                                               "localOnly": True, "model": MODEL, "modelDigest": MODEL_DIGEST,
+                                               "identity": role[0], "version": "live-control",
+                                               "destination": role[2], "contextTokens": 8192,
+                                               "think": False, "timeoutSeconds": 180})
+                         for name, role in zip(names, role_specs, strict=True)}
+            role_specs = tuple((adapter.identity, adapter.version, adapter.destination) for adapter in providers.values())
+            roles = {name: adapter.live_http_adapter for name, adapter in providers.items()}
+            profile_class = LiveLocalHttpQualification
+
+            def provider_double(name, path, deadline, envelope=None, *, live_response_limit=None, authorize=None):
+                if path == "/api/version":
+                    return {"version": "0.40.16"}
+                if path == "/api/status":
+                    return {"cloud": {"disabled": True}}
+                if path == "/api/tags":
+                    return {"models": [{"name": MODEL, "digest": MODEL_DIGEST}]}
+                assert path == "/api/chat" and live_response_limit == 16 * 1024
+                authorize()
+                body = envelope["messages"][1]["content"]
+                assert prompt_bound(envelope) <= 6656 and "_debug_render_only" not in envelope
+                feedback = []
+                for marker in re.finditer(r"(?m)^Excerpt (\S+) (\S+) (\d+) (\d+) \((\d+) bytes\)\n", body):
+                    observation, path, first, last, length = marker.groups()
+                    start, end = int(first), int(last)
+                    excerpt = body[marker.end():].encode()[:int(length)].decode()
+                    check = "\n".join(git_blob(caller, pin_a, path).splitlines()[start - 1:end])
+                    assert excerpt == check
+                    feedback.append({"result": {"text": excerpt, "evidence": {"path": path},
+                                                "observationId": observation}})
+                requirement = envelope["format"]["properties"]["requirementId"]["const"]
+                packet = {"semanticKinds": {"http-call": {}}, "feedback": feedback,
+                          "requirement": {"requirementId": requirement, "samplePaths": sorted(modules),
+                                          "readExtents": enrollment.extents()},
+                          "remaining": {"modelCalls": 3 if feedback else 4}}
+                assert f"Remaining calls {packet['remaining']['modelCalls']}," in body
+                plan = respond(name, packet)
+                plan.setdefault("witnesses" if name == "verification" else "candidates", [])
+                return {"model": MODEL, "done": True, "prompt_eval_count": 100, "eval_count": 50,
+                        "message": {"role": "assistant", "content": json.dumps(plan)}}
+
+            for name, adapter in providers.items():
+                adapter._request = lambda *args, name=name, **kwargs: provider_double(name, *args, **kwargs)
+        else:
+            profile_class = LocalHttpQualification
+            roles = {name: lambda name=name, role=role: DummyLocalHttpRole(
+                role[0], role[2], lambda packet: local_reply(name, packet), role[1], adaptive_only=True)
+                for name, role in zip(names, role_specs, strict=True)}
+        enrollment = profile_class(enterprise, (caller_id, pin_a), (provider_id, pin_b), role_specs,
+                                   modules, tuple(extents), "benchmark-control", caller_session["id"],
+                                   "1" * 64, "2" * 64, int(time()) + 2700)
 
         def local_policy(actor, operation, scope):
-            if operation == "qualify_local_http_dummy":
+            if operation == ("qualify_local_http_live" if live_benchmark else "qualify_local_http_dummy"):
                 return actor == "operator" and scope[-2] == caller_session["id"]
             if operation == "model_egress":
                 return actor == "operator" and scope[-1] in {role[2] for role in role_specs}
             return policy(actor, operation, scope)
 
         operator, reviewer = ({**auth, "policy": local_policy} for auth in (operator, reviewer))
-        factory = AdapterFactory({"guided-http": roles}, local_http_profiles={"guided-http": enrollment})
+        enrollments = {"guided-http": enrollment}
+        factory = AdapterFactory({"guided-http": roles},
+                                 **({"live_local_http_profiles": enrollments} if live_benchmark else
+                                    {"local_http_profiles": enrollments}))
     else:
         roles = {name: lambda name=name, role=role: RoleAdapter(
             role[0], role[2], lambda packet: respond(name, packet), role[1], adaptive_only=True, adaptive_model_calls=2)
@@ -268,6 +322,7 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False, de
     runtime = IngestionRuntime(onboarding, queue, store, adapter_factory=factory,
                                deployment_declaration=deployment[1] if deployment else None)
     proof_outputs = {}
+    transport_metrics = {}
     jobs = [(provider_id, provider, pin_b, "deterministic", "api", ".java"),
             (caller_id, caller, pin_a, "adaptive", "call", ".js")]
     if deployment:
@@ -295,13 +350,14 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False, de
 
             def interrupt(*args, **kwargs):
                 nonlocal session
-                saved = original(*args, **kwargs)
                 checkpoint = kwargs.get("adaptiveCheckpoints", {}).get(caller_id, {})
                 attempts = checkpoint.get("localHttpUsage", {}).get("attempts", ())
                 if attempts and attempts[0]["outcome"] == "REPLIED":
-                    session = saved
+                    if restart_corrupt:
+                        attempts[0]["packetDigest"] = "0" * 64
+                    session = original(*args, **kwargs)
                     raise Interrupted
-                return saved
+                return original(*args, **kwargs)
 
             with patch.object(guided, "update", side_effect=interrupt):
                 try:
@@ -311,7 +367,13 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False, de
                 else:
                     raise AssertionError("durable reply was not interrupted")
             guided = GuidedSessions(work / "sessions", isolated, enterprise, queue)
-        plan = guided.run(session, ready["planDigest"], runtime, policy_version="guided-http-offline", **operator)
+        try:
+            plan = guided.run(session, ready["planDigest"], runtime, policy_version="guided-http-offline", **operator)
+        except RegistryError as error:
+            if not restart_corrupt or mode != "adaptive" or error.code != "LOCAL_HTTP_CHECKPOINT_STALE":
+                raise
+            assert trace == [("generation", 0)]
+            return {"restartRejected": error.code, "roleCalls": len(trace)}
         assert plan["state"] == "AWAITING_APPROVAL", plan
         review = store.review(plan["proposalId"], **operator)
         proof_outputs[repo] = review["contributions"][repo].get("guidedHttpProof", {})
@@ -321,6 +383,9 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False, de
             assert [row["outcome"] for row in attempts] == ["APPLIED"] * 4, (
                 assessment["requirements"], assessment.get("independentVerification"), attempts)
             assert [row["reportedTokens"] for row in attempts] == [150] * 4
+            if live_benchmark:
+                transport_metrics["inputTokenBounds"] = [row["inputTokenBound"] for row in attempts]
+                transport_metrics["sourceBytes"] = [row["sourceBytes"] for row in attempts]
         if deployment and repo == deploy_profile.repository:
             before_deployment = store.published(actor="reader", policy=policy)
             scope, _ = onboarding.resume(approval, **operator)
@@ -385,7 +450,7 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False, de
         assert read.call_count == raw.call_count == 0
     return {"control": control, "revision": graph["revision"], "bindings": len(graph["bindings"]),
             "bindingId": next(iter(graph["bindings"]), None),
-            "roleCalls": len(trace), "graphSourceReads": 0, **deployment_result}
+            "roleCalls": len(trace), "graphSourceReads": 0, **deployment_result, **transport_metrics}
 
 
 def git_blob(root, commit, path):
@@ -398,16 +463,23 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pinned", type=Path)
     parser.add_argument("--local-benchmark", action="store_true")
+    parser.add_argument("--live-adapter-controlled", action="store_true")
     parser.add_argument("--restart", action="store_true")
+    parser.add_argument("--restart-corrupt", action="store_true")
     parser.add_argument("--control", choices=("outside", "range", "digest", "roles", "authority",
                                                 "mapping", "ambiguity", "missing", "resolution", "waterfall",
                                                 "malformed", "ambiguity-spaced", "ambiguity-commented",
                                                 "inventory-uncertain", "inventory-get", "inventory-inert"))
     args = parser.parse_args()
-    if args.restart and not args.local_benchmark:
-        parser.error("--restart requires --local-benchmark")
+    if args.restart and not (args.local_benchmark or args.live_adapter_controlled):
+        parser.error("--restart requires a local benchmark control")
+    if args.restart_corrupt and not args.restart:
+        parser.error("--restart-corrupt requires --restart")
+    if args.live_adapter_controlled and (not args.pinned or args.control):
+        parser.error("--live-adapter-controlled requires the pinned positive fixture")
     with TemporaryDirectory(prefix="guided-http-control-") as directory:
         root = Path(directory).resolve()
         sources = pinned(args.pinned.resolve()) if args.pinned else fabricated(root, args.control)
         print(json.dumps(run(root, sources, args.control, local_benchmark=args.local_benchmark,
-                             restart=args.restart), sort_keys=True))
+                             restart=args.restart, live_benchmark=args.live_adapter_controlled,
+                             restart_corrupt=args.restart_corrupt), sort_keys=True))

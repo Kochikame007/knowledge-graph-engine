@@ -18,6 +18,7 @@ from kge_v5.execution import AdapterFactory, diagnostic_request
 from kge_v5.sources.inventory import FixtureInventory, GitHubInventory
 from kge_v5.providers.model_ollama import OllamaProvider
 from kge_v5.providers.model_codex import CodexProvider
+from kge_v5.providers.local_http_qualification import LiveLocalHttpQualification
 from kge_v5.sources.registry import RegistryError, _authorize, _valid_id
 
 
@@ -154,15 +155,35 @@ class LocalHost:
 
             return RoleAdapter(settings["identity"], settings["destination"], invoke, settings["version"])
 
-        for profile, roles in self.config.get("models", {}).items():
+        models = self.config.get("models", {})
+        enrollments = self.config.get("sockShopLocalHttp", {})
+        if not isinstance(enrollments, dict) or len(enrollments) > 1 or not enrollments.keys() <= models.keys():
+            raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+        live = {}
+        for profile, roles in models.items():
+            if profile in enrollments:
+                if (not isinstance(roles, dict) or roles.keys() != {"generation", "verification"}
+                        or any(not isinstance(settings, dict) or settings.get("type") != "ollama"
+                               for settings in roles.values())):
+                    raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+                providers = {name: OllamaProvider(roles[name]) for name in ("generation", "verification")}
+                adapters = tuple(provider.live_http_adapter() for provider in providers.values())
+                if len({(provider.host, provider.port) for provider in providers.values()}) != 1:
+                    raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
+                specs = tuple((role.identity, role.version, role.destination) for role in adapters)
+                live[profile] = LiveLocalHttpQualification.from_host_profile(self.enterprise, specs, enrollments[profile])
+                profiles[profile] = {name: provider.live_http_adapter for name, provider in providers.items()}
+                continue
             profiles[profile] = {name: lambda settings=settings, role=name: constructor(settings, role)
                                  for name, settings in roles.items()}
-        return AdapterFactory(profiles)
+        return AdapterFactory(profiles, live_local_http_profiles=live)
 
     def diagnose_model(self, profile, *, protected_values=()):
         """Probe both configured roles with a fixed, source-free adaptive request."""
         _authorize(self.actor, self.policy, "diagnose_model", (self.enterprise, profile))
         factory = self.adapter_factory()
+        if isinstance(factory.guided_http_profile(profile), LiveLocalHttpQualification):
+            raise RegistryError("MODEL_ROLE_UNSUPPORTED")
         planner = adaptive_role(factory, profile, protected_values)
         verifier = adaptive_verifier_role(factory, profile, planner, protected_values)
         if verifier is None:

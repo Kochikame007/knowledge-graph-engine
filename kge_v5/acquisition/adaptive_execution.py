@@ -15,9 +15,8 @@ from kge_v5.proof.guided_http import admit_caller
 from kge_v5.agents import validate_role_declarations
 from kge_v5.sources.evidence import reject_sensitive_intake
 from kge_v5.providers.fixture_qualification import FixtureAttempts, ReportedUsage, fixture_usage_report
-from kge_v5.providers.local_http_qualification import (BYTES_PER_PACKET, CALLS_PER_ROLE, CONTEXT, MODEL,
+from kge_v5.providers.local_http_qualification import (BYTES_PER_PACKET, CALLS_PER_ROLE, CONTEXT,
                                                        PINNED_BLOB_BYTES, LocalHttpAttempts, LocalHttpQualification)
-from kge_v5.providers.model_ollama import chat_envelope
 from kge_v5.acquisition.ingestion_plan import publication_assessment
 from kge_v5.acquisition.investigation import InvestigationTools, TOOL_VERSION
 from kge_v5.sources.registry import RegistryError, _authorize, _digest
@@ -179,8 +178,7 @@ def _verify_scopes(reader, investigations, verification_role, factory, base, rem
     if fixture:
         invoke = lambda data: _fixture_invoke(fixture, factory, "verification", verification_role, data)
     elif local:
-        invoke = lambda data: local.invoke("verification", data, verification_role.run,
-                                           chat_envelope(data, MODEL, CONTEXT, False))
+        invoke = lambda data: local.invoke("verification", data, verification_role.run, local.envelope(data))
     elif not exchange:
         invoker = factory.invocation(max(0.01, remaining_seconds - sum(
             value["metrics"]["elapsedMs"] for value in saved.values()) / 1000), limits["modelCalls"])
@@ -398,7 +396,7 @@ def execute_adaptive_job(reader, extraction, job, *, factory, settings, objectiv
             if fixture:
                 invoke = lambda data: _fixture_invoke(fixture, factory, "generation", role, data)
             elif local:
-                invoke = lambda data: local.invoke("generation", data, role.run, chat_envelope(data, MODEL, CONTEXT, False))
+                invoke = lambda data: local.invoke("generation", data, role.run, local.envelope(data))
             elif not exchange:
                 invoke = lambda data: invoker(role, data)
             result = run_investigation(request, tools, invoke, budget=budget,

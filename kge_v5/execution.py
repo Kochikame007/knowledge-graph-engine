@@ -9,7 +9,8 @@ from kge_v5.agents import RoleAdapter, RoleBudget, _budget, run_roles, validate_
 from kge_v5.acquisition.http_profile import GuidedHttpProfile
 from kge_v5.sources.evidence import Locator
 from kge_v5.providers.fixture_qualification import FixtureQualification, ROLES
-from kge_v5.providers.local_http_qualification import DummyLocalHttpRole, LocalHttpQualification
+from kge_v5.providers.local_http_qualification import (DummyLocalHttpRole, LiveLocalHttpQualification,
+                                                       LiveLocalHttpRole, LocalHttpQualification)
 from kge_v5.sources.registry import RegistryError, _authorize
 
 
@@ -35,16 +36,21 @@ def diagnostic_request(role):
 class AdapterFactory:
     """Host registers adapter constructors by profile and role once."""
 
-    def __init__(self, profiles, *, fixture_profiles=None, guided_http_profiles=None, local_http_profiles=None):
+    def __init__(self, profiles, *, fixture_profiles=None, guided_http_profiles=None, local_http_profiles=None,
+                 live_local_http_profiles=None):
         self._profiles = {name: dict(roles) for name, roles in profiles.items()}
         self._fixtures = dict(fixture_profiles or {})
         self._guided_http = dict(guided_http_profiles or {})
         local_http = dict(local_http_profiles or {})
+        live_http = dict(live_local_http_profiles or {})
         if (set(local_http) & self._guided_http.keys()
+                or set(live_http) & (local_http.keys() | self._guided_http.keys())
                 or any(type(profile) is not LocalHttpQualification for profile in local_http.values())
+                or any(type(profile) is not LiveLocalHttpQualification for profile in live_http.values())
                 or any(isinstance(profile, LocalHttpQualification) for profile in self._guided_http.values())):
             raise RegistryError("INVALID_LOCAL_HTTP_PROFILE")
         self._guided_http.update(local_http)
+        self._guided_http.update(live_http)
         if any(not isinstance(profile, FixtureQualification) or set(self._profiles.get(name, ())) != set(ROLES)
                for name, profile in self._fixtures.items()):
             raise RegistryError("INVALID_FIXTURE_PROFILE")
@@ -96,7 +102,13 @@ class AdapterFactory:
                 adapter.diagnostics_only or
                 (adapter.identity, adapter.version, adapter.destination) != enrollment.roles[ROLES.index(name)]):
             raise RegistryError("INVALID_GUIDED_HTTP_PROFILE")
-        if isinstance(enrollment, LocalHttpQualification) and (
+        if isinstance(enrollment, LiveLocalHttpQualification):
+            from kge_v5.providers.model_ollama import OllamaProvider
+
+            if (type(adapter) is not LiveLocalHttpRole or adapter.run_until is not None
+                    or getattr(adapter.run, "__func__", None) is not OllamaProvider.invoke_live_http):
+                raise RegistryError("LOCAL_HTTP_LIVE_DISABLED")
+        elif isinstance(enrollment, LocalHttpQualification) and (
                 type(adapter) is not DummyLocalHttpRole or adapter.run_until is not None):
             raise RegistryError("LOCAL_HTTP_LIVE_DISABLED")
         return adapter

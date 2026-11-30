@@ -1,5 +1,6 @@
 """Inspect the pinned Ollama render path with fixed fabricated text and no inference."""
 
+import argparse
 import hashlib
 import http.client
 import json
@@ -58,7 +59,7 @@ def verify_child(pid, parent, executable):
     assert child["ParentProcessId"] == parent and Path(child["ExecutablePath"]).resolve() == executable
 
 
-def main():
+def main(render_oracle=False):
     daemon = Path(shutil.which("ollama.exe")).resolve()
     runner = daemon.parent / "lib/ollama/llama-server.exe"
     existing_models = Path.home() / ".ollama/models"
@@ -66,6 +67,10 @@ def main():
     assert digest(existing_models / MANIFEST) == MODEL_DIGEST
     model = json.loads((existing_models / MANIFEST).read_bytes())
     assert model["runner"] == "llamacpp" and model["format"] == "gguf"
+    if render_oracle:
+        weights, = [layer["digest"] for layer in model["layers"]
+                    if layer["mediaType"] == "application/vnd.ollama.image.model"]
+        assert digest(existing_models / "blobs" / weights.replace(":", "-")) == weights.removeprefix("sha256:")
 
     runner_port = None
     with tempfile.TemporaryDirectory(prefix="kge-render-only-") as temporary:
@@ -111,6 +116,26 @@ def main():
                 assert all(message["content"] in rendered for message in envelope["messages"])
                 assert not result.get("message", {}).get("content")
                 assert "prompt_eval_count" not in result and "eval_count" not in result
+                if render_oracle:
+                    from kge_v5.providers.local_http_prompt import prompt_bound, render_text
+
+                    assert rendered == render_text(envelope["messages"]), "Local rendering differs from the daemon"
+                    original = dict(envelope)
+                    original.pop("_debug_render_only")
+                    bounds = [prompt_bound(original)]
+                    for text in ("Mixed source-free ASCII and é.\nLine 2.", "x" * 6300 + "\nEnd."):
+                        envelope["messages"][1]["content"] = text
+                        envelope["format"] = {"type": "object", "properties": {"status": {"type": "string"}},
+                                              "required": ["status"], "additionalProperties": False}
+                        reply = request(port, "/api/chat", envelope)
+                        assert reply["_debug_info"]["rendered_template"] == render_text(envelope["messages"])
+                        assert not reply.get("message", {}).get("content")
+                        assert "prompt_eval_count" not in reply and "eval_count" not in reply
+                        bounds.append(prompt_bound({key: value for key, value in envelope.items()
+                                                    if key != "_debug_render_only"}))
+                    evidence = {"version": "0.40.16", "modelDigest": MODEL_DIGEST,
+                                "renderParityBounds": bounds, "generatedContent": False, "privateRequests": 0}
+                    return evidence
                 runner_ports = re.findall(r"(?m)starting llama-server[^\r\n]*--port\s+(\d+)",
                                           logs.read_text(encoding="utf-8", errors="replace"))
                 assert len(runner_ports) == 1, "Cannot identify one owned runner listener"
@@ -135,4 +160,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--render-oracle", action="store_true")
+    result = main(parser.parse_args().render_oracle)
+    if result is not None:
+        print(json.dumps({**result, "testListenerClosed": True, "scratchRemoved": True}, sort_keys=True))
