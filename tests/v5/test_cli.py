@@ -721,6 +721,159 @@ class CliTests(unittest.TestCase):
         self.cli("operator", "guide", "run", session["id"], digest, error="INVALID_TRANSITION")
         self.assertEqual(self.cli("operator", "history"), [])
 
+    def test_local_pilot_status_tracks_interruption_staleness_and_publication(self):
+        self.native_transport_trap = True
+        config = json.loads(self.host.read_text())
+        grant = config["principals"]["operator"]["grants"]
+        manifest = self.root / "pilot.json"
+        repos = ("repo:eligibility", "repo:eligibility-batch")
+        pins = {}
+        sources = []
+        objective = "Find the cited POST /eligibility operation."
+        citation_path = "src/main/java/demo/EligibilityController.java"
+        for index, repository in enumerate(repos):
+            checkout = self.root / f"checkout-{index}"
+            pins[repository] = _fixture_git(checkout, "provider")
+            sources.append({"repositoryId": repository, "commit": pins[repository], "location": str(checkout)})
+        expected_digest = hashlib.sha256((Path(sources[0]["location"]) / citation_path).read_bytes()).hexdigest()
+
+        def start(selected, goal=objective):
+            self.write(manifest, {"objective": goal, "mode": "deterministic", "sources": selected,
+                                  "knowledgeRequirements": [{"repositoryId": repos[0], "category": "api"}]})
+            return self.cli("operator", "guide", "start", "--manifest", manifest, "--non-interactive")["id"]
+
+        def snapshot(session, name):
+            output = self.root / (name + ".html")
+            self.cli("operator", "guide", "export-status", session, "--output", output)
+            html = output.read_text(encoding="utf-8")
+            for value in (*self.tokens.values(), str(self.root), "approvalIds", "contributions", "tokenSha256",
+                          "checkout-0", "checkout-1", "public boolean eligible"):
+                self.assertNotIn(value, html)
+            self.assertNotRegex(html, r"<(?:script|a|form|iframe)\b")
+            return output, html
+
+        initial = start(sources)
+        registration = self.cli("operator", "guide", "registry", initial)
+        self.cli("reviewer", "registry", "approve", registration["id"], registration["digest"])
+        approvals = []
+        for source in sources:
+            repository = source["repositoryId"]
+            self.cli("operator", "scope", "bind", repository, source["location"])
+            approvals.append(self.approve_source(repository, pins[repository]))
+        prior = start(sources[:1])
+        prior_plan = self.cli("operator", "guide", "preflight", prior, approvals[0])["planDigest"]
+        prior_stage = self.cli("operator", "guide", "run", prior, prior_plan)
+        prior_rev = self.publish(prior_stage["proposalId"])["revision"]
+        main = initial
+        ready = self.cli("operator", "guide", "preflight", main, *approvals)
+        self.assertTrue(ready["readyForGeneration"], ready)
+        plan = ready["planDigest"]
+        stale = start(sources)
+        stale_plan = self.cli("operator", "guide", "preflight", stale, *approvals)["planDigest"]
+
+        self.native_graph_only = True
+        empty = self.root / "denied.html"
+        self.cli("reader", "guide", "export-status", main, "--output", empty, error="ACCESS_DENIED")
+        self.assertFalse(empty.exists())
+        path_intake = start(sources, f"Find the operation in {sources[0]['location']}")
+        _, path_status = snapshot(path_intake, "path-in-objective")
+        self.assertNotIn("Find the operation in", path_status)
+        _, html = snapshot(main, "ready")
+        for value in (objective, *pins.keys(), *pins.values(), plan, prior_rev, "Ready for plan review",
+                      f"guide run {main} {plan}"):
+            self.assertIn(value, html)
+        self.cli("operator", "guide", "export-status", main, "--output", self.root / "ready.html",
+                 error="COMMAND_FAILED")
+        self.native_graph_only = False
+        partial = self.cli("operator", "guide", "run", main, plan)
+        self.assertEqual(partial["progress"]["completedJobs"], 1)
+        self.native_graph_only = True
+        _, html = snapshot(main, "interrupted")
+        self.assertIn("In progress", html)
+        self.assertIn(f"guide run {main} {plan}", html)
+        self.assertEqual(self.cli("operator", "guide", "status", main), partial)
+        self.native_graph_only = False
+        staged = self.cli("operator", "guide", "run", main, plan)
+        self.native_graph_only = True
+        _, html = snapshot(main, "staged")
+        self.assertIn("Staged for approval", html)
+        self.assertIn(f'knowledge review {staged["proposalId"]}', html)
+        self.assertEqual(self.cli("operator", "history")[0]["revision"], prior_rev)
+        self.native_graph_only = False
+        current = self.publish(staged["proposalId"])["revision"]
+        self.assertNotEqual(current, prior_rev)
+
+        self.native_graph_only = True
+        stale_status = self.cli("operator", "guide", "status", stale)
+        stale_output, stale_html = snapshot(stale, "stale")
+        self.assertIn("The active published revision changed after review.", stale_html)
+        self.assertIn(f"guide preflight {stale}", stale_html)
+        self.assertIn(current, stale_html)
+        self.assertIn(stale_plan, stale_html)
+        self.assertEqual(self.cli("operator", "guide", "status", stale), stale_status)
+        self.cli("operator", "guide", "run", stale, stale_plan, error="PLAN_STALE")
+        self.assertEqual(self.cli("operator", "history")[0]["revision"], current)
+        recovered = self.cli("operator", "guide", "preflight", stale)
+        self.assertTrue(recovered["readyForGeneration"])
+        self.assertNotEqual(recovered["planDigest"], stale_plan)
+        self.assertEqual(recovered["baseRevision"], current)
+        current_output, current_html = snapshot(main, "active")
+        self.assertIn(f"Active · {current}", current_html)
+        operations = self.cli("reader", "search", "/eligibility", "--kind", "APIOperation")["items"]
+        self.assertEqual(len(operations), 2)
+        operation = next(row for row in operations if row.get("contributionId") == repos[0])
+        self.assertEqual((operation["properties"]["method"], operation["properties"]["path"]), ("POST", "/eligibility"))
+        self.assertTrue(operation["evidenceIds"])
+        explorer = self.root / "reader.html"
+        self.cli("reader", "explore", operation["id"], "--output", explorer)
+        payload = re.search(r'id="explorer-data" type="application/json">([^<]*)</script>',
+                            explorer.read_text(encoding="utf-8"))[1]
+        rendered = json.loads(payload)
+        self.assertEqual(rendered["revision"], current)
+        citations = rendered["views"][operation["id"]]["evidence"]
+        self.assertIn((citation_path, expected_digest), {(row["path"], row["contentDigest"]) for row in citations})
+        self.cli("operator", "explore", operation["id"], "--output", empty, error="ACCESS_DENIED")
+        self.assertFalse(empty.exists())
+        reader_grants = config["principals"]["reader"]["grants"]
+        reader_grants["export_explorer"] = False
+        self.write(self.host, config)
+        self.cli("reader", "explore", operation["id"], "--output", empty, error="ACCESS_DENIED")
+        self.assertFalse(empty.exists())
+        reader_grants["export_explorer"] = True
+
+        grant["read_publication_history"] = False
+        self.write(self.host, config)
+        _, unavailable = snapshot(main, "history-denied")
+        for value in (current, prior_rev, plan, *pins.values(), objective, "Active ·", "Historical ·"):
+            self.assertNotIn(value, unavailable)
+        self.assertIn("Unavailable", unavailable)
+        grant["use_guided_session"] = False
+        self.write(self.host, config)
+        self.cli("operator", "guide", "export-status", main, "--output", empty, error="ACCESS_DENIED")
+        self.assertFalse(empty.exists())
+        grant.update(read_publication_history=True, use_guided_session=True)
+        self.write(self.host, config)
+        self.native_graph_only = False
+        rollback = self.cli("operator", "rollback", "propose", prior_rev)
+        self.assertEqual(self.publish(rollback["id"])["revision"], prior_rev)
+        self.native_graph_only = True
+        historic_output, historic_html = snapshot(main, "historical")
+        self.assertIn(f"Historical · {current}", historic_html)
+        self.assertIn(prior_rev, historic_html)
+        self.assertNotIn(f"Active · {current}", historic_html)
+        self.assertEqual(self.cli("operator", "history")[0]["revision"], prior_rev)
+
+        if browser := os.environ.get("KGE_PILOT_BROWSER"):
+            command = ["node", str(Path(__file__).with_name("pilot_status_browser.cjs")), browser,
+                       str(self.root / "browser"), str(stale_output), str(current_output), str(historic_output),
+                       str(explorer), current]
+            result = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=65)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            print(result.stdout.strip())
+        for artifact in (stale_output, current_output, historic_output, explorer):
+            print(f"Local pilot {artifact.name} sha256 {hashlib.sha256(artifact.read_bytes()).hexdigest()}")
+        print(f"Local pilot active test revision {current}")
+
     def test_guided_intake_and_batch_publication(self):
         source = self.root / "source"
         commit = _fixture_git(source, "provider")

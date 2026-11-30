@@ -19,6 +19,7 @@ from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE
 from kge_v5.orchestration.lifecycle import (
     GuidedSessions, _inventory_candidate, _location, inventory_scope, preflight, readiness_view,
 )
+from kge_v5.orchestration.pilot_status import export_status
 from kge_v5.sources.onboarding import SourceOnboarding
 from kge_v5.graph.ontology import ModelError
 from kge_v5.graph.publication import RevisionStore, _file, _immutable, _locked, _read
@@ -69,7 +70,8 @@ def parser():
     entry = add("setup")
     entry.add_argument("--manifest")
     entry.add_argument("--non-interactive", action="store_true")
-    guide = actions("guide", {"start": "", "resume": "id", "status": "id", "assess": "id", "registry": "id",
+    guide = actions("guide", {"start": "", "resume": "id", "status": "id", "export-status": "id",
+                              "assess": "id", "registry": "id",
                               "preflight": "id", "run": "id", "cancel": "id", "discover": "id app_code",
                               "prepare-native": "id digest", "review-native": "id",
                               "approve-native": "id digest candidate",
@@ -77,6 +79,7 @@ def parser():
                               "approve-relevance": "id digest",
                               "defer": "id repository", "retry": "id repository",
                               "structure": "id approval", "structure-propose": "id approval"})
+    guide["export-status"].add_argument("--output", required=True)
     for decision in ("accept", "reject", "defer"):
         guide["structure-propose"].add_argument("--" + decision, action="append", default=[])
     guide["preflight"].add_argument("approvals", nargs="*")
@@ -327,6 +330,14 @@ class Commands:
                     session = self.guided.save({field: value}, session=session["id"], **self.auth)
             return session
         session = self.guided.read(args.id, **self.auth)
+        if args.action == "export-status":
+            version = self._guided_policy_version(self.host.actor)
+            html = export_status(session, self.guided, self.store, self.auth, version,
+                                 lambda: self._checked_guided_plan(session, self.host.actor),
+                                 self.runtime.protected_values)
+            with Path(args.output).open("x", encoding="utf-8") as output:
+                output.write(html)
+            return {"output": args.output}
         if args.action in {"structure", "structure-propose"}:
             if session["intake"].get("profile") == EXACT_DIRECT_HTTP:
                 raise RegistryError("GUIDED_HTTP_SCOPE_MISMATCH")
@@ -566,6 +577,12 @@ class Commands:
                         "models": self.host.config.get("models", {}),
                         "redactionPolicy": self.host.config.get("protectedEnv", [])})
 
+    def _checked_guided_plan(self, session, actor):
+        expected = session["readiness"]
+        return preflight(session, [job["approvalId"] for job in expected["jobs"]], self.runtime,
+                         actor=actor, policy=self.host.policy, policy_version=self._guided_policy_version(actor),
+                         validate_only=True)
+
     def _check_guided_proposal(self, proposal_id):
         proposal = self.store._proposal(proposal_id)
         report = proposal.get("report")
@@ -580,9 +597,7 @@ class Commands:
             if session.get("proposalId") != proposal_id or session["state"] != "AWAITING_APPROVAL":
                 raise RegistryError("PLAN_STALE")
             expected = session["readiness"]
-            checked = preflight(session, [job["approvalId"] for job in expected["jobs"]], self.runtime,
-                                actor=actor, policy=policy, policy_version=self._guided_policy_version(actor),
-                                validate_only=True)
+            checked = self._checked_guided_plan(session, actor)
             if report["planDigest"] != expected["planDigest"] or expected != checked:
                 raise RegistryError("PLAN_STALE")
             if direct := self.runtime.paired_native_profile(expected["profile"]):
