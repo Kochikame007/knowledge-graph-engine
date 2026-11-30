@@ -23,6 +23,7 @@ from kge_v5.sources.evidence import Locator, SnapshotReader
 from kge_v5.sources.onboarding import SourceOnboarding
 from kge_v5.sources.registry import approve_registry, setup
 from kge_v5.sources.source import LocalBinding, propose_source_scope
+from kge_v5.sources.registry import RegistryError
 
 
 ENTERPRISE = "enterprise:guided-http-control"
@@ -154,7 +155,7 @@ def pinned(root):
             "carts", "addToCart", {0: (1, 50), 2: (64, 97)})
 
 
-def run(work, sources, control=None, *, local_benchmark=False, restart=False):
+def run(work, sources, control=None, *, local_benchmark=False, restart=False, deployment=None):
     isolated = work / "knowledge"
     isolated.mkdir()
     caller, provider, pin_a, pin_b, modules, service, handler, selection = sources
@@ -217,9 +218,12 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False):
         return reply
 
     binding = provider_id if control != "mapping" else caller_id
+    repositories = [provider_id, caller_id]
+    if deployment:
+        repositories.append(deployment[1].repository)
     draft = setup(isolated, {"enterpriseId": enterprise,
                             "repositories": [{"id": repo, "name": repo, "ownershipMode": "repository"}
-                                             for repo in (provider_id, caller_id)],
+                                             for repo in repositories],
                             "providerMappings": [{"serviceKey": service, "repositoryId": binding}]}, **operator)
     approve_registry(isolated, draft, draft["digest"], **reviewer)
     store = RevisionStore(work / "store", enterprise)
@@ -261,11 +265,15 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False):
             role[0], role[2], lambda packet: respond(name, packet), role[1], adaptive_only=True, adaptive_model_calls=2)
             for name, role in zip(("generation", "verification"), ROLES, strict=True)}
         factory = AdapterFactory({"guided-http": roles}, guided_http_profiles={"guided-http": enrollment})
-    runtime = IngestionRuntime(onboarding, queue, store, adapter_factory=factory)
+    runtime = IngestionRuntime(onboarding, queue, store, adapter_factory=factory,
+                               deployment_declaration=deployment[1] if deployment else None)
     proof_outputs = {}
-    for repo, root, commit, mode, category, fmt in (
-            (provider_id, provider, pin_b, "deterministic", "api", ".java"),
-            (caller_id, caller, pin_a, "adaptive", "call", ".js")):
+    jobs = [(provider_id, provider, pin_b, "deterministic", "api", ".java"),
+            (caller_id, caller, pin_a, "adaptive", "call", ".js")]
+    if deployment:
+        deploy_root, deploy_profile, _ = deployment
+        jobs.append((deploy_profile.repository, deploy_root, deploy_profile.commit, "deterministic", "api", ".yaml"))
+    for repo, root, commit, mode, category, fmt in jobs:
         onboarding.bind(LocalBinding(repo, root), **operator)
         proposed = propose_source_scope(isolated, enterprise, repo, commit, **operator)
         approval = onboarding.approve(proposed, proposed["digest"], **reviewer)
@@ -313,8 +321,40 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False):
             assert [row["outcome"] for row in attempts] == ["APPLIED"] * 4, (
                 assessment["requirements"], assessment.get("independentVerification"), attempts)
             assert [row["reportedTokens"] for row in attempts] == [150] * 4
+        if deployment and repo == deploy_profile.repository:
+            before_deployment = store.published(actor="reader", policy=policy)
+            scope, _ = onboarding.resume(approval, **operator)
+            try:
+                store.propose(review["graph"], scope, base_revision=before_deployment["revision"], **operator)
+            except RegistryError as error:
+                assert error.code == "VERIFICATION_REQUIRED", error.code
+            else:
+                raise AssertionError("unverified copied graph was accepted")
+            try:
+                store.publish(review["id"], actor="publisher", policy=policy)
+            except RegistryError as error:
+                assert error.code == "APPROVAL_REQUIRED", error.code
+            else:
+                raise AssertionError("declaration published before approval")
         store.approve(review["id"], review["digest"], **reviewer)
         store.publish(review["id"], actor="publisher", policy=policy)
+        if deployment and repo == deploy_profile.repository:
+            accepted = store.published(actor="reader", policy=policy)
+            for row in accepted["assertions"].values():
+                if row["type"] == "SELECTS_WORKLOAD":
+                    for key in row["evidenceIds"]:
+                        citation = accepted["evidence"][key]
+                        assert citation["startLine"] is citation["endLine"] is None
+                        assert sha256(git_blob(root, commit, citation["path"]).encode()).hexdigest() == citation["contentDigest"]
+
+            def rollback_policy(actor, operation, scope):
+                return actor == "publisher" if operation == "publish_rollback" else policy(actor, operation, scope)
+
+            for expected in (before_deployment, accepted):
+                rollback = store.propose_rollback(expected["revision"], **operator)
+                store.approve(rollback["id"], rollback["digest"], **reviewer)
+                store.publish(rollback["id"], actor="publisher", policy=rollback_policy)
+                assert store.published(actor="reader", policy=policy) == expected
 
     with (patch.object(SnapshotReader, "read", side_effect=AssertionError("query source read")) as read,
           patch.object(SnapshotReader, "_read", side_effect=AssertionError("query blob read")) as raw):
@@ -337,14 +377,15 @@ def run(work, sources, control=None, *, local_benchmark=False, restart=False):
             for key in binding["evidenceIds"]:
                 denied = GraphQuery(graph, allowed=lambda kind, value: (kind, value) != ("evidence", key))
                 assert not denied.paths(left, right, edge_types=types, include_conditional=True)["paths"]
-            assert {row["kind"] for row in proof_outputs.values()} == {"caller", "provider"}
+            assert {row["kind"] for row in proof_outputs.values() if row} == {"caller", "provider"}
             assert trace == [("generation", 0), ("generation", 4), ("verification", 0), ("verification", 4)]
         elif control in {"outside", "range", "malformed"}:
             assert trace == [("generation", 0)]
+        deployment_result = deployment[2](graph) if deployment else {}
         assert read.call_count == raw.call_count == 0
     return {"control": control, "revision": graph["revision"], "bindings": len(graph["bindings"]),
             "bindingId": next(iter(graph["bindings"]), None),
-            "roleCalls": len(trace), "graphSourceReads": 0}
+            "roleCalls": len(trace), "graphSourceReads": 0, **deployment_result}
 
 
 def git_blob(root, commit, path):

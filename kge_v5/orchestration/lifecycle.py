@@ -852,6 +852,8 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
         assessment_inputs = (*assessment_inputs, fixture.digest)
     if http:
         assessment_inputs = (*assessment_inputs, http.digest)
+    if intake.get("mode") == "deterministic" and runtime.deployment_declaration:
+        assessment_inputs = (*assessment_inputs, runtime.deployment_declaration.digest)
     assessment_input = _digest((*assessment_inputs, adaptive) if adaptive else assessment_inputs)
     checkpoint = session.get("readiness", {})
     if checkpoint.get("assessment", {}).get("inputDigest") != assessment_input:
@@ -918,6 +920,10 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
                     and (http_provider := runtime.adapter_factory.guided_http_provider(scope))):
                 http_provider.authorize(scope, actor, policy, provider=True)
                 inputs = (*inputs, ("guided-http-provider", http_provider.digest))
+            declaration = runtime.declaration_profile(scope) if intake.get("mode") == "deterministic" else None
+            if declaration:
+                declaration.authorize(scope, actor, policy)
+                inputs = (*inputs, ("deployment-declaration", declaration.digest))
             if adaptive:
                 inputs = (*inputs, adaptive, interpretation, by_repo.get(repo, []))
             if fixture:
@@ -944,7 +950,7 @@ def preflight(session, approval_ids, runtime, *, actor, policy, policy_version=N
             reusable_declarative = not declarative or (
                 before.get("declarativeAssessment", {}).get("status") == "VERIFIED_AWAITING_PUBLICATION"
                 and not before["declarativeAssessment"]["diagnostics"])
-            if (policy_version and not (supervised and "routes" in supervised)
+            if (policy_version and not declaration and not (supervised and "routes" in supervised)
                     and before.get("guidedFingerprint") == fingerprint
                     and before.get("mechanismFingerprint") == mechanism_contract and reusable_adaptive
                     and reusable_declarative):

@@ -13,6 +13,7 @@ from kge_v5.freshness import refresh_inputs, refresh_proposal, spring_authority_
 from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
+from kge_v5.proof.deployment_declaration import DeploymentDeclarationProfile, prove_declaration
 from kge_v5.proof.deployment_impact import prove_deployment
 from kge_v5.proof.guided_http import admit_provider
 from kge_v5.sources.registry import RegistryError, _digest, _load, independent_modules, repository_ownership
@@ -28,7 +29,8 @@ def _ownership(registry, repository_id):
 
 class IngestionRuntime:
     def __init__(self, onboarding, queue, store, *, adapter_factory=None, acquisition=None, protected_values=(),
-                 assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE, supervised_authority=None):
+                 assessment_batch_size=DEFAULT_ASSESSMENT_BATCH_SIZE, supervised_authority=None,
+                 deployment_declaration=None):
         if type(assessment_batch_size) is not int or not 1 <= assessment_batch_size <= GUIDED_REPOSITORY_LIMIT:
             raise RegistryError("INVALID_BUDGET", ("assessmentBatchSize",))
         self.onboarding = onboarding
@@ -39,6 +41,15 @@ class IngestionRuntime:
         self.protected_values = tuple(protected_values)
         self.assessment_batch_size = assessment_batch_size
         self.supervised_authority = supervised_authority
+        if deployment_declaration is not None and not isinstance(deployment_declaration, DeploymentDeclarationProfile):
+            raise RegistryError("INVALID_DEPLOYMENT_DECLARATION_PROFILE")
+        self.deployment_declaration = deployment_declaration
+
+    def declaration_profile(self, scope):
+        profile = self.deployment_declaration
+        if profile and (scope.enterprise, scope.repository_id) == (profile.enterprise, profile.repository):
+            return profile
+        return None
 
     def create(self, approvals, *, actor, policy, mode=None, profile=None, budget=RoleBudget(),
                max_files=500, timeout=30, refresh_from=None):
@@ -221,7 +232,10 @@ class IngestionRuntime:
                    if report and diagnostics else {}),
             })
         if contribution["snapshotId"] == reader.snapshot_id:
-            deployment, proof_evidence = prove_deployment(reader, contribution, registry)
+            declaration = (self.declaration_profile(scope) if fingerprint is not None and settings
+                           and settings["mode"] == "deterministic" else None)
+            deployment, proof_evidence = (prove_declaration(reader, declaration, actor, policy) if declaration else
+                                          prove_deployment(reader, contribution, registry))
             if deployment is not None:
                 report = contribution.get("coverageReport")
                 if report and deployment["gaps"]:

@@ -46,6 +46,15 @@ def deployment_projection(registry, contributions, concepts, assertions, binding
             return node(kind, deployment_resource_id(kind, repo, properties), repo, fields["resourceName"],
                         fields["resourceEvidenceIds"], properties)
 
+        for row in proof.get("declarations", ()):
+            if row.get("proofVersion") != 1:
+                raise ModelError("INVALID_DEPLOYMENT_DECLARATION", repo)
+            service = resource("KubernetesService", row["service"]) if "service" in row else None
+            workload = resource("KubernetesDeployment", row["workload"]) if "workload" in row else None
+            if service and workload and (endpoint := row.get("endpoint")):
+                edge(service, "SELECTS_WORKLOAD", workload, row["evidenceIds"], **endpoint)
+            admitted = admitted or bool(service or workload)
+
         workloads = {}
         for row in proof["builds"]:
             module = row["module"]
