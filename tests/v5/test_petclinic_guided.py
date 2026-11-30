@@ -141,6 +141,30 @@ class PetclinicFirstReadTests(TestCase):
                 self.assertEqual(outcome["status"], "UNSUPPORTED_INTERPRETATION")
                 self.assertEqual(outcome["candidates"], [])
 
+    def test_completed_reads_without_an_attempt_cannot_resume_a_saved_claim(self):
+        tools = self.tools("generation", None)
+
+        def execute(*_):
+            tools.source_reads += 1
+            return {"status": "OK", "kind": "UNTRUSTED_SOURCE"}
+
+        tools.execute = execute
+        saved = []
+
+        def checkpoint(record):
+            if len(record["results"]) == 4 and record["results"][-1].get("firstReadDigest"):
+                saved.append(record)
+                raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            run_investigation(self.requirement, tools, self.transport, budget=AdaptiveBudget(tool_calls=4),
+                              http_call="angular", local_attempts=self.attempts, checkpoint=checkpoint)
+        with self.assertRaisesRegex(RegistryError, "LOCAL_HTTP_CHECKPOINT_STALE"):
+            run_investigation(self.requirement, tools, self.transport, budget=AdaptiveBudget(tool_calls=4),
+                              http_call="angular", local_attempts=self.attempts,
+                              resume={**saved[0], "status": "AWAITING_VERIFICATION"})
+        self.transport.assert_not_called()
+
 
 class PinnedPetclinicTests(TestCase):
     def test_exact_pair_through_offline_guided_publication(self):

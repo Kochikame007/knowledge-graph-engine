@@ -157,6 +157,10 @@ def run_investigation(requirement, tools, invoke, *, budget=AdaptiveBudget(), co
     if state["status"] != "RUNNING":
         if local_attempts:
             metrics = state["metrics"]
+            if initial_reads and state["status"] == "AWAITING_VERIFICATION":
+                if not metrics["modelCalls"] or metrics["measuredCalls"] != metrics["modelCalls"]:
+                    raise RegistryError("LOCAL_HTTP_CHECKPOINT_STALE")
+                local_attempts.require_current(role)
             local_attempts.resume(role, metrics["modelCalls"], metrics["measuredCalls"], lambda: None)
         return state
     metrics = state["metrics"]
