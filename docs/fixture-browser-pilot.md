@@ -31,7 +31,9 @@ $env:KGE_ACCESS_TOKEN = $pilotTokens.operator
 python -B -m kge_v5 --workspace $knowledge --host-config $hostConfig --json guide serve-pilot $run.id $plan.planDigest
 ```
 
-Open the literal `127.0.0.1` URL printed by the command. Enter the pairing code in the page within two minutes. The code works once. Select **Advance this job** for the displayed repository. Reload or select **Refresh status** to check the persisted result. Confirm the next job separately. A busy, stale, or unconfirmed result stops the browser action until a status request confirms what is available.
+Open the literal `127.0.0.1` URL printed by the command. Enter the pairing code in the page within two minutes. The code works once. Check the displayed objective, repository, source pin and reviewed plan before selecting **Advance this job**. Pairing and job transitions move keyboard focus to the last confirmed run heading. The status announcement reports when an action starts and when an independent CLI review is due.
+
+If the action response is lost or unreadable, the page describes the outcome as unconfirmed and retains the last confirmed stage and count. Select **Refresh status** or reload to reconcile with persisted status. A completed job can expose the next different eligible job for separate activation. An unfinished recorded attempt withholds browser dispatch across refresh and relaunch. Use `guide status` in the CLI to inspect the session and reconcile the attempt through the existing CLI workflow.
 
 The launcher stops accepting work after ten minutes, 120 served connections, or terminal interruption. A job already admitted may finish its normal checkpoint. The launcher uses the operator’s current host file to check authority on each status read and dispatch. The fixture scope is two distinct local checkouts of the exact enrolled pin in the ordinary deterministic lane. The browser session cookie is HttpOnly and SameSite Strict, scoped to the launcher’s unique local path. A browser that loses that cookie needs a new launcher.
 

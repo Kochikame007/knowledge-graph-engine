@@ -485,6 +485,8 @@ class GuidedSessions:
                 first = next(iter(pending_guided_jobs(current)), None)
                 if expected_checkpoint != _digest(current) or first is None or repository != first:
                     raise RegistryError("SESSION_STALE")
+                if unfinished_guided_attempt(current, first):
+                    raise RegistryError("RECONCILE_REQUIRED")
             if supervised and "routes" in supervised:
                 saved = current.get("adaptiveCheckpoints", {}).get(supervised["repositoryId"], {}).get(
                     "supervisedUsage", {})
@@ -780,6 +782,10 @@ def pending_guided_jobs(current):
     return {job["repositoryId"]: job for job in current["readiness"]["jobs"]
             if job["repositoryId"] not in current.get("completed", {})
             and job["repositoryId"] not in current.get("deferred", ())}
+
+
+def unfinished_guided_attempt(current, repository):
+    return repository not in current.get("completed", {}) and current.get("attempts", {}).get(repository, 0) > 0
 
 
 def _large_assessment(readiness):

@@ -19,7 +19,7 @@ from kge_v5.__main__ import Commands
 from kge_v5.cli_host import LocalHost, read_json
 from kge_v5.orchestration.lifecycle import GuidedSessions
 from kge_v5.orchestration.pilot_browser import PilotRun, PilotServer
-from kge_v5.sources.registry import RegistryError
+from kge_v5.sources.registry import RegistryError, _digest
 import test_cli
 from test_end_to_end import _fixture_git
 
@@ -145,6 +145,13 @@ class PilotBrowserTests(unittest.TestCase):
             status = self.wire(server, "/status", headers=auth)[2]
             self.assertEqual(status["activeRevision"], self.prior_revision)
             self.assertEqual(status["counts"]["completedJobs"], 0)
+            self.assertEqual(status["reviewed"], {"objective": "Find the cited POST /eligibility operation.",
+                                                "sourcePin": "c0bb782d8b075e07cd624063bbf63a06c8cfb419"})
+            with patch("kge_v5.orchestration.pilot_browser._objective", return_value=None):
+                withheld = self.wire(server, "/status", headers=auth)[2]
+            self.assertEqual((withheld["availability"], withheld["action"]), ("REVIEW_REQUIRED", None))
+            self.assertNotIn("reviewed", withheld)
+            status = self.wire(server, "/status", headers=auth)[2]
             action = status["action"]["request"]
             headers = {**auth, "X-KGE-Action": status["action"]["nonce"]}
             self.assertEqual(self.wire(server, "/advance", method="POST", body={**action, "path": "untrusted"},
@@ -159,7 +166,9 @@ class PilotBrowserTests(unittest.TestCase):
             self.write(self.host, host)
             self.assertEqual(self.wire(server, "/advance", method="POST", body=action, headers=headers)[2],
                              {"error": "ACCESS_DENIED"})
-            self.assertIsNone(self.wire(server, "/status", headers=auth)[2]["action"])
+            revoked = self.wire(server, "/status", headers=auth)[2]
+            self.assertIsNone(revoked["action"])
+            self.assertNotIn("reviewed", revoked)
             self.assertEqual(self.cli("operator", "guide", "status", self.session)["progress"]["completedJobs"], 0)
             grants["stage_change"] = True
             self.write(self.host, host)
@@ -172,6 +181,53 @@ class PilotBrowserTests(unittest.TestCase):
             self.assertEqual(self.wire(server, "/pair", method="POST", body={"code": server.pilot.code},
                                        headers={"Origin": server.origin})[2], {"error": "PAIR_UNAVAILABLE"})
         self.assertEqual(self.cli("operator", "history")[0]["revision"], self.prior_revision)
+
+    def test_unresolved_persisted_attempt_requires_cli_reconciliation_across_launchers(self):
+        actual = GuidedSessions.update
+
+        def lose_outcome(guided, current, **updates):
+            saved = actual(guided, current, **updates)
+            if updates.get("state") == "RUNNING":
+                raise OSError("fabricated interruption after durable update")
+            return saved
+
+        with self.local_server() as server:
+            auth = self.paired(server)
+            offered = self.wire(server, "/status", headers=auth)[2]["action"]
+            request = offered["request"]
+            headers = {**auth, "X-KGE-Action": offered["nonce"]}
+            with patch.object(GuidedSessions, "update", lose_outcome):
+                outcome = self.wire(server, "/advance", method="POST", body=request, headers=headers)
+            self.assertEqual((outcome[0], outcome[2]), (503, {"error": "OUTCOME_UNKNOWN"}))
+            commands, recorded = server.pilot._current()
+            self.assertEqual((recorded["state"], recorded["attempts"], recorded.get("completed", {})),
+                             ("RUNNING", {request["job"]: 1}, {}))
+            refreshed = self.wire(server, "/status", headers=auth)[2]
+            self.assertEqual((refreshed["availability"], refreshed["action"], refreshed["counts"]["completedJobs"]),
+                             ("RECONCILE_REQUIRED", None, 0))
+            self.assertNotIn("reviewed", refreshed)
+            self.assertEqual(self.wire(server, "/advance", method="POST", body=request, headers=headers)[2],
+                             {"error": "ACTION_STALE"})
+            self.assertEqual(server.pilot._current()[1], recorded)
+        with self.local_server() as restarted:
+            self.assertEqual(self.wire(restarted, "/status", headers={"Cookie": auth["Cookie"]})[0], 401)
+            auth = self.paired(restarted)
+            repaired_view = self.wire(restarted, "/status", headers=auth)[2]
+            self.assertEqual((repaired_view["availability"], repaired_view["action"], repaired_view["activeRevision"]),
+                             ("RECONCILE_REQUIRED", None, self.prior_revision))
+            commands, current = restarted.pilot._current()
+            self.assertEqual(current, recorded)
+            with self.assertRaisesRegex(RegistryError, "RECONCILE_REQUIRED"):
+                commands.guided.run(current, self.plan, commands.runtime, **commands.auth,
+                                    policy_version=commands._guided_policy_version(commands.host.actor),
+                                    repository=request["job"], expected_checkpoint=_digest(current))
+            self.assertEqual(restarted.pilot._current()[1], recorded)
+            recovery = self.cli("operator", "guide", "run", self.session, self.plan, "--repository", request["job"])
+            self.assertEqual(recovery["progress"]["completedJobs"], 1)
+            next_view = self.wire(restarted, "/status", headers=auth)[2]
+            self.assertEqual(next_view["counts"]["completedJobs"], 1)
+            self.assertNotEqual(next_view["action"]["request"]["job"], request["job"])
+            self.assertEqual(next_view["activeRevision"], self.prior_revision)
 
     def test_duplicate_busy_reload_and_locked_cli_interleave(self):
         with self.local_server() as server:
@@ -265,7 +321,8 @@ with (patch("kge_v5.orchestration.pilot_browser._SESSION_SECONDS", 40),
                 test = Path(__file__).with_name("fixture_browser_smoke.cjs")
                 env = {name: value for name, value in os.environ.items() if name != "KGE_ACCESS_TOKEN"}
                 replay = subprocess.run(["node", str(test), browser, str(self.root), self.prior_revision],
-                                        input=json.dumps(launch), env=env, capture_output=True, encoding="utf-8",
+                                        input=json.dumps({**launch, "planDigest": self.plan}), env=env,
+                                        capture_output=True, encoding="utf-8",
                                         timeout=38)
                 self.assertEqual(replay.returncode, 0, replay.stderr)
                 self.assertNotIn(launch["pairCode"], replay.stdout)

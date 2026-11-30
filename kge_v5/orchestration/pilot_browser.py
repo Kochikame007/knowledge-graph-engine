@@ -14,8 +14,8 @@ from threading import BoundedSemaphore, Lock
 from time import monotonic
 
 from kge_v5.graph.ontology import ModelError
-from kge_v5.orchestration.lifecycle import pending_guided_jobs
-from kge_v5.orchestration.pilot_status import _COUNTS, _REVISION, _STAGES, _history
+from kge_v5.orchestration.lifecycle import pending_guided_jobs, unfinished_guided_attempt
+from kge_v5.orchestration.pilot_status import _COUNTS, _REVISION, _STAGES, _history, _objective
 from kge_v5.sources.registry import RegistryError, _digest, _valid_id
 
 
@@ -49,7 +49,7 @@ def _fixture_scope(session, digest):
 class PilotRun:
     def __init__(self, commands, reload_operator, session, digest, *, clock=monotonic):
         _fixture_scope(session, digest)
-        if not self._can_advance(session) or commands._checked_guided_plan(session, commands.host.actor) != session["readiness"]:
+        if not self._pending_job(session) or commands._checked_guided_plan(session, commands.host.actor) != session["readiness"]:
             raise RegistryError("PLAN_STALE")
         self.reload_operator = reload_operator
         self.session = session["id"]
@@ -67,13 +67,10 @@ class PilotRun:
         self.last_view = self._view(commands, session)
 
     @staticmethod
-    def _can_advance(session):
+    def _pending_job(session):
         if session["state"] not in _PENDING_STATES:
             return None
-        next_job = next(iter(pending_guided_jobs(session)), None)
-        if next_job and session.get("attempts", {}).get(next_job, 0) < 3:
-            return next_job
-        return None
+        return next(iter(pending_guided_jobs(session).values()), None)
 
     def _current(self):
         commands = self.reload_operator()
@@ -139,15 +136,24 @@ class PilotRun:
                 self.ticket = None
                 return {**view, "availability": "REVIEW_REQUIRED"}
             checkpoint = _digest(current)
-            job = self._can_advance(current)
+            job = self._pending_job(current)
             if not job or checkpoint in self.spent_checkpoints:
                 self.ticket = None
                 return {**view, "availability": "NO_ACTION"}
+            if unfinished_guided_attempt(current, job["repositoryId"]):
+                self.ticket = None
+                return {**view, "availability": "RECONCILE_REQUIRED"}
+            objective = _objective(current["intake"], commands.runtime.protected_values)
+            if objective is None:
+                self.ticket = None
+                return {**view, "availability": "REVIEW_REQUIRED"}
             action = {"action": "advance", "sessionId": self.session, "planDigest": self.digest,
-                      "checkpoint": checkpoint, "job": job}
+                      "checkpoint": checkpoint, "job": job["repositoryId"]}
             if self.ticket is None or self.ticket[0] != action:
                 self.ticket = (action, secrets.token_urlsafe(24))
-            return {**view, "availability": "READY", "action": {"request": action, "nonce": self.ticket[1]}}
+            reviewed = {"objective": objective, "sourcePin": job["commit"]}
+            return {**view, "availability": "READY", "reviewed": reviewed,
+                    "action": {"request": action, "nonce": self.ticket[1]}}
 
     def advance(self, action, nonce):
         with self.lock:
@@ -237,7 +243,7 @@ _ERRORS = {
     "AUTHENTICATION_REQUIRED": 403, "PAIR_UNAVAILABLE": 403, "PAIR_DENIED": 403, "INVALID_REQUEST": 400,
     "REQUEST_TOO_LARGE": 413, "NOT_FOUND": 404, "METHOD_NOT_ALLOWED": 405, "ACTION_STALE": 409,
     "SESSION_STALE": 409, "PLAN_STALE": 409, "BUSY": 409, "PILOT_SCOPE_REQUIRED": 409,
-    "OUTCOME_UNKNOWN": 503,
+    "RECONCILE_REQUIRED": 409, "OUTCOME_UNKNOWN": 503,
 }
 
 
@@ -393,41 +399,106 @@ const form = byId("pair");
 const run = byId("advance");
 const refresh = byId("refresh");
 const notice = byId("notice");
+const heading = byId("run-heading");
 let pending = null;
 const descriptions = {
-  READY: "Confirm the displayed job before advancing.",
+  READY: "Confirm the displayed repository, source pin and reviewed plan before advancing one job.",
   BUSY: "A job is running. Refresh the status to check its outcome.",
-  NO_ACTION: "No browser job is available. Continue in the CLI if review is needed.",
+  NO_ACTION: "No browser job is available. Check the run in the CLI.",
+  RECONCILE_REQUIRED: "Job outcome unconfirmed. Check the unfinished attempt with guide status in the CLI before continuing.",
   REVIEW_REQUIRED: "The plan needs a CLI check before work can continue."
 };
+const actionDenials = {
+  ACTION_STALE: "The displayed job is no longer current.",
+  SESSION_STALE: "The displayed job is no longer current.",
+  PLAN_STALE: "The reviewed plan is stale.",
+  RECONCILE_REQUIRED: "The unfinished job attempt needs CLI reconciliation.",
+  PILOT_SCOPE_REQUIRED: "The reviewed scope is unavailable.",
+  BUSY: "Another job is running.",
+  SESSION_REQUIRED: "The paired browser session has expired.",
+  ACCESS_DENIED: "The operator lacks permission for this action.",
+  AUTHENTICATION_REQUIRED: "The operator credential is unavailable.",
+  INVALID_REQUEST: "The launcher rejected the job request.",
+  REQUEST_TOO_LARGE: "The launcher rejected the job request.",
+  METHOD_NOT_ALLOWED: "The launcher rejected the job request.",
+  WRONG_HOST: "The launcher rejected the browser origin.",
+  WRONG_ORIGIN: "The launcher rejected the browser origin.",
+  NOT_FOUND: "The browser action is unavailable."
+};
+class TypedDenial extends Error {}
 async function request(route, body, nonce) {
   const response = await fetch(location.pathname + "/" + route, body ? {
     method: "POST", headers: {"Content-Type": "application/json", ...(nonce ? {"X-KGE-Action": nonce} : {})},
     body: JSON.stringify(body)
   } : {});
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Unreadable response");
+  if (!response.ok) {
+    if (Object.keys(data).length === 1 && typeof data.error === "string") throw new TypedDenial(data.error);
+    throw new Error("Unreadable response");
+  }
   return data;
 }
-async function load() {
+function holdAction() {
   pending = null;
   run.disabled = true;
-  const status = await request("status");
-  form.hidden = true;
-  byId("status").hidden = false;
-  byId("stage").textContent = status.stage;
-  byId("revision").textContent = status.activeRevision || "Unavailable";
-  byId("publication").textContent = status.publication || "Unconfirmed";
-  for (const [name, count] of Object.entries(status.counts)) byId(name).textContent = count;
-  pending = status.action;
-  byId("job").textContent = pending ? pending.request.job : "Unavailable";
-  run.disabled = !pending;
-  notice.textContent = descriptions[status.availability] || "Status unavailable.";
 }
-function unavailable(error) {
-  notice.textContent = error.message === "SESSION_REQUIRED"
-    ? "Pair with the code shown in the launcher."
-    : "The status or action was withheld. Refresh to check the last confirmed progress.";
+async function load() {
+  holdAction();
+  refresh.disabled = true;
+  try {
+    const status = await request("status");
+    const counts = ["requested", "completedJobs", "deferredJobs", "failedJobs"];
+    if (typeof status.stage !== "string" || !Object.hasOwn(descriptions, status.availability)
+        || !counts.every(name => Number.isInteger(status.counts?.[name]) && status.counts[name] >= 0)) {
+      throw new Error("Unreadable status");
+    }
+    const next = status.action;
+    const details = status.reviewed;
+    if (status.availability === "READY") {
+      if (!next || next.request?.action !== "advance" || typeof next.request.job !== "string"
+          || typeof details?.objective !== "string" || !details.objective
+          || !/^[0-9a-f]{40}$/.test(details.sourcePin) || !/^[0-9a-f]{64}$/.test(next.request.planDigest)
+          || !/^[0-9a-f]{64}$/.test(next.request.checkpoint) || !/^[A-Za-z0-9_-]{32}$/.test(next.nonce)) {
+        throw new Error("Unreadable reviewed action");
+      }
+      pending = next;
+    }
+    form.hidden = true;
+    byId("status").hidden = false;
+    byId("stage").textContent = status.stage;
+    byId("revision").textContent = status.activeRevision || "Unavailable";
+    byId("publication").textContent = status.publication || "Unconfirmed";
+    for (const name of counts) byId(name).textContent = status.counts[name];
+    byId("reviewed").hidden = !pending;
+    byId("job").textContent = pending ? pending.request.job : "";
+    byId("objective").textContent = pending ? details.objective : "";
+    byId("pin").textContent = pending ? details.sourcePin : "";
+    byId("plan").textContent = pending ? pending.request.planDigest : "";
+    run.hidden = !pending;
+    run.disabled = !pending;
+    const staged = status.stage === "Staged for approval";
+    byId("cli-next").hidden = !staged;
+    notice.textContent = staged
+      ? "Candidate staged. Independent CLI review is the next step."
+      : descriptions[status.availability];
+    heading.focus();
+  } finally {
+    refresh.disabled = false;
+  }
+}
+function unavailable(error, acknowledged = false) {
+  if (!form.hidden && error instanceof TypedDenial && error.message === "SESSION_REQUIRED") {
+    notice.textContent = "Pair with the code shown in the launcher.";
+    return;
+  }
+  if (!form.hidden) {
+    notice.textContent = "Pairing is unavailable. Check the launcher code and try again.";
+    return;
+  }
+  notice.textContent = (acknowledged ? "Job acknowledged. " : "") +
+    "Current status unavailable. Last confirmed: " + byId("stage").textContent + ". Refresh status.";
+  heading.focus();
 }
 form.addEventListener("submit", async event => {
   event.preventDefault();
@@ -442,13 +513,23 @@ form.addEventListener("submit", async event => {
 run.addEventListener("click", async () => {
   if (!pending) return;
   const next = pending;
-  pending = null;
-  run.disabled = true;
-  notice.textContent = "Job requested. Waiting for the persisted result.";
+  holdAction();
+  refresh.disabled = true;
+  notice.textContent = "Starting " + next.request.job + ". Waiting for the persisted result.";
+  heading.focus();
   try {
-    await request("advance", next.request, next.nonce);
-    await load();
-  } catch (error) { unavailable(error); }
+    const result = await request("advance", next.request, next.nonce);
+    if (result.advanced !== true || Object.keys(result).length !== 1) throw new Error("Unreadable action response");
+  } catch (error) {
+    const denial = error instanceof TypedDenial && Object.hasOwn(actionDenials, error.message);
+    notice.textContent = (denial ? actionDenials[error.message] : "Job outcome unconfirmed.") +
+      " Last confirmed: " + byId("stage").textContent + ". Refresh status.";
+    run.hidden = true;
+    refresh.disabled = false;
+    heading.focus();
+    return;
+  }
+  try { await load(); } catch (error) { unavailable(error, true); }
 });
 refresh.addEventListener("click", () => load().catch(unavailable));
 load().catch(unavailable);
@@ -470,7 +551,7 @@ section,form { padding:1rem; border:1px solid #b9ccd5; background:white; margin-
 dl { display:flex; flex-wrap:wrap; gap:1rem; margin:.7rem 0; } dd { margin:0; font-weight:650; }
 code { overflow-wrap:anywhere; } label { display:block; margin-bottom:.35rem; }
 button,input { font:inherit; padding:.35rem .7rem; } button { cursor:pointer; }
-button:focus-visible,input:focus-visible { outline:3px solid #146a5c; outline-offset:2px; }
+button:focus-visible,input:focus-visible,#run-heading:focus { outline:3px solid #146a5c; outline-offset:2px; }
 .primary { background:#106c5e; color:white; border:1px solid #106c5e; }
 .primary:disabled { color:#254257; background:#e0eaf0; border-color:#b9ccd5; cursor:default; }
 [hidden] { display:none !important; }
@@ -478,7 +559,7 @@ button:focus-visible,input:focus-visible { outline:3px solid #146a5c; outline-of
 </style>
 <header><div><h1>Local fixture pilot</h1></div></header>
 <main>
-<p id="notice" role="status">Checking the local session.</p>
+<p id="notice" role="status" aria-atomic="true">Checking the local session.</p>
 <form id="pair" autocomplete="off">
   <label for="code">Pairing code from the CLI</label>
   <input id="code" type="password" maxlength="12" required autocomplete="off">
@@ -486,7 +567,7 @@ button:focus-visible,input:focus-visible { outline:3px solid #146a5c; outline-of
 </form>
 <div id="status" hidden>
   <div class="summary">
-    <section><h2>Last confirmed run stage</h2><p id="stage"></p><p id="publication"></p></section>
+    <section><h2 id="run-heading" tabindex="-1">Last confirmed run stage</h2><p id="stage"></p><p id="publication"></p></section>
     <section><h2>Workspace active revision</h2><p><code id="revision"></code></p></section>
   </div>
   <dl aria-label="Job counts">
@@ -495,8 +576,15 @@ button:focus-visible,input:focus-visible { outline:3px solid #146a5c; outline-of
     <div><dt>Deferred</dt><dd id="deferredJobs"></dd></div>
     <div><dt>Failed</dt><dd id="failedJobs"></dd></div>
   </dl>
-  <section><h2>Displayed job</h2><p><code id="job"></code></p>
-    <button class="primary" id="advance" type="button" disabled>Advance this job</button>
+  <section>
+    <div id="reviewed" hidden><h2>Review one job</h2><p id="objective"></p>
+      <dl><div><dt>Repository</dt><dd><code id="job"></code></dd></div>
+        <div><dt>Source pin</dt><dd><code id="pin"></code></dd></div>
+        <div><dt>Reviewed plan</dt><dd><code id="plan"></code></dd></div></dl>
+    </div>
+    <p id="cli-next" hidden>Get the proposal ID with <code>guide status</code> for this session.
+      Run <code>knowledge review &lt;proposal&gt;</code> in the CLI, then hand the proposal to the separate reviewer.</p>
+    <button class="primary" id="advance" type="button" hidden disabled>Advance this job</button>
     <button id="refresh" type="button">Refresh status</button>
   </section>
 </div>
