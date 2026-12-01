@@ -439,7 +439,10 @@ async function main(executable, root, prior, mode) {
       const baselineHead = () => fs.readFile(path.join(fixture, "state", "publication", "active.json"), "utf8")
         .then(JSON.parse);
       const priorPublication = await baselineHead();
-      await enter("operator", "Review refresh scope", true);
+      await enter("operator", "Published");
+      assert.match(await read("freshness-state"), /^Current/);
+      await act("Show approved refresh target");
+      await until(async () => await read("intake-heading") === "Review refresh scope", "revealed refresh target");
       assert.match(await read("freshness-state"), /^Stale/);
       const hostFile = path.join(fixture, "host.json");
       const host = await fs.readFile(hostFile, "utf8");
@@ -448,6 +451,7 @@ async function main(executable, root, prior, mode) {
         await click("#intake-form button");
         await until(async () => !await evaluate('document.getElementById("scope-review").hidden'), "refresh review");
         assert.match(await read("reviewed-scope"), new RegExp(priorPublication.publicationId));
+        assert.match(await read("reviewed-scope"), /Changed target pin repo:catalog-ui/);
       }
       await reviewTarget();
       const revoked = JSON.parse(host);

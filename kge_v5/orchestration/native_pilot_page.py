@@ -120,6 +120,7 @@ function confirmation(data, request) {
     case "approve": return "Approve proposal " + request.target + " at review digest " + request.digest + ".";
     case "activate": return "Activate proposal " + request.target + " reviewed against " +
       (data.reviewedBase || "an empty workspace") + ".";
+    case "expose-refresh": return "Show the approved newer pair. The baseline stays active.";
   }
 }
 function draw(data) {
@@ -357,7 +358,7 @@ summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{
   <input id="code" type="password" maxlength="12" required autocomplete="off">
   <button type="submit" class="primary">Pair browser</button>
 </form>
-""" + workspace.INTAKE + """
+""" + freshness.SUMMARY + workspace.INTAKE + """
 <div id="workflow" hidden>
   <section><h2 id="stage" tabindex="-1">Last confirmed run stage</h2><dl id="facts"></dl>
     <p id="target"></p>
@@ -388,6 +389,6 @@ summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{
   </section>
 """ + workspace.HISTORY + """
 </div>
-""" + freshness.HTML + """
+""" + freshness.IMPACT + """
 </main>
 <script>""" + SCRIPT + "</script></html>\n").encode()

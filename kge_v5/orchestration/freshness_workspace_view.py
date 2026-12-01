@@ -1,16 +1,19 @@
 """Read-only presentation of reviewed pins and published impact."""
 
-HTML = r"""
+SUMMARY = r"""
 <section id="freshness-view" hidden aria-labelledby="freshness-heading">
   <h2 id="freshness-heading">Source freshness</h2>
   <p id="freshness-state" role="status"></p>
   <dl id="freshness-pins"></dl>
-  <div id="published-impact" hidden>
+</section>
+"""
+
+IMPACT = r"""
+<section id="published-impact" hidden>
     <h3>Published change impact</h3>
     <p id="impact-state"></p>
     <ul id="impact-facts"></ul>
     <div id="impact-views"></div>
-  </div>
 </section>
 """
 
@@ -36,7 +39,7 @@ function drawFreshness(data) {
     if (map) for (const [repo, pin] of Object.entries(map)) pairRow(byId("freshness-pins"), label + " " + repo, pin);
   }
   pairRow(byId("freshness-pins"), "Baseline revision", view.baselineRevision);
-  if (!view.baseline && !view.latest) return;
+  if (!view.afterIdentity && !view.historicalBaseline) return;
   const matches = (publication, identity) => publication?.available && identity &&
     /^pub:[a-f0-9]{64}$/.test(identity.publicationId) && /^rev:[a-f0-9]{64}$/.test(identity.revision) &&
     publication.publicationId === identity.publicationId && publication.revision === identity.revision &&

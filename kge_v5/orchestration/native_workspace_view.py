@@ -215,6 +215,9 @@ intakeForm.addEventListener("submit", async event => {
     if (reviewed.refreshBase) {
       pairRow(list, "Active baseline revision", reviewed.refreshBase.revision);
       pairRow(list, "Active baseline publication", reviewed.refreshBase.publicationId);
+      for (const [repo, pin] of Object.entries(reviewed.pins)) {
+        if (pin !== reviewed.previousPins?.[repo]) pairRow(list, "Changed target pin " + repo, pin);
+      }
     }
     intakeForm.hidden = true;
     reviewPanel.hidden = false;

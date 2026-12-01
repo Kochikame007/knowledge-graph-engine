@@ -125,7 +125,7 @@ def replay(archive_path, edge):
                                     encoding="utf-8", timeout=180)
             assert result.returncode == 0, result.stderr
             record = json.loads(result.stdout)
-            expected = (5, 3, 16, 3, 0) if freshness else (5, 1, 8, 3, 0)
+            expected = (5, 3, 17, 3, 0) if freshness else (5, 1, 8, 3, 0)
             assert (record["roles"], record["creations"], record["actions"], record["citations"],
                     record["externalRequests"]) == expected
             assert record["readerWithoutCheckouts"]
