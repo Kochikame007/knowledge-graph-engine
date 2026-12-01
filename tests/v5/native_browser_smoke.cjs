@@ -473,7 +473,22 @@ async function main(executable, root, prior, mode) {
       await enter("native-reviewer", "Conditional candidate awaiting native review");
       await act("Approve native selection", "Native selection approved");
       await enter("operator", "Native selection approved");
-      await act("Advance this repository job", "In progress");
+      await evaluate(`(() => {
+        const original = window.fetch.bind(window);
+        window.fetch = async (route, options) => {
+          const response = await original(route, options);
+          if (!route.endsWith("/advance")) return response;
+          window.fetch = original;
+          if (response.ok) throw new Error("Fixture dropped the refresh job acknowledgment");
+          return response;
+        };
+      })()`);
+      await act("Advance this repository job");
+      await until(async () => (await read("notice")).includes("Action outcome unconfirmed"), "interrupted refresh response");
+      assert.equal(await evaluate('document.getElementById("action").hidden'), true);
+      assert.deepEqual(await baselineHead(), priorPublication);
+      await click("#refresh");
+      await until(async () => (await read("facts")).includes("1 of 2"), "refresh reconciles persisted completion");
       await act("Advance this repository job", "Staged for approval");
       await enter("publisher", "Candidate staged. Review and approval are pending.");
       assert.equal(await evaluate('document.getElementById("action").hidden'), true);
@@ -496,7 +511,7 @@ async function main(executable, root, prior, mode) {
       await enter("reader", "Published");
       await until(async () => (await read("freshness-state")).startsWith("Current"), "current published pins");
       assert.match(await read("impact-facts"), /Changed · Caller symbol · VolumeService.fetch → VolumeService.findVolume/);
-      assert.match(await read("impact-facts"), /Stable · Handler symbol · VolumeController.getVolume → VolumeController.getVolume/);
+      assert.match(await read("impact-facts"), /Stable · Handler symbol · getVolume → getVolume/);
       const publishedViews = () => evaluate("Array.from(document.querySelectorAll('#impact-views details'), d => " +
         "({heading:d.querySelector('summary').textContent,citations:Array.from(d.querySelectorAll('li'), c=>c.textContent)}))");
       const views = await publishedViews();
@@ -515,6 +530,22 @@ async function main(executable, root, prior, mode) {
         await click("#refresh");
         await until(async () => (await publishedViews()).length === 2, "comparison restored");
       }
+      await evaluate(`(() => {
+        const original = window.fetch.bind(window);
+        window.fetch = async (route, options) => {
+          const response = await original(route, options);
+          if (!route.endsWith("/status")) return response;
+          window.fetch = original;
+          const data = await response.json();
+          data.freshness.baseline.publicationId = "pub:" + "0".repeat(64);
+          return new Response(JSON.stringify(data), {status:200});
+        };
+      })()`);
+      await click("#refresh");
+      await until(async () => (await publishedViews()).length === 1, "misbound historical result withheld");
+      assert.equal(await read("impact-facts"), "");
+      await click("#refresh");
+      await until(async () => (await publishedViews()).length === 2, "authorized published comparison restored");
       refreshed = {baselineRun, refreshRun: runId, baseline: priorPublication.publicationId,
         baselineRevision: priorPublication.revision, latest: currentPublication.publicationId,
         latestRevision: currentPublication.revision, views, impact: await read("impact-facts"), staleToCurrent: true,

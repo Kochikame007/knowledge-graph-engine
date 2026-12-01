@@ -24,6 +24,26 @@ def snapshot(directory):
             for path in directory.rglob("*") if path.is_file()}
 
 
+def check_collection(package, root, config, revisions):
+    sys.path.insert(0, str(package))
+    try:
+        from kge_v5.graph.publication import RevisionStore
+        from kge_v5.graph.query import GraphQuery
+
+        store = RevisionStore(root / "state" / "publication", config["enterpriseId"])
+        grants = config["principals"]["reader"]["grants"]
+        for revision in revisions:
+            graph = store._graph(revision)
+            binding, = [row for row in graph["bindings"].values() if row.get("kind") == "conditionalHttp"]
+            caller = graph["assertions"][binding["assertionId"]]["from"]
+            collection, = [node["id"] for node in graph["concepts"].values()
+                           if node["kind"] == "APIOperation" and node["properties"].get("path") == "/volumes"]
+            query = GraphQuery(graph, allowed=lambda kind, _: grants.get("query_" + kind) is True)
+            assert not query.paths(caller, collection, include_conditional=True)["paths"]
+    finally:
+        sys.path.pop(0)
+
+
 def replay(archive_path, edge):
     with TemporaryDirectory(prefix="p05-") as scratch_path:
         scratch = Path(scratch_path).resolve()
@@ -134,6 +154,7 @@ def replay(archive_path, edge):
                 assert refreshed["readerWithoutCheckouts"] and refreshed["staleToCurrent"]
                 assert (publication["publicationId"], publication["revision"]) == (
                     refreshed["latest"], refreshed["latestRevision"])
+                check_collection(package, root, config, (refreshed["baselineRevision"], refreshed["latestRevision"]))
             else:
                 assert (publication["publicationId"], publication["revision"]) == (
                     record["publicationId"], record["revision"])
@@ -153,6 +174,7 @@ def replay(archive_path, edge):
             return {**record, "engineCommit": manifest["engineCommit"], "prerequisiteDenial": True,
                     "modifiedFixtureDenied": True,
                     "citationsRehashed": True,
+                    "collectionWithheldInBoth": freshness,
                     "launcherProcessesClosed": True, "extractionUnchanged": True,
                     "packageEntries": len(files), "fixturePins": [config["syntheticDirectHttp"][key]["commit"]
                                                                 for key in ("caller", "provider")]}

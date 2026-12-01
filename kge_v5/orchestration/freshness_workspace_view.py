@@ -37,17 +37,25 @@ function drawFreshness(data) {
   }
   pairRow(byId("freshness-pins"), "Baseline revision", view.baselineRevision);
   if (!view.baseline && !view.latest) return;
+  const matches = (publication, identity) => publication?.available && identity &&
+    /^pub:[a-f0-9]{64}$/.test(identity.publicationId) && /^rev:[a-f0-9]{64}$/.test(identity.revision) &&
+    publication.publicationId === identity.publicationId && publication.revision === identity.revision &&
+    publication.paths?.outgoing && publication.paths?.incoming && publication.citations?.length === 3;
+  const showBefore = matches(view.baseline, view.beforeIdentity);
+  const showAfter = matches(view.latest, view.afterIdentity) &&
+    data.publishedPublicationId === view.afterIdentity.publicationId && data.publishedRevision === view.afterIdentity.revision;
+  const impact = showBefore && showAfter ? view.impact || [] : [];
   byId("published-impact").hidden = false;
-  byId("impact-state").textContent = view.impact?.length ?
+  byId("impact-state").textContent = impact.length ?
     "Two authorized publications were compared." : "A complete comparison is unavailable until both cited publications are visible.";
-  for (const row of view.impact || []) {
+  for (const row of impact) {
     const item = document.createElement("li");
     item.textContent = row.outcome + " · " + row.fact + " · " + row.before + " → " + row.after;
     byId("impact-facts").append(item);
   }
-  for (const [label, publication] of [["Before · Baseline publication", view.baseline],
-                                      ["After · Refreshed publication", view.latest]]) {
-    if (!publication?.available) continue;
+  for (const [label, publication, visible] of [["Before · Baseline publication", view.baseline, showBefore],
+                                               ["After · Refreshed publication", view.latest, showAfter]]) {
+    if (!visible) continue;
     const details = document.createElement("details");
     const heading = document.createElement("summary");
     heading.textContent = label + " " + publication.revision;

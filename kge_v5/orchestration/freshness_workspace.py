@@ -16,6 +16,10 @@ def _pins(publication):
     return {row["repositoryId"]: row["commit"] for row in publication.get("sources", ())}
 
 
+def _identity(publication):
+    return {key: publication[key] for key in ("publicationId", "revision")}
+
+
 def _profile_pins(profile):
     return {repo: pin for repo, pin, _, _ in profile.sources}
 
@@ -124,10 +128,10 @@ class FreshnessWorkspaceRun(PilotPairing):
                     "baselineRevision": baseline["revision"]}
         if self.role == "reader":
             old = _trace(commands, baseline)
-            view["baseline"] = old
+            view.update(baseline=old, beforeIdentity=_identity(baseline))
             if active["previousPublicationId"] == baseline["publicationId"]:
                 new = _trace(commands, active)
-                view.update(latest=new, impact=_impact(old, new))
+                view.update(latest=new, afterIdentity=_identity(active), impact=_impact(old, new))
         return view
 
     def _require_target(self, commands, target, target_commands):
@@ -156,9 +160,12 @@ class FreshnessWorkspaceRun(PilotPairing):
                         or not created or active["proposalId"] != created.get("proposalId"))):
                     raise RegistryError("STALE_BASE")
                 view = target.status() if created or self.role == "operator" else self.baseline.status()
-                view["freshness"] = self._refresh_status(commands, baseline, active, target, target_commands)
+                if self.role in {"operator", "reader"}:
+                    view["freshness"] = self._refresh_status(commands, baseline, active, target, target_commands)
                 if "intake" in view and self.role == "operator" and not created:
                     view["intake"]["refresh"] = True
+                    if view["intake"]["state"] == "UNAVAILABLE":
+                        view["freshness"] = {"state": "Unknown"}
                 if self.role == "operator" and view["freshness"]["state"] == "Unknown":
                     view["action"] = None
                     if "intake" in view:
@@ -171,6 +178,7 @@ class FreshnessWorkspaceRun(PilotPairing):
                 view["action"] = None
                 if self.role == "reader":
                     view["freshness"]["baseline"] = _trace(commands, baseline)
+                    view["freshness"]["beforeIdentity"] = _identity(baseline)
             if commands.store._pointer() != active:
                 raise RegistryError("ACTION_STALE")
             _check_disclosure(view, commands)
@@ -185,7 +193,7 @@ class FreshnessWorkspaceRun(PilotPairing):
             target, target_commands = self._target_run(commands, baseline)
         self._require_target(commands, target, target_commands)
         reviewed = target.review_intake(body, nonce)
-        return {**reviewed, "refreshBase": {"publicationId": baseline["publicationId"], "revision": baseline["revision"]}}
+        return {**reviewed, "refreshBase": _identity(baseline)}
 
     def advance(self, action, nonce):
         if action["sessionId"] == self.baseline.session:
@@ -196,5 +204,11 @@ class FreshnessWorkspaceRun(PilotPairing):
             target = self.target
         if target is None or target.session != action["sessionId"]:
             raise RegistryError("ACTION_STALE")
-        self._require_target(commands, target, self._target_commands(commands))
+        try:
+            self._require_target(commands, target, self._target_commands(commands))
+        except RegistryError:
+            if action["action"] == "create-run":
+                with target.lock:
+                    target.ticket = None
+            raise
         return target.advance(action, nonce)
