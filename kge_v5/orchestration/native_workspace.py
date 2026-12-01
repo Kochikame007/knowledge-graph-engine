@@ -38,6 +38,7 @@ class NativeWorkspaceRun(PilotPairing):
     def __init__(self, commands, reload_principal, role, *, clock=monotonic, refresh_base=None):
         super().__init__(clock)
         self.reload_principal, self.role = reload_principal, role
+        self.demo_pairing = commands.host.config.get("demoPairingRecovery") is True
         conf, self.profile = _configuration(commands, role)
         self.conf = deepcopy(conf)
         self.identity = (commands.enterprise, commands.workspace, commands.state)
@@ -70,9 +71,9 @@ class NativeWorkspaceRun(PilotPairing):
         self._commands()
 
     def page(self):
-        from kge_v5.orchestration.native_pilot_page import PAGE, CSP
+        from kge_v5.orchestration.native_pilot_page import PAGE, CSP, demo_pairing_page
 
-        return PAGE, CSP
+        return (demo_pairing_page(self.role) if self.demo_pairing else PAGE), CSP
 
     def _mapping(self, commands):
         registry = _load(commands.workspace, commands.enterprise)

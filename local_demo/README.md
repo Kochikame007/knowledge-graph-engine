@@ -9,7 +9,7 @@ The freshness edition ships [a second walkthrough](FRESHNESS.md) for the governe
 1. Extract the complete ZIP into a short local path such as `C:\k`.
 2. Install Python 3.11 or newer, Git for Windows 2.29 or newer on PATH, and Microsoft Edge. Open PowerShell in the extracted folder.
 3. Run `.\Start-Demo.ps1`. If a prerequisite check stops the launcher, fix the named prerequisite and rerun the same command.
-4. When the roles are listed, type `operator` in the launcher. Open its local URL in Edge and enter the one-use code on that page. Repeat for `native-reviewer`, `knowledge-reviewer`, `publisher`, and `reader`. Pair all five when you start. The other roles can wait while the operator creates the run.
+4. When the roles are listed, type `operator` in the launcher. Open its local URL in Edge and enter the one-use code within two minutes. Request and pair each other role when you reach its handoff. Use the existing tab when returning to a paired role.
 
 Use each role's own URL and code. Keep codes in the local launch terminal and out of screenshots, transcripts, chat and saved walkthroughs. A handoff needs only the next role and run ID.
 
@@ -24,8 +24,8 @@ Use each role's own URL and code. Keep codes in the local launch terminal and ou
 
 ## Recover and stop
 
-If creation or an action is unconfirmed, choose **Refresh status** and check the last confirmed state. Stop at a withheld scope or unresolved action. If pairing expires, type `restart <role>` in the launch terminal and open that role's new URL. This preserves the current run.
+If creation or an action is unconfirmed, choose **Refresh status** and check the last confirmed state. Stop at a withheld scope or unresolved action. Looking up a role again keeps its launcher and does not renew the code. If a code or session is unavailable, type `restart <role>` in the launch terminal, then open the new URL and pair with the new code. This replaces only that role's launcher and preserves the current run.
 
-After the browser has finished its current action, type `quit` in the terminal. This stops the demo's five local listeners. Close their Edge tabs. The launcher prints the fresh run folder under your temporary directory. Keep it if you need the result or delete that exact folder when the demo is closed. A new launch starts fresh.
+After the browser has finished its current action, type `quit` in the terminal. This stops the local listeners started by the demo. Close their Edge tabs. The launcher prints the fresh run folder under your temporary directory. Keep it if you need the result or delete that exact folder when the demo is closed. A new launch starts fresh.
 
 The demo uses installed Windows tools and writes its repositories, credentials' digests and run state into that temporary folder. Python packages, Node and a developer checkout are unnecessary for the operator.

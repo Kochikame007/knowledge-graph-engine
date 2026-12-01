@@ -1,6 +1,6 @@
 # Compare two cited publications
 
-Start with the package README. Use the same five paired Edge tabs to publish the baseline, starting from an empty workspace. Keep the launcher open.
+Start with the package README. Pair each role at its first handoff and keep its Edge tab for the baseline and refresh. Keep the launcher open.
 
 1. **Reader.** Confirm the baseline revision, its cited conditional path and **Current** for the baseline's approved pins. Keep the same reader tab for the comparison.
 2. **Operator.** Refresh status and select **Show approved refresh target**. **Source freshness** now shows **Stale** with both published and approved pins. The baseline stays active. Enter **Trace one volume lookup.**, select **Review scope**, and check the changed pins, baseline publication and baseline revision.

@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 from http.client import HTTPConnection
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.parse import urlparse
+from unittest.mock import patch
 from zipfile import ZipFile
 
 
@@ -22,6 +24,95 @@ ROLES = ("operator", "native-reviewer", "knowledge-reviewer", "publisher", "read
 def snapshot(directory):
     return {str(path.relative_to(directory)): sha256(path.read_bytes()).hexdigest()
             for path in directory.rglob("*") if path.is_file()}
+
+
+def pairing_request(pairing, route, *, method="GET", cookie=None):
+    url = urlparse(pairing["url"])
+    connection = HTTPConnection("127.0.0.1", url.port, timeout=3)
+    headers = {"Origin": f"http://127.0.0.1:{url.port}"}
+    if cookie:
+        headers["Cookie"] = cookie
+    body = None
+    if method == "POST":
+        headers["Content-Type"] = "application/json"
+        body = json.dumps({"code": pairing["pairCode"]})
+    try:
+        connection.request(method, url.path + route, body=body, headers=headers)
+        response = connection.getresponse()
+        return response.status, response.read(), response.getheader("Set-Cookie")
+    finally:
+        connection.close()
+
+
+def check_pairing(read_pairing):
+    def paired(pairing, role):
+        status, page, _ = pairing_request(pairing, "")
+        assert status == 200 and f'data-demo-role="{role}"'.encode() in page
+        assert pairing_request(pairing, "/status")[0] == 401
+        status, body, cookie = pairing_request(pairing, "/pair", method="POST")
+        assert status == 200 and json.loads(body) == {"paired": True} and cookie
+        return cookie.split(";", 1)[0]
+
+    def assert_status(pairing, cookie, role):
+        status, body, _ = pairing_request(pairing, "/status", cookie=cookie)
+        assert status == 200 and json.loads(body)["role"] == role
+
+    operator = read_pairing("operator")
+    operator_cookie = paired(operator, "operator")
+    reader = read_pairing("reader")
+    reader_cookie = paired(reader, "reader")
+    assert read_pairing("operator") == operator, "Lookup replaced the operator listener or code"
+    assert_status(operator, operator_cookie, "operator")
+    status, body, _ = pairing_request(operator, "/pair", method="POST")
+    assert status == 403 and json.loads(body)["error"] == "PAIR_UNAVAILABLE"
+
+    replacement = read_pairing("operator", "restart operator")
+    assert replacement["url"] != operator["url"] and replacement["pairCode"] != operator["pairCode"]
+    try:
+        status, _, _ = pairing_request(operator, "/status", cookie=operator_cookie)
+    except OSError:
+        pass
+    else:
+        assert status == 404, "The old pairing route survived restart"
+    assert_status(replacement, paired(replacement, "operator"), "operator")
+    assert read_pairing("reader") == reader, "Restart replaced another role's listener or code"
+    assert_status(reader, reader_cookie, "reader")
+    return (replacement, reader)
+
+
+def check_first_request(package):
+    spec = importlib.util.spec_from_file_location("packaged_launch", package / "launch.py")
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)
+    events = []
+
+    class RoleProbe:
+        children = {}
+        pairing = {"operator": {"url": "fixture URL", "pairCode": "fixture code"}}
+
+        def start(self, role):
+            events.append(("start", role))
+
+        def close(self):
+            events.append(("close",))
+
+    commands = iter(("operator", "quit"))
+
+    def read_command(_prompt):
+        command = next(commands)
+        events.append(("input", command))
+        return command
+
+    original_import_path = sys.path[:]
+    try:
+        with (patch.object(launcher, "prerequisites"), patch.object(launcher, "_prepare", return_value=()),
+              patch.object(launcher.tempfile, "mkdtemp", return_value=str(package)),
+              patch.object(launcher, "RoleLaunchers", return_value=RoleProbe()),
+              patch("builtins.input", side_effect=read_command), patch("builtins.print")):
+            assert launcher.main() == 0
+    finally:
+        sys.path[:] = original_import_path
+    assert events == [("input", "operator"), ("start", "operator"), ("input", "quit"), ("close",)]
 
 
 def check_collection(package, root, config, revisions):
@@ -57,6 +148,8 @@ def replay(archive_path, edge):
         manifest = json.loads((package / "BUILD.json").read_bytes())
         assert files == {**{row["path"].replace("/", os.sep): row["sha256"] for row in manifest["files"]},
                          "BUILD.json": files["BUILD.json"]}
+        if edge is None:
+            check_first_request(package)
         environment = {**os.environ, "TEMP": str(runtime), "TMP": str(runtime)}
         missing_git = subprocess.run([sys.executable, "-I", "-B", "launch.py"], cwd=package,
                                      env={**environment, "PATH": str(runtime)}, text=True, capture_output=True)
@@ -101,6 +194,26 @@ def replay(archive_path, edge):
             process.stdin.write(command + "\n")
             process.stdin.flush()
 
+        def read_pairing(role, command=None):
+            ask(command or role)
+            return {"url": expect(rf"{role} URL: (http://127\.0\.0\.1:\d+/pilot/\S+)"),
+                    "pairCode": expect(rf"{role} pairing code: ([A-Za-z0-9_-]{{12}})")}
+
+        def check_teardown(pairings):
+            ask("quit")
+            assert process.wait(timeout=20) == 0
+            for pair in pairings:
+                connection = HTTPConnection("127.0.0.1", urlparse(pair["url"]).port, timeout=2)
+                try:
+                    connection.connect()
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError("A demo-owned listener survived quit")
+                finally:
+                    connection.close()
+            assert snapshot(package) == files
+
         try:
             root = Path(expect(r"Run state: (.+)")).resolve()
             assert root.parent == runtime and root.name.startswith("kge-demo-")
@@ -113,11 +226,16 @@ def replay(archive_path, edge):
             assert "models" not in config and "getabreakExactHttp" not in config
             for _, role in config["browserNativeWorkspace"]["roles"].items():
                 assert "model_egress" not in config["principals"][role]["grants"]
-            pairings = {}
-            for role in ROLES:
-                ask(role)
-                pairings[role] = {"url": expect(rf"{role} URL: (http://127\.0\.0\.1:\d+/pilot/\S+)"),
-                                  "pairCode": expect(rf"{role} pairing code: ([A-Za-z0-9_-]{{12}})")}
+            if edge is None:
+                assert freshness and config["demoPairingRecovery"] is True
+                expect(r"(Its pairing code starts on first request\.)")
+                pairings = check_pairing(read_pairing)
+                assert not (root / "state" / "sessions").exists()
+                assert not (root / "state" / "publication").exists()
+                check_teardown(pairings)
+                return {"engineCommit": manifest["engineCommit"], "pairingOnly": "PASS",
+                        "rolesRequested": 2, "listenersClosed": True, "extractionUnchanged": True}
+            pairings = {role: read_pairing(role) for role in ROLES}
             assert len({row["url"] for row in pairings.values()}) == len(ROLES)
             assert len({row["pairCode"] for row in pairings.values()}) == len(ROLES)
             result = subprocess.run(["node", str(edge_replay), edge, str(root), "", "freshness" if freshness else "package"], cwd=package,
@@ -158,19 +276,7 @@ def replay(archive_path, edge):
             else:
                 assert (publication["publicationId"], publication["revision"]) == (
                     record["publicationId"], record["revision"])
-            ask("quit")
-            assert process.wait(timeout=20) == 0
-            for pair in pairings.values():
-                connection = HTTPConnection("127.0.0.1", urlparse(pair["url"]).port, timeout=2)
-                try:
-                    connection.connect()
-                except OSError:
-                    pass
-                else:
-                    raise AssertionError("A demo-owned listener survived quit")
-                finally:
-                    connection.close()
-            assert snapshot(package) == files
+            check_teardown(pairings.values())
             return {**record, "engineCommit": manifest["engineCommit"], "prerequisiteDenial": True,
                     "modifiedFixtureDenied": True,
                     "citationsRehashed": True,
@@ -195,4 +301,5 @@ def replay(archive_path, edge):
 
 
 if __name__ == "__main__":
-    print(json.dumps(replay(Path(sys.argv[1]).resolve(), str(Path(sys.argv[2]).resolve())), ensure_ascii=True))
+    edge = None if sys.argv[2] == "--pairing-only" else str(Path(sys.argv[2]).resolve())
+    print(json.dumps(replay(Path(sys.argv[1]).resolve(), edge), ensure_ascii=True))

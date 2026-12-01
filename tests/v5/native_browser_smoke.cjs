@@ -190,7 +190,9 @@ async function main(executable, root, prior, mode) {
         };
       })()`);
       await click("#refresh-intake");
-      await until(async () => (await read("notice")).includes("new local launcher"), "expired intake status");
+      const roleRecovery = await evaluate('document.querySelector("#pair").dataset.demoRole');
+      const recoveryText = roleRecovery ? "restart operator" : "new local launcher";
+      await until(async () => (await read("notice")).includes(recoveryText), "expired intake status");
       assert.equal(await revisionsCleared(), true);
       assert.equal(await evaluate('document.getElementById("intake-form").hidden'), true);
       assert.equal(creations, 0);
@@ -431,7 +433,8 @@ async function main(executable, root, prior, mode) {
     })()`);
     await click("#refresh");
     await until(async () => await read("stage") === "Browser session expired", "expired session");
-    assert.match(await read("notice"), /new local launcher and pair again/);
+    const roleRecovery = await evaluate('document.querySelector("#pair").dataset.demoRole');
+    assert.match(await read("notice"), roleRecovery ? /restart reader/ : /new local launcher and pair again/);
     assert.deepEqual(await pathRows(), []);
     let refreshed;
     if (freshness) {

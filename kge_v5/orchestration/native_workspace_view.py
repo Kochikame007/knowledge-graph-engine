@@ -226,7 +226,7 @@ intakeForm.addEventListener("submit", async event => {
   } catch (error) {
     if (["ACTION_STALE", "SCOPE_UNAVAILABLE", "ACCESS_DENIED", "SESSION_REQUIRED"].includes(error.message)) {
       discardScope(intakeMessages[error.message] || (error.message === "SESSION_REQUIRED"
-        ? "Start a new local launcher and pair again." : intakeMessages.UNAVAILABLE));
+        ? pairingRecovery("Start a new local launcher and pair again.") : intakeMessages.UNAVAILABLE));
     } else {
       notice.textContent = intakeMessages[error.message] || "Scope review is unavailable. Try reviewing again.";
       objectiveInput.focus();
@@ -252,7 +252,7 @@ createRun.addEventListener("click", async () => {
   } catch (error) {
     if (["ACCESS_DENIED", "SCOPE_UNAVAILABLE", "SESSION_REQUIRED"].includes(error.message)) {
       discardScope(intakeMessages[error.message] || (error.message === "SESSION_REQUIRED"
-        ? "Start a new local launcher and pair again." : intakeMessages.UNAVAILABLE));
+        ? pairingRecovery("Start a new local launcher and pair again.") : intakeMessages.UNAVAILABLE));
     } else {
       holdIntake(intakeMessages[error.message] || intakeMessages.UNKNOWN);
     }
@@ -267,7 +267,7 @@ refreshIntake.addEventListener("click", async () => {
   refreshIntake.disabled = true;
   try { await load(); }
   catch (error) {
-    discardScope(error.message === "SESSION_REQUIRED" ? "Start a new local launcher and pair again." :
+    discardScope(error.message === "SESSION_REQUIRED" ? pairingRecovery("Start a new local launcher and pair again.") :
       intakeMessages[error.message] || "Current status unavailable. Refresh to check the saved run.");
   } finally {
     intakeBusy = false;

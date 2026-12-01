@@ -200,7 +200,8 @@ def _prepare(run, git, *, freshness=False):
         json.dump({"enterpriseId": ENTERPRISE, "workspace": str(workspace), "stateDirectory": str(state),
                    "principals": {role: {"tokenSha256": sha256(tokens[role].encode()).hexdigest(),
                                          "grants": grants[role]} for role in ROLES},
-                   "syntheticDirectHttp": enrollment, "browserNativeWorkspace": catalog, **extra}, output)
+                   "syntheticDirectHttp": enrollment, "browserNativeWorkspace": catalog,
+                   "demoPairingRecovery": True, **extra}, output)
     return workspace, auth_path, tokens
 
 
@@ -248,8 +249,8 @@ class RoleLaunchers:
 
 def _console(launchers):
     print("Roles: " + ", ".join(ROLES), flush=True)
-    print("Type a role name to show its pairing details. Pair all five before working through the run.", flush=True)
-    print("Type restart followed by a role name to replace only that launcher, or quit when done.", flush=True)
+    print("Type a role name when you need it. Its pairing code starts on first request.", flush=True)
+    print("For an unavailable code or session, type restart followed by the role name. Type quit when done.", flush=True)
     while True:
         command = input("Demo> ").strip().lower()
         if command == "quit":
@@ -258,9 +259,17 @@ def _console(launchers):
         if role not in ROLES:
             print("Enter a role name, restart followed by a role name, or quit.")
             continue
-        if command.startswith("restart ") or launchers.children[role].poll() is not None:
+        if command.startswith("restart "):
             launchers.stop(role)
             launchers.start(role)
+        elif role not in launchers.children:
+            launchers.start(role)
+        elif launchers.children[role].poll() is not None:
+            print(f"The {role} launcher is no longer running. Type restart {role}.", flush=True)
+            continue
+        else:
+            print(f"Use the existing {role} tab if it is paired. Lookup does not renew the code. "
+                  f"If pairing is unavailable, type restart {role}.", flush=True)
         pairing = launchers.pairing[role]
         print(f"{role} URL: {pairing['url']}\n{role} pairing code: {pairing['pairCode']}", flush=True)
 
@@ -280,8 +289,6 @@ def main():
         run = Path(tempfile.mkdtemp(prefix="kge-demo-")).resolve()
         print(f"Run state: {run}", flush=True)
         launchers = RoleLaunchers(*_prepare(run, git, freshness=freshness))
-        for role in ROLES:
-            launchers.start(role)
         _console(launchers)
         return 0
     except (EOFError, KeyboardInterrupt):

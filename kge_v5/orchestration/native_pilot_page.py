@@ -2,6 +2,7 @@
 
 import base64
 from hashlib import sha256
+from html import escape
 
 from kge_v5.orchestration import native_workspace_view as workspace
 from kge_v5.orchestration import freshness_workspace_view as freshness
@@ -10,6 +11,10 @@ from kge_v5.orchestration import freshness_workspace_view as freshness
 SCRIPT = r"""
 const byId = id => document.getElementById(id);
 const form = byId("pair"), notice = byId("notice"), action = byId("action");
+function pairingRecovery(fallback) {
+  const role = form.dataset.demoRole;
+  return role ? "In the demo terminal, type restart " + role + " and open the new URL to pair again." : fallback;
+}
 const heading = byId("stage"), refresh = byId("refresh");
 const conditionText = byId("condition"), citationDisclosure = byId("evidence");
 const bindingEndpoints = byId("binding-endpoints");
@@ -212,7 +217,7 @@ function statusError(error) {
     ticket = null;
     const expired = error.message === "SESSION_REQUIRED";
     heading.textContent = expired ? "Browser session expired" : "Run unavailable in your current scope";
-    notice.textContent = expired ? "Start a new local launcher and pair again." : knownDenied[error.message];
+    notice.textContent = expired ? pairingRecovery("Start a new local launcher and pair again.") : knownDenied[error.message];
     heading.focus();
     return;
   }
@@ -233,7 +238,7 @@ form.addEventListener("submit", async event => {
     await load();
   } catch (error) {
     notice.textContent = error.message === "PAIR_UNAVAILABLE" || error.message === "SESSION_REQUIRED"
-      ? "Start a new local launcher and open its pairing page."
+      ? pairingRecovery("Start a new local launcher and open its pairing page.")
       : "Pairing or status is unavailable. Check the launcher and try again.";
   }
 });
@@ -392,3 +397,8 @@ summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{
 """ + freshness.IMPACT + """
 </main>
 <script>""" + SCRIPT + "</script></html>\n").encode()
+
+
+def demo_pairing_page(role):
+    marker = f'<form id="pair" data-demo-role="{escape(role, quote=True)}"'.encode()
+    return PAGE.replace(b'<form id="pair"', marker, 1)
