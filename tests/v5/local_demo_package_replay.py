@@ -32,6 +32,7 @@ def replay(archive_path, edge):
         runtime.mkdir()
         with ZipFile(archive_path) as archive:
             archive.extractall(package)
+        freshness = (package / "FRESHNESS.md").is_file()
         files = snapshot(package)
         manifest = json.loads((package / "BUILD.json").read_bytes())
         assert files == {**{row["path"].replace("/", os.sep): row["sha256"] for row in manifest["files"]},
@@ -99,31 +100,43 @@ def replay(archive_path, edge):
                                   "pairCode": expect(rf"{role} pairing code: ([A-Za-z0-9_-]{{12}})")}
             assert len({row["url"] for row in pairings.values()}) == len(ROLES)
             assert len({row["pairCode"] for row in pairings.values()}) == len(ROLES)
-            result = subprocess.run(["node", str(edge_replay), edge, str(root), "", "package"], cwd=package,
+            result = subprocess.run(["node", str(edge_replay), edge, str(root), "", "freshness" if freshness else "package"], cwd=package,
                                     input=json.dumps(pairings), capture_output=True, text=True,
                                     encoding="utf-8", timeout=180)
             assert result.returncode == 0, result.stderr
             record = json.loads(result.stdout)
+            expected = (5, 3, 16, 3, 0) if freshness else (5, 1, 8, 3, 0)
             assert (record["roles"], record["creations"], record["actions"], record["citations"],
-                    record["externalRequests"]) == (5, 1, 8, 3, 0)
+                    record["externalRequests"]) == expected
             assert record["readerWithoutCheckouts"]
-            repositories = {config["syntheticDirectHttp"][key]["repositoryId"]: (side, key)
-                            for side, key in (("frontend", "caller"), ("backend", "provider"))}
-            for citation in record["citationLocators"]:
-                repository, pin, locator, digest = citation.split(" • ")
-                side, key = repositories[repository]
-                assert pin == config["syntheticDirectHttp"][key]["commit"]
-                if locator.endswith(" (whole file)"):
-                    data = (root / side / locator.removesuffix(" (whole file)")).read_bytes()
-                else:
-                    filename, span = locator.rsplit(":", 1)
-                    first, last = map(int, span.split("–"))
-                    data = "\n".join((root / side / filename).read_text(encoding="utf-8")
-                                     .split("\n")[first - 1:last]).encode()
-                assert digest == "SHA-256 " + sha256(data).hexdigest()
+            def rehash(citations, profile, prefix=""):
+                repositories = {profile[key]["repositoryId"]: (prefix + side, key)
+                                for side, key in (("frontend", "caller"), ("backend", "provider"))}
+                for citation in citations:
+                    repository, pin, locator, digest = citation.split(" • ")
+                    side, key = repositories[repository]
+                    assert pin == profile[key]["commit"]
+                    if locator.endswith(" (whole file)"):
+                        data = (root / side / locator.removesuffix(" (whole file)")).read_bytes()
+                    else:
+                        filename, span = locator.rsplit(":", 1)
+                        first, last = map(int, span.split("–"))
+                        data = "\n".join((root / side / filename).read_text(encoding="utf-8")
+                                         .split("\n")[first - 1:last]).encode()
+                    assert digest == "SHA-256 " + sha256(data).hexdigest()
+
+            rehash(record["citationLocators"], config["syntheticDirectHttp"])
             publication = json.loads((root / "state" / "publication" / "active.json").read_bytes())
-            assert (publication["publicationId"], publication["revision"]) == (
-                record["publicationId"], record["revision"])
+            if freshness:
+                refreshed = record["refreshed"]
+                rehash(refreshed["views"][0]["citations"], config["syntheticDirectHttp"])
+                rehash(refreshed["views"][1]["citations"], config["browserFreshnessDemo"]["profile"], "refresh-")
+                assert refreshed["readerWithoutCheckouts"] and refreshed["staleToCurrent"]
+                assert (publication["publicationId"], publication["revision"]) == (
+                    refreshed["latest"], refreshed["latestRevision"])
+            else:
+                assert (publication["publicationId"], publication["revision"]) == (
+                    record["publicationId"], record["revision"])
             ask("quit")
             assert process.wait(timeout=20) == 0
             for pair in pairings.values():

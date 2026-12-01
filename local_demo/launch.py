@@ -23,6 +23,12 @@ FIXTURES = (("frontend", "repo:catalog-ui", "catalog.service.ts",
             ("backend", "repo:catalog-api", "VolumeController.java",
              "af3c95eaaa4f8c64108fb39d586d543b8d3502b269fceeb9a4ff74127dca137a",
              "99080f325a5281c716bb6888ad874420564d61e4"))
+REFRESH_FIXTURES = (("frontend", "repo:catalog-ui", "catalog.service.ts",
+                     "6f05b5a881ebab93db9ffbe23b5ac8ccb8425ebdd20c074621f29a15d4c5fe12",
+                     "9abdf03accfbe297fdc5a14ab5763a026e177807"),
+                    ("backend", "repo:catalog-api", "VolumeController.java",
+                     "1f7a58a45d144500948ecb2b713cf9658b80b602afe62bdae82e3d1ad9038671",
+                     "638562dd5ddd579069d8dd3ff6433fc467f43268"))
 ROLES = ("operator", "native-reviewer", "knowledge-reviewer", "publisher", "reader")
 WINDOWS_ENVIRONMENT = {"SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATH", "PATHEXT",
                        "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
@@ -33,7 +39,7 @@ class DemoError(Exception):
     """A sanitized error suitable for the local setup terminal."""
 
 
-def prerequisites():
+def prerequisites(*, freshness=False):
     if os.name != "nt":
         raise DemoError("Use Windows to run the local demo.")
     if sys.version_info < (3, 11):
@@ -57,6 +63,9 @@ def prerequisites():
         raise DemoError("Extract the entire demo ZIP into one folder before starting.")
     for side, _, filename, digest, _ in FIXTURES:
         _verified_fixture(side, filename, digest)
+    if freshness:
+        for side, _, filename, digest, _ in REFRESH_FIXTURES:
+            _verified_fixture("refresh/" + side, filename, digest)
     return git
 
 
@@ -74,16 +83,20 @@ def _verified_fixture(side, filename, digest):
     return contents
 
 
-def _fixture(run, git, side, repository, filename, digest, expected_commit):
+def _fixture(run, git, side, repository, filename, digest, expected_commit, *, baseline=None):
     from kge_v5.sources.source import _git_environment
 
-    root = run / side
-    root.mkdir()
-    (root / filename).write_bytes(_verified_fixture(side, filename, digest))
+    root = run / ("refresh-" + side if baseline else side)
+    if baseline:
+        shutil.copytree(baseline, root)
+    else:
+        root.mkdir()
+    (root / filename).write_bytes(_verified_fixture("refresh/" + side if baseline else side, filename, digest))
     origin = f"https://fixture.invalid/catalog/{'caller' if side == 'frontend' else 'provider'}.git"
     environment = {**_git_environment(), "GIT_AUTHOR_NAME": "Fixture", "GIT_COMMITTER_NAME": "Fixture",
                    "GIT_AUTHOR_EMAIL": "fixture@example.invalid", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
-                   "GIT_AUTHOR_DATE": "2025-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2025-01-01T00:00:00Z"}
+                   **dict.fromkeys(("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"),
+                                   "2025-01-02T00:00:00Z" if baseline else "2025-01-01T00:00:00Z")}
 
     def local_git(*args):
         try:
@@ -92,11 +105,12 @@ def _fixture(run, git, side, repository, filename, digest, expected_commit):
         except (OSError, subprocess.SubprocessError):
             raise DemoError(f"Could not prepare the fabricated {side} Git repository.") from None
 
-    local_git("init", "--quiet", "--object-format=sha1", "--initial-branch=main", "--template=")
-    local_git("config", "core.autocrlf", "false")
-    local_git("config", "remote.origin.url", origin)
+    if not baseline:
+        local_git("init", "--quiet", "--object-format=sha1", "--initial-branch=main", "--template=")
+        local_git("config", "core.autocrlf", "false")
+        local_git("config", "remote.origin.url", origin)
     local_git("add", "--", filename)
-    local_git("-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Fixture")
+    local_git("-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Fixture refresh" if baseline else "Fixture")
     commit = local_git("rev-parse", "HEAD")
     if commit != expected_commit:
         raise DemoError(f"The generated {side} commit did not match the approved fixture pin.")
@@ -104,7 +118,7 @@ def _fixture(run, git, side, repository, filename, digest, expected_commit):
              "tree": local_git("rev-parse", "HEAD^{tree}"), "origin": origin}, root)
 
 
-def _prepare(run, git):
+def _prepare(run, git, *, freshness=False):
     from kge_v5.graph.conditional_http import literal_service_key
     from kge_v5.orchestration.direct_http_profile import SyntheticDirectHttp
     from kge_v5.sources.onboarding import SourceOnboarding
@@ -134,13 +148,17 @@ def _prepare(run, git):
                                 "providerMappings": [{"serviceKey": service, "repositoryId": provider["repositoryId"]}]},
                      **preparer)
     registry = approve_registry(workspace, proposal, proposal["digest"], **reviewer)
-    onboarding = SourceOnboarding(workspace, state / "source", ENTERPRISE)
-    approvals = []
-    for row, root in ((caller, caller_root), (provider, provider_root)):
-        repository = row["repositoryId"]
-        onboarding.bind(LocalBinding(repository, root, row["origin"]), **preparer)
-        request = propose_source_scope(workspace, ENTERPRISE, repository, row["commit"], **preparer)
-        approvals.append(onboarding.approve(request, request["digest"], **reviewer))
+    def approve_sources(directory, bindings):
+        onboarding = SourceOnboarding(workspace, state / directory, ENTERPRISE)
+        approvals = []
+        for row, root in bindings:
+            repository = row["repositoryId"]
+            onboarding.bind(LocalBinding(repository, root, row["origin"]), **preparer)
+            request = propose_source_scope(workspace, ENTERPRISE, repository, row["commit"], **preparer)
+            approvals.append(onboarding.approve(request, request["digest"], **reviewer))
+        return approvals
+
+    approvals = approve_sources("source", ((caller, caller_root), (provider, provider_root)))
 
     pairs = [list(profile.caller), list(profile.provider)]
     grants = {
@@ -155,16 +173,34 @@ def _prepare(run, git):
         "reader": dict.fromkeys(("query_knowledge", "query_concept", "query_assertion", "query_binding",
                                  "query_evidence", "query_reference_state", "read_publication_history"), True),
     }
+    catalog = {"catalogId": "volume-pair", "sourceApprovals": approvals,
+               "mappingApproval": registry["providerMappings"][0]["approvalId"], "roles": {role: role for role in ROLES}}
+    extra = {}
+    if freshness:
+        newer = [_fixture(run, git, *item, baseline=root)
+                 for item, root in zip(REFRESH_FIXTURES, (caller_root, provider_root))]
+        target_enrollment = {**enrollment, "caller": newer[0][0], "provider": newer[1][0]}
+        target = SyntheticDirectHttp.from_host(ENTERPRISE, target_enrollment)
+        target_approvals = approve_sources("refresh-source", newer)
+        target_pairs = [list(target.caller), list(target.provider)]
+        for operation in ("read_local_source", "stage_change"):
+            grants["operator"][operation] = pairs + target_pairs
+        grants["operator"]["resume_source_onboarding"] += [[approval] for approval in target_approvals]
+        grants["operator"]["qualify_guided_http"] += [[*pair, target.digest] for pair in target_pairs]
+        grants["publisher"]["publish_source_revision"] = pairs + target_pairs
+        for role in ROLES:
+            grants[role]["read_publication_history"] = True
+        for role in ("operator", "reader"):
+            grants[role]["read_freshness"] = [[repo] for repo, _ in pairs]
+        extra["browserFreshnessDemo"] = {"profile": target_enrollment, "catalog": {
+            **catalog, "catalogId": "volume-pair-refresh", "sourceApprovals": target_approvals}}
     tokens = {role: secrets.token_hex(32) for role in ROLES}
     auth_path = run / "host.json"
     with auth_path.open("x", encoding="utf-8") as output:
         json.dump({"enterpriseId": ENTERPRISE, "workspace": str(workspace), "stateDirectory": str(state),
                    "principals": {role: {"tokenSha256": sha256(tokens[role].encode()).hexdigest(),
                                          "grants": grants[role]} for role in ROLES},
-                   "syntheticDirectHttp": enrollment,
-                   "browserNativeWorkspace": {"catalogId": "volume-pair", "sourceApprovals": approvals,
-                                              "mappingApproval": registry["providerMappings"][0]["approvalId"],
-                                              "roles": {role: role for role in ROLES}}}, output)
+                   "syntheticDirectHttp": enrollment, "browserNativeWorkspace": catalog, **extra}, output)
     return workspace, auth_path, tokens
 
 
@@ -231,7 +267,8 @@ def _console(launchers):
 
 def main():
     try:
-        git = prerequisites()
+        freshness = (PACKAGE / "fixtures" / "refresh").is_dir()
+        git = prerequisites(freshness=freshness)
     except DemoError as error:
         print(error, file=sys.stderr)
         return 2
@@ -242,7 +279,7 @@ def main():
     try:
         run = Path(tempfile.mkdtemp(prefix="kge-demo-")).resolve()
         print(f"Run state: {run}", flush=True)
-        launchers = RoleLaunchers(*_prepare(run, git))
+        launchers = RoleLaunchers(*_prepare(run, git, freshness=freshness))
         for role in ROLES:
             launchers.start(role)
         _console(launchers)

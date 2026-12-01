@@ -35,14 +35,17 @@ class NativeWorkspaceRun(PilotPairing):
     intake_enabled = True
     action_fields = NativePilotRun.action_fields
 
-    def __init__(self, commands, reload_principal, role, *, clock=monotonic):
+    def __init__(self, commands, reload_principal, role, *, clock=monotonic, refresh_base=None):
         super().__init__(clock)
         self.reload_principal, self.role = reload_principal, role
         conf, self.profile = _configuration(commands, role)
         self.conf = deepcopy(conf)
         self.identity = (commands.enterprise, commands.workspace, commands.state)
         self.operator = self.conf["roles"]["operator"]
-        self.session = "session:" + _digest((commands.enterprise, "native-browser-workspace/1"))
+        self.refresh_base = refresh_base
+        slot = ("native-browser-workspace/1",) if refresh_base is None else (
+            "native-browser-refresh/1", refresh_base["publicationId"])
+        self.session = "session:" + _digest((commands.enterprise, *slot))
         self.path = _file(commands.state / "native-browser-intake", self.session, "session")
         self.enrollment = _digest((self.conf, self.profile.digest))
         self.review_nonce = None
@@ -149,11 +152,25 @@ class NativeWorkspaceRun(PilotPairing):
         if session != self.session or role != self.role:
             raise RegistryError("ACCESS_DENIED")
         saved = self._intent()
-        if (not self._created(commands, saved) or self._authority(commands, verify_checkout=role != "reader")
+        current = self._created(commands, saved)
+        if (not current or self._authority(commands, verify_checkout=role != "reader")
                 != (saved["registryRevision"], saved["authority"])):
             raise RegistryError("SCOPE_UNAVAILABLE")
-        return {"sessionId": self.session, "sourceApprovals": self.conf["sourceApprovals"],
-                "roles": self.conf["roles"]}
+        self._check_refresh_base(commands, proposal=current.get("proposalId"))
+        result = {"sessionId": self.session, "sourceApprovals": self.conf["sourceApprovals"],
+                  "roles": self.conf["roles"]}
+        if self.refresh_base is not None:
+            result["refreshBase"] = self.refresh_base
+        return result
+
+    def _check_refresh_base(self, commands, *, proposal=None):
+        if self.refresh_base is None:
+            return
+        active = commands.store._pointer()
+        if active != self.refresh_base and not (
+                active and proposal and active["proposalId"] == proposal
+                and active["previousPublicationId"] == self.refresh_base["publicationId"]):
+            raise RegistryError("STALE_BASE")
 
     def _delegate(self, commands):
         if self.workflow is None:
@@ -241,6 +258,7 @@ class NativeWorkspaceRun(PilotPairing):
             commands = self._commands()
             if self.role != "operator":
                 raise RegistryError("ACCESS_DENIED")
+            self._check_refresh_base(commands)
             if self._intent() is not None:
                 raise RegistryError("ACTION_STALE")
             if body.keys() != {"catalogId", "objective"} or not 1 <= len(body["objective"]) <= 240:
@@ -292,6 +310,7 @@ class NativeWorkspaceRun(PilotPairing):
             with _locked(self.path.parent, self.path.stem + ".lock"):
                 if self._intent() is not None:
                     raise RegistryError("ACTION_STALE")
+                self._check_refresh_base(commands)
                 revision, authority = self._authority(commands)
                 if ((revision, authority) != (self.review["registryRevision"], self.review["authority"])
                         or self.clock() >= self.deadline):
@@ -304,6 +323,7 @@ class NativeWorkspaceRun(PilotPairing):
                 self.ticket = self.review_nonce = None
 
                 def validate_creation():
+                    self._check_refresh_base(commands)
                     if self._authority(self._commands()) != (revision, authority) or self.clock() >= self.deadline:
                         raise RegistryError("INTAKE_REVIEW_REQUIRED")
 

@@ -98,7 +98,8 @@ function workspaceIntake(data) {
   renderHistory(data);
   byId("role").textContent = "Acting as " + roles[data.role];
   intakePanel.hidden = false;
-  intakeHeading.textContent = operator ? "Start a run" : "Awaiting a run";
+  intakeHeading.textContent = operator ? (entry.refresh ? "Review refresh scope" : "Start a run") : "Awaiting a run";
+  createRun.textContent = entry.refresh ? "Start governed refresh" : "Create run";
   renderIntakeRevisions(entry.state === "UNAVAILABLE" ? null : data.activeRevision);
   intakeForm.hidden = !selecting;
   reviewPanel.hidden = true;
@@ -160,6 +161,7 @@ function holdIntake(message) {
   intakeHeading.focus();
 }
 function discardScope(message) {
+  drawFreshness({});
   intakeCatalog = reviewNonce = null;
   renderIntakeRevisions();
   pairSelect.replaceChildren();
@@ -210,6 +212,10 @@ intakeForm.addEventListener("submit", async event => {
     pairRow(list, "Mapping approval", reviewed.mappingApproval);
     pairRow(list, "Mapped provider", reviewed.mappedProvider);
     pairRow(list, "Reviewed objective", reviewed.objective);
+    if (reviewed.refreshBase) {
+      pairRow(list, "Active baseline revision", reviewed.refreshBase.revision);
+      pairRow(list, "Active baseline publication", reviewed.refreshBase.publicationId);
+    }
     intakeForm.hidden = true;
     reviewPanel.hidden = false;
     notice.textContent = "Review the exact pins and objective before creating the run.";

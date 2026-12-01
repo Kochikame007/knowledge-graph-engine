@@ -14,6 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 INPUTS = ("Start-Demo.ps1", "README.md", "launch.py", "fixtures/frontend/catalog.service.ts",
           "fixtures/backend/VolumeController.java")
+REFRESH_INPUTS = ("fixtures/refresh/frontend/catalog.service.ts", "fixtures/refresh/backend/VolumeController.java")
 
 
 def git(*args):
@@ -21,23 +22,24 @@ def git(*args):
                                     "-c", "core.eol=lf", *args])
 
 
-def build(commit, output):
+def build(commit, output, *, freshness=False):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Supply a full lowercase Git commit ID.")
     if git("rev-parse", f"{commit}^{{commit}}").decode().strip() != commit:
         raise ValueError("Supply the exact commit ID.")
     engine = git("rev-parse", f"{commit}:kge_v5").decode().strip()
     payload = {}
+    inputs = (*INPUTS, *REFRESH_INPUTS, "FRESHNESS.md") if freshness else INPUTS
     with tarfile.open(fileobj=BytesIO(git("archive", commit, "kge_v5", "local_demo")), mode="r:") as records:
         for row in records:
             path = row.name.removeprefix("local_demo/")
             selected = ((row.name.startswith("kge_v5/") and (path.endswith(".py") or path == "kge_v5/explorer.html"))
-                        or (row.name.startswith("local_demo/") and path in INPUTS))
+                        or (row.name.startswith("local_demo/") and path in inputs))
             if selected:
                 if not row.isfile():
                     raise ValueError(f"Archive input must be a regular file: {row.name}")
                 payload[path] = records.extractfile(row).read()
-    if not {*INPUTS, "kge_v5/__main__.py", "kge_v5/explorer.html"} <= payload.keys():
+    if not {*inputs, "kge_v5/__main__.py", "kge_v5/explorer.html"} <= payload.keys():
         raise ValueError("The checkpoint is missing runnable demo files.")
     listing = [{"path": path, "bytes": len(data), "sha256": sha256(data).hexdigest()}
                for path, data in sorted(payload.items())]
@@ -58,5 +60,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("commit")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--freshness", action="store_true")
     arguments = parser.parse_args()
-    print(json.dumps(build(arguments.commit, arguments.output), indent=2))
+    print(json.dumps(build(arguments.commit, arguments.output, freshness=arguments.freshness), indent=2))

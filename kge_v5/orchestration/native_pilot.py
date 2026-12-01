@@ -101,15 +101,25 @@ def _recorded_job_failure(current, saved):
 
 def _reader_result(commands, active, candidate, pins):
     graph = commands._published()
-    if (graph["revision"] != active["revision"]
-            or {row["repositoryId"]: row["commit"] for row in active.get("sources", ())} != pins):
+    if graph["revision"] != active["revision"]:
         return _DENIED_RESULT
-    allowed = lambda kind, key: commands.host.policy(
-        commands.host.actor, "query_" + kind, (commands.enterprise, graph["revision"], key))
     binding = graph["bindings"].get(candidate["binding"]["id"])
     if binding != candidate["binding"]:
         return _DENIED_RESULT
-    caller, provider = components(binding, graph["concepts"], graph["assertions"])
+    result = _published_trace(commands, active, graph, binding, pins)
+    return result if commands.store._pointer() == active else _DENIED_RESULT
+
+
+def _published_trace(commands, publication, graph, binding, pins):
+    if (graph["revision"] != publication["revision"]
+            or {row["repositoryId"]: row["commit"] for row in publication.get("sources", ())} != pins):
+        return _DENIED_RESULT
+    allowed = lambda kind, key: commands.host.policy(
+        commands.host.actor, "query_" + kind, (commands.enterprise, graph["revision"], key))
+    proof = components(binding, graph["concepts"], graph["assertions"])
+    if proof is None:
+        return _DENIED_RESULT
+    caller, provider = proof
     _, (source, reference, call) = caller
     _, (operation, handler, handled_by) = provider
     query = GraphQuery(graph, allowed=allowed)
@@ -133,14 +143,13 @@ def _reader_result(commands, active, candidate, pins):
         if error.code != "NOT_FOUND":
             raise
         return _DENIED_RESULT
-    if (commands.store._pointer() != active
-            or not all(allowed("evidence", key) for key in binding["evidenceIds"])):
+    if not all(allowed("evidence", key) for key in binding["evidenceIds"]):
         return _DENIED_RESULT
     visible_candidate = {"caller": source["properties"]["symbol"], "handler": handler["properties"]["symbol"],
                          "callerRoute": reference["properties"]["path"],
                          "providerRoute": operation["properties"]["path"], "binding": binding,
                          "citations": [graph["evidence"][key] for key in binding["evidenceIds"]]}
-    return {"available": True, "revision": graph["revision"], "publicationId": active["publicationId"],
+    return {"available": True, "revision": graph["revision"], "publicationId": publication["publicationId"],
             **_candidate(visible_candidate, pins), "paths": results}
 
 
@@ -271,6 +280,8 @@ class NativePilotRun(PilotPairing):
             return {**view, "availability": "NO_ACTION"}, None
         if confirmed:
             return {**view, "stage": "Published", "availability": "NO_ACTION"}, None
+        if self.conf.get("refreshBase") and self.conf["refreshBase"] != active:
+            return {**view, "availability": "REVIEW_REQUIRED"}, None
         if current["state"] == "FAILED":
             return {**view, "availability": "FAILED"}, None
         if ready.get("readyForGeneration") and ready["baseRevision"] != active_revision:
@@ -445,6 +456,8 @@ class NativePilotRun(PilotPairing):
             version = commands._guided_policy_version(self.operator)
             ready = preflight(current, self.conf["sourceApprovals"], commands.runtime,
                               policy_version=version, **commands.auth)
+            if self.conf.get("refreshBase") and commands.store._pointer() != self.conf["refreshBase"]:
+                raise RegistryError("STALE_BASE")
             commands.guided.save_readiness(current, ready, **commands.auth)
             return {"plan": ready["planDigest"]} if ready["readyForGeneration"] else {"preflightBlocked": True}
         if operation == "prepare-native":
@@ -466,7 +479,8 @@ class NativePilotRun(PilotPairing):
             commands.guided.run(current, digest, commands.runtime, **commands.auth,
                                 policy_version=commands._guided_policy_version(self.operator), repository=target,
                                 native_approval=saved["nativeApproval"], expected_checkpoint=_digest(current),
-                                dispatch_deadline=self.deadline, browser_dispatch=_digest(action))
+                                dispatch_deadline=self.deadline, browser_dispatch=_digest(action),
+                                browser_base=self.conf.get("refreshBase"))
         elif operation == "review":
             _call(commands, "knowledge", "review", target)
             commands._check_guided_proposal(target)

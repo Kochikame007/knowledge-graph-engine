@@ -172,14 +172,15 @@ def parser():
 
 
 class Commands:
-    def __init__(self, host):
+    def __init__(self, host, *, refresh_sources=False):
         self.host = host
         self.workspace, self.state, self.enterprise = host.workspace, host.state, host.enterprise
         self.auth = {"actor": host.actor, "policy": host.policy}
         self.service = {"service_actor": host.service_actor, "service_policy": host.service_policy}
         self.store = RevisionStore(self.state / "publication", self.enterprise)
         self.acquisition = AcquisitionLibrary(self.state / "acquisition-library", self.enterprise)
-        self.onboarding = SourceOnboarding(self.workspace, self.state / "source", self.enterprise)
+        self.onboarding = SourceOnboarding(self.workspace, self.state / ("refresh-source" if refresh_sources else "source"),
+                                           self.enterprise)
         self.queue = IngestionQueue(self.state / "queue", self.workspace, self.enterprise, self.store)
         credential_names = {"KGE_ACCESS_TOKEN", *host.config.get("protectedEnv", [])}
         credential_names.add(host.config.get("inventory", {}).get("tokenEnv"))
@@ -303,6 +304,10 @@ class Commands:
                 return Commands(LocalHost(read_json(args.host_config), args.workspace))
 
             if args.action == "serve-native-workspace":
+                if "browserFreshnessDemo" in self.host.config:
+                    from kge_v5.orchestration.freshness_workspace import FreshnessWorkspaceRun
+
+                    return serve(FreshnessWorkspaceRun(self, reload_principal, args.role))
                 from kge_v5.orchestration.native_workspace import NativeWorkspaceRun
 
                 return serve(NativeWorkspaceRun(self, reload_principal, args.role))

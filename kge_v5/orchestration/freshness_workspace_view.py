@@ -1,0 +1,69 @@
+"""Read-only presentation of reviewed pins and published impact."""
+
+HTML = r"""
+<section id="freshness-view" hidden aria-labelledby="freshness-heading">
+  <h2 id="freshness-heading">Source freshness</h2>
+  <p id="freshness-state" role="status"></p>
+  <dl id="freshness-pins"></dl>
+  <div id="published-impact" hidden>
+    <h3>Published change impact</h3>
+    <p id="impact-state"></p>
+    <ul id="impact-facts"></ul>
+    <div id="impact-views"></div>
+  </div>
+</section>
+"""
+
+SCRIPT = r"""
+function drawFreshness(data) {
+  const container = byId("freshness-view");
+  const view = data.freshness;
+  container.hidden = !view;
+  byId("freshness-state").textContent = "";
+  byId("freshness-pins").replaceChildren();
+  byId("impact-state").textContent = "";
+  byId("impact-facts").replaceChildren();
+  byId("impact-views").replaceChildren();
+  byId("published-impact").hidden = true;
+  if (!view) return;
+  const messages = {
+    Stale: "Stale. The approved pins differ from the active publication. The baseline stays active until refresh is published.",
+    Current: "Current. The active publication matches the two approved pins.",
+    Unknown: "Freshness unknown. The approved or published scope is unavailable in this view."
+  };
+  byId("freshness-state").textContent = messages[view.state] || messages.Unknown;
+  for (const [label, map] of [["Published pin", view.publishedPins], ["Approved pin", view.approvedPins]]) {
+    if (map) for (const [repo, pin] of Object.entries(map)) pairRow(byId("freshness-pins"), label + " " + repo, pin);
+  }
+  pairRow(byId("freshness-pins"), "Baseline revision", view.baselineRevision);
+  if (!view.baseline && !view.latest) return;
+  byId("published-impact").hidden = false;
+  byId("impact-state").textContent = view.impact?.length ?
+    "Two authorized publications were compared." : "A complete comparison is unavailable until both cited publications are visible.";
+  for (const row of view.impact || []) {
+    const item = document.createElement("li");
+    item.textContent = row.outcome + " · " + row.fact + " · " + row.before + " → " + row.after;
+    byId("impact-facts").append(item);
+  }
+  for (const [label, publication] of [["Before · Baseline publication", view.baseline],
+                                      ["After · Refreshed publication", view.latest]]) {
+    if (!publication?.available) continue;
+    const details = document.createElement("details");
+    const heading = document.createElement("summary");
+    heading.textContent = label + " " + publication.revision;
+    const pins = document.createElement("dl");
+    pairRow(pins, "Publication", publication.publicationId);
+    for (const [repo, pin] of Object.entries(publication.pins)) pairRow(pins, repo, pin);
+    const relation = document.createElement("p");
+    relation.textContent = publication.caller + " invokes " + publication.method + " " + publication.callerRoute +
+      " · Resolves under condition to " + publication.method + " " + publication.providerRoute +
+      " · Handled by " + publication.handler;
+    const rule = document.createElement("p");
+    rule.textContent = condition(publication);
+    const citations = document.createElement("ul");
+    evidence(citations, publication.citations);
+    details.append(heading, pins, relation, rule, citations);
+    byId("impact-views").append(details);
+  }
+}
+"""

@@ -466,7 +466,7 @@ class GuidedSessions:
 
     def run(self, current, digest, runtime, *, actor, policy, policy_version, repository=None,
             supervised_response=None, trusted_usage=None, native_approval=None, dispatch_approval=None,
-            expected_checkpoint=None, dispatch_deadline=None, browser_dispatch=None):
+            expected_checkpoint=None, dispatch_deadline=None, browser_dispatch=None, browser_base=None):
         _authorize(actor, policy, "guide_ingestion", self.enterprise)
         supervised = current["intake"].get("supervisedExchange")
         live = supervised and supervised.get("version") == LIVE_VERSION
@@ -518,6 +518,8 @@ class GuidedSessions:
                 self.update(current, actor=actor, policy=policy, state="BLOCKED", invalidated=checked)
                 raise RegistryError("PLAN_STALE")
             active, previous = runtime.accepted(actor=actor, policy=policy)
+            if browser_base is not None and active != browser_base:
+                raise RegistryError("STALE_BASE")
             if (active["revision"] if active else None) != ready["baseRevision"]:
                 raise RegistryError("PLAN_STALE")
             existing = previous.get("contributions", {})

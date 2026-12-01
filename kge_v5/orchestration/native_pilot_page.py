@@ -4,6 +4,7 @@ import base64
 from hashlib import sha256
 
 from kge_v5.orchestration import native_workspace_view as workspace
+from kge_v5.orchestration import freshness_workspace_view as freshness
 
 
 SCRIPT = r"""
@@ -122,6 +123,7 @@ function confirmation(data, request) {
   }
 }
 function draw(data) {
+  drawFreshness(data);
   if (workspaceIntake(data)) return;
   if (!Object.hasOwn(roles, data.role) || typeof data.stage !== "string" ||
       !Object.hasOwn(explanations, data.availability)) throw new Error("Unreadable status");
@@ -184,6 +186,7 @@ function clearFinding() {
   finding = "";
 }
 function held(message) {
+  drawFreshness({});
   ticket = null;
   action.hidden = true;
   action.disabled = true;
@@ -196,6 +199,7 @@ function held(message) {
   }
 }
 function statusError(error) {
+  drawFreshness({});
   if (["ACCESS_DENIED", "SCOPE_UNAVAILABLE"].includes(error.message) ||
       error.message === "SESSION_REQUIRED" && !byId("workflow").hidden) {
     clearFinding();
@@ -323,7 +327,7 @@ byId("download").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(href), 0);
 });
 """
-SCRIPT += workspace.SCRIPT + 'load().catch(() => held("Current status unavailable."));\n'
+SCRIPT += workspace.SCRIPT + freshness.SCRIPT + 'load().catch(() => held("Current status unavailable."));\n'
 _HASH = base64.b64encode(sha256(SCRIPT.encode()).digest()).decode()
 CSP = ("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; "
        f"style-src 'unsafe-inline'; script-src 'sha256-{_HASH}'; connect-src 'self'")
@@ -384,5 +388,6 @@ summary{cursor:pointer} @media(max-width:32rem){dl{grid-template-columns:1fr}dd{
   </section>
 """ + workspace.HISTORY + """
 </div>
+""" + freshness.HTML + """
 </main>
 <script>""" + SCRIPT + "</script></html>\n").encode()

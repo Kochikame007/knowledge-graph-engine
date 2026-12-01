@@ -2,6 +2,8 @@
 
 This Windows demo starts with two approved fabricated repositories and an empty knowledge workspace. It creates a local browser run and publishes a cited conditional link. Keep the launch terminal open until you finish.
 
+The freshness edition ships [a second walkthrough](FRESHNESS.md) for the governed refresh and published comparison. Follow it after the first publication.
+
 ## Start and pair
 
 1. Extract the complete ZIP into a short local path such as `C:\k`.

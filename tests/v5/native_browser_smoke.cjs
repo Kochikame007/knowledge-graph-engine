@@ -18,7 +18,8 @@ async function main(executable, root, prior, mode) {
   let input = "";
   for await (const chunk of process.stdin) input += chunk;
   const launchers = JSON.parse(input);
-  const packaged = mode === "package";
+  const freshness = mode === "freshness";
+  const packaged = mode === "package" || freshness;
   const workspace = mode === "workspace" || packaged;
   const origins = new Set(Object.values(launchers).map(item => new URL(item.url).origin));
   const fixture = await fs.realpath(root);
@@ -123,7 +124,7 @@ async function main(executable, root, prior, mode) {
       try { await until(async () => await read(heading) === stage &&
           await evaluate("document.activeElement.id") === heading, role + " stage and focus " + stage); }
       catch (error) { throw new Error(error.message + " (" + failures.join(", ") + ")"); }
-      if (workspace && runId) assert.match(await read("facts"), new RegExp(runId));
+      if (workspace && runId && !intakeStage) assert.match(await read("facts"), new RegExp(runId));
       assert.equal(await evaluate("document.cookie.includes('kge_pilot')"), false);
       assert.equal(await evaluate(`document.documentElement.outerHTML.includes(${JSON.stringify(pairCode)})`), false);
     }
@@ -316,7 +317,7 @@ async function main(executable, root, prior, mode) {
     await act("Approve knowledge proposal", "Candidate approved. Publication is pending.");
     await enter("publisher", "Candidate approved. Publication is pending.");
     await act("Activate approved proposal", "Published");
-    if (packaged) {
+    if (packaged && !freshness) {
       for (const side of ["frontend", "backend"]) {
         const checkout = path.join(fixture, side);
         assert.equal(await fs.realpath(checkout), checkout);
@@ -432,11 +433,99 @@ async function main(executable, root, prior, mode) {
     await until(async () => await read("stage") === "Browser session expired", "expired session");
     assert.match(await read("notice"), /new local launcher and pair again/);
     assert.deepEqual(await pathRows(), []);
+    let refreshed;
+    if (freshness) {
+      const baselineRun = runId;
+      const baselineHead = () => fs.readFile(path.join(fixture, "state", "publication", "active.json"), "utf8")
+        .then(JSON.parse);
+      const priorPublication = await baselineHead();
+      await enter("operator", "Review refresh scope", true);
+      assert.match(await read("freshness-state"), /^Stale/);
+      const hostFile = path.join(fixture, "host.json");
+      const host = await fs.readFile(hostFile, "utf8");
+      async function reviewTarget() {
+        await evaluate('document.getElementById("objective").value = "Trace one volume lookup."');
+        await click("#intake-form button");
+        await until(async () => !await evaluate('document.getElementById("scope-review").hidden'), "refresh review");
+        assert.match(await read("reviewed-scope"), new RegExp(priorPublication.publicationId));
+      }
+      await reviewTarget();
+      const revoked = JSON.parse(host);
+      revoked.principals.operator.grants.read_freshness = false;
+      await fs.writeFile(hostFile, JSON.stringify(revoked));
+      await click("#create-run");
+      await until(async () => !await evaluate('document.getElementById("refresh-intake").disabled'), "withheld refresh");
+      await click("#refresh-intake");
+      await until(async () => (await read("freshness-state")).startsWith("Freshness unknown"), "unknown freshness");
+      assert.equal(await evaluate('document.getElementById("intake-form").hidden'), true);
+      assert.equal((await fs.readdir(path.join(fixture, "state", "sessions"))).filter(x => x.endsWith(".json")).length, 1);
+      assert.deepEqual(await baselineHead(), priorPublication);
+      await fs.writeFile(hostFile, host);
+      await click("#refresh-intake");
+      await until(async () => (await read("freshness-state")).startsWith("Stale"), "approved newer scope");
+      await reviewTarget();
+      await click("#create-run");
+      await until(async () => await read("stage") === "Run created", "durable refresh after confirmation");
+      runId = /session:[a-f0-9]{64}/.exec(await read("facts"))[0];
+      assert.notEqual(runId, baselineRun);
+      await act("Check readiness", "Ready for plan review");
+      await act("Prepare native candidate", "Conditional candidate awaiting native review");
+      await enter("native-reviewer", "Conditional candidate awaiting native review");
+      await act("Approve native selection", "Native selection approved");
+      await enter("operator", "Native selection approved");
+      await act("Advance this repository job", "In progress");
+      await act("Advance this repository job", "Staged for approval");
+      await enter("publisher", "Candidate staged. Review and approval are pending.");
+      assert.equal(await evaluate('document.getElementById("action").hidden'), true);
+      assert.deepEqual(await baselineHead(), priorPublication);
+      await enter("knowledge-reviewer", "Candidate staged. Review and approval are pending.");
+      await act("Review staged proposal");
+      await act("Approve knowledge proposal", "Candidate approved. Publication is pending.");
+      assert.deepEqual(await baselineHead(), priorPublication);
+      await enter("publisher", "Candidate approved. Publication is pending.");
+      await act("Activate approved proposal", "Published");
+      const currentPublication = await baselineHead();
+      assert.equal(currentPublication.previousPublicationId, priorPublication.publicationId);
+      for (const side of ["frontend", "backend", "refresh-frontend", "refresh-backend"]) {
+        const checkout = path.join(fixture, side);
+        assert.equal(await fs.realpath(checkout), checkout);
+        const held = path.join(fixture, side + "-held-for-reader-check");
+        await fs.rename(checkout, held);
+        detachedSources.push([held, checkout]);
+      }
+      await enter("reader", "Published");
+      await until(async () => (await read("freshness-state")).startsWith("Current"), "current published pins");
+      assert.match(await read("impact-facts"), /Changed · Caller symbol · VolumeService.fetch → VolumeService.findVolume/);
+      assert.match(await read("impact-facts"), /Stable · Handler symbol · VolumeController.getVolume → VolumeController.getVolume/);
+      const publishedViews = () => evaluate("Array.from(document.querySelectorAll('#impact-views details'), d => " +
+        "({heading:d.querySelector('summary').textContent,citations:Array.from(d.querySelectorAll('li'), c=>c.textContent)}))");
+      const views = await publishedViews();
+      assert.deepEqual(views.map(v => v.citations.length), [3, 3]);
+      assert.ok(views[0].heading.includes(priorPublication.revision));
+      assert.ok(views[1].heading.includes(currentPublication.revision));
+      for (const [grantRevision, surviving] of [[currentPublication.revision, 1], [priorPublication.revision, 0]]) {
+        const restricted = JSON.parse(host);
+        restricted.principals.reader.grants.query_evidence = [[grantRevision]];
+        await fs.writeFile(hostFile, JSON.stringify(restricted));
+        await click("#refresh");
+        await until(async () => (await publishedViews()).length === 1, "one publication withheld");
+        assert.equal((await publishedViews())[0].heading, views[surviving].heading);
+        assert.equal(await read("impact-facts"), "");
+        await fs.writeFile(hostFile, host);
+        await click("#refresh");
+        await until(async () => (await publishedViews()).length === 2, "comparison restored");
+      }
+      refreshed = {baselineRun, refreshRun: runId, baseline: priorPublication.publicationId,
+        baselineRevision: priorPublication.revision, latest: currentPublication.publicationId,
+        latestRevision: currentPublication.revision, views, impact: await read("impact-facts"), staleToCurrent: true,
+        readerWithoutCheckouts: detachedSources.length === 4};
+    }
     assert.deepEqual(external, []);
     console.log(JSON.stringify({actions: advances, externalRequests: external.length, revision,
       roles: paired.size, keptLastConfirmed: true, forwardAndReverse: true, citations: 3,
       ...(workspace ? {runId, publicationId, creations, scopeReviews, ordered, history, citationLocators: citations} : {}),
-      ...(packaged ? {readerWithoutCheckouts: detachedSources.length === 2} : {})}));
+      ...(packaged ? {readerWithoutCheckouts: detachedSources.length >= 2} : {}),
+      ...(freshness ? {refreshed} : {})}));
   } finally {
     for (const [held, checkout] of detachedSources) {
       assert.equal(await fs.realpath(held), held);
