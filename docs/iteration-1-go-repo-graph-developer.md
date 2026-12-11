@@ -48,3 +48,13 @@ python3.14 -B -m kge_v5 go-graph build --checkout demo-output/iteration1-qe/chi-
 ```
 
 The Chi revision is `rev:c867e400ed929cf562af579759779c0849f76b5228043eb447980fce989ef80d`. Bundle SHA-256 `eee0a49b289b745c355b89709a089df09b3fc7f661464aede86d231fcad51c1c`. This replay measured extraction and artifact compatibility. The held-out benchmark remained with QE and the Developer replay used no model.
+
+## Combined variant and explicit field-receiver candidate
+
+Replay `66d994b84708ed3d322d300a5cf7db9c3d877f4c` (engine tree `2a619965eb8d7f9a08894b8d1fca7a5d1c6e1cc0`) for the combined correction. This supersedes the intermediate 0633ec0 checkpoint for the integrated gate. The additional proof covers a single explicitly named field on the caller's concrete receiver and a unique exact local concrete method on the field's declared type. It checks caller/field/target variant competition and withholds lexical shadowing, ambiguous or unsupported fields, and receiver or field changes that can precede dispatch. Supplemental field and concrete-type locators use exact pinned bytes and stay in the summary outside the unchanged schema.
+
+Use the same commands and dependency pins above on the replacement checkout. All 43 focused and compatibility tests and 22 schema checks passed. Fabricated positive fixtures used different names from the retained repository. The negative controls covered same-name wrong targets, duplicate declarations, embedded fields, interface or unproved types, variants, unavailable inventory, shadowing, direct receiver/field reassignment, address escape and loop-carried writes.
+
+Two local Chi builds matched byte for byte, preserving all 201 nodes, 168 declarations and 46 previously proved calls. Six proved field call occurrences yielded five canonical additional edges under the unchanged same-line rule. The checks rehashed all 219 bundle citations and 10 supplemental locators, then traversed each of the five new edges in both directions. The Clock bundle and viewer stayed byte-identical. Its summary uses new field-proof omission reasons while retaining the same graph and revision. [Combined build output](../demo-output/iteration-1-go-dev-66d994b/chi-a/) · [Verification and hashes](../demo-output/iteration-1-go-dev-66d994b/verification.json)
+
+Chi revision `rev:c6dab497860d4bafb557574add8edb7aab0f6661ef14aa83b792082e5e69f1f8`, bundle SHA-256 `c76daf4768a40831b356cbfdc891838be71281ea5b1e7963b8977b0e736bcca1`. The exact HTTPS replay, held-out questions, real browser and model comparison remain with independent QE.
