@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KGE Go repository graph</title>
+<style>
+body {font: 1rem system-ui,sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 70rem}
+code, dd {overflow-wrap: anywhere}
+label, select, input {margin: .3rem 0}
+input {width: min(100%, 32rem)}
+li {margin-block: .45rem}
+button {text-align: left}
+</style>
+<h1>KGE Go repository graph</h1>
+<dl>
+  <dt>Commit</dt><dd id="commit"></dd>
+  <dt>Tree</dt><dd id="tree"></dd>
+  <dt>Revision</dt><dd id="revision"></dd>
+</dl>
+<p id="counts"></p>
+<p>This graph shows statically established links within the supported Go source subset. See <code>summary.json</code> for coverage.</p>
+<label for="filter">Find a file or symbol by name or ID</label><br>
+<input id="filter" type="search"><p id="search-status" role="status"></p>
+<ul id="matches"></ul>
+<h2 id="seed" tabindex="-1">Select a file or symbol</h2>
+<p><code id="seed-id"></code></p>
+<label for="direction">Direction</label>
+<select id="direction"><option value="both">Both</option><option value="outgoing">Outgoing</option><option value="incoming">Incoming</option></select>
+<label for="relation">Relationship</label>
+<select id="relation"><option value="">All</option><option>DECLARES</option><option>REFERENCES</option><option>CALLS</option></select>
+<p id="results-status" role="status"></p>
+<ol id="links"></ol>
+<script id="data" type="application/json">__KGE_GO_DATA__</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const {bundle, revision, tree} = JSON.parse(byId("data").textContent);
+const text = (id, value) => { byId(id).textContent = value; };
+const label = row => row.path ?? row.name;
+const nodes = new Map(bundle.nodes.map(row => [row.id, row]));
+const citations = new Map(bundle.evidence.map(row => [row.id, row]));
+const outgoing = new Map(), incoming = new Map();
+for (const edge of bundle.edges) {
+  if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+  if (!incoming.has(edge.to)) incoming.set(edge.to, []);
+  outgoing.get(edge.from).push(edge);
+  incoming.get(edge.to).push(edge);
+}
+let seed;
+text("commit", bundle.snapshot.commit);
+text("tree", tree);
+text("revision", revision);
+text("counts", bundle.nodes.length + " nodes, " + bundle.edges.length + " links.");
+function choose(id) {
+  seed = id;
+  text("seed", label(nodes.get(seed)));
+  text("seed-id", seed);
+  showLinks();
+  byId("seed").focus();
+}
+function button(id) {
+  const result = document.createElement("button");
+  result.type = "button";
+  result.textContent = label(nodes.get(id));
+  result.addEventListener("click", () => choose(id));
+  return result;
+}
+function search() {
+  const needle = byId("filter").value.trim().toLowerCase();
+  const matches = bundle.nodes.filter(row => label(row).toLowerCase().includes(needle) || row.id.includes(needle));
+  byId("matches").replaceChildren(...matches.slice(0, 30).map(row => {
+    const result = document.createElement("li");
+    result.append(button(row.id), " ", row.kind);
+    return result;
+  }));
+  text("search-status", matches.length > 30 ? "Showing 30 of " + matches.length + " matches. Refine your search." :
+    matches.length + " matches.");
+}
+function showLinks() {
+  if (!seed) return;
+  const direction = byId("direction").value;
+  const relation = byId("relation").value;
+  const matches = new Map();
+  for (const [orientation, index] of [["outgoing", outgoing], ["incoming", incoming]]) {
+    if (direction !== "both" && direction !== orientation) continue;
+    for (const edge of index.get(seed) ?? []) {
+      if ((!relation || relation === edge.type) && !matches.has(edge.id)) matches.set(edge.id, [edge, orientation]);
+    }
+  }
+  const results = [...matches.values()].sort((a, b) => a[0].id.localeCompare(b[0].id));
+  byId("links").replaceChildren(...results.slice(0, 80).map(([edge, orientation]) => {
+    const result = document.createElement("li");
+    const cite = citations.get(edge.evidenceId);
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Pinned citation";
+    details.append(summary, nodes.get(cite.fileId).path + ":" + cite.startLine + "–" + cite.endLine,
+      document.createElement("br"), "SHA-256 " + cite.sha256, document.createElement("br"), edge.id);
+    result.append(orientation + " " + edge.type + " ",
+      button(orientation === "outgoing" ? edge.to : edge.from), details);
+    return result;
+  }));
+  text("results-status", results.length > 80 ? "Showing 80 of " + results.length + " links." :
+    results.length ? results.length + " links." : "No matching link in this graph.");
+}
+byId("filter").addEventListener("input", search);
+byId("direction").addEventListener("change", showLinks);
+byId("relation").addEventListener("change", showLinks);
+search();
+</script>
+</html>

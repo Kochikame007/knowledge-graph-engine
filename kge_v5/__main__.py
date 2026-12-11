@@ -42,7 +42,8 @@ class Parser(argparse.ArgumentParser):
 
 
 def parser():
-    root = Parser(prog="python -m kge_v5", description="Onboard, ingest, review and query V5 knowledge.")
+    root = Parser(prog="python -m kge_v5", description="Onboard, ingest, review and query V5 knowledge.",
+                  epilog="For the standalone Go repository graph, run python -m kge_v5 go-graph --help.")
     root.add_argument("--workspace", required=True, help="Knowledge workspace configured by the host")
     root.add_argument("--host-config", required=True, help="Deployment-owned configuration JSON")
     root.add_argument("--json", action="store_true", help="Emit compact JSON")
@@ -646,9 +647,16 @@ class Commands:
 
 def main(argv=None):
     try:
-        args = parser().parse_args(argv)
-        host = LocalHost(read_json(args.host_config), args.workspace)
-        result = Commands(host).run(args)
+        argv = sys.argv[1:] if argv is None else argv
+        if argv and argv[0] == "go-graph":
+            from kge_v5.local_go.cli import load_parser, run
+
+            args = load_parser(Parser).parse_args(argv[1:])
+            result = run(args)
+        else:
+            args = parser().parse_args(argv)
+            host = LocalHost(read_json(args.host_config), args.workspace)
+            result = Commands(host).run(args)
     except (ModelError, RegistryError) as error:
         print(json.dumps({"error": error.code, "fields": getattr(error, "fields", ())}), file=sys.stderr)
         if error.code in {"ACCESS_DENIED", "AUTHENTICATION_REQUIRED", "SELF_APPROVAL", "MODEL_EGRESS_DENIED"}:

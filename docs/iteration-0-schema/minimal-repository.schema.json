@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KGE minimal one-repository graph",
+  "description": "Candidate design contract for a trusted reader's projection of one pinned repository.",
+  "type": "object",
+  "required": ["schemaVersion", "snapshot", "nodes", "edges", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": "1.0"},
+    "snapshot": {"$ref": "#/$defs/snapshot"},
+    "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+    "edges": {"type": "array", "items": {"$ref": "#/$defs/edge"}},
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/citation"}}
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._:-]{0,127}$",
+      "description": "Opaque token. Consumers must not derive it from names, paths, offsets or content hashes."
+    },
+    "snapshot": {
+      "type": "object",
+      "required": ["repositoryId", "commit"],
+      "additionalProperties": false,
+      "properties": {
+        "repositoryId": {"$ref": "#/$defs/id"},
+        "commit": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"}
+      }
+    },
+    "node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "kind", "path"],
+          "additionalProperties": false,
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "kind": {"const": "File"},
+            "path": {"$ref": "#/$defs/gitPath"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "kind", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "kind": {"const": "Symbol"},
+            "name": {"type": "string", "minLength": 1}
+          }
+        }
+      ]
+    },
+    "gitPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*[\\\\\\u0000-\\u001f])(?!(?:[^/]+/)*\\.\\.?(?:/|$))[^/]+(?:/[^/]+)*$"
+    },
+    "edge": {
+      "type": "object",
+      "required": ["id", "type", "from", "to", "evidenceId"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"enum": ["DECLARES", "REFERENCES", "CALLS"]},
+        "from": {"$ref": "#/$defs/id"},
+        "to": {"$ref": "#/$defs/id"},
+        "evidenceId": {"$ref": "#/$defs/id"}
+      }
+    },
+    "citation": {
+      "type": "object",
+      "required": ["id", "fileId", "startLine", "endLine", "sha256", "method"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "fileId": {"$ref": "#/$defs/id"},
+        "startLine": {"type": "integer", "minimum": 1},
+        "endLine": {"type": "integer", "minimum": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "method": {"enum": ["static_extraction", "source_review"]}
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+# Build and read a local Go repository graph
+
+Run from the Knowledge Graph Engine checkout with Git and CPython 3.14. Developer verified Windows x64 and Python 3.14.3. The standalone lane uses Tree-sitter 0.25.2, Tree-sitter Go 0.25.0 (grammar ABI 15) and jsonschema 4.26.0. The retained Clock trial includes the two Windows wheels. With jsonschema 4.26.0 already installed, add the verified wheels to a new local dependency directory and point `PYTHONPATH` at it:
+
+```powershell
+$wheelDir = 'demo-output/clock-tree-sitter-trial/wheels'
+$depsDir = 'demo-output/iteration-1-go-deps'
+python3.14 -m pip --isolated install --disable-pip-version-check --no-index --no-deps --no-compile --target $depsDir --find-links $wheelDir tree-sitter==0.25.2 tree-sitter-go==0.25.0
+$env:PYTHONPATH = $depsDir
+```
+
+Verify `tree_sitter-0.25.2-cp314-cp314-win_amd64.whl` against SHA-256 `4973b718fcadfb04e59e746abfbb0288694159c6aeecd2add59320c03368c721` and `tree_sitter_go-0.25.0-cp310-abi3-win_amd64.whl` against `30d4ada57a223dfc2c32d942f44d284d40f3d1215ddcf108f96807fd36d53022`. The CLI checks the installed package versions, grammar ABI and [unchanged bundle schema](iteration-0-schema/minimal-repository.schema.json).
+
+## Build
+
+```powershell
+python3.14 -B -m kge_v5 go-graph build --checkout C:/approved/source --commit FULL_COMMIT --output demo-output/go-local
+python3.14 -B -m kge_v5 go-graph build --github-url https://github.com/OWNER/REPOSITORY --commit FULL_COMMIT --output demo-output/go-url
+```
+
+Use an existing parent and a new or empty output directory. Put output outside the source checkout. A local pin checks the checkout's current committed HEAD. An exact URL pin asks GitHub for that full commit alone, checks the returned commit, and cleans its disposable Git directory. Omit `--commit` to pin the input's current HEAD. An unavailable public pin or HTTPS connection produces a typed failure. The URL form accepts only public HTTPS GitHub repository URLs and uses a blank credential profile, without submodule fetch, working-tree checkout or Git server redirects.
+
+The build reads tracked Git objects and verifies each selected blob against its Git object ID. Local worktree changes are outside the snapshot. `bundle.json` is the closed minimal graph, `summary.json` records the exact tree, revision, dependencies, supported scope, outcomes and bounds, and `viewer.html` embeds the same graph and pin for offline use. Open the HTML file in a browser, search for a file or symbol, choose direction and relationship, and open an edge's pinned citation. Output is staged locally before the directory is installed.
+
+## Traverse from any node ID
+
+```powershell
+$graph = Get-Content demo-output/go-local/bundle.json -Raw | ConvertFrom-Json
+$seed = ($graph.nodes | Select-Object -First 1).id
+python3.14 -B -m kge_v5 go-graph traverse demo-output/go-local/bundle.json $seed --direction both --depth 1 --nodes 40 --edges 80 --work 500
+```
+
+The JSON result carries the bundle revision, repository/commit, seed, direction, optional relation, reached nodes and canonical edges. Each returned edge records traversal orientation and the exact citation and relative path. Incoming traversal preserves the canonical `from` and `to`. Use `--relation CALLS`, `DECLARES` or `REFERENCES` to filter. Status is `match`, `no_match`, `unknown` for a seed absent from the artifact, or `truncated` when a search limit prevents an exhaustive result. A known node with zero matching edges remains in the result. Traversal needs only the bundle, the installed schema and the validator. The bundle contains citation coordinates and digests, so independent rehashing uses the separately pinned Git objects.
+
+## Coverage
+
+The graph contains parsed ordinary Go files and unique callable definitions, with exact raw Git declaration and call-line hashes. Supported call proof covers unqualified same-package functions, selectors on a declared concrete method receiver and qualified functions in an independently resolved package of the same tracked module. File suffixes, build directives, cgo, missed files, unsupported syntax, ambiguous declarations and possible lexical shadows can prevent proof. Test files, dependency folders and nonregular Git entries are excluded. The graph does not evaluate a Go build, dynamically dispatch interface methods, infer callbacks or resolve external modules. Absence from the graph establishes only a scoped result. No model, application execution, provider, or enterprise lifecycle is involved.

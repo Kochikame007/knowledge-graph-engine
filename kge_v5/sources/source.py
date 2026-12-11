@@ -123,13 +123,17 @@ def _git(root, *args, error="SOURCE_IDENTITY_MISMATCH"):
     return result.stdout
 
 
-def _checked_commit(root, commit, origin, *, metadata_only=False):
+def _check_git_config(root):
     config = _git(root, "config", "--local", "--no-includes", "--null", "--name-only", "--list")
     risky = (b"include.", b"includeif.", b"filter.", b"core.worktree",
              b"extensions.worktreeconfig", b"extensions.partialclone")
     if any(key.lower().startswith(risky) or key.lower().endswith(b".promisor")
            for key in config.split(b"\x00")):
         raise RegistryError("UNSUPPORTED_CHECKOUT_CONFIG")
+
+
+def _checked_commit(root, commit, origin, *, metadata_only=False):
+    _check_git_config(root)
     if origin is not None:
         actual = _git(root, "config", "--local", "--no-includes", "--get", "remote.origin.url")
         if actual.rstrip(b"\r\n") != origin.encode("utf-8"):

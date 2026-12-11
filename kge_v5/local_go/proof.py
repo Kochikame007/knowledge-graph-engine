@@ -1,0 +1,298 @@
+"""Tree-sitter declarations and bounded Go lexical call resolution."""
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import PurePosixPath
+import re
+
+from kge_v5.sources.registry import RegistryError
+
+
+DEPENDENCIES = {"tree-sitter": "0.25.2", "tree-sitter-go": "0.25.0", "jsonschema": "4.26.0"}
+_PLATFORMS = frozenset(
+    "aix android darwin dragonfly freebsd hurd illumos ios js linux netbsd openbsd plan9 solaris wasip1 windows "
+    "386 amd64 amd64p32 arm arm64 loong64 mips mipsle mips64 mips64le ppc64 ppc64le riscv64 s390x sparc64 wasm".split()
+)
+_BUILD = re.compile(rb"(?m)^[ \t]*//[ \t]*(?:go:build|\+build)\b")
+_LINKNAME = re.compile(rb"(?m)^[ \t]*//go:linkname\b")
+_MODULE = re.compile(rb'(?m)^[ \t]*module[ \t]+(?:"([A-Za-z0-9._/-]+)"|([A-Za-z0-9._/-]+))[ \t]*(?://[^\r\n]*)?\r?$')
+_IDENTIFIER = rb"[A-Za-z_][A-Za-z_0-9]*"
+_RECEIVER = re.compile(rb"\(\s*(" + _IDENTIFIER + rb")\s+(\*?)\s*(" + _IDENTIFIER + rb")\s*,?\s*\)")
+_SELECTOR = re.compile(rb"(" + _IDENTIFIER + rb")\s*\.\s*(" + _IDENTIFIER + rb")")
+_IMPORT = re.compile(rb'"([A-Za-z0-9._/-]+)"')
+
+
+def parser():
+    try:
+        if any(version(name) != expected for name, expected in DEPENDENCIES.items()):
+            raise RegistryError("GO_GRAPH_DEPENDENCY_VERSION")
+        from tree_sitter import Language, Parser
+        import tree_sitter_go
+    except (ImportError, PackageNotFoundError):
+        raise RegistryError("GO_GRAPH_DEPENDENCIES_REQUIRED") from None
+    grammar = Language(tree_sitter_go.language())
+    if grammar.abi_version != 15:
+        raise RegistryError("GO_GRAPH_DEPENDENCY_VERSION")
+    return Parser(grammar)
+
+
+def _directory(path):
+    return str(PurePosixPath(path).parent)
+
+
+def _token(data, node):
+    return data[node.start_byte:node.end_byte]
+
+
+def _walk(node, *, stop=()):
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        yield current
+        if current.type not in stop:
+            pending.extend(reversed(current.named_children))
+
+
+def _names(data, node):
+    return {_token(data, item) for item in _walk(node)
+            if item.type in ("identifier", "type_identifier")}
+
+
+def _local_bindings(data, declaration, body):
+    # Withhold the whole function for a possibly shadowing name. This avoids
+    # claiming a binding across branch scopes, short declarations or closures.
+    bindings = set()
+    for key in ("parameters", "result", "type_parameters"):
+        part = declaration.child_by_field_name(key)
+        if part is not None:
+            for parameter in part.named_children:
+                bindings.update(_token(data, name) for name in parameter.children_by_field_name("name"))
+    for node in _walk(body, stop=("func_literal",)):
+        if node.type in ("short_var_declaration", "range_clause", "receive_statement", "type_switch_statement"):
+            key = {"type_switch_statement": "alias"}.get(node.type, "left")
+            if (left := node.child_by_field_name(key)) is not None:
+                bindings.update(_names(data, left))
+        elif node.type in ("var_spec", "const_spec", "type_spec", "type_alias"):
+            bindings.update(_token(data, name) for name in node.children_by_field_name("name"))
+    return bindings
+
+
+def _span(node):
+    return node.start_point.row + 1, node.end_point.row + bool(node.end_point.column)
+
+
+@dataclass
+class Definition:
+    path: str
+    package: tuple
+    name: str
+    receiver: str
+    receiver_name: bytes
+    pointer: bool
+    node: object
+    body: object
+
+    @property
+    def key(self):
+        return (*self.package, self.receiver, self.name)
+
+    @property
+    def display(self):
+        if not self.receiver:
+            return self.name
+        return f"({'*' if self.pointer else ''}{self.receiver}).{self.name}"
+
+
+def _module_name(data):
+    matches = _MODULE.findall(data)
+    return next(filter(None, matches[0])).decode("ascii") if len(matches) == 1 else None
+
+
+def analyze(go, manifests, skipped, go_parser):
+    files, scopes, imports, definitions = {}, defaultdict(set), {}, []
+    names, structs, blocked = Counter(), Counter(), set()
+    definition_counts = Counter()
+    modules = {_directory(path): _module_name(data) for path, data in manifests.items()}
+    modules.update({_directory(path): None for path in skipped if path.endswith("/go.mod") or path == "go.mod"})
+    dispositions = dict(skipped)
+    blocked.update(_directory(path) for path, reason in skipped.items()
+                   if path.endswith(".go") and not path.endswith("_test.go") and reason != "excluded_path")
+
+    for path, data in sorted(go.items()):
+        filename = PurePosixPath(path).stem
+        if filename.endswith("_test"):
+            dispositions[path] = "test_file"
+            continue
+        folder = _directory(path)
+        if ("_" in filename and filename.rsplit("_", 1)[-1] in _PLATFORMS) or _BUILD.search(data):
+            dispositions[path] = "build_conditional"
+            blocked.add(folder)
+            continue
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError:
+            dispositions[path] = "unsupported_encoding"
+            blocked.add(folder)
+            continue
+        root = go_parser.parse(data).root_node
+        clause = next((node for node in root.named_children if node.type == "package_clause"), None)
+        if root.has_error or clause is None:
+            dispositions[path] = "parse_error"
+            blocked.add(folder)
+            continue
+        specs = [item for node in root.named_children if node.type == "import_declaration"
+                 for item in _walk(node) if item.type == "import_spec"]
+        if any(_token(data, item.child_by_field_name("path")) in (b'"C"', b'`C`') for item in specs):
+            dispositions[path] = "build_conditional_cgo"
+            blocked.add(folder)
+            continue
+        dispositions[path] = "parsed"
+        if _LINKNAME.search(data):
+            dispositions[path] = "parsed_with_linkname"
+            blocked.add(folder)
+        files[path] = data
+        package = (folder, _token(data, clause.named_children[0]).decode())
+        scopes[folder].add(package)
+        imports[path] = specs
+
+        for node in root.named_children:
+            if node.type in ("const_declaration", "var_declaration", "type_declaration"):
+                for spec in _walk(node, stop=("var_spec", "const_spec", "type_spec", "type_alias")):
+                    for label in spec.children_by_field_name("name"):
+                        name = _token(data, label).decode()
+                        names[(*package, "", name)] += 1
+                        kind = spec.child_by_field_name("type")
+                        if spec.type == "type_spec" and kind is not None and kind.type == "struct_type":
+                            structs[(*package, name)] += 1
+            elif node.type in ("function_declaration", "method_declaration"):
+                label = node.child_by_field_name("name")
+                name = _token(data, label).decode()
+                receiver_name, pointer, receiver = b"", False, ""
+                if node.type == "method_declaration":
+                    receiver_node = node.child_by_field_name("receiver")
+                    match = _RECEIVER.fullmatch(_token(data, receiver_node))
+                    if match is None:
+                        # Keep an unsupported spelling from making a competing
+                        # method look unique when the receiver base is visible.
+                        binding = receiver_node.named_children[0] if len(receiver_node.named_children) == 1 else None
+                        base = binding.child_by_field_name("type") if binding is not None else None
+                        if base is not None and base.type == "pointer_type":
+                            base = base.named_children[0]
+                        if base is not None and base.type == "generic_type":
+                            base = base.child_by_field_name("type")
+                        if base is not None and base.type == "type_identifier":
+                            names[(*package, _token(data, base).decode(), name)] += 1
+                        else:
+                            blocked.add(folder)
+                        definition_counts["unsupported_receiver"] += 1
+                        continue
+                    receiver_name, pointer, receiver_type = match.groups()
+                    receiver = receiver_type.decode()
+                names[(*package, receiver, name)] += 1
+                body = node.child_by_field_name("body")
+                if body is not None:
+                    definitions.append(Definition(path, package, name, receiver, receiver_name, bool(pointer), node, body))
+                else:
+                    definition_counts["no_go_body"] += 1
+
+    unique = {}
+    for item in definitions:
+        if names[item.key] != 1:
+            definition_counts["ambiguous_declaration"] += 1
+        elif item.name == "_" or item.name == "init" and not item.receiver:
+            definition_counts["not_addressable"] += 1
+        else:
+            unique[item.key] = item
+    definition_counts["emitted"] = len(unique)
+    blocked.update(folder for folder, packages in scopes.items() if len(packages) != 1)
+    package_of = {folder: next(iter(packages)) for folder, packages in scopes.items() if len(packages) == 1}
+
+    def module_for(folder):
+        directory = PurePosixPath(folder)
+        return next((str(candidate) for candidate in (directory, *directory.parents) if str(candidate) in modules), None)
+
+    def package_imports(path):
+        data = files[path]
+        root = module_for(_directory(path))
+        module = modules.get(root)
+        bindings, unknown = defaultdict(list), False
+        for spec in imports[path]:
+            raw = _token(data, spec.child_by_field_name("path"))
+            alias = spec.child_by_field_name("name")
+            alias = _token(data, alias) if alias is not None else None
+            if alias == b"_":
+                continue
+            match = _IMPORT.fullmatch(raw)
+            destination = None
+            if module and match:
+                address = match[1].decode()
+                if address == module or address.startswith(module + "/"):
+                    suffix = address[len(module) + 1:]
+                    folder = str(PurePosixPath(root) / suffix)
+                    portable = not suffix or all(part not in ("", ".", "..") for part in suffix.split("/"))
+                    if portable and folder != _directory(path) and module_for(folder) == root:
+                        destination = package_of.get(folder)
+                        if destination is not None and destination[1] == "main":
+                            destination = None
+            if alias == b"." or alias is None and destination is None:
+                unknown = True
+            else:
+                bindings[alias if alias is not None else destination[1].encode()].append(destination)
+        return bindings, unknown
+
+    call_counts = Counter()
+    calls = []
+    imports_by_path = {path: package_imports(path) for path in files}
+    for caller in unique.values():
+        data = files[caller.path]
+        bindings, unknown_import = imports_by_path[caller.path]
+        locals_ = _local_bindings(data, caller.node, caller.body)
+        for call in _walk(caller.body):
+            if call.type != "call_expression":
+                continue
+            # Closures are represented by their containing definition only.
+            current = call.parent
+            while current != caller.body and current.type != "func_literal":
+                current = current.parent
+            if current.type == "func_literal":
+                call_counts["nested_function"] += 1
+                continue
+            target, reason = _resolve(caller, call, data, unique, structs, blocked, bindings, unknown_import, locals_)
+            call_counts[reason] += 1
+            if target is not None:
+                calls.append((caller.key, target.key, _span(call), reason))
+    return files, unique, calls, dispositions, definition_counts, call_counts, modules.get(".")
+
+
+def _resolve(caller, call, data, unique, structs, blocked, imports, unknown_import, locals_):
+    if caller.package[0] in blocked:
+        return None, "incomplete_package"
+    function = call.child_by_field_name("function")
+    token = _token(data, function)
+    if function.type == "identifier" and re.fullmatch(_IDENTIFIER, token):
+        if unknown_import or token in imports or token in locals_ or token == caller.receiver_name:
+            return None, "unproved_lexical_binding"
+        key = (*caller.package, "", token.decode())
+        reason = "proved_package_function"
+    elif function.type == "selector_expression" and (match := _SELECTOR.fullmatch(token)):
+        operand, member = match.groups()
+        if operand in locals_:
+            return None, "unproved_lexical_binding"
+        if operand == caller.receiver_name:
+            if structs[(*caller.package, caller.receiver)] != 1:
+                return None, "unproved_receiver_type"
+            key = (*caller.package, caller.receiver, member.decode())
+            reason = "proved_concrete_receiver"
+        else:
+            targets = imports.get(operand, ())
+            if unknown_import or len(targets) != 1 or targets[0] is None or not member[:1].isupper():
+                return None, "unproved_selector_binding"
+            if targets[0][0] in blocked:
+                return None, "incomplete_package"
+            key = (*targets[0], "", member.decode())
+            reason = "proved_module_import"
+    else:
+        return None, "unsupported_call_form"
+    target = unique.get(key)
+    return (target, reason) if target else (None, "missing_or_ambiguous_declaration")

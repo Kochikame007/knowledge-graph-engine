@@ -1,0 +1,150 @@
+"""Bounded, read-only Git object intake for the standalone lane."""
+
+from hashlib import new
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+
+from kge_v5.sources.registry import RegistryError
+from kge_v5.sources.source import (
+    LocalBinding, _check_git_config, _checked_commit, _checkout_root, _excluded, _git, _git_environment,
+    _portable_parts, _redirects, _tree,
+)
+
+
+MAX_ENTRIES = 10_000
+MAX_BLOB = 1024 * 1024
+MAX_BYTES = 32 * MAX_BLOB
+MAX_GIT_METADATA = 150_000
+_OID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+_GITHUB = re.compile(r"https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/"
+                     r"([A-Za-z0-9_.-]{1,100})/?")
+
+
+def github_url(value):
+    match = _GITHUB.fullmatch(value)
+    if match:
+        owner, repository = match.groups()
+        repository = repository.removesuffix(".git")
+        if repository not in ("", ".", ".."):
+            return f"https://github.com/{owner}/{repository}.git", repository
+    raise RegistryError("INVALID_GITHUB_URL")
+
+
+def _public_git(directory, *arguments):
+    # Strip inherited Git options and disable credential contributors, redirects and other protocols.
+    options = ["-c", "credential.helper=", "-c", "core.askPass=", "-c", "http.followRedirects=false",
+               "-c", "protocol.allow=never", "-c", "protocol.https.allow=always"]
+    # Libcurl can otherwise discover a user's netrc independently of Git helpers.
+    environment = {key: value for key, value in _git_environment().items()
+                   if key.upper() not in {"HOME", "USERPROFILE", "NETRC"}}
+    try:
+        with TemporaryDirectory(prefix="anonymous-", dir=directory) as home:
+            environment.update(HOME=home, USERPROFILE=home, NETRC=str(Path(home) / ".netrc"), GCM_INTERACTIVE="never")
+            subprocess.run(["git", *options, *arguments], cwd=directory, env=environment,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=90, check=True)
+    except (OSError, subprocess.SubprocessError):
+        raise RegistryError("PUBLIC_CLONE_FAILED") from None
+
+
+def _clone(url, target, commit=None):
+    if commit is None:
+        _public_git(target.parent, "clone", "--depth=1", "--no-tags", "--no-checkout",
+                    "--no-recurse-submodules", "--template=", "--", url, str(target))
+        return
+    _public_git(target.parent, "init", "--quiet", "--template=", str(target))
+    _git(target, "remote", "add", "origin", url, error="PUBLIC_CLONE_FAILED")
+    _public_git(target, "fetch", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", url, commit)
+    if _revision(target, "FETCH_HEAD^{commit}") != commit:
+        raise RegistryError("REVISION_UNAVAILABLE")
+    _git(target, "update-ref", "--no-deref", "HEAD", commit, error="PUBLIC_CLONE_FAILED")
+
+
+def _revision(root, expression):
+    value = _git(root, "rev-parse", "--verify", expression, error="REVISION_UNAVAILABLE").strip()
+    if not _OID.fullmatch(value):
+        raise RegistryError("REVISION_UNAVAILABLE")
+    return value.decode("ascii")
+
+
+def _blob(root, object_id, size):
+    data = _git(root, "cat-file", "blob", object_id.decode("ascii"), error="GIT_BLOB_UNAVAILABLE")
+    digest = new("sha1" if len(object_id) == 40 else "sha256")
+    digest.update(f"blob {len(data)}\0".encode("ascii"))
+    digest.update(data)
+    if len(data) != size or digest.hexdigest().encode("ascii") != object_id:
+        raise RegistryError("GIT_BLOB_CHANGED")
+    return data
+
+
+def _snapshot(root, name, origin=None, expected=None):
+    root = _checkout_root(LocalBinding("repo:local-go", root))
+    metadata = root / ".git"
+    if any(os.path.lexists(metadata / name) for name in ("commondir", "gitdir")):
+        raise RegistryError("UNSUPPORTED_CHECKOUT_CONFIG")
+    count = 0
+    pending = [metadata]
+    while pending:
+        for path in pending.pop().iterdir():
+            count += 1
+            if count > MAX_GIT_METADATA:
+                raise RegistryError("GIT_METADATA_BUDGET_EXCEEDED")
+            if _redirects(path):
+                raise RegistryError("UNSAFE_PATH")
+            if path.is_dir():
+                pending.append(path)
+    _check_git_config(root)
+    commit = _revision(root, "HEAD^{commit}")
+    if expected is not None and expected != commit:
+        raise RegistryError("REVISION_UNAVAILABLE")
+    _checked_commit(root, commit, origin, metadata_only=True)
+    tree = _revision(root, f"{commit}^{{tree}}")
+    rows, truncated = _tree(root, commit, 8 * MAX_BLOB)
+    if truncated or len(rows) > MAX_ENTRIES:
+        raise RegistryError("GIT_TREE_BUDGET_EXCEEDED")
+
+    go, manifests, skipped, seen = {}, {}, {}, {}
+    used = 0
+    for row in rows:
+        header, path = row.split(b"\t", 1)
+        parts = _portable_parts(path, seen)
+        path = "/".join(parts)
+        mode, kind, object_id, size = header.split()
+        if not (parts[-1] == "go.mod" or path.endswith(".go")):
+            continue
+        if _excluded(parts) or any(p in ("testdata",) or p.startswith((".", "_")) for p in parts):
+            skipped[path] = "excluded_path"
+        elif kind != b"blob" or mode not in (b"100644", b"100755"):
+            skipped[path] = "nonregular_git_entry"
+        elif int(size) > MAX_BLOB or used + int(size) > MAX_BYTES:
+            skipped[path] = "blob_budget"
+        else:
+            data = _blob(root, object_id, int(size))
+            used += len(data)
+            (go if path.endswith(".go") else manifests)[path] = data
+    _checked_commit(root, commit, origin, metadata_only=True)
+    if origin is None:
+        try:
+            configured = _git(root, "config", "--local", "--no-includes", "--get", "remote.origin.url")
+            _, name = github_url(configured.decode("utf-8").rstrip("\r\n"))
+        except (RegistryError, UnicodeError):
+            pass
+    return commit, tree, name, go, manifests, skipped, len(rows)
+
+
+def load_snapshot(checkout, url, output, expected=None):
+    if expected is not None and not _OID.fullmatch(expected.encode("ascii", errors="replace")):
+        raise RegistryError("INVALID_COMMIT")
+    if url is not None:
+        origin, name = github_url(url)
+        with TemporaryDirectory(prefix="kge-go-") as temporary:
+            root = Path(temporary) / "checkout"
+            _clone(origin, root, expected)
+            return _snapshot(root, name, origin, expected)
+    root = Path(os.path.abspath(checkout))
+    if output.is_relative_to(root.resolve()):
+        raise RegistryError("OUTPUT_WITHIN_SOURCE")
+    return _snapshot(root, root.name, expected=expected)
