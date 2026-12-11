@@ -39,6 +39,14 @@ The coverage summary records every tracked path and groups Go files by ordinary,
 
 The browser opens a bounded directed neighborhood. Select a node and expand incoming or outgoing connections, or center on it for a fresh neighborhood. The graph catalog searches the full artifact. Its paginated relationship list offers keyboard access to canonical edge IDs and exact pinned citations.
 
+## Inspect repository declarations
+
+The ordinary build also writes `declarations.json`. This additive `kge-declarations/1` file identifies the exact Go base revision, Git snapshot and tree. Existing Go `bundle.json`, `traverse`, `answer` and `read` keep their existing contract. The offline viewer combines the bundle and extension. **Overview** shows real links in Go, Docs, Modules and Workflows with full totals and visible counts. Category buttons navigate to an existing node. The node inspector gives its declaration type, source name, context and exact evidence.
+
+The bounded Markdown reader recognizes headings and ordinary one-line links. Exact tracked file targets and unambiguous simple anchors can resolve. Fenced and unsupported markup has no proved edges. The module reader exposes declared module names, Go versions, requirements and replacement scope from each tracked `go.mod`. The Actions reader exposes workflow and job declarations, job needs and uses annotations. It resolves exact tracked local action metadata and reusable workflow paths, while external, dynamic and unresolved references have separate statuses.
+
+The extensions describe committed source declarations. Link destinations appear as inert text. The viewer uses no application server, GitHub workflow execution, dependency resolution, or runtime observations. The summary reports per-file outcomes, declaration coverage and the additive node, edge and citation totals.
+
 ## Traverse from any node ID
 
 ```powershell

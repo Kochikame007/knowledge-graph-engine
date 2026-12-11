@@ -326,7 +326,7 @@ func (l *Locker) Inspect() *Parcel { return nil }
             self.assertEqual(go.read_bytes(), b"package changed\n")
             repeated = cli("build", "--checkout", checkout, "--output", repeat)
             self.assertEqual(repeated.returncode, 0, repeated.stderr)
-            for name in ("bundle.json", "summary.json", "viewer.html"):
+            for name in ("bundle.json", "declarations.json", "summary.json", "viewer.html"):
                 self.assertEqual((output / name).read_bytes(), (repeat / name).read_bytes())
             # Exercise the exact fetch plumbing against an owned local transport.
             # The public URL checks and hardening above cover the HTTPS wiring.
@@ -356,7 +356,8 @@ func (l *Locker) Inspect() *Parcel { return nil }
             viewer = (output / "viewer.html").read_text(encoding="utf-8").split('type="application/json">')[1].split("</script>")[0]
             shown = json.loads(viewer)
             self.assertEqual(shown, {"bundle": document, "revision": record["revision"], "tree": record["tree"],
-                                     "profile": record["coverage"]["profile"]})
+                                     "profile": record["coverage"]["profile"],
+                                     "declarations": json.loads((output / "declarations.json").read_bytes())})
             for node in document["nodes"]:
                 result = cli("traverse", artifact, node["id"], "--direction", "both")
                 self.assertEqual(result.returncode, 0, result.stderr)

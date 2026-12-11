@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from kge_v5.graph.compiler import canonical_json
 from kge_v5.graph.explorer import render_data
 from kge_v5.graph.query import TraversalBudget
-from kge_v5.local_go import answer, build_profile, bundle, coverage, proof, source
+from kge_v5.local_go import answer, build_profile, bundle, coverage, declarations, proof, source
 from kge_v5.sources.registry import RegistryError
 
 
@@ -83,7 +83,7 @@ def _build(args):
     profile = build_profile.Profile.from_args(args.target, args.go_release, args.tag,
                                                args.include_tests, args.include_examples)
     go_parser = proof.parser()
-    commit, tree, name, go, manifests, skipped, total, inventory = source.load_snapshot(
+    commit, tree, name, go, manifests, skipped, total, inventory, declaration_inputs = source.load_snapshot(
         args.checkout, args.github_url, output, args.commit, include_examples=profile.examples)
     audit = {}
     files, definitions, calls, paths, definition_counts, call_counts, module, field_proofs = proof.analyze(
@@ -94,9 +94,11 @@ def _build(args):
     if len(serialized) > bundle.MAX_BUNDLE:
         raise RegistryError("GO_GRAPH_BUDGET_EXCEEDED")
     ledger, categories = coverage.account(inventory, files, paths, audit, document)
+    addition, delta = declarations.build(document, tree, inventory, declaration_inputs)
     summary = {"schemaVersion": "1.0", "revision": bundle.revision(document), "snapshot": document["snapshot"],
                "tree": tree, "schemaSha256": bundle.SCHEMA_SHA, "python": sys.version.split()[0],
                "dependencies": proof.DEPENDENCIES, "goGrammarAbi": 15,
+               "declarations": {"revision": addition["revision"], **delta},
                "coverage": {"scope": "bounded_static_go", "fullCallCoverage": False, "trackedEntries": total,
                             "profile": profile.summary(), "pathCoverage": ledger, "categoryCounts": categories,
                             "nodeCounts": bundle.counts(document["nodes"], "kind"),
@@ -108,12 +110,13 @@ def _build(args):
     if field_witnesses:
         summary["fieldReceiverProofs"] = field_witnesses
     viewer_data = render_data({"bundle": document, "revision": summary["revision"], "tree": tree,
-                               "profile": profile.summary()})
+                               "profile": profile.summary(), "declarations": addition})
     template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
     with TemporaryDirectory(prefix=".kge-go-", dir=output.parent) as staging:
         ready = Path(staging) / "result"
         ready.mkdir()
         (ready / "bundle.json").write_bytes(serialized)
+        (ready / "declarations.json").write_bytes((canonical_json(addition) + "\n").encode())
         (ready / "summary.json").write_bytes((canonical_json(summary) + "\n").encode())
         (ready / "viewer.html").write_text(template.replace("__KGE_GO_DATA__", viewer_data, 1), encoding="utf-8")
         _output_ready(output)
@@ -122,8 +125,10 @@ def _build(args):
         ready.rename(output)
     console_summary = {**summary, "coverage": {key: value for key, value in summary["coverage"].items()
                                                if key != "pathCoverage"}}
+    console_summary["declarations"] = {key: value for key, value in summary["declarations"].items() if key != "paths"}
     return {**console_summary, "artifacts": {key: str(output / filename) for key, filename in
-                                     (("bundle", "bundle.json"), ("summary", "summary.json"), ("viewer", "viewer.html"))}}
+                                     (("bundle", "bundle.json"), ("declarations", "declarations.json"),
+                                      ("summary", "summary.json"), ("viewer", "viewer.html"))}}
 
 
 def _read_bundle(path):

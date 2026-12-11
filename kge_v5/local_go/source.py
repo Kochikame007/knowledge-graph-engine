@@ -18,6 +18,7 @@ MAX_ENTRIES = 10_000
 MAX_BLOB = 1024 * 1024
 MAX_BYTES = 32 * MAX_BLOB
 MAX_GIT_METADATA = 150_000
+MAX_DECLARATION_BYTES = 8 * MAX_BLOB
 _OID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 _GITHUB = re.compile(r"https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/"
                      r"([A-Za-z0-9_.-]{1,100})/?")
@@ -80,6 +81,17 @@ def _blob(root, object_id, size):
     return data
 
 
+def _declaration_lane(parts):
+    lower = parts[-1].casefold()
+    if lower.endswith((".md", ".markdown")):
+        return "Docs"
+    if parts[-1] == "go.mod":
+        return "Modules"
+    if len(parts) == 3 and parts[:2] == [".github", "workflows"] and lower.endswith((".yaml", ".yml")):
+        return "Workflows"
+    return None
+
+
 def _snapshot(root, name, origin=None, expected=None, *, include_examples=False):
     root = _checkout_root(LocalBinding("repo:local-go", root))
     metadata = root / ".git"
@@ -106,14 +118,25 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
     if truncated or len(rows) > MAX_ENTRIES:
         raise RegistryError("GIT_TREE_BUDGET_EXCEEDED")
 
-    go, manifests, skipped, seen, inventory = {}, {}, {}, {}, {}
-    used = 0
+    go, manifests, skipped, seen, inventory, declaration_inputs = {}, {}, {}, {}, {}, {}
+    used = declaration_bytes = 0
     for row in rows:
         header, path = row.split(b"\t", 1)
         parts = _portable_parts(path, seen)
         path = "/".join(parts)
         mode, kind, object_id, size = header.split()
-        inventory[path] = {"kind": kind.decode("ascii"), "bytes": None if size == b"-" else int(size)}
+        regular = kind == b"blob" and mode in (b"100644", b"100755")
+        inventory[path] = {"kind": kind.decode("ascii"), "bytes": None if size == b"-" else int(size),
+                           "ordinary": regular and not _excluded(parts)}
+        declared_lane = _declaration_lane(parts)
+        if declared_lane:
+            if not inventory[path]["ordinary"]:
+                declaration_inputs[path] = (declared_lane, None, "source_excluded")
+            elif int(size) > MAX_BLOB or declaration_bytes + int(size) > MAX_DECLARATION_BYTES:
+                declaration_inputs[path] = (declared_lane, None, "blob_budget")
+            else:
+                declaration_inputs[path] = (declared_lane, _blob(root, object_id, int(size)), None)
+                declaration_bytes += int(size)
         if not (parts[-1] == "go.mod" or path.endswith(".go")):
             continue
         hidden = any(p == "testdata" or p.startswith((".", "_")) and
@@ -126,7 +149,9 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
         elif int(size) > MAX_BLOB or used + int(size) > MAX_BYTES:
             skipped[path] = "blob_budget"
         else:
-            data = _blob(root, object_id, int(size))
+            data = declaration_inputs.get(path, (None, None, None))[1]
+            if data is None:
+                data = _blob(root, object_id, int(size))
             used += len(data)
             (go if path.endswith(".go") else manifests)[path] = data
     _checked_commit(root, commit, origin, metadata_only=True)
@@ -136,7 +161,7 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
             _, name = github_url(configured.decode("utf-8").rstrip("\r\n"))
         except (RegistryError, UnicodeError):
             pass
-    return commit, tree, name, go, manifests, skipped, len(rows), inventory
+    return commit, tree, name, go, manifests, skipped, len(rows), inventory, declaration_inputs
 
 
 def load_snapshot(checkout, url, output, expected=None, *, include_examples=False):

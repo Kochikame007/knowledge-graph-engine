@@ -44,26 +44,27 @@ def _scalar(value, track_plain=False):
     return PlainScalar(value) if track_plain else value
 
 
-def documents(text, *, track_plain=False):
+def documents(text, *, track_plain=False, locations=None):
     """Parse a finite YAML subset. Recognize unsupported shapes instead of guessing."""
     lines = text.splitlines()
     batches = [[]]
-    for raw in lines:
+    for line, raw in enumerate(lines, 1):
         if raw == "---":
             batches.append([])
         elif raw.strip() and not raw.lstrip().startswith("#"):
             indent = len(raw) - len(raw.lstrip(" "))
             if "\t" in raw[:indent + 1]:
                 raise ValueError("unsupported indentation")
-            batches[-1].append((indent, raw[indent:]))
+            batches[-1].append((indent, raw[indent:], line))
 
-    def block(rows, index, indent, depth):
+    def block(rows, index, indent, depth, scope=()):
         if depth > 32:
             raise ValueError("unsupported nesting")
         sequence = rows[index][1] == "-" or rows[index][1].startswith("- ")
         result = [] if sequence else {}
         while index < len(rows) and rows[index][0] == indent:
             raw = rows[index][1]
+            line = rows[index][2]
             value = _COMMENT.sub(lambda match: "" if match[0].startswith("#") else match[0], raw).rstrip()
             if sequence:
                 if value != "-" and not value.startswith("- "):
@@ -71,8 +72,9 @@ def documents(text, *, track_plain=False):
                     break
                 index += 1
                 tail = value[1:].strip()
+                key = len(result)
                 if _ENTRY.fullmatch(tail):
-                    rows.insert(index, (indent + 2, tail))
+                    rows.insert(index, (indent + 2, tail, line))
                     tail = ""
             else:
                 index += 1
@@ -83,22 +85,26 @@ def documents(text, *, track_plain=False):
                 tail = match[2] or ""
                 if key in result:
                     raise ValueError("duplicate mapping key")
-            if tail in {"|", "|-", "|+", ">", ">-", ">+"}:
+            path = (*scope, key)
+            multiline = tail in {"|", "|-", "|+", ">", ">-", ">+"}
+            if locations is not None:
+                locations[path] = (line, multiline)
+            if multiline:
                 if track_plain:
                     raise ValueError("unsupported proof scalar")
                 chunks = []
                 if index < len(rows) and rows[index][0] > indent:
                     baseline = rows[index][0]
                     while index < len(rows) and rows[index][0] >= baseline:
-                        next_indent, line = rows[index]
-                        chunks.append(" " * (next_indent - baseline) + line)
+                        next_indent, body, _ = rows[index]
+                        chunks.append(" " * (next_indent - baseline) + body)
                         index += 1
                 value = ("\n" if tail.startswith("|") else " ").join(chunks)
             elif tail:
                 value = _scalar(tail, track_plain)
             elif index < len(rows) and (rows[index][0] > indent or (
                     not sequence and rows[index][0] == indent and rows[index][1].startswith("- "))):
-                value, index = block(rows, index, rows[index][0], depth + 1)
+                value, index = block(rows, index, rows[index][0], depth + 1, path)
             else:
                 value = ""
             if sequence:
