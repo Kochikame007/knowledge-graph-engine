@@ -45,6 +45,26 @@ def load_parser(parser_class):
                         help="Authorize offering verified public symbol names to local Ollama")
     reader.add_argument("--retain-model-evidence", action="store_true", help="Keep the request and raw reply separately")
     _answer_arguments(reader)
+    topology_reader = actions.add_parser("read-topology", help="Export a cited answer from a pinned topology artifact")
+    topology_reader.add_argument("artifact", type=Path, help="Directory containing bundle, declarations and topology JSON")
+    topology_reader.add_argument("--revision", required=True, help="Expected topology revision")
+    topology_reader.add_argument("--output", type=Path, required=True)
+    topology_reader.add_argument("--limit", type=int, default=8, help="Maximum number of complete paths")
+    topology_reader.add_argument("--prepare-explanation", action="store_true",
+                                 help="Write a bounded public-label context and exact choices for separate review")
+    topology_reader.add_argument("--reply", type=Path, help="Verify a previously captured JSON model response offline")
+    topology_modes = topology_reader.add_subparsers(dest="mode", required=True)
+    topology_path = topology_modes.add_parser("path", help="Read canonical paths from a page or backwards from a service")
+    topology_path.add_argument("seed", help="Exact page ID or service ID")
+    topology_path.add_argument("--target", help="Optional exact opposite endpoint of the full path")
+    topology_path.add_argument("--direction", choices=("outgoing", "incoming"), default="outgoing")
+    topology_request = topology_modes.add_parser("request", help="Check an exact page, HTTP method and route")
+    topology_request.add_argument("seed", help="Exact page ID")
+    topology_request.add_argument("method")
+    topology_request.add_argument("route")
+    topology_runtime = topology_modes.add_parser("runtime", help="Report whether runtime evidence is available")
+    topology_runtime.add_argument("--seed", help="Optional exact page or service ID for citation context")
+    topology_runtime.add_argument("--direction", choices=("outgoing", "incoming"), default="outgoing")
     root.set_defaults(json=True)
     return root
 
@@ -167,6 +187,8 @@ def run(args):
         if len(args.summaries) > 16:
             raise RegistryError("GO_COVERAGE_PROFILE_LIMIT")
         return coverage.union([_read_bundle(path) for path in args.summaries])
+    if args.action == "read-topology":
+        return _read_topology(args)
     document = _read_bundle(args.bundle)
     if args.action in ("answer", "read"):
         result = _answer(document, args)
@@ -183,6 +205,22 @@ def run(args):
                       labels=labels)
     budget = TraversalBudget(depth=args.depth, nodes=args.nodes, edges=args.edges, work=args.work)
     return bundle.traverse(document, args.seed, direction=args.direction, relation=args.relation, budget=budget)
+
+
+def _read_topology(args):
+    from kge_v5.local_go.topology_answer_view import export
+    from kge_v5.local_go.topology_reader import DeclaredTopology
+
+    artifact = args.artifact.resolve()
+    _output_ready(args.output)
+    output = args.output.resolve()
+    if output.is_relative_to(artifact):
+        raise RegistryError("TOPOLOGY_OUTPUT_OVERLAPS_INPUT")
+    base, addition, graph = (_read_bundle(artifact / name) for name in ("bundle.json", "declarations.json", "topology.json"))
+    reader = DeclaredTopology(base, addition, graph, args.revision)
+    scope = {key: getattr(args, key) for key in ("seed", "target", "direction", "method", "route") if hasattr(args, key)}
+    result = reader.project(args.mode, limit=args.limit, **scope)
+    return export(result, output, prepare=args.prepare_explanation, reply=args.reply)
 
 
 def _answer(document, args):
