@@ -190,7 +190,7 @@ def _display_condition(value):
                and not getattr(node, "attr", "").startswith("_") for node in ast.walk(expression))
 
 
-def _display_attribute(fragment, flags):
+def _display_attribute(fragment, flags, *, html_autoescape=False):
     if not fragment.strip():
         return None
     # Quotes in a Jinja expression are not part of the surrounding HTML value.
@@ -198,7 +198,8 @@ def _display_attribute(fragment, flags):
 
     def escaped(token):
         value = token[0][2:-2].strip()
-        if token[0].startswith("{{") and (value in flags or _FORCE_ESCAPE.fullmatch(value)):
+        if token[0].startswith("{{") and (value in flags or _FORCE_ESCAPE.fullmatch(value)
+                                            or html_autoescape and _DISPLAY_NAME.fullmatch(value)):
             expressions.append(token.span())
             return _mask(token[0])
         if token[0].startswith("{{") and re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s*\|\s*tojson", value):
@@ -216,9 +217,9 @@ def _display_attribute(fragment, flags):
     return match[1]
 
 
-def _display_branches(text, flags):
+def _display_branches(text, flags, segments, texts):
     tokens = list(_JINJA.finditer(text))
-    edits, markers, attributes = [], set(), set()
+    edits, markers, attributes, witnesses = [], set(), set(), []
     cursor = 0
     while cursor < len(tokens):
         token = tokens[cursor]
@@ -254,13 +255,20 @@ def _display_branches(text, flags):
         has_attribute = any(re.match(r"\s+data-", branch) for branch in branches)
         marker = ("data-kge-d" if has_attribute else "d") + str(len(edits))
         if has_attribute:
-            names = {_display_attribute(branch, flags) for branch in branches} - {None}
+            owners = [(left, path, offset) for left, right, path, offset in segments if left <= start < end.end() <= right]
+            if len(owners) != 1:
+                raise Unsupported("unproved_jinja_display_attribute_source")
+            left, path, offset = owners[0]
+            names = {_display_attribute(branch, flags, html_autoescape=path.endswith(".html")) for branch in branches} - {None}
             following = text[end.end():]
             if (len(names) != 1 or not following or not (following[0].isspace() or following.startswith((">", "/>")))
                     or marker in text):
                 raise Unsupported("unproved_jinja_display_attribute")
             sentinel = " " + marker + '="" '
             attributes.add(marker)
+            first = texts[path].count("\n", 0, offset + start - left) + 1
+            last = texts[path].count("\n", 0, offset + end.end() - 1 - left) + 1
+            witnesses.append((path, first, last))
         else:
             for fragment in branches:
                 _display_fragment(fragment, flags)
@@ -277,7 +285,7 @@ def _display_branches(text, flags):
     for start, end, fill in edits:
         pieces.extend((text[previous:start], fill))
         previous = end
-    return "".join((*pieces, text[previous:])), markers, attributes
+    return "".join((*pieces, text[previous:])), markers, attributes, tuple(witnesses)
 
 
 def _render_shape(text, flags, *, declared=False):
@@ -412,7 +420,11 @@ class _Scripts(HTMLParser):
 
 def static_scripts(template, templates, static, static_url, texts, flags, *, declared=False):
     shape, segments, ownership = _template_source(template, templates, texts)
-    shape, markers, attributes = _display_branches(shape, flags) if declared else (shape, set(), set())
+    if declared:
+        shape, markers, attributes, attribute_witnesses = _display_branches(shape, flags, segments, texts)
+        ownership = (*ownership, *attribute_witnesses)
+    else:
+        markers, attributes = set(), set()
     rendered, urls, display_markers = _render_shape(shape, flags, declared=declared)
     active_attributes = {marker for marker in attributes if ' ' + marker + '=""' in rendered}
     parser = _Scripts(urls, rendered, static_url, active_attributes)
@@ -551,12 +563,15 @@ def _references(code, definition):
             if hit.start() != definition.start(1)]
 
 
-def _record_setter(code, offset, setter, parameters):
+def _record_setter(neutral, code, offset, setter, parameters):
     if len(parameters) < 2:
         return False
     attrs = re.escape(parameters[1])
-    loop = re.search(rf"\bfor\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s+in\s+{attrs}\s*\)\s*\{{?\s*$",
-                     code[offset:setter.start()])
+    header = rf"\bfor\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s+in\s+{attrs}\s*\)"
+    prefix = code[offset:setter.start()]
+    loop = re.search(header + r"\s*\{?\s*$", prefix)
+    if not loop:
+        return _conditional_record_setter(neutral, code, offset, setter, parameters, header)
     if not loop or loop[1] in parameters or loop[1] == setter[1]:
         return False
     arguments, _ = _arguments(code, setter.end())
@@ -564,6 +579,42 @@ def _record_setter(code, offset, setter, parameters):
         return False
     key, value = (code[left:right].strip() for left, right in arguments)
     return key == loop[1] and re.fullmatch(rf"{attrs}\s*\[\s*{re.escape(key)}\s*\]", value) is not None
+
+
+def _conditional_record_setter(neutral, code, offset, setter, parameters, header):
+    attrs = re.escape(parameters[1])
+    guard = re.match(rf"\s*{re.escape(parameters[0])}\s*\)\s*;?\s*if\s*\(\s*{attrs}\s*\)\s*(\{{)?\s*" + header + r"\s*\{",
+                      code[offset:setter.start()])
+    if not guard or guard[2] in parameters or guard[2] == setter[1]:
+        return False
+    key, node = re.escape(guard[2]), re.escape(setter[1])
+    value = rf"{attrs}\s*\[\s*{key}\s*\]"
+    prefix = neutral[offset + guard.end():setter.start()]
+    alias = re.match(rf"\s*const\s+([A-Za-z_$][\w$]*)\s*=\s*{value}\s*;", prefix)
+    if alias:
+        if alias[1] in {*parameters, guard[2], setter[1]}:
+            return False
+        value, prefix = re.escape(alias[1]), prefix[alias.end():]
+    # Only the two explicit display arms and the final record setter are admitted.
+    arm = (rf"""if\s*\(\s*{key}\s*===?\s*(['"])([A-Za-z]+)\1\s*\)\s*(\{{)?"""
+           rf"""\s*{node}\s*\.\s*([A-Za-z]+)\s*=\s*{value}(?(3)\s*;?\s*\}}|\s*;)""")
+    first = re.match(r"\s*" + arm, prefix)
+    if not first:
+        return False
+    second = re.match(r"\s*else\s+" + arm, prefix[first.end():])
+    display = {"text": "textContent", "textContent": "textContent", "class": "className", "className": "className",
+               "title": "title", "id": "id"}
+    if not second or display.get(first[2]) != first[4] or display.get(second[2]) != second[4] or first[4] == second[4]:
+        return False
+    fallback = re.fullmatch(r"\s*else\s*(\{)?\s*", prefix[first.end() + second.end():])
+    if not fallback:
+        return False
+    arguments, stop = _arguments(code, setter.end())
+    if len(arguments) != 2:
+        return False
+    a, b = (code[left:right].strip() for left, right in arguments)
+    closing = (r"\s*;?\s*\}" if fallback[1] else r"\s*;") + r"\s*\}" + (r"\s*\}" if guard[1] else "")
+    return a == guard[2] and re.fullmatch(value, b) is not None and re.match(closing, code[stop + 1:]) is not None
 
 
 def _opaque_dom(neutral, code, globals_, functions):
@@ -600,7 +651,7 @@ def _opaque_dom(neutral, code, globals_, functions):
             if definition.end() <= setter.start() < end:
                 if (setter[1] != node[1] or setter.start() <= item.start()
                         or re.search(r"\bfunction\b|=>", code[item.start():setter.start()])
-                        or not _record_setter(code, create.end(), setter, parameters)):
+                        or not _record_setter(neutral, code, create.end(), setter, parameters)):
                     raise Unsupported("unproved_dom_setter_binding")
                 used_setters.add(setter.start())
         references = _references(code, definition)

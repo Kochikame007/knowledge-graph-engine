@@ -169,6 +169,27 @@ def consolidated_sample():
     return files
 
 
+def final_witness_sample():
+    files = consolidated_sample()
+    factory = "backend/widget/__init__.py"
+    files[factory] = files[factory].replace("    from .installer import attach", "    local_limiter.configure('display')\n"
+                                            "    from .installer import attach")
+    template = "backend/widget/templates/overview.html"
+    files[template] = files[template].replace("data-display='{{ details|tojson }}'", 'data-display="{{ details.label }}"')
+    script = "backend/widget/static/inventory.js"
+    files[script] = files[script].replace("    for (const key in attrs) element.setAttribute(key, attrs[key]);\n",
+        "    if (attrs) {\n"
+        "      for (const key in attrs) {\n"
+        "        if (key === 'text') {\n"
+        "          element.textContent = attrs[key];\n"
+        "        } else if (key === 'class') {\n"
+        "          element.className = attrs[key];\n"
+        "        } else {\n"
+        "          element.setAttribute(key, attrs[key]);\n"
+        "        }\n      }\n    }\n")
+    return files
+
+
 class ApplicationTopologyTests(unittest.TestCase):
     def project(self, changes=None, withheld=None):
         sources = sample()
@@ -437,7 +458,7 @@ class ApplicationTopologyTests(unittest.TestCase):
             (template, fixture[template].replace("details and details.enabled", "details and call_me()")),
             (template, fixture[template].replace("data-display", "src")),
             (template, fixture[template].replace("'{{ details|tojson }}'", '"{{ details|tojson }}"')),
-            (template, fixture[template].replace("{{ details|tojson }}", "{{ details }}")),
+            (template, fixture[template].replace("{{ details|tojson }}", "{{ details|safe }}")),
             (template, fixture[template].replace("<h1{%", "<h1 title=\"{%")),
             (template, fixture[template].replace("{% endif %}>Inventory", "{% endif %}id='joined'>Inventory")),
             (script, fixture[script].replace("makeElement('a'", "makeElement('script'")),
@@ -455,6 +476,76 @@ class ApplicationTopologyTests(unittest.TestCase):
                 graph, _, _ = self.project({**fixture, path: value})
                 self.assertFalse(any(edge["type"] in {"DECLARED_PAGE_REQUEST_MATCH", "PAGE_CALLS_ENDPOINT"}
                                      for edge in graph["edges"]))
+
+    def test_final_explicit_witnesses_preserve_exact_opaque_effects(self):
+        fixture = final_witness_sample()
+        graph, summary, data = self.project(fixture)
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+        nodes = {row["id"]: row for row in graph["nodes"]}
+        evidence = {row["id"]: row for row in graph["evidence"]}
+        for edge in graph["edges"]:
+            self.assertEqual(edge["effectiveRouting"], "unknown")
+            gaps = {item["kind"]: item["evidenceIds"] for item in edge["authorityGaps"]}
+            expected = {"opaque_application_initializer": b"local_limiter = Limiter(app=site",
+                        "opaque_extension_receiver_call": b"local_limiter.configure('display')"}
+            if edge["type"] == "DECLARED_PAGE_REQUEST_MATCH":
+                expected["opaque_dom_behavior"] = b"element.setAttribute(key, attrs[key])"
+            for kind, snippet in expected.items():
+                fragments = []
+                for id_ in gaps[kind]:
+                    self.assertIn(id_, edge["evidenceIds"])
+                    cite = evidence[id_]
+                    path = nodes[cite["fileId"]]["path"]
+                    lines = data[path].splitlines(keepends=True)
+                    fragment = b"".join(lines[cite["startLine"] - 1:cite["endLine"]])
+                    self.assertEqual(sha256(fragment).hexdigest(), cite["sha256"])
+                    fragments.append(fragment)
+                self.assertTrue(any(snippet in fragment for fragment in fragments), kind)
+
+        path = "backend/widget/static/inventory.js"
+        # The same display arms can be ordinary single statements without braces.
+        compact = fixture[path].replace("if (attrs) {\n", "if (attrs)\n").replace("=== 'text') {\n", "=== 'text')\n").replace(
+            "} else if (key === 'class') {\n", "else if (key === 'class')\n").replace("} else {\n", "else\n").replace(
+            "        }\n      }\n    }\n", "      }\n")
+        _, compact_summary, _ = self.project({**fixture, path: compact})
+        self.assertEqual(compact_summary["edgeCounts"], summary["edgeCounts"], compact_summary)
+
+    def test_final_explicit_witnesses_deny_alias_override_and_conditional_escape(self):
+        fixture = final_witness_sample()
+        factory, template = "backend/widget/__init__.py", "backend/widget/templates/overview.html"
+        script = "backend/widget/static/inventory.js"
+        changes = (
+            (factory, fixture[factory].replace("local_limiter.configure", "alias = local_limiter\n    alias.configure")),
+            (factory, fixture[factory].replace("local_limiter.configure", "local_limiter = replacement\n    local_limiter.configure")),
+            (factory, fixture[factory].replace("local_limiter.configure", "from other import replacement as local_limiter\n    local_limiter.configure")),
+            (factory, fixture[factory].replace("local_limiter.configure('display')", "site = local_limiter")),
+            (factory, fixture[factory].replace("local_limiter.configure", "local_limiter.add_url_rule")),
+            (factory, fixture[factory].replace("    local_limiter = Limiter", "    if flag:\n        local_limiter = Limiter")),
+            (factory, fixture[factory].replace("    local_limiter.configure", "    site.jinja_env.autoescape = False\n    local_limiter.configure")),
+            (template, fixture[template].replace("{{ details.label }}", "{{ details.label|safe }}")),
+            (template, fixture[template].replace("{{ details.label }}", "{{ unsafe() }}")),
+            (template, fixture[template].replace('data-display="{{ details.label }}"', 'data-display={{ details.label }}')),
+            (template, fixture[template].replace('<h1{%', '<h1 title="{%')),
+            (template, fixture[template].replace("<h1{%", "{% autoescape false %}<h1{%").replace("Inventory</h1>", "Inventory</h1>{% endautoescape %}")),
+            (script, fixture[script].replace("element.className", "element.innerHTML")),
+            (script, fixture[script].replace("setAttribute(key, attrs[key])", "setAttribute(key, attrs[other])")),
+            (script, fixture[script].replace("setAttribute(key, attrs[key]);", "setAttribute(key, attrs[key]); reload();")),
+            (script, fixture[script].replace("key === 'class'", "key === 'onclick'")),
+            (script, fixture[script].replace("if (attrs)", "if (other)")),
+            (script, fixture[script].replace("if (attrs) {", "if (attrs) { attrs = other;")),
+            (script, fixture[script].replace("makeElement('a'", "makeElement('base'")),
+            (script, fixture[script].replace("fetch('/api/inventory')", "fetch = fake; fetch('/api/inventory')")),
+        )
+        for path, value in changes:
+            with self.subTest(path=path, value=value):
+                graph, _, _ = self.project({**fixture, path: value})
+                self.assertFalse(any(edge["type"] in {"DECLARED_PAGE_REQUEST_MATCH", "PAGE_CALLS_ENDPOINT"}
+                                     for edge in graph["edges"]))
+        parent = fixture["backend/widget/templates/frame.html"].replace("<!doctype html>",
+            '<!doctype html><h1{% if details %} data-display="{{ details.label }}"{% endif %}>Heading</h1>')
+        graph, _, _ = self.project({**fixture, template: fixture[template].replace("frame.html", "frame.jinja"),
+                                    "backend/widget/templates/frame.jinja": parent})
+        self.assertFalse(any(edge["type"] == "DECLARED_PAGE_REQUEST_MATCH" for edge in graph["edges"]))
 
     def test_declared_controls_preserve_authority_and_ownership_denials(self):
         fixture = declared_sample()

@@ -503,9 +503,40 @@ def _opaque_extension(modules, path, binding, symbol):
     return span(path, binding), span(owner, authority), span(owner, declaration)
 
 
-def _assigned_escape(row, app, path, modules, names, protected, fresh):
+class _ExtensionUses:
+    def __init__(self, factory):
+        self.references, self.receivers = {}, {}
+        self.expected, self.observed = set(), set()
+        self.other_bindings = set()
+        for node in ast.walk(factory):
+            if isinstance(node, ast.Name):
+                self.references.setdefault(node.id, []).append(node)
+            elif isinstance(node, ast.alias):
+                self.other_bindings.add(node.asname or node.name.split(".")[0])
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+                self.other_bindings.add(node.name)
+            elif isinstance(node, ast.arg):
+                self.other_bindings.add(node.arg)
+            elif isinstance(node, ast.MatchMapping):
+                self.other_bindings.add(node.rest)
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute):
+                self.receivers[node.value.func.value] = node.value
+
+    def bind(self, target):
+        uses = [ref for ref in self.references[target.id] if ref is not target]
+        if target.id in self.other_bindings or any(
+                ref not in self.receivers or (ref.lineno, ref.col_offset) <= (target.lineno, target.col_offset) for ref in uses):
+            raise Unsupported("unproved_extension_receiver_binding")
+        self.expected.update(self.receivers[ref] for ref in uses)
+
+    def verify(self):
+        if self.expected != self.observed:
+            raise Unsupported("unproved_extension_receiver_binding")
+
+
+def _assigned_escape(row, app, path, modules, names, protected, uses, receivers):
     target, value = assignment(row)
-    if (target not in fresh or target in protected | {app} or target.startswith("__") or not isinstance(value, ast.Call)
+    if (not target or target in protected | {app} or target.startswith("__") or not isinstance(value, ast.Call)
             or not (symbol := name(value.func))):
         return None
     binding = names.get(symbol)
@@ -522,11 +553,13 @@ def _assigned_escape(row, app, path, modules, names, protected, fresh):
         if isinstance(argument, ast.Starred):
             return None
         _bootstrap(ast.Expr(value=argument), app, protected | {app})
+    uses.bind(row.targets[0])
+    receivers.add(target)
     return [("opaque_application_initializer", (span(path, binding), span(path, row)))]
 
 
-def _declared_bootstrap(row, app, path, modules, names, protected, fresh):
-    if assigned := _assigned_escape(row, app, path, modules, names, protected, fresh):
+def _declared_bootstrap(row, app, path, modules, names, protected, uses, receivers):
+    if assigned := _assigned_escape(row, app, path, modules, names, protected, uses, receivers):
         return assigned
     config = _config_write(row, app)
     if config is not None:
@@ -537,6 +570,18 @@ def _declared_bootstrap(row, app, path, modules, names, protected, fresh):
         return [("fixed_error_handler_registration", (span(path, row),))]
     if isinstance(row, ast.Expr) and isinstance(row.value, ast.Call):
         value = row.value
+        if isinstance(value.func, ast.Attribute) and name(value.func.value) in receivers:
+            method = value.func.attr
+            if (method.startswith("_") or method in {"add_url_rule", "route", "register_blueprint", "register_error_handler",
+                                                      "wsgi_app", "url_map", "jinja_env", "template_folder", "static_folder"}
+                    or method.upper() in METHODS or any(keyword.arg is None for keyword in value.keywords)):
+                raise Unsupported("local_application_authority_effect")
+            for argument in (*value.args, *(item.value for item in value.keywords)):
+                if isinstance(argument, ast.Starred):
+                    raise Unsupported("unproved_extension_receiver_arguments")
+                _bootstrap(ast.Expr(value=argument), app, protected | {app} | receivers)
+            uses.observed.add(value)
+            return [("opaque_extension_receiver_call", (span(path, value),))]
         if [name(arg) for arg in value.args] == [app] and not value.keywords:
             if isinstance(value.func, ast.Attribute) and value.func.attr == "init_app" and name(value.func.value):
                 extension = name(value.func.value)
@@ -550,12 +595,14 @@ def _declared_bootstrap(row, app, path, modules, names, protected, fresh):
                     return [("opaque_application_initializer", (span(path, binding), span(path, value)))]
     if isinstance(row, ast.If):
         out = []
-        for statement in (*row.body, *row.orelse):
-            recognized = _declared_bootstrap(statement, app, path, modules, names, protected, fresh)
-            if recognized is None:
-                _bootstrap(statement, app, protected | {app})
-            else:
-                out.extend(recognized)
+        for branch in (row.body, row.orelse):
+            branch_receivers = receivers.copy()
+            for statement in branch:
+                recognized = _declared_bootstrap(statement, app, path, modules, names, protected, uses, branch_receivers)
+                if recognized is None:
+                    _bootstrap(statement, app, protected | {app})
+                else:
+                    out.extend(recognized)
         if out:
             _bootstrap(ast.Expr(value=row.test), app, protected | {app})
             return [(kind, (span(path, row.test), *proof)) for kind, proof in out]
@@ -583,8 +630,8 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
     variable, invoke, create, roots, authority_import = None, None, None, None, None
     locals_seen, escapes = set(), []
     local_names = _local_bindings(factory)
-    fresh = {key for key, count in Counter(node.id for node in ast.walk(factory) if isinstance(node, ast.Name)).items()
-             if count == 1} if declared else set()
+    uses = _ExtensionUses(factory) if declared else None
+    receivers = set()
     if (local_names.intersection({"__name__", "__file__"}) or parameter and (
             parameter in local_names or parameter in {"__name__", "__file__"})):
         raise Unsupported("shadowed_factory_authority")
@@ -608,7 +655,7 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
             create, authority_import = row, names[name(row.value.func)]
             continue
         if declared and variable:
-            admitted = _declared_bootstrap(row, variable, path, modules, names, set(rows) | locals_seen, fresh)
+            admitted = _declared_bootstrap(row, variable, path, modules, names, set(rows) | locals_seen, uses, receivers)
             if admitted is not None:
                 escapes.extend(admitted)
                 continue
@@ -631,6 +678,8 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
                 names.pop(key, None)
                 continue
         _bootstrap(row, variable, set(rows) | locals_seen | {variable})
+    if uses:
+        uses.verify()
     if not create or not invoke or name(statements[-1].value) != variable:
         raise Unsupported("unproved_flask_factory")
     registrar_name = name(invoke.value.func)
