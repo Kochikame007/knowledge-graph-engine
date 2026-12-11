@@ -30,9 +30,20 @@ def load_parser(parser_class):
         if key != "paths":
             query.add_argument("--" + key, type=int, default=value)
     cited = actions.add_parser("answer", help="Read cited paths, direct callers or runtime evidence availability")
-    cited.add_argument("bundle", type=Path)
-    cited.add_argument("--revision", required=True, help="Expected revision from the frozen artifact's summary")
-    modes = cited.add_subparsers(dest="mode", required=True)
+    _answer_arguments(cited)
+    reader = actions.add_parser("read", help="Export canonical JSON and an offline reader for a structured query")
+    reader.add_argument("--output", required=True, type=Path)
+    reader.add_argument("--ollama-url", help="Optionally request one explanation from the pinned local Ollama profile")
+    reader.add_argument("--retain-model-evidence", action="store_true", help="Keep the request and raw reply separately")
+    _answer_arguments(reader)
+    root.set_defaults(json=True)
+    return root
+
+
+def _answer_arguments(parser):
+    parser.add_argument("bundle", type=Path)
+    parser.add_argument("--revision", required=True, help="Expected revision from the frozen artifact's summary")
+    modes = parser.add_subparsers(dest="mode", required=True)
     path = modes.add_parser("path", help="Find ordered directed paths between two exact node IDs")
     path.add_argument("seed")
     path.add_argument("target")
@@ -46,8 +57,6 @@ def load_parser(parser_class):
         path.add_argument("--" + key, type=int, default=value)
         if key in ("nodes", "edges", "work"):
             callers.add_argument("--" + key, type=int, default=value)
-    root.set_defaults(json=True)
-    return root
 
 
 def _output_ready(directory):
@@ -122,14 +131,28 @@ def run(args):
     if args.action == "build":
         return _build(args)
     document = _read_bundle(args.bundle)
-    if args.action == "answer":
-        if args.mode == "runtime":
-            return answer.project(document, args.revision, args.mode)
-        if args.mode == "callers":
-            budget = TraversalBudget(nodes=args.nodes, edges=args.edges, work=args.work)
-            return answer.project(document, args.revision, args.mode, seed=args.seed, budget=budget, file=args.file)
-        budget = TraversalBudget(depth=args.depth, nodes=args.nodes, edges=args.edges, work=args.work, paths=args.paths)
-        return answer.project(document, args.revision, args.mode, seed=args.seed, target=args.target,
-                              direction=args.direction, relation=args.relation, budget=budget)
+    if args.action in ("answer", "read"):
+        result = _answer(document, args)
+        if args.action == "answer":
+            return result
+        from kge_v5.local_go.reader import export
+
+        _output_ready(args.output)
+        scope_nodes = {result["query"].get(key) for key in ("seed", "target")}
+        labels = {node["id"]: node.get("name", node.get("path"))
+                  for node in document["nodes"] if node["id"] in scope_nodes}
+        return export(result, args.output.resolve(), ollama_url=args.ollama_url,
+                      retain_model_evidence=args.retain_model_evidence, labels=labels)
     budget = TraversalBudget(depth=args.depth, nodes=args.nodes, edges=args.edges, work=args.work)
     return bundle.traverse(document, args.seed, direction=args.direction, relation=args.relation, budget=budget)
+
+
+def _answer(document, args):
+    if args.mode == "runtime":
+        return answer.project(document, args.revision, args.mode)
+    if args.mode == "callers":
+        budget = TraversalBudget(nodes=args.nodes, edges=args.edges, work=args.work)
+        return answer.project(document, args.revision, args.mode, seed=args.seed, budget=budget, file=args.file)
+    budget = TraversalBudget(depth=args.depth, nodes=args.nodes, edges=args.edges, work=args.work, paths=args.paths)
+    return answer.project(document, args.revision, args.mode, seed=args.seed, target=args.target,
+                          direction=args.direction, relation=args.relation, budget=budget)

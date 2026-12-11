@@ -49,6 +49,19 @@ python3.14 -B -m kge_v5 go-graph traverse $bundlePath $seed --direction outgoing
 - `supported` means evidence was found and the search finished within scope. `no_match` applies only to this graph and the requested scope/depth. `incomplete` means a resource or path count bound was reached, and any returned items still carry evidence. `unknown` covers absent nodes or files and runtime questions. The graph carries static source evidence.
 - Output records the input revision, snapshot, query, limits and consumed work. `--work` caps traversal and path enumeration independently. A different revision is rejected before output. Keep the result JSON separate from any model response or rendered answer.
 
+## Open the verified reader
+
+```powershell
+python3.14 -B -m kge_v5 go-graph read $bundlePath --revision $revision --output demo-output/read-path path $seed $target
+python3.14 -B -m kge_v5 go-graph read $bundlePath --revision $revision --output demo-output/read-callers callers $target --file $relativePath
+```
+
+Open `reader.html` in the chosen output directory. Its canonical `canonical.json` uses the same structured answer as the `answer` command. The page shows the actual graph revision, pinned commit, query scope, ordered canonical relationships and exact citation ranges and hashes. Static extraction limits, scoped graph no-match, incomplete query results and unknown runtime behavior have separate wording.
+
+To request one optional explanation, add `--ollama-url http://127.0.0.1:PORT` before the query mode. Use the independently qualified disposable cloud-disabled Windows Ollama 0.40.21 daemon and pinned Llama 3.2 profile. The ordinary reader is offline. The optional transport checks model identity, host memory, GPU headroom, deadline, and reported context and usage. With `--retain-model-evidence`, the output also keeps the exact request and raw reply text as separate evidence files. `explanation.json` records whether the optional response was validated, withheld, unavailable or abstained.
+
+The model chooses one verified step from a complete caller list or one unambiguous path with two to 24 eligible steps. KGE renders the selected step's role in the path or caller scope and attaches its exact citation. The view contains no model-authored prose. Unknown, incomplete, ambiguous or status-only results remain readable without a model call.
+
 ## Coverage
 
 The graph contains parsed ordinary Go files and unique callable definitions, with exact raw Git declaration and call-line hashes. Supported call proof covers unqualified same-package functions, selectors on a declared concrete method receiver and qualified functions in an independently resolved package of the same tracked module. Parsed build variants contribute only a conservative inventory of possible name collisions. Variant bodies and declarations stay outside the graph. A possible collision with the caller, callee, receiver type or package selector withholds the affected link. An incomplete inventory, including an unsupported variant, cgo, missing content or a read limit, can withhold calls for the directory. Test files and dependency folders are excluded. The graph describes static source bindings within those limits. Absence from the graph establishes only a scoped result.
