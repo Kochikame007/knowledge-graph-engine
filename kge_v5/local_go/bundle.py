@@ -145,7 +145,8 @@ def validate(bundle, *, files=None, proven=None):
     return nodes, edges, evidence
 
 
-def traverse(bundle, seed, *, direction, relation=None, budget=TraversalBudget()):
+def traverse(bundle, seed, *, direction, relation=None, budget=TraversalBudget(), depth_is_scope=False,
+             citation_path=None):
     """Follow directed minimal edges and return the same canonical IDs and citations."""
     _budgets(budget)
     if direction not in ("incoming", "outgoing", "both") or relation not in (None, *RELATIONS):
@@ -160,6 +161,8 @@ def traverse(bundle, seed, *, direction, relation=None, budget=TraversalBudget()
     for edge in sorted(edges.values(), key=lambda row: row["id"]):
         if relation is not None and edge["type"] != relation:
             continue
+        if citation_path is not None and nodes[evidence[edge["evidenceId"]]["fileId"]]["path"] != citation_path:
+            continue
         if direction != "incoming":
             adjacent[edge["from"]].append((edge, edge["to"], "outgoing"))
         if direction != "outgoing":
@@ -168,6 +171,8 @@ def traverse(bundle, seed, *, direction, relation=None, budget=TraversalBudget()
     found, pending, emitted = {seed: nodes[seed]}, deque([(seed, 0)]), {}
     while pending:
         current, depth = pending.popleft()
+        if depth_is_scope and depth == budget.depth:
+            continue
         for edge, neighbor, orientation in adjacent[current]:
             prior = emitted.get(edge["id"])
             if result["work"] == budget.work:

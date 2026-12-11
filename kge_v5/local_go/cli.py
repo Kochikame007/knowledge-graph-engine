@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from kge_v5.graph.compiler import canonical_json
 from kge_v5.graph.explorer import render_data
 from kge_v5.graph.query import TraversalBudget
-from kge_v5.local_go import bundle, proof, source
+from kge_v5.local_go import answer, bundle, proof, source
 from kge_v5.sources.registry import RegistryError
 
 
@@ -29,6 +29,23 @@ def load_parser(parser_class):
     for key, value in vars(TraversalBudget(depth=1)).items():
         if key != "paths":
             query.add_argument("--" + key, type=int, default=value)
+    cited = actions.add_parser("answer", help="Read cited paths, direct callers or runtime evidence availability")
+    cited.add_argument("bundle", type=Path)
+    cited.add_argument("--revision", required=True, help="Expected revision from the frozen artifact's summary")
+    modes = cited.add_subparsers(dest="mode", required=True)
+    path = modes.add_parser("path", help="Find ordered directed paths between two exact node IDs")
+    path.add_argument("seed")
+    path.add_argument("target")
+    path.add_argument("--direction", choices=("incoming", "outgoing"), default="outgoing")
+    path.add_argument("--relation", choices=bundle.RELATIONS, default="CALLS")
+    callers = modes.add_parser("callers", help="List direct observed callers of an exact node ID")
+    callers.add_argument("seed")
+    callers.add_argument("--file", help="Limit callers to a tracked relative file in the artifact")
+    modes.add_parser("runtime", help="Report runtime evidence availability for this static artifact")
+    for key, value in vars(TraversalBudget()).items():
+        path.add_argument("--" + key, type=int, default=value)
+        if key in ("nodes", "edges", "work"):
+            callers.add_argument("--" + key, type=int, default=value)
     root.set_defaults(json=True)
     return root
 
@@ -83,10 +100,8 @@ def _build(args):
                                      (("bundle", "bundle.json"), ("summary", "summary.json"), ("viewer", "viewer.html"))}}
 
 
-def run(args):
-    if args.action == "build":
-        return _build(args)
-    with args.bundle.open("rb") as stream:
+def _read_bundle(path):
+    with path.open("rb") as stream:
         data = stream.read(bundle.MAX_BUNDLE + 1)
     if len(data) > bundle.MAX_BUNDLE:
         raise RegistryError("GO_GRAPH_BUDGET_EXCEEDED")
@@ -98,8 +113,23 @@ def run(args):
         return result
 
     try:
-        document = json.loads(data, object_pairs_hook=unique_object)
+        return json.loads(data, object_pairs_hook=unique_object)
     except (ValueError, RecursionError):
         raise RegistryError("INVALID_GO_GRAPH_BUNDLE") from None
+
+
+def run(args):
+    if args.action == "build":
+        return _build(args)
+    document = _read_bundle(args.bundle)
+    if args.action == "answer":
+        if args.mode == "runtime":
+            return answer.project(document, args.revision, args.mode)
+        if args.mode == "callers":
+            budget = TraversalBudget(nodes=args.nodes, edges=args.edges, work=args.work)
+            return answer.project(document, args.revision, args.mode, seed=args.seed, budget=budget, file=args.file)
+        budget = TraversalBudget(depth=args.depth, nodes=args.nodes, edges=args.edges, work=args.work, paths=args.paths)
+        return answer.project(document, args.revision, args.mode, seed=args.seed, target=args.target,
+                              direction=args.direction, relation=args.relation, budget=budget)
     budget = TraversalBudget(depth=args.depth, nodes=args.nodes, edges=args.edges, work=args.work)
     return bundle.traverse(document, args.seed, direction=args.direction, relation=args.relation, budget=budget)

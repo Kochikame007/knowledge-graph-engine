@@ -32,6 +32,23 @@ python3.14 -B -m kge_v5 go-graph traverse demo-output/go-local/bundle.json $seed
 
 The JSON result carries the bundle revision, repository/commit, seed, direction, optional relation, reached nodes and canonical edges. Each returned edge records traversal orientation and the exact citation and relative path. Incoming traversal preserves the canonical `from` and `to`. Use `--relation CALLS`, `DECLARES` or `REFERENCES` to filter. Status is `match`, `no_match`, `unknown` for a seed absent from the artifact, or `truncated` when a search limit prevents an exhaustive result. A known node with zero matching edges remains in the result. Traversal needs only the bundle, the installed schema and the validator. The bundle contains citation coordinates and digests, so independent rehashing uses the separately pinned Git objects.
 
+## Read a cited answer
+
+Use exact node IDs from the artifact and the trusted recorded revision from its build summary. The CLI accepts structured traversal intent. It leaves natural-language interpretation to the caller.
+
+```powershell
+python3.14 -B -m kge_v5 go-graph answer $bundlePath --revision $revision path $seed $target --depth 3
+python3.14 -B -m kge_v5 go-graph answer $bundlePath --revision $revision path $target $seed --direction incoming --depth 3
+python3.14 -B -m kge_v5 go-graph answer $bundlePath --revision $revision callers $target --file $relativePath
+python3.14 -B -m kge_v5 go-graph answer $bundlePath --revision $revision runtime
+python3.14 -B -m kge_v5 go-graph traverse $bundlePath $seed --direction outgoing --relation CALLS --depth 1
+```
+
+- `path` returns simple paths within the requested depth. Each path keeps canonical source-to-target order and its exact edges and citations, even when searching from the destination. Use the final `traverse` command to inspect cited direct outgoing calls when the target is unknown.
+- `callers` returns direct incoming `CALLS`, grouped by caller ID while retaining every distinct observed call edge. The optional `--file` scopes callers by exact relative citation file before applying search bounds. The result echoes that scope and reports whether the list is complete within it.
+- `supported` means evidence was found and the search finished within scope. `no_match` applies only to this graph and the requested scope/depth. `incomplete` means a resource or path count bound was reached, and any returned items still carry evidence. `unknown` covers absent nodes or files and runtime questions. The graph carries static source evidence.
+- Output records the input revision, snapshot, query, limits and consumed work. `--work` caps traversal and path enumeration independently. A different revision is rejected before output. Keep the result JSON separate from any model response or rendered answer.
+
 ## Coverage
 
 The graph contains parsed ordinary Go files and unique callable definitions, with exact raw Git declaration and call-line hashes. Supported call proof covers unqualified same-package functions, selectors on a declared concrete method receiver and qualified functions in an independently resolved package of the same tracked module. Parsed build variants contribute only a conservative inventory of possible name collisions. Variant bodies and declarations stay outside the graph. A possible collision with the caller, callee, receiver type or package selector withholds the affected link. An incomplete inventory, including an unsupported variant, cgo, missing content or a read limit, can withhold calls for the directory. Test files and dependency folders are excluded. The graph describes static source bindings within those limits. Absence from the graph establishes only a scoped result.
