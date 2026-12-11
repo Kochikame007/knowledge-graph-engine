@@ -190,6 +190,42 @@ def final_witness_sample():
     return files
 
 
+def prefreeze_authentication_sample():
+    files = final_witness_sample()
+    factory = "backend/widget/__init__.py"
+    files[factory] = files[factory].replace("from limiter_package import Limiter", "from flask_login import LoginManager as SessionAuth")
+    files[factory] = files[factory].replace("    local_limiter = Limiter(app=site, labels=['display'])\n"
+        "    local_limiter.configure('display')\n", "    sign_in = SessionAuth()\n"
+        "    sign_in.init_app(site)\n"
+        "    sign_in.login_view = 'accounts.sign_in'\n"
+        "    sign_in.login_message = None\n"
+        "    @sign_in.user_loader\n"
+        "    def load_user(identifier):\n        return lookup_user(identifier)\n")
+    files[factory] = "from fixture_users import lookup_user\n" + files[factory]
+    return files
+
+
+def declaration_slice_sample():
+    files = prefreeze_authentication_sample()
+    factory = "backend/widget/__init__.py"
+    files[factory] = files[factory].replace("    from .installer import attach", "    if site.config.get('TASK_MODE', False):\n"
+        "        from .background import schedule as start_jobs\n"
+        "        start_jobs()\n"
+        "    from .installer import attach")
+    files["backend/widget/background.py"] = (
+        "def schedule():\n"
+        "    from .notifications import emit\n"
+        "    for item in ('ready', 'waiting'):\n"
+        "        emit(item)\n"
+        "\n"
+        "def dormant():\n"
+        "    from flask import current_app\n"
+        "    current_app.add_url_rule('/api/inventory')\n"
+    )
+    files["backend/widget/notifications.py"] = "def emit(value):\n    print(value)\n"
+    return files
+
+
 class ApplicationTopologyTests(unittest.TestCase):
     def project(self, changes=None, withheld=None):
         sources = sample()
@@ -546,6 +582,194 @@ class ApplicationTopologyTests(unittest.TestCase):
         graph, _, _ = self.project({**fixture, template: fixture[template].replace("frame.html", "frame.jinja"),
                                     "backend/widget/templates/frame.jinja": parent})
         self.assertFalse(any(edge["type"] == "DECLARED_PAGE_REQUEST_MATCH" for edge in graph["edges"]))
+
+    def test_prefreeze_authentication_binding_cites_each_opaque_operation(self):
+        fixture = prefreeze_authentication_sample()
+        graph, summary, data = self.project(fixture)
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+        nodes = {row["id"]: row for row in graph["nodes"]}
+        evidence = {row["id"]: row for row in graph["evidence"]}
+        expected = {
+            "opaque_application_constructor": {b"from flask_login import LoginManager as SessionAuth", b"sign_in = SessionAuth()"},
+            "opaque_application_initializer": {b"sign_in.init_app(site)"},
+            "opaque_extension_auth_setting": {b"sign_in.login_view = 'accounts.sign_in'", b"sign_in.login_message = None"},
+            "opaque_extension_auth_callback": {b"@sign_in.user_loader"},
+        }
+        for edge in graph["edges"]:
+            self.assertEqual(edge["effectiveRouting"], "unknown")
+            fragments = {kind: set() for kind in expected}
+            for gap in edge["authorityGaps"]:
+                if gap["kind"] not in expected:
+                    continue
+                for id_ in gap["evidenceIds"]:
+                    self.assertIn(id_, edge["evidenceIds"])
+                    cite = evidence[id_]
+                    path = nodes[cite["fileId"]]["path"]
+                    lines = data[path].splitlines(keepends=True)
+                    fragment = b"".join(lines[cite["startLine"] - 1:cite["endLine"]])
+                    self.assertEqual(sha256(fragment).hexdigest(), cite["sha256"])
+                    fragments[gap["kind"]].add(fragment.strip())
+            for kind, decisive in expected.items():
+                self.assertTrue(decisive <= fragments[kind], (kind, fragments[kind]))
+
+        factory = "backend/widget/__init__.py"
+        earlier_constructor = fixture[factory].replace("    sign_in = SessionAuth()\n", "").replace(
+            "    site = Framework", "    sign_in = SessionAuth()\n    site = Framework")
+        _, earlier_summary, _ = self.project({**fixture, factory: earlier_constructor})
+        self.assertEqual(earlier_summary["edgeCounts"], summary["edgeCounts"], earlier_summary)
+
+    def test_prefreeze_authentication_binding_refuses_authority_changes(self):
+        fixture = prefreeze_authentication_sample()
+        factory = "backend/widget/__init__.py"
+        original = fixture[factory]
+        changes = (
+            (factory, original.replace("sign_in.init_app(site)", "sign_in.init_app(other)")),
+            (factory, original.replace("    sign_in.init_app(site)", "    if flag:\n        sign_in.init_app(site)")),
+            (factory, original.replace("    sign_in.init_app(site)", "    sign_in.init_app(site)\n    sign_in.init_app(site)")),
+            (factory, original.replace("    sign_in.init_app(site)", "    alias = sign_in\n    alias.init_app(site)")),
+            (factory, original.replace("    sign_in.init_app(site)", "    sign_in = another\n    sign_in.init_app(site)")),
+            (factory, original.replace("    sign_in.init_app(site)", "    from other import manager as sign_in\n    sign_in.init_app(site)")),
+            (factory, original.replace("    sign_in.init_app(site)", "    send(sign_in)\n    sign_in.init_app(site)")),
+            (factory, original.replace("    sign_in = SessionAuth()", "    if flag:\n        sign_in = SessionAuth()")),
+            (factory, original.replace("    sign_in.login_message = None", "    sign_in.login_message = settings()")),
+            (factory, original.replace("    sign_in.login_message = None", "    sign_in.login_view = 'changed'")),
+            (factory, original.replace("@sign_in.user_loader", "@sign_in.route('/api/inventory')")),
+            (factory, original.replace("return lookup_user(identifier)", "site.add_url_rule('/api/inventory')\n        return None")),
+            (factory, original.replace("return lookup_user(identifier)", "return sign_in")),
+            (factory, original.replace("    return site", "    return sign_in")),
+            (factory, original.replace("    sign_in.init_app(site)", "    site = replaced\n    sign_in.init_app(site)")),
+            ("backend/flask_login.py", "class LoginManager: pass\n"),
+            ("compose.yaml", fixture["compose.yaml"].replace("    build:", "    command: other\n    build:")),
+        )
+        for path, value in changes:
+            with self.subTest(path=path, value=value):
+                graph, _, _ = self.project({**fixture, path: value})
+                self.assertFalse(graph["edges"])
+        namespace = original.replace("from flask_login import LoginManager as SessionAuth", "from lamps.session import SessionAuth")
+        graph, _, _ = self.project({**fixture, factory: namespace, "backend/lamps/session.py": "class SessionAuth: pass\n"})
+        self.assertFalse(graph["edges"])
+        router = "backend/widget/inventory.py"
+        graph, _, _ = self.project({**fixture, router: fixture[router] +
+                                    "@catalog.get('/api/inventory')\ndef collision():\n    return []\n"})
+        self.assertFalse(any(edge["type"] == "DECLARED_PAGE_REQUEST_MATCH" for edge in graph["edges"]))
+
+    def test_declared_slice_cites_guarded_helper_without_admitting_dormant_route(self):
+        graph, summary, data = self.project(declaration_slice_sample())
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+        nodes = {row["id"]: row for row in graph["nodes"]}
+        evidence = {row["id"]: row for row in graph["evidence"]}
+        for edge in graph["edges"]:
+            self.assertEqual(edge["effectiveRouting"], "unknown")
+            effects, = [gap for gap in edge["authorityGaps"] if gap["kind"] == "opaque_factory_effect"]
+            fragments = []
+            for id_ in effects["evidenceIds"]:
+                self.assertIn(id_, edge["evidenceIds"])
+                citation = evidence[id_]
+                path = nodes[citation["fileId"]]["path"]
+                lines = data[path].splitlines(keepends=True)
+                fragment = b"".join(lines[citation["startLine"] - 1:citation["endLine"]])
+                self.assertEqual(sha256(fragment).hexdigest(), citation["sha256"])
+                fragments.append(fragment)
+            self.assertTrue(any(b"start_jobs()" in fragment for fragment in fragments))
+            self.assertTrue(any(b"emit(item)" in fragment for fragment in fragments))
+            self.assertTrue(any(b"print(value)" in fragment for fragment in fragments))
+            self.assertFalse(any(b"add_url_rule" in fragment for fragment in fragments))
+
+    def test_declared_slice_denies_authority_changes_and_keeps_wrong_verb_unlinked(self):
+        fixture = declaration_slice_sample()
+        factory = "backend/widget/__init__.py"
+        helper = "backend/widget/background.py"
+        imported = "backend/widget/notifications.py"
+        changes = (
+            (factory, fixture[factory].replace("        start_jobs()", "        saved = site\n        start_jobs()")),
+            (factory, fixture[factory].replace("        start_jobs()", "        attach = replacement\n        start_jobs()")),
+            (factory, fixture[factory].replace("        start_jobs()", "        locals()['attach'] = replacement\n        start_jobs()")),
+            (factory, fixture[factory].replace("        start_jobs()", "        return other\n        start_jobs()")),
+            (helper, "def schedule():\n    from flask import current_app as proxy\n    aliased = proxy\n"
+                     "    aliased.get('/api/inventory')(something)\n"),
+            (helper, "def schedule():\n    from . import installer as installer_module\n    alias = installer_module\n"
+                     "    alias.attach = replacement\n"),
+            (helper, "def schedule():\n    from .inventory import items as endpoint\n    alias = endpoint\n"
+                     "    alias.__code__ = replacement\n"),
+            (helper, "def schedule():\n    from . import installer as installer_module\n    alias = installer_module\n"
+                     "    setattr(alias, 'attach', replacement)\n"),
+            (imported, "from flask import current_app\ncurrent_app.add_url_rule('/api/inventory')\ndef emit(value): pass\n"),
+            (imported, "import flask as framework\ndef emit(value):\n    framework.current_app.get('/api/inventory')(other)\n"),
+            (imported, "from flask import current_app\ndef emit(value):\n    current_app.config['SERVER_NAME'] = 'other.invalid'\n"),
+            ("compose.yaml", fixture["compose.yaml"].replace("    build:", "    command: other\n    build:")),
+        )
+        for path, value in changes:
+            with self.subTest(path=path, value=value):
+                graph, _, _ = self.project({**fixture, path: value})
+                self.assertFalse(graph["edges"])
+
+        separate = "def schedule():\n    from flask import current_app\n    current_app.get('/healthz')(check)\n"
+        _, summary, _ = self.project({**fixture, helper: separate})
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+
+        router = "backend/widget/inventory.py"
+        graph, _, _ = self.project({**fixture, router: fixture[router].replace("methods=['GET']", "methods=['PUT']")})
+        self.assertFalse(any(edge["type"] == "DECLARED_PAGE_REQUEST_MATCH" for edge in graph["edges"]))
+
+    def test_blueprint_slice_cites_module_effect_and_tracked_route_wrapper(self):
+        fixture = declaration_slice_sample()
+        router = "backend/widget/inventory.py"
+        guards = "backend/widget/access_rules.py"
+        fixture[router] = ("from fixture_diagnostics import reporter\nfrom .access_rules import permitted\n"
+                           "diagnostic = reporter(__name__)\n" + fixture[router]).replace(
+                               "def items(", "@permitted\ndef items(")
+        fixture[guards] = "def permitted(handler):\n    return handler\n"
+        graph, summary, data = self.project(fixture)
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+        nodes = {row["id"]: row for row in graph["nodes"]}
+        evidence = {row["id"]: row for row in graph["evidence"]}
+        edge = next(edge for edge in graph["edges"] if edge["type"] == "DECLARED_PAGE_REQUEST_MATCH")
+        gap = next(gap for gap in edge["authorityGaps"] if gap["kind"] == "opaque_blueprint_effect")
+        fragments = set()
+        for id_ in gap["evidenceIds"]:
+            self.assertIn(id_, edge["evidenceIds"])
+            row = evidence[id_]
+            lines = data[nodes[row["fileId"]]["path"]].splitlines(keepends=True)
+            fragment = b"".join(lines[row["startLine"] - 1:row["endLine"]])
+            self.assertEqual(sha256(fragment).hexdigest(), row["sha256"])
+            fragments.add(fragment.strip())
+        self.assertIn(b"diagnostic = reporter(__name__)", fragments)
+        self.assertIn(b"return handler", fragments)
+        for path, replacement in (
+            (router, fixture[router] + "\nif diagnostic:\n    catalog = replacement\n"),
+            (router, fixture[router] + "\nalias = catalog\nalias.add_url_rule('/api/inventory')\n"),
+            (router, fixture[router] + "\nif diagnostic:\n    items = replacement\n"),
+            (guards, fixture[guards].replace("    return handler", "    from flask import current_app\n"
+                                             "    current_app.add_url_rule('/api/inventory')\n    return handler")),
+            (guards, "if ready:\n    def permitted(handler):\n        return handler\n"),
+        ):
+            with self.subTest(path=path, replacement=replacement):
+                denied, _, _ = self.project({**fixture, path: replacement})
+                self.assertFalse(denied["edges"])
+
+    def test_declared_display_islands_and_factory_route_inventory(self):
+        fixture = declaration_slice_sample()
+        factory = "backend/widget/__init__.py"
+        page = "backend/widget/templates/overview.html"
+        display = ("{% with alerts = get_flashed_messages(with_categories=true) %}"
+                   "{% if alerts %}<ul>{% for key, notice in alerts %}"
+                   "<li class=\"label-{{ key }}\">{{ notice }}</li>{% endfor %}</ul>{% endif %}{% endwith %}")
+        fixture[page] = fixture[page].replace("<h1", display + "<h1", 1)
+        factory_route = "    @site.get('/healthz')\n    def health():\n        return 'ok'\n"
+        fixture[factory] = fixture[factory].replace("    return site\n", factory_route + "    return site\n")
+        _, summary, _ = self.project(fixture)
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 3, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+        for path, replacement in (
+            (page, fixture[page].replace("<li class=", "<base href='/different/'><li class=", 1)),
+            (page, fixture[page].replace("{{ notice }}", "{{ notice|safe }}")),
+            (page, fixture[page].replace('class="label-{{ key }}"', 'class=label-{{ key }}')),
+            (factory, fixture[factory].replace("'/healthz'", "'/api/inventory'")),
+        ):
+            with self.subTest(path=path, replacement=replacement):
+                graph, _, _ = self.project({**fixture, path: replacement})
+                nodes = {row["id"]: row for row in graph["nodes"]}
+                self.assertFalse(any(edge["type"] == "DECLARED_PAGE_REQUEST_MATCH" and
+                                     nodes[edge["to"]]["route"] == "/api/inventory" for edge in graph["edges"]))
 
     def test_declared_controls_preserve_authority_and_ownership_denials(self):
         fixture = declared_sample()

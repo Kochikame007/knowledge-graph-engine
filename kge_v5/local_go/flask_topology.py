@@ -107,7 +107,7 @@ class Modules:
         self.parsed = {}
         self.modules = {}
 
-    def at(self, module):
+    def at(self, module, *, track=True):
         stem = posixpath.join(self.context, *module.split("."))
         options = (stem + ".py", stem + "/__init__.py")
         paths = [path for path in options if path in self.inventory]
@@ -121,7 +121,8 @@ class Modules:
                 self.parsed[path] = ast.parse(self.texts[path])
             except (SyntaxError, RecursionError, ValueError):
                 raise Unsupported("unsupported_python_source") from None
-        self.modules[module] = path
+        if track:
+            self.modules[module] = path
         return path, self.parsed[path]
 
     def package_support(self):
@@ -174,15 +175,7 @@ def bindings(module, *, declared=False):
         if isinstance(row, (ast.Import, ast.ImportFrom)):
             keys = [alias.asname or alias.name.split(".")[0] for alias in row.names]
         elif isinstance(row, ast.FunctionDef):
-            args = row.args
-            annotations = (arg.annotation for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs,
-                                                       *filter(None, (args.vararg, args.kwarg))))
-            annotation = _declared_annotation if declared else _annotation
-            default = (lambda node: isinstance(node, ast.Constant)) if declared else _none_default
-            if (row.type_params or not annotation(row.returns, result)
-                    or any(not default(value) for value in (*args.defaults, *filter(None, args.kw_defaults)))
-                    or any(not annotation(value, result) for value in annotations)):
-                raise Unsupported("unsupported_python_definition")
+            _check_function_binding(row, result, declared=declared)
             keys = [row.name]
         else:
             key, _ = assignment(row)
@@ -194,6 +187,22 @@ def bindings(module, *, declared=False):
                 raise Unsupported("ambiguous_python_binding")
             result[key] = row
     return result
+
+
+def _argument_annotations(function):
+    args = function.args
+    return (arg.annotation for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs,
+                                       *filter(None, (args.vararg, args.kwarg))))
+
+
+def _check_function_binding(row, names, *, declared):
+    args = row.args
+    annotation = _declared_annotation if declared else _annotation
+    default = (lambda node: isinstance(node, ast.Constant)) if declared else _none_default
+    if (row.type_params or not annotation(row.returns, names)
+            or any(not default(value) for value in (*args.defaults, *filter(None, args.kw_defaults)))
+            or any(not annotation(value, names) for value in _argument_annotations(row))):
+        raise Unsupported("unsupported_python_definition")
 
 
 def from_flask(bindings, symbol, imported):
@@ -335,6 +344,33 @@ def _local_bindings(function):
     return result
 
 
+def _lexical(rows):
+    """Walk one executing lexical region, excluding nested callable bodies."""
+    stack = list(reversed(rows))
+    while stack:
+        node = stack.pop()
+        yield node
+        children = list(ast.iter_child_nodes(node))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            dormant = node.body if isinstance(node.body, list) else (node.body,)
+            children = [child for child in children if child not in dormant]
+        stack.extend(reversed(children))
+
+
+def _bound_names(nodes):
+    for node in nodes:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            yield node.id
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+            yield node.name
+        elif isinstance(node, ast.MatchMapping):
+            yield node.rest
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            yield from node.names
+        elif isinstance(node, ast.alias):
+            yield node.asname or node.name.split(".")[0]
+
+
 def entry(modules, module, variable, *, declared=False):
     path, tree = modules.at(module)
     names = bindings(tree, declared=declared)
@@ -454,6 +490,214 @@ def _tracked_module(modules, module):
     return any(path + suffix in modules.inventory for suffix in (".py", "/__init__.py"))
 
 
+_ROUTE_AUTHORITY = {"add_url_rule", "register_blueprint", "route", "url_map", "jinja_env", "static_folder",
+                    "template_folder", "wsgi_app"}
+
+
+def _app_config_reads(nodes, app):
+    permitted = set()
+    for node in nodes:
+        if (isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load)
+                and node.attr == "static_folder" and name(node.value) == app):
+            permitted.add(node.value)
+        if (isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load)
+                and isinstance(node.value, ast.Attribute) and node.value.attr == "config"
+                and name(node.value.value) == app and isinstance(literal(node.slice), str)):
+            permitted.add(node.value.value)
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
+                and isinstance(node.func.value, ast.Attribute) and node.func.value.attr == "config"
+                and name(node.func.value.value) == app and 1 <= len(node.args) <= 2
+                and isinstance(literal(node.args[0]), str) and not node.keywords):
+            permitted.add(node.func.value.value)
+    return permitted
+
+
+def _alias_assignments(nodes):
+    adjacent = {}
+    for node in nodes:
+        target, value = assignment(node)
+        if target and name(value):
+            adjacent.setdefault(value.id, []).append(target)
+    return adjacent
+
+
+def _alias_names(adjacent, roots):
+    found, remaining = set(roots), list(roots)
+    while remaining:
+        for target in adjacent.get(remaining.pop(), ()):
+            if target not in found:
+                found.add(target)
+                remaining.append(target)
+    return found
+
+
+class _DeclarationEffects:
+    """Inspect pinned, lexically referenced effects for explicit authority conflicts."""
+
+    def __init__(self, modules, authority, routes):
+        self.modules, self.authority, self.routes = modules, authority, routes
+        self.visited, self.witnesses = set(), {}
+        self.remaining_nodes = 32_000
+
+    def inspect(self, path, rows, *, app=None, protected=(), environment=(), factory=False, module_body=False,
+                app_uses=()):
+        rows = tuple(rows)
+        key = path, rows, app, frozenset(protected), factory, module_body
+        if not rows or key in self.visited:
+            return
+        if len(self.visited) >= 64:
+            raise Unsupported("declaration_effect_budget")
+        self.visited.add(key)
+        nodes = tuple(_lexical(rows))
+        self.remaining_nodes -= len(nodes)
+        if self.remaining_nodes < 0:
+            raise Unsupported("declaration_effect_budget")
+        if factory and any(isinstance(node, (ast.Return, ast.Yield, ast.YieldFrom, ast.Raise)) for node in nodes):
+            raise Unsupported("competing_factory_control_flow")
+        if (module_body or factory) and set(_bound_names(nodes)).intersection(protected):
+            raise Unsupported("shadowed_factory_authority")
+        if any(isinstance(node, (ast.Global, ast.Nonlocal)) and set(node.names).intersection(self.authority.get(path, ()))
+               for node in nodes):
+            raise Unsupported("shadowed_factory_authority")
+        allowed = _app_config_reads(nodes, app) if app else set()
+        allowed.update(app_uses)
+        if app and any(isinstance(node, ast.Name) and node.id == app and node not in allowed for node in nodes):
+            raise Unsupported("unproved_factory_application_effect")
+        for row in rows:
+            if isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                first = min([row.lineno, *(node.lineno for node in row.decorator_list)])
+                self.witnesses[path, first, max(row.lineno, row.body[0].lineno - 1)] = None
+            else:
+                self.witnesses[span(path, row)] = None
+        imports, definitions = {}, {}
+        for node in (*environment, *nodes):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                for alias in node.names:
+                    key = alias.asname or alias.name.split(".")[0]
+                    imports.setdefault(key, {})[node] = alias
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                definitions.setdefault(node.name, set()).add(node)
+        loads = {node.id for node in nodes if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)}
+        aliases_by_name = _alias_assignments(nodes)
+        flask_proxies = _alias_names(aliases_by_name, {symbol for symbol, candidates in imports.items()
+                                            if any(from_flask({symbol: binding}, symbol, "current_app") for binding in candidates)})
+        flask_modules = _alias_names(aliases_by_name, {symbol for symbol, candidates in imports.items()
+                                            if any(isinstance(binding, ast.Import) and alias.name == "flask"
+                                                   for binding, alias in candidates.items())})
+
+        def proxy(node):
+            return name(node) in flask_proxies or (isinstance(node, ast.Attribute)
+                    and node.attr == "current_app" and name(node.value) in flask_modules)
+
+        config_roots = set()
+        for node in nodes:
+            target, value = assignment(node)
+            if target and isinstance(value, ast.Attribute) and value.attr == "config" and proxy(value.value):
+                config_roots.add(target)
+        config_aliases = _alias_names(aliases_by_name, config_roots)
+
+        def configuration(node):
+            return name(node) in config_aliases or isinstance(node, ast.Attribute) and node.attr == "config" and proxy(node.value)
+
+        for node in nodes:
+            if (isinstance(node, ast.Attribute) and node.attr in _ROUTE_AUTHORITY and isinstance(node.ctx, (ast.Store, ast.Del))
+                    and proxy(node.value)):
+                raise Unsupported("local_application_authority_effect")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.value not in app_uses and self.competing_registration(node, proxy(node.func.value)):
+                    raise Unsupported("local_application_authority_effect")
+                if configuration(node.func.value) and node.func.attr in {"update", "from_object", "from_mapping", "from_envvar"}:
+                    keys = [keyword.arg for keyword in node.keywords]
+                    if node.args or not keys or any(not _literal_config_key(key) for key in keys):
+                        raise Unsupported("local_application_configuration_effect")
+            if isinstance(node, ast.Subscript) and isinstance(node.ctx, (ast.Store, ast.Del)) and (
+                    configuration(node.value) and not _literal_config_key(literal(node.slice))):
+                raise Unsupported("local_application_configuration_effect")
+            if (isinstance(node, ast.Subscript) and isinstance(node.ctx, (ast.Store, ast.Del))
+                    and isinstance(node.value, ast.Call) and name(node.value.func) in {"globals", "locals"}
+                    and (not isinstance(literal(node.slice), str) or
+                         literal(node.slice) in set(protected) | self.authority.get(path, set()))):
+                raise Unsupported("shadowed_factory_authority")
+        region = set(nodes)
+        for symbol, candidates in imports.items():
+            aliases = _alias_names(aliases_by_name, {symbol})
+            for binding, alias in candidates.items():
+                if binding not in region and not aliases.intersection(loads):
+                    continue
+                if alias.name == "*":
+                    raise Unsupported("ambiguous_declaration_effect_import")
+                module, exported = self.import_target(path, binding, alias, symbol)
+                selected = {exported} if exported and aliases.intersection(loads) else set()
+                if exported is None:
+                    selected.update(node.attr for node in nodes if isinstance(node, ast.Attribute) and name(node.value) in aliases)
+                self.inspect_import(module, selected)
+                authority = self.authority_for(module)
+                if any(isinstance(node, ast.Attribute) and isinstance(node.ctx, (ast.Store, ast.Del))
+                       and name(node.value) in aliases and (node.attr in authority or exported in authority) for node in nodes):
+                    raise Unsupported("shadowed_factory_authority")
+                if any(isinstance(node, ast.Call) and name(node.func) in {"setattr", "delattr"} and len(node.args) >= 2
+                       and name(node.args[0]) in aliases and (literal(node.args[1]) in authority or exported in authority)
+                       for node in nodes):
+                    raise Unsupported("shadowed_factory_authority")
+        for symbol in sorted(loads.intersection(definitions)):
+            for definition in sorted(definitions[symbol], key=lambda node: (node.lineno, node.col_offset)):
+                self.inspect(path, definition.body, app=app, protected=protected, environment=(*environment, *rows))
+
+    def authority_for(self, module):
+        path = self.modules.modules.get(module)
+        return self.authority.get(path, ())
+
+    def competing_registration(self, call_, proxy):
+        attr = call_.func.attr
+        if attr == "register_blueprint":
+            return True
+        pattern = literal(call_.args[0]) if call_.args else None
+        literal_rule = isinstance(pattern, str) and pattern.startswith("/")
+        if attr not in {"route", "add_url_rule"} and not (proxy and attr.upper() in METHODS):
+            return False
+        if attr == "route" and not proxy and not literal_rule:
+            return False
+        if not literal_rule:
+            return True
+        methods = {attr.upper()} if attr.upper() in METHODS else METHODS
+        for keyword in call_.keywords:
+            if keyword.arg == "methods" and isinstance(keyword.value, (ast.List, ast.Tuple)):
+                explicit = {literal(item) for item in keyword.value.elts}
+                if explicit and explicit <= METHODS:
+                    methods = explicit
+        return any(method in methods and route(target) and may_overlap(pattern, target)
+                   for method, target, *_ in self.routes)
+
+    def import_target(self, path, binding, alias, symbol):
+        if isinstance(binding, ast.Import):
+            return alias.name, None
+        if binding.module is not None:
+            return self.modules.imported(path, binding, symbol)
+        relative = ast.ImportFrom(module=alias.name, names=[alias], level=binding.level)
+        module, _ = self.modules.imported(path, relative, symbol)
+        return module, None
+
+    def inspect_import(self, module, selected):
+        # Local import initializers and the referenced definitions are inspectable.
+        # External modules remain opaque and are never loaded or executed.
+        parts = module.split(".")
+        for end in range(1, len(parts) + 1):
+            candidate = ".".join(parts[:end])
+            if not _tracked_module(self.modules, candidate):
+                continue
+            path, tree = self.modules.at(candidate, track=False)
+            if path not in self.authority:
+                self.inspect(path, tree.body, module_body=True)
+            if candidate == module:
+                for definition in tree.body:
+                    if isinstance(definition, (ast.FunctionDef, ast.AsyncFunctionDef)) and definition.name in selected:
+                        self.inspect(path, definition.body, environment=tree.body)
+                for symbol in sorted(selected):
+                    child = f"{candidate}.{symbol}"
+                    if _tracked_module(self.modules, child):
+                        self.inspect_import(child, ())
+
+
 def _opaque_extension(modules, path, binding, symbol):
     if isinstance(binding, ast.ImportFrom):
         module, exported = modules.imported(path, binding, symbol)
@@ -507,7 +751,14 @@ class _ExtensionUses:
     def __init__(self, factory):
         self.references, self.receivers = {}, {}
         self.expected, self.observed = set(), set()
-        self.other_bindings = set()
+        self.other_bindings, self.auth_receivers = set(), set()
+        self.factory_body = set(body(factory.body))
+        self.auth_operations = {}
+        for row in self.factory_body:
+            operation = _auth_operation(row)
+            if operation:
+                owner, kind = operation
+                self.auth_operations[owner] = (row, kind)
         for node in ast.walk(factory):
             if isinstance(node, ast.Name):
                 self.references.setdefault(node.id, []).append(node)
@@ -519,6 +770,8 @@ class _ExtensionUses:
                 self.other_bindings.add(node.arg)
             elif isinstance(node, ast.MatchMapping):
                 self.other_bindings.add(node.rest)
+            elif isinstance(node, (ast.Global, ast.Nonlocal)):
+                self.other_bindings.update(node.names)
             if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute):
                 self.receivers[node.value.func.value] = node.value
 
@@ -529,9 +782,91 @@ class _ExtensionUses:
             raise Unsupported("unproved_extension_receiver_binding")
         self.expected.update(self.receivers[ref] for ref in uses)
 
+    def bind_authentication(self, row, target):
+        refs = [ref for ref in self.references[target.id] if ref is not target]
+        operations = [self.auth_operations.get(ref) for ref in refs]
+        if not any(operation and operation[1] == "opaque_application_initializer" for operation in operations):
+            return False
+        if (row not in self.factory_body or target.id in self.other_bindings or any(
+                operation is None or (ref.lineno, ref.col_offset) <= (target.lineno, target.col_offset)
+                for ref, operation in zip(refs, operations))):
+            raise Unsupported("unproved_extension_authentication_binding")
+        if sum(kind == "opaque_application_initializer" for _, kind in operations) != 1:
+            raise Unsupported("ambiguous_extension_authentication_initializer")
+        settings = [statement.targets[0].attr for statement, kind in operations if kind == "opaque_extension_auth_setting"]
+        if len(settings) != len(set(settings)) or sum(kind == "opaque_extension_auth_callback" for _, kind in operations) > 1:
+            raise Unsupported("ambiguous_extension_authentication_operation")
+        self.auth_receivers.add(target.id)
+        self.expected.update(statement for statement, _ in operations)
+        return True
+
     def verify(self):
         if self.expected != self.observed:
             raise Unsupported("unproved_extension_receiver_binding")
+
+
+def _auth_operation(row):
+    if (isinstance(row, ast.Expr) and isinstance(row.value, ast.Call) and isinstance(row.value.func, ast.Attribute)
+            and row.value.func.attr == "init_app" and isinstance(row.value.func.value, ast.Name)):
+        return row.value.func.value, "opaque_application_initializer"
+    if isinstance(row, ast.Assign) and len(row.targets) == 1:
+        target = row.targets[0]
+        if (isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name)
+                and target.attr in {"login_view", "login_message"} and isinstance(row.value, ast.Constant)
+                and (isinstance(row.value.value, str) or row.value.value is None)):
+            return target.value, "opaque_extension_auth_setting"
+    if isinstance(row, ast.FunctionDef) and len(row.decorator_list) == 1:
+        decorator = row.decorator_list[0]
+        if isinstance(decorator, ast.Attribute) and decorator.attr == "user_loader" and isinstance(decorator.value, ast.Name):
+            return decorator.value, "opaque_extension_auth_callback"
+    return None
+
+
+def _auth_constructor(row, path, modules, names, protected, uses):
+    target, value = assignment(row)
+    if (not target or target in protected or target.startswith("__") or not isinstance(value, ast.Call)
+            or value.args or value.keywords):
+        return None
+    binding = names.get(name(value.func))
+    if (not isinstance(binding, ast.ImportFrom) or binding.level or not binding.module
+            or _tracked_module(modules, binding.module) or _tracked_module(modules, binding.module.split(".")[0])):
+        return None
+    if uses.bind_authentication(row, row.targets[0]):
+        return "opaque_application_constructor", (span(path, binding), span(path, row))
+    return None
+
+
+def _auth_use(row, path, app, names, protected, uses):
+    operation = _auth_operation(row)
+    if not operation or operation[0].id not in uses.auth_receivers:
+        return None
+    kind = operation[1]
+    if row not in uses.expected:
+        raise Unsupported("unproved_extension_authentication_binding")
+    if kind == "opaque_application_initializer":
+        call_ = row.value
+        given = [name(arg) for arg in call_.args] + [name(item.value) for item in call_.keywords if item.arg == "app"]
+        if not app or given != [app] or len(call_.args) + len(call_.keywords) != 1:
+            raise Unsupported("unproved_extension_factory_app")
+    if kind == "opaque_extension_auth_callback":
+        args = row.args
+        positional = (*args.posonlyargs, *args.args)
+        if (row.name in protected | {app} or row.type_params or len(positional) != 1 or args.defaults or args.kwonlyargs
+                or positional[0].arg in protected | {app} | uses.auth_receivers
+                or args.vararg or args.kwarg or not _declared_annotation(positional[0].annotation, names)
+                or not _declared_annotation(row.returns, names)):
+            raise Unsupported("unsupported_extension_authentication_callback")
+        for node in ast.walk(row):
+            if (isinstance(node, ast.Name) and node.id in {app, "eval", "exec", "setattr", "delattr", "globals", "locals"}
+                    or isinstance(node, (ast.Global, ast.Nonlocal)) and set(node.names) & (protected | {app})
+                    or isinstance(node, ast.Attribute) and node.attr in {"route", "add_url_rule", "register_blueprint", "url_map",
+                                                                         "jinja_env", "template_folder", "static_folder"}):
+                raise Unsupported("local_application_authority_effect")
+    uses.observed.add(row)
+    spans = (span(path, row),)
+    if isinstance(row, ast.FunctionDef):
+        spans = (span(path, row.decorator_list[0]), *spans)
+    return kind, spans
 
 
 def _assigned_escape(row, app, path, modules, names, protected, uses, receivers):
@@ -558,7 +893,7 @@ def _assigned_escape(row, app, path, modules, names, protected, uses, receivers)
     return [("opaque_application_initializer", (span(path, binding), span(path, row)))]
 
 
-def _declared_bootstrap(row, app, path, modules, names, protected, uses, receivers):
+def _declared_bootstrap(row, app, path, modules, names, protected, uses, receivers, effects):
     if assigned := _assigned_escape(row, app, path, modules, names, protected, uses, receivers):
         return assigned
     config = _config_write(row, app)
@@ -594,17 +929,18 @@ def _declared_bootstrap(row, app, path, modules, names, protected, uses, receive
                 if matches in (["init_app"], ["initialize_app"]) and not _tracked_module(modules, binding.module.split(".")[0]):
                     return [("opaque_application_initializer", (span(path, binding), span(path, value)))]
     if isinstance(row, ast.If):
-        out = []
+        out, branch_effects = [], []
         for branch in (row.body, row.orelse):
             branch_receivers = receivers.copy()
             for statement in branch:
-                recognized = _declared_bootstrap(statement, app, path, modules, names, protected, uses, branch_receivers)
+                recognized = _declared_bootstrap(statement, app, path, modules, names, protected, uses, branch_receivers,
+                                                 branch_effects)
                 if recognized is None:
-                    _bootstrap(statement, app, protected | {app})
+                    branch_effects.append(statement)
                 else:
                     out.extend(recognized)
         if out:
-            _bootstrap(ast.Expr(value=row.test), app, protected | {app})
+            effects.extend((row.test, *branch_effects))
             return [(kind, (span(path, row.test), *proof)) for kind, proof in out]
     return None
 
@@ -628,8 +964,9 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
     if not statements or not isinstance(statements[-1], ast.Return):
         raise Unsupported("unproved_flask_factory_return")
     variable, invoke, create, roots, authority_import = None, None, None, None, None
-    locals_seen, escapes = set(), []
-    local_names = _local_bindings(factory)
+    locals_seen, escapes, effects, imports = set(), [], [], []
+    factory_handlers, factory_uses = [], set()
+    local_names = set(_bound_names(_lexical(factory.body))) if declared else _local_bindings(factory)
     uses = _ExtensionUses(factory) if declared else None
     receivers = set()
     if (local_names.intersection({"__name__", "__file__"}) or parameter and (
@@ -647,6 +984,7 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
                     raise Unsupported("ambiguous_factory_import")
                 locals_seen.add(symbol)
                 names[symbol] = row
+            imports.append(row)
             continue
         if _is_flask_new(row, names) and create is None:
             variable, *roots = _roots(row, names, values, directory)
@@ -654,8 +992,28 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
                 raise Unsupported("shadowed_flask_receiver")
             create, authority_import = row, names[name(row.value.func)]
             continue
+        if declared and variable and isinstance(row, ast.FunctionDef) and len(row.decorator_list) == 1:
+            decorator = row.decorator_list[0]
+            if _route_candidate(decorator, variable):
+                _check_function_binding(row, names, declared=True)
+                if _hook(decorator, variable):
+                    receiver = decorator.func.value if isinstance(decorator, ast.Call) else decorator.value
+                else:
+                    pattern, methods = _route_decorator(decorator, variable)
+                    factory_handlers.extend((method, pattern, row, decorator, names.copy()) for method in methods)
+                    receiver = decorator.func.value
+                factory_uses.add(receiver)
+                effects.append(row)
+                continue
+        if declared:
+            protected = set(rows) | locals_seen | {variable, parameter}
+            authentication = (_auth_constructor(row, path, modules, names, protected, uses)
+                              or _auth_use(row, path, variable, names, protected, uses))
+            if authentication:
+                escapes.append(authentication)
+                continue
         if declared and variable:
-            admitted = _declared_bootstrap(row, variable, path, modules, names, set(rows) | locals_seen, uses, receivers)
+            admitted = _declared_bootstrap(row, variable, path, modules, names, set(rows) | locals_seen, uses, receivers, effects)
             if admitted is not None:
                 escapes.extend(admitted)
                 continue
@@ -677,7 +1035,10 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
                 locals_seen.add(key)
                 names.pop(key, None)
                 continue
-        _bootstrap(row, variable, set(rows) | locals_seen | {variable})
+        if declared:
+            effects.append(row)
+        else:
+            _bootstrap(row, variable, set(rows) | locals_seen | {variable})
     if uses:
         uses.verify()
     if not create or not invoke or name(statements[-1].value) != variable:
@@ -719,26 +1080,110 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
         blueprints[symbol] = target, original
     if not blueprints:
         raise Unsupported("no_explicit_blueprint_registration")
-    routes, names = [], set()
+    routes, blueprint_names, blueprint_slices = [], set(), []
+    for method, pattern, handler, decorator, names_at_definition in factory_handlers:
+        _check_route_handler(pattern, handler, declared=True)
+        proof = (*authority, span(path, decorator), (path, handler.lineno, handler.lineno))
+        template = page_template(path, names_at_definition, handler, declared=True) if method == "GET" else None
+        routes.append((method, pattern, path, handler.name, proof, template))
+    scoped_names = {path: {factory.name, entry_variable}, registrar_path: {registrar.name}}
+    scoped_names[path].update((factory.name, entry_variable))
     for symbol, (target, original) in blueprints.items():
         binding = local_imports.get(symbol, registrar_bindings.get(symbol))
         context = (*authority, span(registrar_path, registrar), span(registrar_path, binding))
-        blueprint, discovered = blueprint_routes(modules, target, original, context, declared=declared)
-        if blueprint in names:
+        blueprint, discovered, module_slice = blueprint_routes(modules, target, original, context, declared=declared)
+        if blueprint in blueprint_names:
             raise Unsupported("duplicate_blueprint_name")
-        names.add(blueprint)
+        blueprint_names.add(blueprint)
         routes.extend(discovered)
+        scoped_names.setdefault(modules.modules[target], set()).update(module_slice[0] if declared else
+                                                                     {original, *(row[3] for row in discovered)})
+        if declared:
+            blueprint_slices.append((modules.modules[target], original, *module_slice))
         if len(routes) > MAX_ROUTES:
             raise Unsupported("application_route_budget")
+    if declared:
+        scoped_names[path].update(node.id for node in _lexical((*path_rows, create, invoke, statements[-1]))
+                                  if isinstance(node, ast.Name))
+        handler_names = {row.name for _, _, row, _, _ in factory_handlers}
+        effect_bindings = Counter(_bound_names(_lexical(effects)))
+        if any(effect_bindings[key] != 1 for key in handler_names):
+            raise Unsupported("shadowed_factory_authority")
+        scoped_names[path].update(handler_names)
+        imports_outside_slice = [row for row in imports if not set(_bound_names(_lexical((row,)))).intersection(scoped_names[path])]
+        checker = _DeclarationEffects(modules, scoped_names, routes)
+        for node in _lexical(effects):
+            if member(node, variable, "register_error_handler") and len(node.args) == 2 and not node.keywords:
+                factory_uses.add(node.func.value)
+        checker.inspect(path, (*imports_outside_slice, *effects), app=variable, protected=scoped_names[path] - handler_names,
+                        environment=(*rows.values(), *imports), factory=True, app_uses=factory_uses)
+        for row in effects:
+            if isinstance(row, ast.FunctionDef) and any(node in factory_uses for node in ast.walk(row)):
+                checker.inspect(path, row.body, app=variable, environment=(*rows.values(), *imports, *effects))
+        if checker.witnesses:
+            escapes.append(("opaque_factory_effect", tuple(sorted(checker.witnesses))))
+        factory_witnesses = set(checker.witnesses)
+        for blueprint_path, symbol, protected, effects, environment in blueprint_slices:
+            checker.inspect(blueprint_path, effects, app=symbol, protected=protected, environment=environment, module_body=True)
+        if blueprint_witnesses := set(checker.witnesses) - factory_witnesses:
+            escapes.append(("opaque_blueprint_effect", tuple(sorted(blueprint_witnesses))))
     repeated = Counter((method, pattern) for method, pattern, *_ in routes)
     return roots, authority, routes, repeated, tuple(escapes)
 
 
+def _blueprint_slice(tree, symbol):
+    """Select explicit route bindings and leave other module statements as opaque effects."""
+    statements = body(tree.body)
+    candidates = {}
+    handlers = []
+    for row in statements:
+        if isinstance(row, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.Assign)):
+            bindings_ = row.names if isinstance(row, (ast.Import, ast.ImportFrom)) else (row,)
+            for key in set(_bound_names(bindings_)) | ({assignment(row)[0]} if isinstance(row, ast.Assign) else set()):
+                if key is not None:
+                    candidates.setdefault(key, []).append(row)
+        if isinstance(row, ast.FunctionDef) and any(_route_candidate(item, symbol) for item in row.decorator_list):
+            handlers.append(row)
+    names = {key: rows[0] for key, rows in candidates.items() if len(rows) == 1}
+    declaration = names.get(symbol)
+    _, value = assignment(declaration)
+    constructor = name(value.func) if isinstance(value, ast.Call) else None
+    if not from_flask(names, constructor, "Blueprint"):
+        raise Unsupported("unsupported_blueprint_declaration")
+    protected = {symbol, constructor, "__name__"}
+    for handler in handlers:
+        _check_function_binding(handler, names, declared=True)
+        protected.add(handler.name)
+        signature = (*handler.decorator_list, *_argument_annotations(handler), handler.returns)
+        protected.update(node.id for expr in signature if expr is not None for node in ast.walk(expr) if isinstance(node, ast.Name))
+        protected.update(node.id for node in _lexical(handler.body) if isinstance(node, ast.Name)
+                         and any(from_flask(names, node.id, value) for value in ("render_template", "current_app")))
+    if any(len(candidates.get(key, ())) > 1 for key in protected):
+        raise Unsupported("ambiguous_python_binding")
+    decisive = {declaration, *handlers, *(names[key] for key in protected if key in names and
+                                          isinstance(names[key], (ast.Import, ast.ImportFrom)))}
+    effects = tuple(row for row in statements if row not in decisive)
+    return names, handlers, protected, effects, statements
+
+
+def _route_candidate(decorator, symbol):
+    if any(name(node) == symbol for node in ast.walk(decorator)):
+        return True
+    return (isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)
+            and (decorator.func.attr == "route" or decorator.func.attr.upper() in METHODS)
+            and bool(decorator.args) and isinstance(literal(decorator.args[0]), str)
+            and literal(decorator.args[0]).startswith("/"))
+
+
 def blueprint_routes(modules, module, symbol, context, *, declared=False):
     path, tree = modules.at(module)
-    names = bindings(tree, declared=declared)
+    if declared:
+        names, handlers, protected, effects, statements = _blueprint_slice(tree, symbol)
+    else:
+        names = bindings(tree)
+        ordinary(names, (names.get(symbol),), allow_routes=True)
+        handlers, module_slice = names.values(), None
     declaration = names.get(symbol)
-    ordinary(names, (declaration,), allow_routes=True)
     _, value = assignment(declaration)
     if (not isinstance(value, ast.Call) or not from_flask(names, name(value.func), "Blueprint")
             or len(value.args) != 2 or not isinstance(literal(value.args[0]), str)
@@ -747,7 +1192,7 @@ def blueprint_routes(modules, module, symbol, context, *, declared=False):
         raise Unsupported("unsupported_blueprint_declaration")
     proof = (*context, span(path, names[name(value.func)]), span(path, declaration))
     rows = []
-    for handler in names.values():
+    for handler in handlers:
         if not isinstance(handler, ast.FunctionDef) or not handler.decorator_list:
             continue
         decorators = handler.decorator_list
@@ -760,20 +1205,51 @@ def blueprint_routes(modules, module, symbol, context, *, declared=False):
         if len(auth) > 1 or len(auth) == len(decorators) or handler.lineno <= declaration.lineno:
             raise Unsupported("unsupported_route_registration")
         auth_proof = tuple(item for decorator in auth for item in (span(path, names[name(decorator)]), span(path, decorator)))
+        registrations, wrapper_proof = [], []
         for registration in decorators:
             if registration in auth:
                 continue
+            if declared and not _route_candidate(registration, symbol):
+                wrapper = _tracked_wrapper(modules, path, names, registration)
+                if wrapper is not None:
+                    wrapper_proof.extend(wrapper)
+                    effects = (*effects, registration)
+                    continue
+            registrations.append(registration)
+        for registration in registrations:
             pattern, methods = _route_decorator(registration, symbol)
-            args = handler.args
-            fixed = args.posonlyargs + args.args
-            required = (fixed or args.kwonlyargs) if not declared else (
-                len(args.defaults) != len(fixed) or any(item is None for item in args.kw_defaults))
-            if route(pattern) and (required or args.vararg or args.kwarg):
-                raise Unsupported("unsupported_literal_route_handler_signature")
-            handler_proof = (*proof, span(path, registration), *auth_proof, (path, handler.lineno, handler.lineno))
+            _check_route_handler(pattern, handler, declared=declared)
+            handler_proof = (*proof, span(path, registration), *auth_proof, *wrapper_proof, (path, handler.lineno, handler.lineno))
             template = page_template(path, names, handler, declared=declared) if "GET" in methods else None
             rows.extend((item, pattern, path, handler.name, handler_proof, template) for item in methods)
-    return literal(value.args[0]), rows
+    if declared:
+        module_slice = protected, effects, statements
+    return literal(value.args[0]), rows, module_slice
+
+
+def _tracked_wrapper(modules, path, names, decorator):
+    binding = names.get(name(decorator))
+    if not isinstance(binding, ast.ImportFrom) or binding.lineno >= decorator.lineno:
+        return None
+    module, exported = modules.imported(path, binding, name(decorator))
+    if not _tracked_module(modules, module):
+        return None
+    wrapper_path, tree = modules.at(module)
+    candidates = [row for row in _lexical(tree.body) if exported in _bound_names((row,))]
+    if (len(candidates) != 1 or not isinstance(candidates[0], ast.FunctionDef) or candidates[0] not in tree.body
+            or candidates[0].decorator_list):
+        raise Unsupported("ambiguous_route_wrapper")
+    definition = candidates[0]
+    return span(path, binding), span(path, decorator), (wrapper_path, definition.lineno, definition.lineno)
+
+
+def _check_route_handler(pattern, handler, *, declared):
+    args = handler.args
+    fixed = args.posonlyargs + args.args
+    required = (len(args.defaults) != len(fixed) or any(item is None for item in args.kw_defaults)) if declared else (
+        fixed or args.kwonlyargs)
+    if route(pattern) and (required or args.vararg or args.kwarg):
+        raise Unsupported("unsupported_literal_route_handler_signature")
 
 
 def _hook(node, owner):

@@ -29,6 +29,12 @@ _FORCE_ESCAPE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s*\|\s*forceescape"
 _DISPLAY_TAGS = frozenset({"a", "article", "aside", "b", "br", "button", "code", "dd", "div", "dl", "dt", "em",
                            "footer", "h1", "h2", "h3", "header", "i", "label", "li", "main", "ol", "p", "pre",
                            "section", "small", "span", "strong", "ul"})
+_TEMPLATE_DISPLAY_TAGS = _DISPLAY_TAGS | {"input", "select", "option", "link", "nav"}
+_DISPLAY_VOID = {"br", "input", "link"}
+_DISPLAY_ATTRS = re.compile(r"(?:id|class|href|title|type|rel|value|content|placeholder|autocomplete|hidden|selected|"
+                            r"aria-[a-z-]+|data-[a-z-]+)")
+_DISPLAY_SLOT = re.compile(r"kge-display-value-[0-9]+|kdv[0-9]+")
+_HTML_ATTRIBUTE = re.compile(r"""\s+([^\s/=<>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s=<>'"]+)))?""")
 _DOM_DISPLAY_TAGS = _DISPLAY_TAGS | {"caption", "table", "tbody", "td", "th", "thead", "tr", "h4", "h5", "h6"}
 _EXTENDS = re.compile(r"""extends\s+(['"])([A-Za-z0-9_./-]+)\1""")
 _BLOCK = re.compile(r"block\s+([A-Za-z_]\w*)", re.ASCII)
@@ -120,19 +126,27 @@ def _template_source(template, templates, texts):
 class _Display(HTMLParser):
     """A closed fragment of ordinary markup with no script or origin authority."""
 
-    def __init__(self, markers):
+    def __init__(self, markers, attribute_only):
         super().__init__()
         self.open = []
         self.markers, self.seen = markers, set()
+        self.attribute_only = attribute_only
 
     def handle_starttag(self, tag, attrs):
-        if tag not in _DISPLAY_TAGS or any(not re.fullmatch(r"(?:id|class|href|title|type|aria-[a-z-]+|data-[a-z-]+)",
-                                                            key) for key, _ in attrs):
+        if tag not in _TEMPLATE_DISPLAY_TAGS or any(not _DISPLAY_ATTRS.fullmatch(key) for key, _ in attrs):
             raise Unsupported("opaque_jinja_branch_can_change_script_scope")
-        if any(key == "href" and (not value or value.startswith("//") or not re.fullmatch(r"[\/#][A-Za-z0-9_./#-]*", value))
+        if tag == "link" and dict(attrs).get("rel") != "stylesheet":
+            raise Unsupported("opaque_jinja_branch_can_change_script_scope")
+        raw = self.get_starttag_text()
+        for key, value in attrs:
+            if value and _DISPLAY_SLOT.search(value):
+                _quoted_display_slots(raw, key, value)
+                self.seen.update(_DISPLAY_SLOT.findall(value))
+        if any(key == "href" and (not value or value.startswith("//") or not (
+                re.fullmatch(r"[\/#][A-Za-z0-9_./#-]*", value) or _DISPLAY_SLOT.fullmatch(value)))
                for key, value in attrs):
             raise Unsupported("unproved_jinja_display_link")
-        if tag != "br":
+        if tag not in _DISPLAY_VOID:
             self.open.append(tag)
 
     def handle_endtag(self, tag):
@@ -140,7 +154,7 @@ class _Display(HTMLParser):
             raise Unsupported("unbalanced_jinja_display_branch")
 
     def handle_startendtag(self, tag, attrs):
-        if tag != "br":
+        if tag not in _DISPLAY_VOID:
             raise Unsupported("unbalanced_jinja_display_branch")
         self.handle_starttag(tag, attrs)
 
@@ -155,10 +169,34 @@ class _Display(HTMLParser):
     def handle_data(self, data):
         if "<" in data:
             raise Unsupported("unproved_jinja_display_fragment")
+        slots = set(_DISPLAY_SLOT.findall(data))
+        if slots & self.attribute_only:
+            raise Unsupported("unsupported_jinja_display_expression")
+        self.seen.update(slots)
 
 
-def _display_fragment(fragment, flags):
-    markers = set()
+def _quoted_display_slots(raw, key, value):
+    offset = re.match(r"<[A-Za-z][\w:-]*", raw).end()
+    expected = set(_DISPLAY_SLOT.findall(value))
+    while attr := _HTML_ATTRIBUTE.match(raw, offset):
+        if attr[1].lower() == key and expected <= set(_DISPLAY_SLOT.findall(attr[2] or attr[3] or "")):
+            return
+        offset = attr.end()
+    raise Unsupported("unproved_jinja_display_position")
+
+
+def _display_value(value):
+    if _display_condition(value):
+        return True
+    return bool(re.fullmatch(
+        r"""url_for\(\s*(['"])(?:[A-Za-z_]\w*\.)?[A-Za-z_]\w*\1"""
+        r"""(?:\s*,\s*[A-Za-z_]\w*\s*=\s*(?:[A-Za-z_]\w*|(['"])[\w./-]*\2"""
+        r"""(?:\s*\+\s*[A-Za-z_]\w*\s*\+\s*(['"])[\w./-]*\3)?))*\s*\)|csrf_token\(\)""", value))
+
+
+def _display_fragment(fragment, flags, *, html_autoescape=False):
+    markers = set(re.findall(r"<!--(kge-nested-display-[0-9]+)-->", fragment))
+    attribute_only = set()
 
     def display(token):
         value = token[0][2:-2].strip()
@@ -168,12 +206,22 @@ def _display_fragment(fragment, flags):
                 raise Unsupported("unproved_jinja_display_fragment")
             markers.add(marker)
             return "<!--" + marker + "-->"
+        if token[0].startswith("{#"):
+            return ""
+        if token[0].startswith("{{") and html_autoescape and _display_value(value):
+            marker = "kge-display-value-" + str(len(markers))
+            if marker in fragment:
+                raise Unsupported("unproved_jinja_display_fragment")
+            markers.add(marker)
+            if not _IDENT.fullmatch(value):
+                attribute_only.add(marker)
+            return marker
         raise Unsupported("unsupported_jinja_display_expression")
 
     fragment = _JINJA.sub(display, fragment)
     if re.search(r"\{[{%#]|<(?:\?|/[^a-z])", fragment, re.I):
         raise Unsupported("unproved_jinja_display_fragment")
-    parser = _Display(markers)
+    parser = _Display(markers, attribute_only)
     parser.feed(fragment)
     parser.close()
     if parser.open or markers != parser.seen or "<" in parser.rawdata:
@@ -186,7 +234,8 @@ def _display_condition(value):
     except (SyntaxError, ValueError, RecursionError):
         return False
     return all(isinstance(node, (ast.Expression, ast.Load, ast.Name, ast.Attribute, ast.Constant, ast.BoolOp,
-                                 ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.Compare, ast.Eq, ast.NotEq, ast.Is, ast.IsNot))
+                                 ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.Compare, ast.Eq, ast.NotEq, ast.Is, ast.IsNot,
+                                 ast.In, ast.NotIn, ast.Tuple, ast.List))
                and not getattr(node, "attr", "").startswith("_") for node in ast.walk(expression))
 
 
@@ -217,6 +266,56 @@ def _display_attribute(fragment, flags, *, html_autoescape=False):
     return match[1]
 
 
+def _display_control(value):
+    tag, _, expression = value.partition(" ")
+    if tag == "if" and _display_condition(expression):
+        return tag
+    if tag == "for" and re.fullmatch(r"[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)?\s+in\s+"
+                                     r"[A-Za-z_]\w*(?:\.items\(\))?", expression):
+        return tag
+    if tag == "with" and re.fullmatch(r"[A-Za-z_]\w*\s*=\s*get_flashed_messages\(with_categories=true\)", expression):
+        return tag
+    return None
+
+
+def _display_body(text, tokens, cursor, flags, html_autoescape, depth=0):
+    if depth >= 12:
+        raise Unsupported("jinja_display_depth")
+    start = tokens[cursor]
+    control = _display_control(start[0][2:-2].strip())
+    if control is None:
+        raise Unsupported("unsupported_jinja_display_condition")
+    branch, pieces, last, seen_else = [], [], start.end(), False
+    cursor += 1
+    while cursor < len(tokens):
+        end = tokens[cursor]
+        value = end[0][2:-2].strip()
+        if not end[0].startswith("{%"):
+            cursor += 1
+            continue
+        pieces.append(text[last:end.start()])
+        if _display_control(value):
+            nested, cursor = _display_body(text, tokens, cursor, flags, html_autoescape, depth + 1)
+            for fragment in nested:
+                _display_fragment(fragment, flags, html_autoescape=html_autoescape)
+            marker = "kge-nested-display-" + str(end.start())
+            if marker in text:
+                raise Unsupported("unproved_jinja_display_fragment")
+            pieces.append("<!--" + marker + "-->")
+            last = tokens[cursor].end()
+        else:
+            branch.append("".join(pieces))
+            if value == "end" + control:
+                return branch, cursor
+            if (control == "with" or seen_else or value != "else" and
+                    (control != "if" or not value.startswith("elif ") or not _display_condition(value[5:]))):
+                raise Unsupported("unsupported_jinja_display_branch")
+            seen_else = value == "else"
+            last, pieces = end.end(), []
+        cursor += 1
+    raise Unsupported("unfinished_jinja_markup")
+
+
 def _display_branches(text, flags, segments, texts):
     tokens = list(_JINJA.finditer(text))
     edits, markers, attributes, witnesses = [], set(), set(), []
@@ -225,40 +324,24 @@ def _display_branches(text, flags, segments, texts):
         token = tokens[cursor]
         value = token[0][2:-2].strip()
         condition = value.removeprefix("if ").removeprefix("not ")
-        if not token[0].startswith("{%") or not value.startswith("if ") or condition in flags:
+        if (not token[0].startswith("{%") or value.partition(" ")[0] not in {"if", "for", "with"}
+                or value.startswith("if ") and condition in flags):
             cursor += 1
             continue
-        if not _display_condition(condition):
-            raise Unsupported("unsupported_jinja_display_condition")
-        start, last, seen_else = token.start(), token.end(), False
-        branches = []
+        start = token.start()
+        html_autoescape = any(left <= start < right and path.endswith(".html") for left, right, path, _ in segments)
+        branches, cursor = _display_body(text, tokens, cursor, flags, html_autoescape)
+        end = tokens[cursor]
         cursor += 1
-        while cursor < len(tokens):
-            end = tokens[cursor]
-            cursor += 1
-            if not end[0].startswith("{%"):
-                continue
-            # Each possible body must be locally balanced and independent of the script slot.
-            branches.append(text[last:end.start()])
-            value = end[0][2:-2].strip()
-            if value == "endif":
-                break
-            if seen_else or value != "else" and (not value.startswith("elif ") or not _display_condition(
-                    value.removeprefix("elif ").removeprefix("not "))):
-                raise Unsupported("unsupported_jinja_display_branch")
-            seen_else = value == "else"
-            last = end.end()
-        else:
-            raise Unsupported("unfinished_jinja_markup")
+        owners = [(left, path, offset) for left, right, path, offset in segments if left <= start < end.end() <= right]
+        if len(owners) != 1:
+            raise Unsupported("unproved_jinja_display_source")
+        left, path, offset = owners[0]
         # Attribute fragments need a distinct lexical witness. A marker parsed as
         # text/comment, quoted data, or a script attribute proves no valid slot.
         has_attribute = any(re.match(r"\s+data-", branch) for branch in branches)
         marker = ("data-kge-d" if has_attribute else "d") + str(len(edits))
         if has_attribute:
-            owners = [(left, path, offset) for left, right, path, offset in segments if left <= start < end.end() <= right]
-            if len(owners) != 1:
-                raise Unsupported("unproved_jinja_display_attribute_source")
-            left, path, offset = owners[0]
             names = {_display_attribute(branch, flags, html_autoescape=path.endswith(".html")) for branch in branches} - {None}
             following = text[end.end():]
             if (len(names) != 1 or not following or not (following[0].isspace() or following.startswith((">", "/>")))
@@ -266,14 +349,14 @@ def _display_branches(text, flags, segments, texts):
                 raise Unsupported("unproved_jinja_display_attribute")
             sentinel = " " + marker + '="" '
             attributes.add(marker)
-            first = texts[path].count("\n", 0, offset + start - left) + 1
-            last = texts[path].count("\n", 0, offset + end.end() - 1 - left) + 1
-            witnesses.append((path, first, last))
         else:
             for fragment in branches:
-                _display_fragment(fragment, flags)
+                _display_fragment(fragment, flags, html_autoescape=html_autoescape)
             sentinel = "<!--" + marker + "-->"
             markers.add(marker)
+        first = texts[path].count("\n", 0, offset + start - left) + 1
+        last_line = texts[path].count("\n", 0, offset + end.end() - 1 - left) + 1
+        witnesses.append((path, first, last_line))
         mask = _mask(text[start:end.end()])
         position = re.search(r" {" + str(len(sentinel)) + r"}", mask) if has_attribute else None
         offset = position.start() if position else 0
@@ -288,7 +371,7 @@ def _display_branches(text, flags, segments, texts):
     return "".join((*pieces, text[previous:])), markers, attributes, tuple(witnesses)
 
 
-def _render_shape(text, flags, *, declared=False):
+def _render_shape(text, flags, *, declared=False, segments=()):
     pieces, stack, urls = [], [], {}
     display_markers = set()
     active = True
@@ -331,6 +414,15 @@ def _render_shape(text, flags, *, declared=False):
             urls[key] = match[3]
             fill = key + " " * (len(token) - len(key))
         elif declared:
+            if _display_value(value) and any(left <= item.start() < item.end() <= right and path.endswith(".html")
+                                             for left, right, path, _ in segments):
+                marker = "kdv" + str(len(display_markers))
+                # Keep the replacement in the exact original lexical position.
+                if len(marker) > len(token) or "\n" in token or re.search(r"\b" + marker + r"\b", text):
+                    raise Unsupported("unproved_jinja_display_position")
+                display_markers.add(marker)
+                pieces.append(marker + " " * (len(token) - len(marker)))
+                continue
             if value not in flags and not _FORCE_ESCAPE.fullmatch(value):
                 raise Unsupported("unsupported_jinja_expression")
             marker = str(len(display_markers))
@@ -349,7 +441,7 @@ def _render_shape(text, flags, *, declared=False):
 
 
 class _Scripts(HTMLParser):
-    def __init__(self, urls, rendered, static_url, display_attributes=()):
+    def __init__(self, urls, rendered, static_url, display_attributes=(), display_values=()):
         super().__init__(convert_charrefs=False)
         self.urls = urls
         self.scripts = []
@@ -357,16 +449,27 @@ class _Scripts(HTMLParser):
         self.inert = []
         self.comments = set()
         self.display_attributes, self.seen_attributes = display_attributes, set()
+        self.display_values = display_values
         self.static_url = static_url.rstrip("/") + "/"
         self.offsets = [0, *(match.end() for match in re.finditer("\n", rendered))]
 
     def handle_starttag(self, tag, attrs):
         markers = [key for key, value in attrs if key in self.display_attributes and value == ""]
         if markers:
-            if (tag not in _DISPLAY_TAGS or self.inert or len(set(markers)) != len(markers)
+            if (tag not in _DISPLAY_TAGS | {"html"} or self.inert or len(set(markers)) != len(markers)
                     or self.seen_attributes.intersection(markers)):
                 raise Unsupported("unproved_jinja_display_attribute_position")
             self.seen_attributes.update(markers)
+        for key, value in attrs:
+            slots = self.display_values.intersection(_DISPLAY_SLOT.findall(value or ""))
+            if not slots:
+                continue
+            safe_link = tag == "link" and dict(attrs).get("rel") in {"stylesheet", "apple-touch-icon"}
+            if (tag not in _TEMPLATE_DISPLAY_TAGS | {"meta"} or tag == "link" and not safe_link
+                    or not _DISPLAY_ATTRS.fullmatch(key) or key == "href" and tag not in {"a", "link"}):
+                raise Unsupported("unproved_jinja_display_position")
+            _quoted_display_slots(self.get_starttag_text(), key, value)
+            self.comments.update(slots)
         if tag in {"template", "noscript", "textarea", "title", "iframe", "xmp", "noembed", "noframes", "plaintext",
                    "svg", "math"}:
             self.inert.append(tag)
@@ -403,9 +506,12 @@ class _Scripts(HTMLParser):
     def handle_data(self, data):
         if self.script and data.strip():
             raise Unsupported("inline_script_authority")
+        if self.inert == ["title"]:
+            self.comments.update(self.display_values.intersection(_DISPLAY_SLOT.findall(data)))
+            self.comments.update(re.findall(r"<!--(d?[0-9]+)-->", data))
 
     def handle_comment(self, data):
-        if not self.inert and not self.script:
+        if (not self.inert or self.inert == ["title"]) and not self.script:
             self.comments.add(data)
 
     def handle_endtag(self, tag):
@@ -425,9 +531,10 @@ def static_scripts(template, templates, static, static_url, texts, flags, *, dec
         ownership = (*ownership, *attribute_witnesses)
     else:
         markers, attributes = set(), set()
-    rendered, urls, display_markers = _render_shape(shape, flags, declared=declared)
+    rendered, urls, display_markers = _render_shape(shape, flags, declared=declared, segments=segments)
     active_attributes = {marker for marker in attributes if ' ' + marker + '=""' in rendered}
-    parser = _Scripts(urls, rendered, static_url, active_attributes)
+    display_values = {marker for marker in display_markers if _DISPLAY_SLOT.fullmatch(marker)}
+    parser = _Scripts(urls, rendered, static_url, active_attributes, display_values)
     parser.feed(rendered)
     parser.close()
     required = display_markers | {marker for marker in markers if "<!--" + marker + "-->" in rendered}
@@ -487,10 +594,13 @@ def requests(text, *, declared=False, allow_opaque_dom=False):
         if not value or not route(value[2]):
             gaps += 1
             continue
-        if helper_uses and not _downstream_helpers(code, helper_uses, _promise_callbacks(code, value.end()), functions):
+        enclosing = [(start, end) for start, end in functions if start.end() <= match.start() < end]
+        relevant = helper_uses
+        if len(enclosing) == 1:
+            relevant = _relevant_display_uses(code, helper_uses, functions, enclosing[0], match.start())
+        if relevant and not _downstream_helpers(code, relevant, _promise_callbacks(code, value.end()), functions):
             gaps += 1
             continue
-        enclosing = [(start, end) for start, end in functions if start.end() <= match.start() < end]
         proof = ()
         if enclosing:
             if len(enclosing) != 1:
@@ -547,13 +657,16 @@ def _display_record(neutral, code, left, right, tag):
         if not item:
             return False
         key = (item[1] or item[3]).lower()
-        if key in seen or not re.fullmatch(r"(?:class(?:name)?|id|href|title|type|role|rel|target|aria-[a-z-]+|data-[a-z-]+)", key):
+        if key in seen or not re.fullmatch(r"(?:class(?:name)?|textcontent|id|href|title|type|role|rel|target|aria-[a-z-]+|data-[a-z-]+)", key):
             return False
         if key in {"rel", "target"} and tag != "a":
             return False
-        if key == "href" and (tag != "a" or not re.match(
-                r"""(['"])(?:/[A-Za-z0-9_~-][A-Za-z0-9_~./?=-]*\1\s*(?:\+|$)|/\1\s*$)""", item[4])):
-            return False
+        if key == "href":
+            # The anchor value is opaque. It supplies neither request nor origin
+            # proof for the separately located fetch.
+            if tag != "a" or not (_JS_NAME.fullmatch(item[4]) or re.match(
+                    r"""(['"])(?:/[A-Za-z0-9_~-][A-Za-z0-9_~./?=-]*\1\s*(?:\+|$)|/\1\s*$)""", item[4])):
+                return False
         seen.add(key)
     return True
 
@@ -561,6 +674,27 @@ def _display_record(neutral, code, left, right, tag):
 def _references(code, definition):
     return [hit for hit in re.finditer(rf"(?<![\w$]){re.escape(definition[1])}(?![\w$])", code)
             if hit.start() != definition.start(1)]
+
+
+def _relevant_display_uses(code, positions, functions, owner, fetch_start):
+    # Preserve effects inside the request's lexical owner and in functions
+    # referenced before the fetch. Other named routines remain opaque.
+    start, end = owner
+    reached = {owner}
+    pending = [code[start.end():fetch_start]]
+    names = [(definition, re.compile(rf"(?<![\w$]){re.escape(definition[1])}(?![\w$])"))
+             for definition, _ in functions]
+    ends = dict(functions)
+    while pending:
+        prefix = pending.pop()
+        for definition, identifier in names:
+            target = definition, ends[definition]
+            if target not in reached and identifier.search(prefix):
+                reached.add(target)
+                pending.append(code[definition.end():target[1]])
+    return [position for position in positions if
+            any(definition.end() <= position < stop for definition, stop in reached) or
+            not any(definition.end() <= position < stop for definition, stop in functions)]
 
 
 def _record_setter(neutral, code, offset, setter, parameters):
