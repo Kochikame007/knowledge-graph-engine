@@ -202,6 +202,40 @@ func (b *B) Right() {}
             result = proof.analyze(ordinary, {}, {"unknown_linux.go": reason}, proof.parser())
             self.assertEqual(result[5], {"incomplete_package": 1})
 
+    def test_field_effect_in_returning_sibling_arm_is_unreachable(self):
+        declarations = b"""package sample
+type Locker struct { parcel *Parcel }
+type Parcel struct{}
+func (p *Parcel) Unload() {}
+func (l *Locker) Check() bool { return false }
+func (l *Locker) Inspect() *Parcel { return nil }
+"""
+        later = b"l.parcel.Unload()"
+        cases = (
+            ("terminal if arm", b"if flag { l.Inspect().Unload(); return }; " + later, True),
+            ("terminal else arm", b"if flag {} else { l.Check(); return }; " + later, True),
+            ("terminal write", b"if flag { l.parcel = &Parcel{}; return }; " + later, True),
+            ("branch falls through", b"if flag { l.Inspect().Unload() }; " + later, False),
+            ("conditional return", b"if flag { l.Check(); if other { return } }; " + later, False),
+            ("initializer effect", b"if _ = l.Check(); flag { return }; " + later, False),
+            ("condition effect", b"if l.Check() { return }; " + later, False),
+            ("effect on the call path", b"if flag { l.Check(); " + later + b"; return }", False),
+            ("later reaching effect", b"if flag { l.Check(); return }; l.parcel = &Parcel{}; " + later, False),
+            ("opposite arm falls through", b"if flag { return } else { l.Check() }; " + later, False),
+            ("both arms terminate", b"if flag { l.Check(); return } else { return }; " + later, False),
+            ("loop", b"for other { if flag { l.Check(); return }; " + later + b" }", False),
+            ("labeled statement", b"if flag { l.Check(); return }; goto finish; finish: " + later, False),
+        )
+        for description, body, proved in cases:
+            with self.subTest(description=description):
+                sources = {"locker.go": declarations + b"func (l *Locker) Open(flag, other bool) { " + body + b" }\n"}
+                _, _, calls, _, _, outcomes, _, witnesses = self.acquire(sources)
+                reason = "proved_concrete_field_receiver" if proved else "unproved_field_receiver_stability"
+                self.assertEqual(outcomes[reason], 1)
+                fields = [row for row in calls if row[3] == "proved_concrete_field_receiver"]
+                self.assertEqual(len(fields), int(proved))
+                self.assertEqual(len(witnesses), int(proved))
+
     def test_bundle_validation_and_bounded_lookup(self):
         files, definitions, calls, *_ = self.acquire({
             "main.go": b"package sample\r\nfunc Entry() { Pick() }\r\nfunc Pick() {}",

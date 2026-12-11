@@ -163,27 +163,74 @@ def _struct_fields(structure, data):
     return fields
 
 
-def _receiver_effect(data, caller, fields):
-    """First direct receiver write, bare escape, address use or opaque receiver call."""
+def _receiver_effect_nodes(data, caller, fields):
+    """Locate direct writes, bare escapes, address use and opaque receiver calls."""
     receiver = caller.receiver_name
     for node in _walk(caller.body):
         if node.type in ("assignment_statement", "short_var_declaration", "range_clause", "receive_statement"):
             left = node.child_by_field_name("left")
             if left is not None and receiver in _names(data, left):
-                return node.start_byte
+                yield node
+                continue
         if node.type == "unary_expression" and _token(data, node).startswith(b"&") and receiver in _names(data, node):
-            return node.start_byte
+            yield node
+            continue
         if node.type != "identifier" or _token(data, node) != receiver:
             continue
         selector = node.parent
         if selector.type != "selector_expression" or selector.child_by_field_name("operand") != node:
-            return node.start_byte
+            yield node
+            continue
         if _token(data, selector.child_by_field_name("field")) not in fields:
-            return selector.start_byte
+            yield selector
+            continue
         use = selector.parent
         if use.type == "call_expression" and use.child_by_field_name("function") == selector:
-            return use.start_byte
-    return None
+            yield use
+
+
+def _statements(block):
+    items = next((item for item in block.named_children if item.type == "statement_list"), None)
+    return [item for item in items.named_children if item.type != "comment"] if items is not None else []
+
+
+def _branch_returns(block):
+    statements = _statements(block)
+    straight_line = ("assignment_statement", "expression_statement", "short_var_declaration", "var_declaration")
+    return (bool(statements) and statements[-1].type == "return_statement"
+            and all(item.type in straight_line for item in statements[:-1])
+            and all(item.type != "func_literal" for item in _walk(block)))
+
+
+def _receiver_effects(data, caller, fields):
+    effects = list(_receiver_effect_nodes(data, caller, fields))
+    if not effects:
+        return ()
+    # A return can exclude an effect only in a simple arm of an earlier
+    # top-level sibling. The existing guard still handles uncertain flow.
+    exits = {}
+    uncertain = ("for_statement", "goto_statement", "labeled_statement")
+    if all(item.type not in uncertain for item in _walk(caller.body)):
+        for statement in _statements(caller.body):
+            if statement.type != "if_statement":
+                continue
+            otherwise = statement.child_by_field_name("alternative")
+            if otherwise is not None and otherwise.type != "block":
+                continue
+            branches = (statement.child_by_field_name("consequence"), otherwise)
+            returning = [branch for branch in branches if branch is not None and _branch_returns(branch)]
+            if len(returning) == 1:
+                exits[returning[0].start_byte] = statement.end_byte
+
+    def exit_before(effect):
+        parent = effect
+        while parent != caller.body:
+            if parent.type == "block" and parent.start_byte in exits:
+                return exits[parent.start_byte]
+            parent = parent.parent
+        return None
+
+    return tuple((effect.start_byte, exit_before(effect)) for effect in effects)
 
 
 def analyze(go, manifests, skipped, go_parser):
@@ -335,7 +382,7 @@ def analyze(go, manifests, skipped, go_parser):
         bindings, unknown_import = imports_by_path[caller.path]
         locals_ = _local_bindings(data, caller.node, caller.body)
         owner = structures.get((*caller.package, caller.receiver))
-        receiver_effect = _receiver_effect(data, caller, owner[2]) if owner and owner[2] else None
+        receiver_effects = _receiver_effects(data, caller, owner[2]) if owner and owner[2] else ()
         for call in _walk(caller.body):
             if call.type != "call_expression":
                 continue
@@ -350,7 +397,7 @@ def analyze(go, manifests, skipped, go_parser):
             if function.type == "selector_expression" and (
                     match := _FIELD_SELECTOR.fullmatch(_token(data, function))):
                 target, reason, witness = _resolve_field(caller, call, match.groups(), unique, names, structures,
-                                                         blocked, variant_names, locals_, receiver_effect)
+                                                         blocked, variant_names, locals_, receiver_effects)
                 call_counts[reason] += 1
                 if target is not None:
                     span = _span(call)
@@ -365,7 +412,7 @@ def analyze(go, manifests, skipped, go_parser):
     return files, unique, calls, dispositions, definition_counts, call_counts, modules.get("."), field_proofs
 
 
-def _resolve_field(caller, call, selector, unique, names, structures, blocked, variants, locals_, receiver_effect):
+def _resolve_field(caller, call, selector, unique, names, structures, blocked, variants, locals_, receiver_effects):
     operand, field, member = selector
     package = caller.package
     if package[0] in blocked:
@@ -377,6 +424,8 @@ def _resolve_field(caller, call, selector, unique, names, structures, blocked, v
     structure = structures.get((*package, caller.receiver))
     if structure is None or names[(*package, "", caller.receiver)] != 1:
         return None, "unproved_field_owner", None
+    receiver_effect = next((offset for offset, exits_at in receiver_effects
+                            if exits_at is None or call.start_byte < exits_at), None)
     if receiver_effect is not None:
         # Arguments are evaluated before dispatch. A later write inside an
         # enclosing loop can also occur before a subsequent visit to the call.
