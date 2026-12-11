@@ -21,6 +21,7 @@ _IDENTIFIER = rb"[A-Za-z_][A-Za-z_0-9]*"
 _RECEIVER = re.compile(rb"\(\s*(" + _IDENTIFIER + rb")\s+(\*?)\s*(" + _IDENTIFIER + rb")\s*,?\s*\)")
 _SELECTOR = re.compile(rb"(" + _IDENTIFIER + rb")\s*\.\s*(" + _IDENTIFIER + rb")")
 _IMPORT = re.compile(rb'"([A-Za-z0-9._/-]+)"')
+_RAW_IMPORT = re.compile(rb'`([A-Za-z0-9._/-]+)`')
 
 
 def parser():
@@ -109,9 +110,43 @@ def _module_name(data):
     return next(filter(None, matches[0])).decode("ascii") if len(matches) == 1 else None
 
 
+def _receiver_base(data, node):
+    receiver = node.child_by_field_name("receiver")
+    binding = receiver.named_children[0] if len(receiver.named_children) == 1 else None
+    base = binding.child_by_field_name("type") if binding is not None else None
+    if base is not None and base.type == "pointer_type":
+        base = base.named_children[0]
+    if base is not None and base.type == "generic_type":
+        base = base.child_by_field_name("type")
+    return _token(data, base).decode() if base is not None and base.type == "type_identifier" else None
+
+
+def _package_specs(node):
+    types = ("var_spec", "const_spec", "type_spec", "type_alias")
+    return (spec for spec in _walk(node, stop=types) if spec.type in types)
+
+
+def _variant_names(root, data, package):
+    """Inventory possible namespace effects without admitting variant bodies."""
+    keys = set()
+    for node in root.named_children:
+        if node.type in ("const_declaration", "var_declaration", "type_declaration"):
+            keys.update((*package, "", _token(data, label).decode())
+                        for spec in _package_specs(node) for label in spec.children_by_field_name("name"))
+        elif node.type in ("function_declaration", "method_declaration"):
+            receiver = _receiver_base(data, node) if node.type == "method_declaration" else ""
+            if receiver is None:
+                return None
+            keys.add((*package, receiver, _token(data, node.child_by_field_name("name")).decode()))
+        elif node.type not in ("package_clause", "import_declaration", "comment"):
+            return None
+    return keys
+
+
 def analyze(go, manifests, skipped, go_parser):
     files, scopes, imports, definitions = {}, defaultdict(set), {}, []
     names, structs, blocked = Counter(), Counter(), set()
+    variant_names, variant_scopes = set(), defaultdict(set)
     definition_counts = Counter()
     modules = {_directory(path): _module_name(data) for path, data in manifests.items()}
     modules.update({_directory(path): None for path in skipped if path.endswith("/go.mod") or path == "go.mod"})
@@ -125,10 +160,7 @@ def analyze(go, manifests, skipped, go_parser):
             dispositions[path] = "test_file"
             continue
         folder = _directory(path)
-        if ("_" in filename and filename.rsplit("_", 1)[-1] in _PLATFORMS) or _BUILD.search(data):
-            dispositions[path] = "build_conditional"
-            blocked.add(folder)
-            continue
+        conditional = ("_" in filename and filename.rsplit("_", 1)[-1] in _PLATFORMS) or bool(_BUILD.search(data))
         try:
             data.decode("utf-8")
         except UnicodeDecodeError:
@@ -143,22 +175,34 @@ def analyze(go, manifests, skipped, go_parser):
             continue
         specs = [item for node in root.named_children if node.type == "import_declaration"
                  for item in _walk(node) if item.type == "import_spec"]
-        if any(_token(data, item.child_by_field_name("path")) in (b'"C"', b'`C`') for item in specs):
+        imports_raw = [_token(data, item.child_by_field_name("path")) for item in specs]
+        if any(path in (b'"C"', b'`C`') for path in imports_raw):
             dispositions[path] = "build_conditional_cgo"
             blocked.add(folder)
+            continue
+        package = (folder, _token(data, clause.named_children[0]).decode())
+        if conditional:
+            keys = _variant_names(root, data, package)
+            if (keys is None or _LINKNAME.search(data)
+                    or any(not (_IMPORT.fullmatch(path) or _RAW_IMPORT.fullmatch(path)) for path in imports_raw)):
+                dispositions[path] = "build_conditional_unenumerated"
+                blocked.add(folder)
+            else:
+                dispositions[path] = "build_conditional_inventoried"
+                variant_names.update(keys)
+                variant_scopes[folder].add(package)
             continue
         dispositions[path] = "parsed"
         if _LINKNAME.search(data):
             dispositions[path] = "parsed_with_linkname"
             blocked.add(folder)
         files[path] = data
-        package = (folder, _token(data, clause.named_children[0]).decode())
         scopes[folder].add(package)
         imports[path] = specs
 
         for node in root.named_children:
             if node.type in ("const_declaration", "var_declaration", "type_declaration"):
-                for spec in _walk(node, stop=("var_spec", "const_spec", "type_spec", "type_alias")):
+                for spec in _package_specs(node):
                     for label in spec.children_by_field_name("name"):
                         name = _token(data, label).decode()
                         names[(*package, "", name)] += 1
@@ -175,14 +219,9 @@ def analyze(go, manifests, skipped, go_parser):
                     if match is None:
                         # Keep an unsupported spelling from making a competing
                         # method look unique when the receiver base is visible.
-                        binding = receiver_node.named_children[0] if len(receiver_node.named_children) == 1 else None
-                        base = binding.child_by_field_name("type") if binding is not None else None
-                        if base is not None and base.type == "pointer_type":
-                            base = base.named_children[0]
-                        if base is not None and base.type == "generic_type":
-                            base = base.child_by_field_name("type")
-                        if base is not None and base.type == "type_identifier":
-                            names[(*package, _token(data, base).decode(), name)] += 1
+                        base = _receiver_base(data, node)
+                        if base is not None:
+                            names[(*package, base, name)] += 1
                         else:
                             blocked.add(folder)
                         definition_counts["unsupported_receiver"] += 1
@@ -206,6 +245,7 @@ def analyze(go, manifests, skipped, go_parser):
             unique[item.key] = item
     definition_counts["emitted"] = len(unique)
     blocked.update(folder for folder, packages in scopes.items() if len(packages) != 1)
+    blocked.update(folder for folder, packages in variant_scopes.items() if packages - scopes.get(folder, set()))
     package_of = {folder: next(iter(packages)) for folder, packages in scopes.items() if len(packages) == 1}
 
     def module_for(folder):
@@ -258,16 +298,19 @@ def analyze(go, manifests, skipped, go_parser):
             if current.type == "func_literal":
                 call_counts["nested_function"] += 1
                 continue
-            target, reason = _resolve(caller, call, data, unique, structs, blocked, bindings, unknown_import, locals_)
+            target, reason = _resolve(caller, call, data, unique, structs, blocked, variant_names,
+                                      bindings, unknown_import, locals_)
             call_counts[reason] += 1
             if target is not None:
                 calls.append((caller.key, target.key, _span(call), reason))
     return files, unique, calls, dispositions, definition_counts, call_counts, modules.get(".")
 
 
-def _resolve(caller, call, data, unique, structs, blocked, imports, unknown_import, locals_):
+def _resolve(caller, call, data, unique, structs, blocked, variants, imports, unknown_import, locals_):
     if caller.package[0] in blocked:
         return None, "incomplete_package"
+    if caller.key in variants or caller.receiver and (*caller.package, "", caller.receiver) in variants:
+        return None, "variant_binding_overlap"
     function = call.child_by_field_name("function")
     token = _token(data, function)
     if function.type == "identifier" and re.fullmatch(_IDENTIFIER, token):
@@ -290,9 +333,13 @@ def _resolve(caller, call, data, unique, structs, blocked, imports, unknown_impo
                 return None, "unproved_selector_binding"
             if targets[0][0] in blocked:
                 return None, "incomplete_package"
+            if (*caller.package, "", operand.decode()) in variants:
+                return None, "variant_binding_overlap"
             key = (*targets[0], "", member.decode())
             reason = "proved_module_import"
     else:
         return None, "unsupported_call_form"
+    if key in variants:
+        return None, "variant_binding_overlap"
     target = unique.get(key)
     return (target, reason) if target else (None, "missing_or_ambiguous_declaration")

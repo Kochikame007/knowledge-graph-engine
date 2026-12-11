@@ -73,9 +73,13 @@ func Helper() {}
         head = b"package sample\nfunc Entry() { Pick() }\nfunc Pick() {}\n"
         for file, other, reason in [
             ("another.go", b"package sample\nfunc Pick() {}\n", "missing_or_ambiguous_declaration"),
-            ("option_linux.go", b"package sample\nfunc Another() {}\n", "incomplete_package"),
-            ("tagged.go", b"//go:build custom\n\npackage sample\n", "incomplete_package"),
+            ("option_linux.go", b"package sample\nfunc Pick() {}\n", "variant_binding_overlap"),
+            ("tagged.go", b"//go:build custom\n\npackage sample\nfunc Entry() {}\n", "variant_binding_overlap"),
+            ("broken_linux.go", b"package sample\nfunc ", "incomplete_package"),
+            ("mixed_linux.go", b"package other\n", "incomplete_package"),
             ("cgo.go", b'package sample\nimport "C"\n', "incomplete_package"),
+            ("cgo_linux.go", b'package sample\nimport "C"\n', "incomplete_package"),
+            ("escaped_linux.go", b'package sample\nimport "\\x43"\n', "incomplete_package"),
             ("broken.go", b"package sample\nfunc ", "incomplete_package"),
         ]:
             with self.subTest(file=file):
@@ -85,6 +89,47 @@ func Helper() {}
         result = self.acquire({"entry.go": head, "other_test.go": b"package sample\nfunc Pick() {}\n"})
         self.assertEqual(len(result[2]), 1)
         self.assertEqual(result[3]["other_test.go"], "test_file")
+
+    def test_build_variants_only_withhold_relevant_bindings(self):
+        ordinary = {
+            "entry.go": b"""package sample
+import other "example.test/probe/lib"
+type Item struct{}
+type Different struct{}
+func (a *Item) Entry() { a.Pick(); other.Use() }
+func (a *Item) Pick() {}
+""",
+            "lib/provider.go": b"package provider\nfunc Use() {}\n",
+        }
+        variant = b"//go:build custom\n\npackage sample\n"
+        alternate = {
+            "option.go": variant + b"func (a *Different) Pick() {}\nfunc Optional() {}\n",
+            "option_windows.go": b"package sample\nfunc (a *Different) Other() {}\n",
+            "lib/option.go": b"//go:build custom\n\npackage provider\nvar unrelated = 1\n",
+        }
+        parsed, definitions, calls, dispositions, _, counts, _ = self.acquire({**ordinary, **alternate})
+        self.assertEqual(parsed.keys(), ordinary.keys())
+        self.assertEqual({key[-1] for key in definitions}, {"Entry", "Pick", "Use"})
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(counts, {"proved_concrete_receiver": 1, "proved_module_import": 1})
+        self.assertTrue(all(dispositions[path] == "build_conditional_inventoried" for path in alternate))
+        for path, content, expected in (
+            ("option.go", variant + b"var other int\n", {"proved_concrete_receiver": 1, "variant_binding_overlap": 1}),
+            ("option.go", variant + b"type Item = Different\n", {"variant_binding_overlap": 2}),
+            ("option.go", variant + b"func (*Item) Pick() {}\n",
+             {"proved_module_import": 1, "variant_binding_overlap": 1}),
+            ("lib/provider_linux.go", b"package provider\nfunc Use() {}\n",
+             {"proved_concrete_receiver": 1, "variant_binding_overlap": 1}),
+            ("option.go", variant + b"//go:linkname local other.symbol\nfunc local() {}\n",
+             {"incomplete_package": 2}),
+        ):
+            with self.subTest(path=path, expected=expected):
+                result = self.acquire({**ordinary, path: content})
+                self.assertEqual(result[5], expected)
+        for skipped in ("blob_budget", "nonregular_git_entry"):
+            result = proof.analyze(ordinary, {"go.mod": b"module example.test/probe\n"},
+                                   {"option_linux.go": skipped}, proof.parser())
+            self.assertEqual(result[5], {"incomplete_package": 2})
 
     def test_no_same_name_receiver_substitution(self):
         result = self.acquire({"entry.go": b"""package sample
