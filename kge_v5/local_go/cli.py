@@ -65,6 +65,18 @@ def load_parser(parser_class):
     topology_runtime = topology_modes.add_parser("runtime", help="Report whether runtime evidence is available")
     topology_runtime.add_argument("--seed", help="Optional exact page or service ID for citation context")
     topology_runtime.add_argument("--direction", choices=("outgoing", "incoming"), default="outgoing")
+    tools = actions.add_parser("graph-tool-session", help="Run or replay one bounded model-selected graph-tool session")
+    tools.add_argument("artifact", type=Path)
+    tools.add_argument("--revision", required=True)
+    tools.add_argument("--question", required=True, type=Path, help="File containing the exact UTF-8 question")
+    tools.add_argument("--output", required=True, type=Path)
+    transport = tools.add_mutually_exclusive_group(required=True)
+    transport.add_argument("--ollama-url", help="Explicit approved native Ollama loopback route")
+    transport.add_argument("--replay", type=Path, help="Previously captured exact session directory")
+    tools.add_argument("--template-sha256", help="Exact template digest established in the source-free probe")
+    probe = actions.add_parser("graph-tool-probe", help="Check the approved Ollama route with source-free render only")
+    probe.add_argument("--ollama-url", required=True)
+    probe.add_argument("--output", required=True, type=Path)
     root.set_defaults(json=True)
     return root
 
@@ -189,6 +201,8 @@ def run(args):
         return coverage.union([_read_bundle(path) for path in args.summaries])
     if args.action == "read-topology":
         return _read_topology(args)
+    if args.action in ("graph-tool-session", "graph-tool-probe"):
+        return _graph_tools(args)
     document = _read_bundle(args.bundle)
     if args.action in ("answer", "read"):
         result = _answer(document, args)
@@ -209,18 +223,40 @@ def run(args):
 
 def _read_topology(args):
     from kge_v5.local_go.topology_answer_view import export
-    from kge_v5.local_go.topology_reader import DeclaredTopology
 
-    artifact = args.artifact.resolve()
-    _output_ready(args.output)
-    output = args.output.resolve()
-    if output.is_relative_to(artifact):
-        raise RegistryError("TOPOLOGY_OUTPUT_OVERLAPS_INPUT")
-    base, addition, graph = (_read_bundle(artifact / name) for name in ("bundle.json", "declarations.json", "topology.json"))
-    reader = DeclaredTopology(base, addition, graph, args.revision)
+    reader, output = _topology_inputs(args)
     scope = {key: getattr(args, key) for key in ("seed", "target", "direction", "method", "route") if hasattr(args, key)}
     result = reader.project(args.mode, limit=args.limit, **scope)
     return export(result, output, prepare=args.prepare_explanation, reply=args.reply)
+
+
+def _topology_inputs(args):
+    from kge_v5.local_go.topology_reader import DeclaredTopology
+
+    _output_ready(args.output)
+    output = args.output.resolve()
+    artifact = args.artifact.resolve()
+    if output.is_relative_to(artifact):
+        raise RegistryError("TOPOLOGY_OUTPUT_OVERLAPS_INPUT")
+    base, addition, graph = (_read_bundle(artifact / name) for name in ("bundle.json", "declarations.json", "topology.json"))
+    return DeclaredTopology(base, addition, graph, args.revision), output
+
+
+def _graph_tools(args):
+    from kge_v5.local_go.graph_tool_session import Replay, live, probe, question_bytes, run
+
+    if args.action == "graph-tool-probe":
+        _output_ready(args.output)
+        return probe(args.ollama_url, args.output.resolve())
+    reader, output = _topology_inputs(args)
+    question = question_bytes(args.question)
+    if args.replay is not None:
+        source = args.replay.resolve()
+        if output.is_relative_to(source) or args.template_sha256 is not None:
+            raise RegistryError("GRAPH_TOOL_REPLAY_SCOPE_DENIED")
+        replay = Replay(source)
+        return run(reader, question, output, replay, session=replay.binding.get("session"))
+    return live(reader, question, output, args.ollama_url, args.template_sha256)
 
 
 def _answer(document, args):

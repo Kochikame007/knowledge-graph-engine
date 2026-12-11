@@ -193,7 +193,7 @@ class OllamaProvider:
             raise ModelProviderError("INVALID_LOCAL_HTTP_PROFILE")
         return LiveLocalHttpRole(self.identity, self.destination, self.invoke_live_http, self.version, adaptive_only=True)
 
-    def _request(self, path, deadline, payload=None, *, live_response_limit=None, authorize=None):
+    def _request(self, path, deadline, payload=None, *, live_response_limit=None, authorize=None, capture=None):
         if payload is None:
             method, args = "GET", ()
         else:
@@ -206,10 +206,14 @@ class OllamaProvider:
             connection.connect()
             _remaining(deadline)
             connection.sock = _DeadlineSocket(connection.sock, deadline, authorize)
+            if capture is not None:
+                capture("request", body if payload is not None else b"", None)
             connection.request(method, path, *args)
             with connection.getresponse() as response:
                 status = response.status
                 raw = response.read((live_response_limit or _MAX_RESPONSE) + 1)
+                if capture is not None:
+                    capture("response", raw, status)
         except TimeoutError:
             raise ModelProviderError("MODEL_TIMEOUT") from None
         except (ConnectionRefusedError, ConnectionResetError):
@@ -249,8 +253,8 @@ class OllamaProvider:
             raise ModelProviderError("MODEL_PROVIDER_FAILED")
         return _json(raw)
 
-    def _admit_model(self, deadline):
-        listing = self._request("/api/tags", deadline).get("models")
+    def _admit_model(self, deadline, *, capture=None):
+        listing = self._request("/api/tags", deadline, **({"capture": capture} if capture is not None else {})).get("models")
         if not isinstance(listing, list) or any(not isinstance(item, dict) for item in listing):
             raise ModelProviderError("MODEL_RESPONSE_INVALID")
         matches = [item for item in listing if item.get("model", item.get("name")) == self.model]
