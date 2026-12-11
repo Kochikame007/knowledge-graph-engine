@@ -30,3 +30,15 @@ python3.14 -B -m kge_v5 go-graph build --checkout $checkout --commit ad9a3a542e8
 ```
 
 Check the exact tree `c9ca74a889dd9cc0f9a7ae421865afdd927f1ed4`, compare `bundle.json` to the accepted artifact by digest, and independently rehash representative declarations and relation citations from each category. Record stage and unresolved counts, confirm the mixed view and exact inspector direction in offline Edge, and rerun the accepted graph-only Go queries. [Accepted coverage baseline](iteration-1-go-coverage-and-explorer-qe.md#measured-coverage-and-identity)
+
+## Vocabulary correction
+
+`summary.json` now exposes `declarations.vocabulary` with the declaration schema version, ten supported node kinds and eleven predicates with directed endpoint kinds. It derives all entries from the validator's endpoint map. The summary field keeps the original declaration revision and graph bytes intact.
+
+```powershell
+$env:PYTHONPATH='.;tests/v5;demo-output/clock-tree-sitter-trial/deps'
+$env:GIT_CONFIG_COUNT='0'
+python3.14 -B -m unittest test_local_go_declarations test_local_go_graph
+```
+
+All 13 focused tests passed. The normal CLI fixture advertises `NEEDS` and `REPLACES` with their exact allowed endpoint kinds while emitting neither predicate. Before-and-after CLI builds on the same fabricated checkout, using `dd26286` and the correction, produced byte-identical `bundle.json`, `declarations.json` and `viewer.html`. Removing the new vocabulary field made the parsed summaries equal. For the independent replay, compare those three files to the prior `dd26286` outputs from the exact go-git profile above and verify the summary field against the complete validator vocabulary. Developer reused the prior browser evidence based on viewer byte parity. The real go-git checkout was reserved for QE.

@@ -98,7 +98,7 @@ def _build(args):
     summary = {"schemaVersion": "1.0", "revision": bundle.revision(document), "snapshot": document["snapshot"],
                "tree": tree, "schemaSha256": bundle.SCHEMA_SHA, "python": sys.version.split()[0],
                "dependencies": proof.DEPENDENCIES, "goGrammarAbi": 15,
-               "declarations": {"revision": addition["revision"], **delta},
+               "declarations": {"revision": addition["revision"], "vocabulary": declarations.vocabulary(), **delta},
                "coverage": {"scope": "bounded_static_go", "fullCallCoverage": False, "trackedEntries": total,
                             "profile": profile.summary(), "pathCoverage": ledger, "categoryCounts": categories,
                             "nodeCounts": bundle.counts(document["nodes"], "kind"),

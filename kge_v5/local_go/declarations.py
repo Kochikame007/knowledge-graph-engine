@@ -31,6 +31,16 @@ _ID = re.compile(r"[a-z-]+:[0-9a-f]{64}")
 _REMOTE_USE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./-]+)?@[A-Za-z0-9_./-]+")
 
 
+def vocabulary():
+    """Describe supported declaration kinds independently of projected facts."""
+    node_kinds = {kind for source, targets in ENDPOINTS.values() for kind in (source, *targets)}
+    predicates = {
+        predicate: {"sourceKind": source, "targetKinds": sorted(targets)}
+        for predicate, (source, targets) in sorted(ENDPOINTS.items())
+    }
+    return {"schemaVersion": VERSION, "nodeKinds": sorted(node_kinds), "predicates": predicates}
+
+
 def _local_path(base, target):
     if (not target or target.startswith("/") or any(char in target for char in "\\%?#:")
             or any(ord(char) <= 32 for char in target)):

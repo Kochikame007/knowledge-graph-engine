@@ -112,6 +112,8 @@ class RepositoryDeclarationsTests(unittest.TestCase):
             declarations.validate(self.base, self.tree, altered, self.inventory, self.inputs)
 
     def test_normal_build_embeds_addendum_and_keeps_legacy_readable(self):
+        self.source["go.mod"] = "module demo.test/main\ngo 1.24.1\nrequire dep.test/a v1.2.3\n"
+        self.source[".github/workflows/build.yml"] = "jobs:\n  compile:\n    runs-on: ubuntu-latest\n"
         with TemporaryDirectory() as scratch:
             checkout, output = Path(scratch) / "source", Path(scratch) / "output"
             checkout.mkdir()
@@ -131,6 +133,20 @@ class RepositoryDeclarationsTests(unittest.TestCase):
                            check=True, capture_output=True)
             old = json.loads((output / "bundle.json").read_bytes())
             addendum = json.loads((output / "declarations.json").read_bytes())
+            summary = json.loads((output / "summary.json").read_bytes())
+            vocabulary = summary["declarations"]["vocabulary"]
+            self.assertEqual(vocabulary["schemaVersion"], addendum["schemaVersion"])
+            self.assertEqual(summary["declarations"]["revision"], addendum["revision"])
+            self.assertEqual(vocabulary["nodeKinds"], ["Document", "File", "GoVersion", "Heading", "Job", "Module",
+                                                       "ModuleVersion", "Reference", "Replacement", "Workflow"])
+            self.assertEqual(set(vocabulary["predicates"]), {
+                "DECLARES_DOCUMENT", "DECLARES_GO_VERSION", "DECLARES_MODULE", "DECLARES_WORKFLOW", "HAS_HEADING",
+                "HAS_JOB", "LINKS_TO", "NEEDS", "REPLACES", "REQUIRES", "USES",
+            })
+            self.assertEqual(vocabulary["predicates"]["NEEDS"], {"sourceKind": "Job", "targetKinds": ["Job", "Reference"]})
+            self.assertEqual(vocabulary["predicates"]["REPLACES"], {"sourceKind": "Module", "targetKinds": ["Replacement"]})
+            self.assertFalse({"NEEDS", "REPLACES"}.intersection(edge["type"] for edge in addendum["edges"]))
+            self.assertNotIn("Replacement", {node["kind"] for node in addendum["nodes"]})
             view = (output / "viewer.html").read_text(encoding="utf-8")
             embedded = json.loads(view.split('type="application/json">')[1].split("</script>")[0])
             self.assertEqual(embedded["bundle"], old)

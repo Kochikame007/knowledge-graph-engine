@@ -45,7 +45,7 @@ The ordinary build also writes `declarations.json`. This additive `kge-declarati
 
 The bounded Markdown reader recognizes headings and ordinary one-line links. Exact tracked file targets and unambiguous simple anchors can resolve. Fenced and unsupported markup has no proved edges. The module reader exposes declared module names, Go versions, requirements and replacement scope from each tracked `go.mod`. The Actions reader exposes workflow and job declarations, job needs and uses annotations. It resolves exact tracked local action metadata and reusable workflow paths, while external, dynamic and unresolved references have separate statuses.
 
-The extensions describe committed source declarations. Link destinations appear as inert text. The viewer uses no application server, GitHub workflow execution, dependency resolution, or runtime observations. The summary reports per-file outcomes, declaration coverage and the additive node, edge and citation totals.
+The extensions describe committed source declarations. Link destinations appear as inert text. The viewer uses no application server, GitHub workflow execution, dependency resolution, or runtime observations. The summary reports per-file outcomes, declaration coverage and the additive node, edge and citation totals. In `summary.json`, `declarations.vocabulary` lists the supported `kge-declarations/1` node kinds and predicates with their allowed source and target kinds. This list includes types with no instances in the current graph.
 
 ## Traverse from any node ID
 
