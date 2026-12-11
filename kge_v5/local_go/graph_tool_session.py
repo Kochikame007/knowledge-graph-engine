@@ -38,6 +38,12 @@ INSTRUCTION = (
 _PROBE_TOOL = {"type": "function", "function": {"name": "kge_probe_tool", "description": "Check native rendering.",
                "parameters": {"type": "object", "properties": {"marker": {"type": "string"}},
                               "required": ["marker"], "additionalProperties": False}}}
+_PROBE_SYSTEM = "graph_probe_system"
+_PROBE_USER = "graph_probe_user"
+_PROBE_CALL = {"name": "kge_probe_tool", "parameters": {"marker": "graph_probe_argument"}}
+_PROBE_RESULT = "graph_probe_result"
+_ROLE_HEADER = re.compile(r"<\|start_header_id\|>([a-z]+)<\|end_header_id\|>")
+_RENDER_UNSUPPORTED = "GRAPH_TOOL_NATIVE_RENDER_UNSUPPORTED"
 _TOOL_ID = re.compile(r"[A-Za-z0-9_-]{1,96}")
 _SHA = re.compile(r"[0-9a-f]{64}")
 
@@ -72,6 +78,56 @@ def question_bytes(path):
 def _envelope(messages, tools=TOOLS, allowance=OPTIONS["num_predict"]):
     return {"model": MODEL, "messages": messages, "tools": list(tools), "stream": False, "truncate": False,
             "shift": False, "options": {**OPTIONS, "num_predict": allowance}}
+
+
+def _probe_roles(rendered, expected):
+    if len(rendered.encode("utf-8")) + 2 > PROMPT_TOKENS:
+        raise RegistryError("GRAPH_TOOL_CONTEXT_LIMIT")
+    parts = rendered.split("<|eot_id|>")
+    if len(parts) != len(expected):
+        raise RegistryError(_RENDER_UNSUPPORTED)
+    bodies = []
+    for part, role in zip(parts, expected):
+        header = _ROLE_HEADER.match(part)
+        body = part[header.end():].strip() if header else ""
+        if not header or header[1] != role or "<|start_header_id|>" in body or "<|end_header_id|>" in body:
+            raise RegistryError(_RENDER_UNSUPPORTED)
+        bodies.append(body)
+    if bodies[0].count(_PROBE_SYSTEM) != 1 or bodies[-1]:
+        raise RegistryError(_RENDER_UNSUPPORTED)
+    return bodies[1:-1]
+
+
+def _probe_json(text):
+    try:
+        return _json(text)
+    except ModelProviderError:
+        raise RegistryError(_RENDER_UNSUPPORTED) from None
+
+
+def _tool_schema(tool):
+    # Ollama omits an empty required array when serializing tool definitions.
+    function = tool["function"]
+    parameters = function["parameters"]
+    if parameters.get("required") == []:
+        parameters = {key: value for key, value in parameters.items() if key != "required"}
+    return {**tool, "function": {**function, "parameters": parameters}}
+
+
+def _check_fresh_probe(rendered, tools):
+    user, = _probe_roles(rendered, ("system", "user", "assistant"))
+    lines = user.splitlines()
+    definitions = [_probe_json(line.strip()) for line in lines if line.lstrip().startswith("{")]
+    expected = [_tool_schema(tool) for tool in tools]
+    if (lines[-1:] != [_PROBE_USER] or user.count(_PROBE_USER) != 1
+            or canonical_json(definitions) != canonical_json(expected)):
+        raise RegistryError(_RENDER_UNSUPPORTED)
+
+
+def _check_followup_probe(rendered):
+    user, assistant, tool_result = _probe_roles(rendered, ("system", "user", "assistant", "ipython", "assistant"))
+    if user != _PROBE_USER or _probe_json(assistant) != _PROBE_CALL or tool_result != _PROBE_RESULT:
+        raise RegistryError(_RENDER_UNSUPPORTED)
 
 
 class NativeChat:
@@ -112,16 +168,14 @@ class NativeChat:
                        ollamaVersion=DAEMON, model=MODEL, modelDigest=MODEL_DIGEST)
         if self.template_sha is not None and digest != self.template_sha:
             raise RegistryError("GRAPH_TOOL_NATIVE_TEMPLATE_CHANGED")
-        tool_call = {"function": {"index": 0, "name": "kge_probe_tool", "arguments": {"marker": "graph_probe_argument"}}}
-        messages = [{"role": "system", "content": "graph_probe_system"},
-                    {"role": "user", "content": "graph_probe_user"},
-                    {"role": "assistant", "content": "", "tool_calls": [tool_call]},
-                    {"role": "tool", "tool_name": "kge_probe_tool", "content": "graph_probe_result"}]
-        rendered = self.render(_envelope(messages, (_PROBE_TOOL,), allowance=1), deadline)
-        if (any(marker not in rendered for marker in ("graph_probe_system", "graph_probe_user", "graph_probe_result",
-                                                      "graph_probe_argument"))
-                or rendered.count("kge_probe_tool") < 2):
-            raise RegistryError("GRAPH_TOOL_NATIVE_RENDER_UNSUPPORTED")
+        messages = [{"role": "system", "content": _PROBE_SYSTEM}, {"role": "user", "content": _PROBE_USER}]
+        tools = (*TOOLS, _PROBE_TOOL)
+        _check_fresh_probe(self.render(_envelope(messages, tools, allowance=1), deadline), tools)
+        outcome["freshToolSchemaCount"] = len(tools)
+        tool_call = {"function": {"index": 0, "name": _PROBE_CALL["name"], "arguments": _PROBE_CALL["parameters"]}}
+        followup = [*messages, {"role": "assistant", "content": "", "tool_calls": [tool_call]},
+                    {"role": "tool", "tool_name": _PROBE_CALL["name"], "content": _PROBE_RESULT}]
+        _check_followup_probe(self.render(_envelope(followup, (_PROBE_TOOL,), allowance=1), deadline))
         _check_loaded(self, deadline, outcome)
         outcome["sourceFreeProbe"] = "passed"
 
@@ -131,14 +185,17 @@ class NativeChat:
             raise RegistryError("GRAPH_TOOL_WIRE_LIMIT")
         response = self._request("/api/chat", deadline, wire, live_response_limit=RESPONSE_BYTES,
                                  authorize=_authorize_write)
-        info = response.get("debug_info")
-        message = response.get("message")
-        if (response.get("model") != MODEL or response.get("remote_model") or response.get("remote_host")
-                or response.get("done") or response.get("eval_count") or not isinstance(info, dict)
-                or message is not None and (not isinstance(message, dict) or any(message.values()))
-                or info.get("image_count", 0) != 0 or not isinstance(info.get("rendered_template"), str)
+        # The pinned installed renderer replies under the underscored field.
+        info = response.get("_debug_info")
+        generated = response.get("eval_count", 0)
+        if (set(response) - {"model", "created_at", "done", "message", "_debug_info", "eval_count"}
+                or response.get("model") != MODEL or response.get("done") is not False
+                or response.get("message") != {"role": "", "content": ""} or type(generated) is not int or generated != 0
+                or not isinstance(info, dict) or set(info) - {"image_count", "rendered_template"}
+                or type(info.get("image_count", 0)) is not int or info.get("image_count", 0) != 0
+                or not isinstance(info.get("rendered_template"), str)
                 or not info["rendered_template"]):
-            raise RegistryError("GRAPH_TOOL_NATIVE_RENDER_UNSUPPORTED")
+            raise RegistryError(_RENDER_UNSUPPORTED)
         return info["rendered_template"]
 
     def send(self, payload, deadline, outcome):

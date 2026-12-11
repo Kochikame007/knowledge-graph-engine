@@ -10,8 +10,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from kge_v5.graph.compiler import canonical_json
-from kge_v5.local_go.graph_tool_session import MODEL, NativeChat, Replay, _wire, run
-from kge_v5.local_go.graph_tools import GraphTools, PAGE
+from kge_v5.local_go.graph_tool_session import MODEL, NativeChat, Replay, _PROBE_TOOL, _wire, run
+from kge_v5.local_go.graph_tools import GraphTools, PAGE, TOOLS
 from kge_v5.local_go.reader_explanation import _provider
 from kge_v5.local_go.topology_reader import DeclaredTopology, HOSTING, REQUEST
 from kge_v5.sources.registry import RegistryError
@@ -20,6 +20,15 @@ from test_local_topology_reader import fixture
 
 SESSION = "0a1b2c3d4e5f"
 QUESTION = b"Which declared service is connected to the inventory page?\r\n"
+
+
+def render_roles(*turns):
+    return "<|eot_id|>".join(f"<|start_header_id|>{role}<|end_header_id|>\n\n{text}" for role, text in turns)
+
+
+def native_render(text):
+    return {"model": MODEL, "message": {"role": "", "content": ""}, "done": False,
+            "_debug_info": {"rendered_template": text}}
 
 
 def selected(name, args, index=0):
@@ -195,24 +204,83 @@ class LocalGraphToolSessionTests(unittest.TestCase):
     def test_native_probe_requires_tools_template_and_render_witness(self):
         metadata = {"template": "approved", "capabilities": ["completion", "tools"],
                     "model_info": {"general.architecture": "llama", "tokenizer.ggml.model": "gpt2"}}
-        rendered = "graph_probe_system kge_probe_tool graph_probe_user kge_probe_tool graph_probe_argument graph_probe_result"
+        tools = (*TOOLS, _PROBE_TOOL)
+        definitions = deepcopy(tools)
+        for tool in definitions:
+            parameters = tool["function"]["parameters"]
+            if parameters.get("required") == []:
+                parameters.pop("required")
+        system = ("system", "graph_probe_systemWhen you receive a tool call response, use the output.")
+        user = ("user", "graph_probe_user")
+        assistant = ("assistant", '{"name": "kge_probe_tool", "parameters": {"marker":"graph_probe_argument"}}')
+        tool_result = ("ipython", "graph_probe_result")
+        waiting = ("assistant", "")
+        offers = "\n".join(map(json.dumps, definitions))
+        fresh = render_roles(system, ("user", offers + "\n" + user[1]), waiting)
+        followup = render_roles(system, user, assistant, tool_result, waiting)
+        self.assertEqual(followup.count("kge_probe_tool"), 1)
         with TemporaryDirectory() as folder:
             transport = NativeChat("http://127.0.0.1:8123", Path(folder))
             with (patch("kge_v5.local_go.graph_tool_session._admit"),
-                  patch("kge_v5.local_go.graph_tool_session._check_loaded"),
-                  patch.object(transport, "_request", return_value=metadata) as show,
-                  patch.object(transport, "render", return_value=rendered) as render):
+                  patch("kge_v5.local_go.graph_tool_session._check_loaded") as check_loaded,
+                  patch.object(transport, "_request", side_effect=[metadata, native_render(fresh),
+                                                                  native_render(followup)]) as request):
                 result = {}
                 transport.probe(monotonic() + 2, result)
                 self.assertEqual(result["sourceFreeProbe"], "passed")
-                self.assertEqual(render.call_args.args[0]["options"]["num_predict"], 1)
+                self.assertEqual(result["freshToolSchemaCount"], len(tools))
+                first, second = [call.args[2] for call in request.call_args_list[1:]]
+                self.assertEqual(first["tools"], list(tools))
+                self.assertEqual([row["role"] for row in first["messages"]], ["system", "user"])
+                self.assertEqual([row["role"] for row in second["messages"]], ["system", "user", "assistant", "tool"])
+                self.assertTrue(all(wire["_debug_render_only"] and wire["options"]["num_predict"] == 1
+                                    for wire in (first, second)))
+                check_loaded.assert_called_once()
                 transport.template_sha = "0" * 64
+                request.side_effect = [metadata]
                 with self.assertRaisesRegex(RegistryError, "GRAPH_TOOL_NATIVE_TEMPLATE_CHANGED"):
                     transport.probe(monotonic() + 2, {})
                 transport.template_sha = None
-                render.return_value = "the tool was not rendered"
-                with self.assertRaisesRegex(RegistryError, "GRAPH_TOOL_NATIVE_RENDER_UNSUPPORTED"):
+                variants = (
+                    (render_roles(system, user, waiting), followup),
+                    (fresh.replace('"additionalProperties": false', '"additionalProperties": true', 1), followup),
+                    (fresh, render_roles(system, user, tool_result, assistant, waiting)),
+                    (fresh, followup.replace("graph_probe_argument", "wrong_argument")),
+                    (fresh, followup.replace("graph_probe_result", "graph_probe_result unrelated")),
+                    (fresh, followup.replace('"name": "kge_probe_tool"', '"name": "wrong", "name": "kge_probe_tool"')),
+                    (fresh, followup + "generated prose"),
+                )
+                for initial, next_turn in variants:
+                    with self.subTest(initial=initial == fresh, followup=next_turn[:160]):
+                        request.side_effect = [metadata, native_render(initial), native_render(next_turn)]
+                        check_loaded.reset_mock()
+                        with self.assertRaisesRegex(RegistryError, "GRAPH_TOOL_NATIVE_RENDER_UNSUPPORTED"):
+                            transport.probe(monotonic() + 2, {})
+                        check_loaded.assert_not_called()
+                request.side_effect = [metadata, native_render(fresh + "x" * 7600)]
+                with self.assertRaisesRegex(RegistryError, "GRAPH_TOOL_CONTEXT_LIMIT"):
                     transport.probe(monotonic() + 2, {})
-                show.return_value = {**metadata, "capabilities": ["completion"]}
+                request.side_effect = [{**metadata, "capabilities": ["completion"]}]
                 with self.assertRaisesRegex(RegistryError, "GRAPH_TOOL_NATIVE_TEMPLATE_UNSUPPORTED"):
                     transport.probe(monotonic() + 2, {})
+
+    def test_native_renderer_rejects_generated_or_misbound_envelope(self):
+        good = native_render("rendered prompt")
+        with TemporaryDirectory() as folder:
+            transport = NativeChat("http://127.0.0.1:8123", Path(folder))
+            with patch.object(transport, "_request", return_value=good) as request:
+                self.assertEqual(transport.render({}, monotonic() + 2), "rendered prompt")
+                for bad in (
+                    {**good, "model": "other"},
+                    {**good, "done": True},
+                    {**good, "done": 0},
+                    {**good, "message": {"role": "assistant", "content": "generated text"}},
+                    {**good, "eval_count": 1},
+                    {**good, "response": "generated text"},
+                    {**good, "_debug_info": {"rendered_template": "rendered prompt", "image_count": 1}},
+                    {**good, "debug_info": good["_debug_info"]},
+                ):
+                    request.return_value = bad
+                    with self.subTest(response=bad), self.assertRaisesRegex(
+                            RegistryError, "GRAPH_TOOL_NATIVE_RENDER_UNSUPPORTED"):
+                        transport.render({}, monotonic() + 2)
