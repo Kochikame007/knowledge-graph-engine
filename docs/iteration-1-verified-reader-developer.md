@@ -30,3 +30,15 @@ Open `reader.html` from the output directory. Use the independently frozen bundl
 The ordinary CLI export, accepted fabricated response and headroom refusal emitted identical canonical SHA-256 `5a92b8afcf6fd9a4350ab9e9fe66f8a187f5f10533872060d73ee2b163964135`. The accepted fabricated focus explained step two and its exact citation, and the denied case made zero provider requests. [Offline viewer](../demo-output/iteration-1-reader-dev-37b2beb/offline/reader.html) · [Fabricated explained view](../demo-output/iteration-1-reader-dev-37b2beb/recorded/reader.html) · [Verification](../demo-output/iteration-1-reader-dev-37b2beb/verification.json)
 
 The schema, governed lifecycle and GitHub workflow files were preserved. The Developer replay used fabricated fixtures and a mocked transport. The real browser, held-out source and oracle, exact disposable daemon and live local explanation remain QE's integrated qualification.
+
+## Explanation correction replacement
+
+Implementation `984ad2aaa509ba31c4693bf0456078a9e35a5dd5`, engine tree `f58a1950d5e4e1af12bcc42e3ca6744315337e15`. Use this replacement for the held model leg. The ordinary reader still writes the canonical result and offline page first. To authorize sending only licensed public verified symbol names, add `--allow-public-labels` to the existing optional `--ollama-url` invocation.
+
+The response now requests an ordered list of one or two actual sentences. Each binds a claim ID and its exact ordered support handles to one of two source-derived phrasings. A path claim uses both original adjacent call edges. A caller claim uses the named caller, target, and exact scoped call sites. The model can choose and order claims and pick the wording. The renderer uses the validated reply text in that order and attaches every citation from the canonical graph. The offer includes no source paths, source ranges, raw blobs or benchmark inputs. Unsupported or ambiguous labels and out-of-budget requests leave the canonical view available.
+
+Rerun the same suites and schema runner above. 74 regression and compatibility tests and 22 schema checks passed. Controls included the previous highlight-only reply, missing and reordered supports, a different claim's valid support and sentence, false adjacency, invented ranks, stale binding, partial validity, public-label denial and the adapted successful caller and path responses.
+
+The corrected offline export, adapted explanation, legacy highlight and mispaired-support controls reproduced the original canonical SHA-256 `5a92b8afcf6fd9a4350ab9e9fe66f8a187f5f10533872060d73ee2b163964135`. The adapted fabricated packet had a 1,097-token prompt upper bound. The valid two-hop sentence rendered both graph citations. The old highlight and swapped-support response were withheld in full. [Adapted reader](../demo-output/iteration-1-reader-dev-984ad2a/adapted/reader.html) · [Verification](../demo-output/iteration-1-reader-dev-984ad2a/verification.json)
+
+The pinned Ollama transport and resource limits are unchanged. Developer used fabricated replies and made no provider request or held-out source access. QE owns the one integrated replacement replay.
