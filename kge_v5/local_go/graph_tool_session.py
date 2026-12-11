@@ -105,12 +105,17 @@ def _probe_json(text):
         raise RegistryError(_RENDER_UNSUPPORTED) from None
 
 
-def _tool_schema(tool):
-    # Ollama omits an empty required array when serializing tool definitions.
+def _tool_schema(tool, rendered_tool):
+    # The pinned renderer can omit these two fields. Compare values when present.
     function = tool["function"]
-    parameters = function["parameters"]
-    if parameters.get("required") == []:
-        parameters = {key: value for key, value in parameters.items() if key != "required"}
+    parameters = dict(function["parameters"])
+    rendered_function = rendered_tool.get("function")
+    rendered = rendered_function.get("parameters") if isinstance(rendered_function, dict) else None
+    if isinstance(rendered, dict):
+        if "required" not in rendered and parameters.get("required") == []:
+            parameters.pop("required")
+        if "additionalProperties" not in rendered and parameters.get("additionalProperties") is False:
+            parameters.pop("additionalProperties")
     return {**tool, "function": {**function, "parameters": parameters}}
 
 
@@ -118,9 +123,10 @@ def _check_fresh_probe(rendered, tools):
     user, = _probe_roles(rendered, ("system", "user", "assistant"))
     lines = user.splitlines()
     definitions = [_probe_json(line.strip()) for line in lines if line.lstrip().startswith("{")]
-    expected = [_tool_schema(tool) for tool in tools]
     if (lines[-1:] != [_PROBE_USER] or user.count(_PROBE_USER) != 1
-            or canonical_json(definitions) != canonical_json(expected)):
+            or len(definitions) != len(tools)
+            or canonical_json(definitions) != canonical_json([_tool_schema(tool, item)
+                                                              for tool, item in zip(tools, definitions)])):
         raise RegistryError(_RENDER_UNSUPPORTED)
 
 

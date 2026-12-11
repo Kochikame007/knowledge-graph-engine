@@ -73,3 +73,11 @@ python3.14 -B -m kge_v5 go-graph graph-tool-probe --ollama-url $approvedLoopback
 ```
 
 All 27 focused offline regressions passed. QE owns the second command on its approved disposable listener. Check that `probe.json` reports `sourceFreeProbe: passed` and `freshToolSchemaCount: 8`, recheck the exact installed template, and retain the two source-free chat captures. Four measured questions remain unused pending this gate. Developer made no Ollama calls. Generation settings and fallback policy are unchanged.
+
+### Installed schema serialization correction
+
+Independent QE held `9991028` before inference because the installed serializer omitted `parameters.additionalProperties: false` from all eight rendered tool definitions. It also omitted the empty `required` array for `graph_runtime`. The fresh render witness now allows only these two omissions when the expected values are exactly `false` or an empty array. It still compares any explicit value and the rest of each definition, including order. Request schemas and host argument validation remain strict.
+
+The paired offline replay used the exact fresh capture at SHA-256 `eace7d6d126a624f16b14d12dd486ed827f1dce2d0f90116cc2e56056cfcb3e5` and the retained exact follow-up at `19b66af6b96d4a30269be33c86fe59f84e12db568d67a64d5aba79c12bf60056`. The corrected probe reported `sourceFreeProbe: passed` and `freshToolSchemaCount: 8` against the recorded template. Each request matched the captured bytes. Admission and loaded-model checks were stubbed for offline replay, and no socket was opened. The 27 focused regressions passed, including denials for explicit mismatched values, removed nonempty requirements, reordered definitions and added schema fields. [Paired replay script](../demo-output/orrbit-render-schema-dev/replay.py) · [Verification and digests](../demo-output/orrbit-render-schema-dev/verification.json)
+
+Run the paired offline replay with `python3.14 -B demo-output/orrbit-render-schema-dev/replay.py`. Rerun the focused suite and the installed source-free `graph-tool-probe` using the commands above. The four benchmark questions remain unused pending independent installed qualification.

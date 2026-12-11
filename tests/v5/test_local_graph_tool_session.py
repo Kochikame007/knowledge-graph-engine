@@ -210,13 +210,22 @@ class LocalGraphToolSessionTests(unittest.TestCase):
             parameters = tool["function"]["parameters"]
             if parameters.get("required") == []:
                 parameters.pop("required")
+            parameters.pop("additionalProperties")
         system = ("system", "graph_probe_systemWhen you receive a tool call response, use the output.")
         user = ("user", "graph_probe_user")
         assistant = ("assistant", '{"name": "kge_probe_tool", "parameters": {"marker":"graph_probe_argument"}}')
         tool_result = ("ipython", "graph_probe_result")
         waiting = ("assistant", "")
-        offers = "\n".join(map(json.dumps, definitions))
-        fresh = render_roles(system, ("user", offers + "\n" + user[1]), waiting)
+        def fresh_render(advertised):
+            offers = "\n".join(map(json.dumps, advertised))
+            return render_roles(system, ("user", offers + "\n" + user[1]), waiting)
+
+        def change_parameters(index, update):
+            advertised = deepcopy(definitions)
+            update(advertised[index]["function"]["parameters"])
+            return fresh_render(advertised)
+
+        fresh = fresh_render(definitions)
         followup = render_roles(system, user, assistant, tool_result, waiting)
         self.assertEqual(followup.count("kge_probe_tool"), 1)
         with TemporaryDirectory() as folder:
@@ -231,11 +240,16 @@ class LocalGraphToolSessionTests(unittest.TestCase):
                 self.assertEqual(result["freshToolSchemaCount"], len(tools))
                 first, second = [call.args[2] for call in request.call_args_list[1:]]
                 self.assertEqual(first["tools"], list(tools))
+                self.assertTrue(all(tool["function"]["parameters"]["additionalProperties"] is False
+                                    for tool in first["tools"]))
                 self.assertEqual([row["role"] for row in first["messages"]], ["system", "user"])
                 self.assertEqual([row["role"] for row in second["messages"]], ["system", "user", "assistant", "tool"])
                 self.assertTrue(all(wire["_debug_render_only"] and wire["options"]["num_predict"] == 1
                                     for wire in (first, second)))
                 check_loaded.assert_called_once()
+                for advertised in (fresh_render(tools), change_parameters(0, lambda p: p.update(additionalProperties=False))):
+                    request.side_effect = [metadata, native_render(advertised), native_render(followup)]
+                    transport.probe(monotonic() + 2, {})
                 transport.template_sha = "0" * 64
                 request.side_effect = [metadata]
                 with self.assertRaisesRegex(RegistryError, "GRAPH_TOOL_NATIVE_TEMPLATE_CHANGED"):
@@ -243,7 +257,13 @@ class LocalGraphToolSessionTests(unittest.TestCase):
                 transport.template_sha = None
                 variants = (
                     (render_roles(system, user, waiting), followup),
-                    (fresh.replace('"additionalProperties": false', '"additionalProperties": true', 1), followup),
+                    (change_parameters(0, lambda p: p.update(additionalProperties=True)), followup),
+                    (change_parameters(0, lambda p: p.update(additionalProperties=0)), followup),
+                    (change_parameters(0, lambda p: p.update(additionalProperties=None)), followup),
+                    (change_parameters(0, lambda p: p.pop("required")), followup),
+                    (change_parameters(0, lambda p: p.update(type="array")), followup),
+                    (change_parameters(0, lambda p: p.update(minProperties=0)), followup),
+                    (fresh_render(definitions[::-1]), followup),
                     (fresh, render_roles(system, user, tool_result, assistant, waiting)),
                     (fresh, followup.replace("graph_probe_argument", "wrong_argument")),
                     (fresh, followup.replace("graph_probe_result", "graph_probe_result unrelated")),
