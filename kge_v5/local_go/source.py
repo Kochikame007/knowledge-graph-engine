@@ -19,6 +19,7 @@ MAX_BLOB = 1024 * 1024
 MAX_BYTES = 32 * MAX_BLOB
 MAX_GIT_METADATA = 150_000
 MAX_DECLARATION_BYTES = 8 * MAX_BLOB
+MAX_TOPOLOGY_BYTES = 16 * MAX_BLOB
 _OID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 _GITHUB = re.compile(r"https://github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/"
                      r"([A-Za-z0-9_.-]{1,100})/?")
@@ -92,6 +93,27 @@ def _declaration_lane(parts):
     return None
 
 
+def _compose(path):
+    return re.fullmatch(r"(?:docker-)?compose(?:\.[a-z0-9_-]+)?\.ya?ml", path.rsplit("/", 1)[-1]) is not None
+
+
+def _topology_inputs(root, candidates):
+    if not any(_compose(path) for path in candidates):
+        return None
+    data, withheld, used = {}, {}, 0
+    # Read manifests first so a bounded scan retains the inventory of service declarations.
+    for path in sorted(candidates, key=lambda path: (not _compose(path), path)):
+        object_id, size, ordinary = candidates[path]
+        if not ordinary:
+            withheld[path] = "source_excluded"
+        elif size > MAX_BLOB or used + size > MAX_TOPOLOGY_BYTES:
+            withheld[path] = "blob_budget"
+        else:
+            data[path] = _blob(root, object_id, size)
+            used += size
+    return data, withheld
+
+
 def _snapshot(root, name, origin=None, expected=None, *, include_examples=False):
     root = _checkout_root(LocalBinding("repo:local-go", root))
     metadata = root / ".git"
@@ -120,6 +142,7 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
 
     go, manifests, skipped, seen, inventory, declaration_inputs = {}, {}, {}, {}, {}, {}
     used = declaration_bytes = 0
+    topology_candidates = {}
     for row in rows:
         header, path = row.split(b"\t", 1)
         parts = _portable_parts(path, seen)
@@ -128,6 +151,9 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
         regular = kind == b"blob" and mode in (b"100644", b"100755")
         inventory[path] = {"kind": kind.decode("ascii"), "bytes": None if size == b"-" else int(size),
                            "ordinary": regular and not _excluded(parts)}
+        if (_compose(path) or parts[-1].startswith("Dockerfile")
+                or parts[-1].endswith((".py", ".html", ".jinja", ".jinja2", ".js", ".mjs", ".dockerignore"))):
+            topology_candidates[path] = (object_id, int(size) if regular else 0, inventory[path]["ordinary"])
         declared_lane = _declaration_lane(parts)
         if declared_lane:
             if not inventory[path]["ordinary"]:
@@ -154,6 +180,7 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
                 data = _blob(root, object_id, int(size))
             used += len(data)
             (go if path.endswith(".go") else manifests)[path] = data
+    topology_inputs = _topology_inputs(root, topology_candidates)
     _checked_commit(root, commit, origin, metadata_only=True)
     if origin is None:
         try:
@@ -161,7 +188,7 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
             _, name = github_url(configured.decode("utf-8").rstrip("\r\n"))
         except (RegistryError, UnicodeError):
             pass
-    return commit, tree, name, go, manifests, skipped, len(rows), inventory, declaration_inputs
+    return commit, tree, name, go, manifests, skipped, len(rows), inventory, declaration_inputs, topology_inputs
 
 
 def load_snapshot(checkout, url, output, expected=None, *, include_examples=False):

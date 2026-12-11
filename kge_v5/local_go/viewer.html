@@ -69,9 +69,9 @@ canvas {display:block; width:100%; height:clamp(300px,52vh,580px); min-width:48r
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
-const {bundle: base, revision, tree, profile, declarations} = JSON.parse(byId("data").textContent);
+const {bundle: base, revision, tree, profile, declarations, topology} = JSON.parse(byId("data").textContent);
 const bundle = Object.fromEntries(["nodes", "edges", "evidence"].map(key => [
-  key, [...base[key], ...(declarations?.[key] ?? [])]
+  key, [...base[key], ...(declarations?.[key] ?? []), ...(topology?.[key] ?? [])]
 ]));
 const text = (id, value) => { byId(id).textContent = value; };
 const label = row => row.name ?? row.path;
@@ -91,20 +91,29 @@ const canvas = byId("diagram"), ink = canvas.getContext("2d");
 const visibleNodes = new Set(), visibleEdges = new Map();
 const points = new Map(), hitEdges = [];
 const NODE_LIMIT = 24, EDGE_LIMIT = 36, EXPANSION_LIMIT = 12;
-const groupColors = {Go:"#ffffff", Docs:"#f5ecd6", Modules:"#e1e9fa", Workflows:"#e8eddf", Files:"#edf0f2"};
+const groupColors = {Go:"#ffffff", Docs:"#f5ecd6", Modules:"#e1e9fa", Workflows:"#e8eddf", Files:"#edf0f2",
+  Application:"#f2e5f3"};
 const verbs = {DECLARES:"declares", REFERENCES:"references", CALLS:"calls", DECLARES_DOCUMENT:"contains the document",
   HAS_HEADING:"contains the heading", LINKS_TO:"has a declared link to", DECLARES_MODULE:"declares the module",
   DECLARES_GO_VERSION:"declares the Go version", REQUIRES:"declares a requirement for", REPLACES:"declares a replacement",
   DECLARES_WORKFLOW:"declares the workflow", HAS_JOB:"contains the job", NEEDS:"declares a dependency on",
-  USES:"declares use of"};
+  USES:"declares use of", PAGE_CALLS_ENDPOINT:"contains a request to", ENDPOINT_RUN_BY:"is bound to the declared launch of"};
 const types = {File:"Tracked file", Document:"Markdown document", Heading:"Markdown heading",
   Module:"Go module declaration", GoVersion:"Declared Go version", ModuleVersion:"Declared module requirement",
-  Replacement:"Declared module replacement", Workflow:"Actions workflow", Job:"Actions job", Reference:"Recorded reference"};
+  Replacement:"Declared module replacement", Workflow:"Actions workflow", Job:"Actions job", Reference:"Recorded reference",
+  UIPage:"UI page", APIEndpoint:"API endpoint", Service:"Declared service"};
+for (const kind of ["UIPage", "APIEndpoint", "Service"]) {
+  if (!topology?.nodes.some(node => node.kind === kind)) continue;
+  const item = document.createElement("span");
+  item.textContent = types[kind];
+  document.querySelector(".legend").append(item);
+}
 text("commit", base.snapshot.commit);
 text("tree", tree);
 text("revision", revision);
 text("counts", "Full artifact: " + bundle.nodes.length + " nodes, " + bundle.edges.length + " directed links. "
-  + base.nodes.length + " Go nodes and " + (bundle.nodes.length - base.nodes.length) + " declaration nodes.");
+  + base.nodes.length + " Go nodes and " + (declarations?.nodes.length ?? 0) + " declaration nodes."
+  + (topology ? " " + topology.nodes.length + " application topology nodes. Runtime behavior is unknown." : ""));
 text("profile", (profile.target
   ? profile.target + ", Go " + profile.release + ", tags " + (profile.tags.join(", ") || "none") + ", cgo disabled."
   : "Default build context. Conditional files stay outside the graph.")
@@ -117,10 +126,16 @@ for (const relation of Object.keys(verbs).slice(3)) {
   option.textContent = verbs[relation];
   byId("relation").append(option);
 }
+function evidenceFor(record) {
+  const ids = record.evidenceIds ?? (record.evidenceId ? [record.evidenceId] : []);
+  return ids.map(id => citations.get(id));
+}
+function citationLocation(cite) {
+  return nodes.get(cite.fileId).path + ":" + cite.startLine + "–" + cite.endLine;
+}
 function locate(edge) {
-  const cite = citations.get(edge.evidenceId);
-  return nodes.get(cite.fileId).path + ":" + cite.startLine + "–" + cite.endLine + ". SHA-256 " + cite.sha256
-    + ". Edge " + edge.id + ". Evidence " + cite.id + ".";
+  return evidenceFor(edge).map(cite => citationLocation(cite) + ". SHA-256 " + cite.sha256
+    + ". Edge " + edge.id + ". Evidence " + cite.id + ".").join(" ");
 }
 function showNode() {
   if (!seed) return;
@@ -129,7 +144,7 @@ function showNode() {
   const declaration = inEdges.find(edge => edge.type.startsWith("DECLARES") || edge.type.startsWith("HAS_")
     || edge.type === "REQUIRES" || edge.type === "REPLACES");
   const supporting = declaration ?? inEdges[0];
-  const source = node.path ?? (supporting ? nodes.get(citations.get(supporting.evidenceId).fileId).path : null);
+  const source = node.path ?? (supporting ? nodes.get(evidenceFor(supporting)[0].fileId).path : null);
   const type = node.kind === "Symbol" ? (node.name.startsWith("(") ? "Go method" : "Go function") : types[node.kind];
   const details = {"Type": type, "Source name": label(node), "Identifier": node.id,
     "Source context": source ?? "Pinned repository",
@@ -137,6 +152,12 @@ function showNode() {
                            : "Tracked at the displayed commit."};
   if (node.state) details["Reference status"] = node.state;
   if (node.scope) details["Declaration scope"] = node.scope.replaceAll("_", " ");
+  if (node.route) details["Registered request"] = node.method + " " + node.route;
+  if (node.handler) details["Handler"] = node.handler;
+  if (node.template) details["Template"] = node.template;
+  if (node.entryPoint) details["Declared launch"] = node.entryPoint + " · build context " + node.buildContext;
+  if (node.evidenceIds) details["Evidence"] = evidenceFor(node).map(cite => citationLocation(cite)
+    + ". SHA-256 " + cite.sha256 + ". Evidence " + cite.id + ".").join(" ");
   byId("node-detail").replaceChildren();
   for (const [label, value] of Object.entries(details)) {
     const term = document.createElement("dt"), description = document.createElement("dd");
@@ -233,12 +254,16 @@ function showLinks() {
   const offset = relationshipPage * 80;
   byId("links").replaceChildren(...results.slice(offset, offset + 80).map(([edge, orientation]) => {
     const result = document.createElement("li");
-    const cite = citations.get(edge.evidenceId);
+    const support = evidenceFor(edge);
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = "Pinned citation";
-    details.append(summary, nodes.get(cite.fileId).path + ":" + cite.startLine + "–" + cite.endLine,
-      document.createElement("br"), "SHA-256 " + cite.sha256, document.createElement("br"), edge.id);
+    summary.textContent = support.length === 1 ? "Pinned citation" : "Pinned citations";
+    details.append(summary);
+    for (const cite of support) {
+      details.append(citationLocation(cite), document.createElement("br"), "SHA-256 " + cite.sha256,
+        document.createElement("br"));
+    }
+    details.append(edge.id);
     const evidenceButton = document.createElement("button");
     evidenceButton.type = "button";
     evidenceButton.dataset.edge = edge.id;
@@ -263,8 +288,10 @@ function paint() {
   const center = [canvas.width / 2, canvas.height / 2];
   const around = [...visibleNodes].filter(id => id !== seed);
   if (mixed) {
-    [...visibleNodes].forEach((id, index) => points.set(id, [
-      index % 2 ? 825 : 275, 70 + Math.floor(index / 2) * 150
+    const application = [...visibleNodes].filter(id => category(nodes.get(id)) === "Application");
+    application.forEach((id, index) => points.set(id, [canvas.width * (index + .5) / application.length, 65]));
+    [...visibleNodes].filter(id => !points.has(id)).forEach((id, index) => points.set(id, [
+      index % 2 ? 825 : 275, application.length ? 180 + Math.floor(index / 2) * 120 : 70 + Math.floor(index / 2) * 150
     ]));
   } else {
     points.set(seed, center);
@@ -286,19 +313,23 @@ function paint() {
   ink.font = "14px system-ui";
   ink.textAlign = "center";
   ink.textBaseline = "middle";
-  const halfWidth = mixed ? 195 : 63;
   for (const [id, [x, y]] of points) {
+    const halfWidth = nodeHalfWidth(id);
+    const row = nodes.get(id);
     ink.fillStyle = id === seed ? "#17394b" : groupColors[category(nodes.get(id))];
     ink.strokeStyle = "#315466";
     ink.lineWidth = id === seed ? 3 : 1;
     ink.fillRect(x - halfWidth, y - 17, halfWidth * 2, 34);
     ink.strokeRect(x - halfWidth, y - 17, halfWidth * 2, 34);
     ink.fillStyle = id === seed ? "#ffffff" : "#172e39";
-    const name = label(nodes.get(id));
+    const name = mixed && category(row) === "Application" ? types[row.kind] + " · " + label(row) : label(row);
     let length = name.length, displayed = name;
     while (length > 0 && ink.measureText(displayed).width > halfWidth * 2 - 14) displayed = name.slice(0, --length) + "…";
     ink.fillText(displayed, x, y);
   }
+}
+function nodeHalfWidth(id) {
+  return mixed ? category(nodes.get(id)) === "Application" ? 145 : 195 : 63;
 }
 function stroke(edge, index, count) {
   const [fx, fy] = points.get(edge.from), [tx, ty] = points.get(edge.to);
@@ -316,11 +347,12 @@ function stroke(edge, index, count) {
   } else {
     const dx = tx - fx, dy = ty - fy, distance = Math.hypot(dx, dy);
     const ux = dx / distance, uy = dy / distance;
-    const radius = Math.min((mixed ? 195 : 63) / Math.abs(ux), 17 / Math.abs(uy));
+    const startRadius = Math.min(nodeHalfWidth(edge.from) / Math.abs(ux), 17 / Math.abs(uy));
+    const endRadius = Math.min(nodeHalfWidth(edge.to) / Math.abs(ux), 17 / Math.abs(uy));
     const offset = (index - (count - 1) / 2) * 23 * (edge.from < edge.to ? 1 : -1);
     const cx = (fx + tx) / 2 - uy * offset, cy = (fy + ty) / 2 + ux * offset;
-    const sx = fx + ux * radius, sy = fy + uy * radius;
-    x = tx - ux * radius; y = ty - uy * radius;
+    const sx = fx + ux * startRadius, sy = fy + uy * startRadius;
+    x = tx - ux * endRadius; y = ty - uy * endRadius;
     angle = Math.atan2(y - cy, x - cx);
     ink.moveTo(sx, sy);
     ink.quadraticCurveTo(cx, cy, x, y);
@@ -339,7 +371,7 @@ canvas.addEventListener("click", event => {
   const bounds = canvas.getBoundingClientRect();
   const x = (event.clientX - bounds.left) * canvas.width / bounds.width;
   const y = (event.clientY - bounds.top) * canvas.height / bounds.height;
-  const node = [...points].find(([, [a, b]]) => Math.abs(x - a) <= (mixed ? 195 : 63) && Math.abs(y - b) <= 17);
+  const node = [...points].find(([id, [a, b]]) => Math.abs(x - a) <= nodeHalfWidth(id) && Math.abs(y - b) <= 17);
   if (node) {
     choose(node[0], true, false);
     return;
@@ -380,13 +412,28 @@ function overview() {
     visibleNodes.add(edge.from);
     visibleNodes.add(edge.to);
   }
+  const path = applicationPath();
+  for (const edge of path) {
+    visibleEdges.set(edge.id, edge);
+    visibleNodes.add(edge.from);
+    visibleNodes.add(edge.to);
+  }
   if (!visibleNodes.size) {
     if (initialNode) choose(initialNode, false, false);
     return;
   }
   text("graph-status", visibleNodes.size + " visible nodes, " + visibleEdges.size
     + " visible links in the overview. Select a node to explore up to 24 nodes and 36 links.");
-  choose(visibleNodes.values().next().value, true, false);
+  choose(path[0]?.from ?? visibleNodes.values().next().value, true, false);
+}
+function applicationPath() {
+  const application = topology?.edges ?? [];
+  for (const edge of application) {
+    if (edge.type !== "PAGE_CALLS_ENDPOINT") continue;
+    const launch = outgoing.get(edge.to)?.find(item => item.type === "ENDPOINT_RUN_BY");
+    if (launch) return [edge, launch];
+  }
+  return application.slice(0, 1);
 }
 function navigation(title, action) {
   const control = document.createElement("button");
@@ -406,7 +453,12 @@ for (const lane of ["Go", "Docs", "Modules", "Workflows"]) {
     choose(node);
   }).disabled = !node;
 }
-if (declarations?.nodes.length) overview();
+if (topology?.nodes.length) navigation("Application", () => {
+  byId("direction").value = "both";
+  byId("relation").value = "";
+  choose(applicationPath()[0]?.from ?? topology.nodes.find(row => row.kind !== "File").id);
+});
+if (declarations?.nodes.length || topology?.nodes.length) overview();
 else if (initialNode) choose(initialNode, false, false);
 else text("graph-status", "This artifact contains no represented nodes.");
 </script>
