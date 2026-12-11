@@ -97,7 +97,12 @@ const verbs = {DECLARES:"declares", REFERENCES:"references", CALLS:"calls", DECL
   HAS_HEADING:"contains the heading", LINKS_TO:"has a declared link to", DECLARES_MODULE:"declares the module",
   DECLARES_GO_VERSION:"declares the Go version", REQUIRES:"declares a requirement for", REPLACES:"declares a replacement",
   DECLARES_WORKFLOW:"declares the workflow", HAS_JOB:"contains the job", NEEDS:"declares a dependency on",
-  USES:"declares use of", PAGE_CALLS_ENDPOINT:"contains a request to", ENDPOINT_RUN_BY:"is bound to the declared launch of"};
+  USES:"declares use of", PAGE_CALLS_ENDPOINT:"contains a request to", ENDPOINT_RUN_BY:"is bound to the declared launch of",
+  DECLARED_PAGE_REQUEST_MATCH:"has a literal request matching the endpoint declaration",
+  DECLARED_ENDPOINT_HOSTING:"is declared in the factory named by the service entry"};
+const authorityLabels = {opaque_application_initializer:"Opaque app initializer", literal_flask_configuration:"Literal Flask configuration",
+  fixed_error_handler_registration:"Declared error handler registration", declared_launch_effects_unknown:"Declared launch",
+  mounted_configuration_unknown:"Mounted configuration"};
 const types = {File:"Tracked file", Document:"Markdown document", Heading:"Markdown heading",
   Module:"Go module declaration", GoVersion:"Declared Go version", ModuleVersion:"Declared module requirement",
   Replacement:"Declared module replacement", Workflow:"Actions workflow", Job:"Actions job", Reference:"Recorded reference",
@@ -137,6 +142,15 @@ function locate(edge) {
   return evidenceFor(edge).map(cite => citationLocation(cite) + ". SHA-256 " + cite.sha256
     + ". Edge " + edge.id + ". Evidence " + cite.id + ".").join(" ");
 }
+function authorityDetail(edge) {
+  if (!edge.effectiveRouting) return "";
+  const gaps = edge.authorityGaps.map(gap => (authorityLabels[gap.kind] ?? gap.kind) + ": "
+    + gap.evidenceIds.map(id => {
+      const cite = citations.get(id);
+      return citationLocation(cite) + " · SHA-256 " + cite.sha256;
+    }).join("; "));
+  return " Declaration match only. Effective routing, startup, authentication, and runtime behavior are unknown. " + gaps.join(". ") + ".";
+}
 function showNode() {
   if (!seed) return;
   const node = nodes.get(seed);
@@ -156,6 +170,7 @@ function showNode() {
   if (node.handler) details["Handler"] = node.handler;
   if (node.template) details["Template"] = node.template;
   if (node.entryPoint) details["Declared launch"] = node.entryPoint + " · build context " + node.buildContext;
+  if (node.effectiveRouting) details["Effective routing"] = "Unknown";
   if (node.evidenceIds) details["Evidence"] = evidenceFor(node).map(cite => citationLocation(cite)
     + ". SHA-256 " + cite.sha256 + ". Evidence " + cite.id + ".").join(" ");
   byId("node-detail").replaceChildren();
@@ -181,7 +196,7 @@ function inspect(edge, focus = true) {
   const direction = edge.from === edge.to ? "Returns to this node" : edge.from === seed ? "Outgoing from selected node"
     : edge.to === seed ? "Incoming to selected node" : "Direction follows source to target";
   text("edge-detail", direction + ". " + label(nodes.get(edge.from)) + " " + verbs[edge.type]
-    + " " + label(nodes.get(edge.to)) + ". " + locate(edge));
+    + " " + label(nodes.get(edge.to)) + ". " + locate(edge) + authorityDetail(edge));
   paint();
   for (const control of byId("links").querySelectorAll("button[data-edge]")) {
     control.setAttribute("aria-pressed", String(control.dataset.edge === selectedEdge));
@@ -428,10 +443,13 @@ function overview() {
 }
 function applicationPath() {
   const application = topology?.edges ?? [];
-  for (const edge of application) {
-    if (edge.type !== "PAGE_CALLS_ENDPOINT") continue;
-    const launch = outgoing.get(edge.to)?.find(item => item.type === "ENDPOINT_RUN_BY");
-    if (launch) return [edge, launch];
+  for (const [request, hosting] of [["PAGE_CALLS_ENDPOINT", "ENDPOINT_RUN_BY"],
+                                     ["DECLARED_PAGE_REQUEST_MATCH", "DECLARED_ENDPOINT_HOSTING"]]) {
+    for (const edge of application) {
+      if (edge.type !== request) continue;
+      const launch = outgoing.get(edge.to)?.find(item => item.type === hosting);
+      if (launch) return [edge, launch];
+    }
   }
   return application.slice(0, 1);
 }

@@ -110,6 +110,34 @@ def recovery_sample():
     return files
 
 
+def declared_sample():
+    files = recovery_sample()
+    docker = "backend/Dockerfile"
+    files[docker] = files[docker].replace("--gid readers reader", "--gid readers --shell /bin/bash reader").replace(
+        "RUN chown -R reader:readers /application", "RUN mkdir -p /application/widget/cache && chown reader:readers /application/widget/cache")
+    config = "backend/settings/gunicorn.py"
+    files[config] = files[config].replace("    import resource", "    from gevent import get_hub\n    import resource").replace(
+        "    limits =", "    hub = get_hub()\n    hub.threadpool.maxsize = 8\n    limits =")
+    factory = "backend/widget/__init__.py"
+    files[factory] = files[factory].replace("from pathlib import Path", "from .extensions import cache\nfrom pathlib import Path").replace(
+        "def make_site(", "def unavailable(error):\n    return 'unavailable'\n\ndef make_site(").replace(
+        "    from .installer import attach", "    site.config['DISPLAY_FEATURE'] = True\n    for code in (404, 500):\n"
+        "        site.register_error_handler(code, unavailable)\n    cache.init_app(site)\n    from .installer import attach")
+    files["backend/widget/extensions.py"] = "from cache_package import Cache\ncache = Cache()\n"
+    page = "backend/widget/screens.py"
+    files[page] = files[page].replace("Blueprint, render_template", "Blueprint, render_template, current_app").replace(
+        "from flask_login import login_required", "from flask_login import login_required\nfrom web_types import PageName").replace(
+        "def show():", "def show(section: PageName = 'home'):").replace(
+        "details = {'rows': 3}", "details = current_app.config.get('DISPLAY_FEATURE', False)")
+    template = "backend/widget/templates/overview.html"
+    files[template] = files[template].replace("<h1>Inventory</h1>",
+        "<h1>Inventory</h1>{% if details %}<p>{{ details.name|forceescape }}</p>{% else %}<p>Welcome</p>{% endif %}")
+    script = "backend/widget/static/inventory.js"
+    files[script] = files[script].replace("  function requestStats()", "  const labelNode = document.createElement('span');\n"
+        "  labelNode.appendChild(document.createTextNode('Inventory'));\n  function requestStats()")
+    return files
+
+
 class ApplicationTopologyTests(unittest.TestCase):
     def project(self, changes=None, withheld=None):
         sources = sample()
@@ -296,6 +324,78 @@ class ApplicationTopologyTests(unittest.TestCase):
             with self.subTest(path=path, source=source):
                 denied, _, _ = self.project({**fixture, path: source})
                 self.assertFalse(any(edge["type"] == "PAGE_CALLS_ENDPOINT" for edge in denied["edges"]))
+
+    def test_declared_chain_cites_authority_gaps_and_keeps_strict_separate(self):
+        graph, summary, source = self.project(declared_sample())
+        self.assertEqual(graph["schemaVersion"], "kge-application-topology/2")
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+        self.assertEqual(summary["omissions"]["effective_routing_unproved"], 1)
+        nodes = {row["id"]: row for row in graph["nodes"]}
+        evidence = {row["id"]: row for row in graph["evidence"]}
+        for link in graph["edges"]:
+            self.assertEqual(link["effectiveRouting"], "unknown")
+            self.assertEqual(link["basis"], "explicit_declarations")
+            gaps = {item["kind"]: item["evidenceIds"] for item in link["authorityGaps"]}
+            self.assertTrue({"opaque_application_initializer", "mounted_configuration_unknown",
+                             "declared_launch_effects_unknown"} <= gaps.keys())
+            citations = []
+            for id_ in gaps["opaque_application_initializer"]:
+                cite = evidence[id_]
+                self.assertIn(id_, link["evidenceIds"])
+                path = nodes[cite["fileId"]]["path"]
+                lines = source[path].splitlines(keepends=True)
+                fragment = b"".join(lines[cite["startLine"] - 1:cite["endLine"]])
+                self.assertEqual(sha256(fragment).hexdigest(), cite["sha256"])
+                citations.append(fragment.strip())
+            self.assertIn(b"cache.init_app(site)", citations)
+            self.assertIn(b"from cache_package import Cache", citations)
+        strict, _, _ = self.project(recovery_sample())
+        self.assertEqual(strict["schemaVersion"], "kge-application-topology/1")
+        self.assertEqual({edge["type"] for edge in strict["edges"]}, {"PAGE_CALLS_ENDPOINT", "ENDPOINT_RUN_BY"})
+
+    def test_opaque_initializer_alone_withholds_strict_edges(self):
+        fixture = recovery_sample()
+        path = "backend/widget/__init__.py"
+        fixture[path] = ("from external_plugin import init_app as init_plugin\n" + fixture[path]).replace(
+            "    attach(site)", "    init_plugin(site)\n    attach(site)")
+        graph, summary, _ = self.project(fixture)
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+        for edge in graph["edges"]:
+            self.assertIn("opaque_application_initializer", {gap["kind"] for gap in edge["authorityGaps"]})
+
+    def test_declared_controls_preserve_authority_and_ownership_denials(self):
+        fixture = declared_sample()
+        factory, config, docker = "backend/widget/__init__.py", "backend/settings/gunicorn.py", "backend/Dockerfile"
+        page, endpoint = "backend/widget/screens.py", "backend/widget/inventory.py"
+        script, html = "backend/widget/static/inventory.js", "backend/widget/templates/overview.html"
+        changes = (
+            (factory, fixture[factory].replace("cache.init_app(site)", "site.add_url_rule('/api/inventory', view_func=other)")),
+            (factory, fixture[factory].replace("cache.init_app(site)", "site = another\n    cache.init_app(site)")),
+            (factory, fixture[factory].replace("register_error_handler(code, unavailable)", "add_url_rule(code, unavailable)")),
+            (factory, fixture[factory].replace("'DISPLAY_FEATURE'", "'SERVER_NAME'")),
+            (config, fixture[config].replace("hub.threadpool.maxsize", "hub.chdir")),
+            (docker, fixture[docker].replace("/application/widget/cache", "/application/widget/static")),
+            (page, fixture[page].replace("enhanced=True", "enhanced=details")),
+            (page, fixture[page].replace("def show(section: PageName = 'home')", "def show(section: PageName)")),
+            (endpoint, fixture[endpoint].replace("methods=['GET']", "methods=['POST']")),
+            (endpoint, fixture[endpoint] + "@catalog.get('/api/inventory')\ndef duplicate():\n    return []\n"),
+            (script, fixture[script].replace("createElement('span')", "createElement('script')")),
+            (script, fixture[script].replace("fetch('/api/inventory')", "fetch('/api/' + label)")),
+            (html, fixture[html].replace("<p>{{ details.name|forceescape }}</p>", "<script src='/external.js'></script>")),
+            (html, fixture[html].replace("<p>{{ details.name|forceescape }}</p>", "<base href='https://other.invalid/'>")),
+            (html, fixture[html].replace("|forceescape", "")),
+            ("backend/widget/extensions.py", "from cache_package import Cache\ncache = Cache()\ncache.init_app = override\n"),
+            ("compose.yaml", fixture["compose.yaml"].replace("    build:", "    command: other\n    build:")),
+        )
+        for path, value in changes:
+            with self.subTest(path=path, value=value):
+                graph, _, _ = self.project({**fixture, path: value})
+                self.assertFalse(any(edge["type"] in {"DECLARED_PAGE_REQUEST_MATCH", "PAGE_CALLS_ENDPOINT"}
+                                     for edge in graph["edges"]))
+        child = fixture[html].replace("<script defer src=\"{{ url_for('static', filename='inventory.js') }}\"></script>", "")
+        parent = "backend/widget/templates/frame.html"
+        graph, _, _ = self.project({**fixture, html: child, parent: fixture[parent].replace("shared.js", "inventory.js")})
+        self.assertFalse(any(edge["type"] == "DECLARED_PAGE_REQUEST_MATCH" for edge in graph["edges"]))
 
     def test_ordinary_git_build_embeds_optional_addendum(self):
         with TemporaryDirectory() as scratch:

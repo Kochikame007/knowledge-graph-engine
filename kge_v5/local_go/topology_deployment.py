@@ -177,13 +177,14 @@ _CONFIG_IMPORTS = {"os", "multiprocessing", "resource"}
 _WORKER_FIELDS = {"resource", "resource_limit", "rlimit", "soft_limit", "hard_limit", "max_requests", "threads"}
 
 
-def config_support(path, text, context, inventory):
+def config_support(path, text, context, inventory, *, declared=False):
     settings = {"bind", "workers", "worker_class", "threads", "worker_connections", "timeout", "graceful_timeout",
                 "keepalive", "accesslog", "errorlog", "loglevel", "capture_output", "max_requests", "max_requests_jitter",
                 "preload_app", "backlog"}
     hooks = {"on_starting", "when_ready", "post_fork", "post_worker_init", "worker_exit", "on_exit"}
+    imports_to_check = _CONFIG_IMPORTS | ({"gevent"} if declared else set())
     if any(posixpath.join(context, module + suffix) in inventory
-           for module in _CONFIG_IMPORTS for suffix in (".py", "/__init__.py")):
+           for module in imports_to_check for suffix in (".py", "/__init__.py")):
         raise Unsupported("gunicorn_config_import_shadowed")
     try:
         rows = ast.parse(text).body
@@ -203,7 +204,7 @@ def config_support(path, text, context, inventory):
                     and not row.returns and not row.args.defaults and not any(row.args.kw_defaults)
                     and all(arg.annotation is None for arg in (*row.args.args, *row.args.posonlyargs, *row.args.kwonlyargs))
                     and not row.args.vararg and not row.args.kwarg):
-                _gunicorn_hook(row)
+                _gunicorn_hook(row, declared=declared)
                 continue
             raise ValueError("unsupported Gunicorn setting")
     except (SyntaxError, ValueError, RecursionError):
@@ -227,24 +228,28 @@ def _worker_value(node, imports):
         ast.literal_eval(node)
 
 
-def _gunicorn_hook(row):
+def _gunicorn_hook(row, *, declared=False):
     parameters = {arg.arg for arg in row.args.args}
     worker_hooks = {"post_fork": 1, "post_worker_init": 0, "worker_exit": 1}
     index = worker_hooks.get(row.name)
     worker = row.args.args[index].arg if index is not None and index < len(row.args.args) else None
-    imports, local = set(), set()
+    imports, local, gevent, hubs = set(), set(), {}, set()
     for item in row.body:
         if isinstance(item, (ast.Pass, ast.Return)) and getattr(item, "value", None) is None:
             continue
         if isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant) and isinstance(item.value.value, str):
             continue
+        if declared and worker and _gevent_worker_step(item, parameters | imports | local, gevent, hubs):
+            continue
         if worker and isinstance(item, ast.Import) and all(alias.name in _CONFIG_IMPORTS and not alias.asname
-                                                           and alias.name not in parameters | local for alias in item.names):
+                                                           and alias.name not in parameters | local | gevent.keys() | hubs
+                                                           for alias in item.names):
             imports.update(alias.name for alias in item.names)
             continue
         if worker and isinstance(item, ast.Assign) and len(item.targets) == 1:
             target = item.targets[0]
-            if isinstance(target, ast.Name) and target.id not in parameters | imports | local and not target.id.startswith("__"):
+            if (isinstance(target, ast.Name) and target.id not in parameters | imports | local | gevent.keys() | hubs
+                    and not target.id.startswith("__")):
                 _hook_value(item.value, worker, imports, local)
                 local.add(target.id)
                 continue
@@ -259,10 +264,43 @@ def _gunicorn_hook(row):
                                     or target[2] not in {"debug", "info", "warning", "error", "critical"}):
             raise ValueError("unproved Gunicorn hook effect")
         for value in item.value.args:
-            _hook_value(value, worker, imports, local)
+            _hook_value(value, worker, imports, local, hubs)
 
 
-def _hook_value(node, worker, imports, local):
+def _gevent_worker_step(row, occupied, gevent, hubs):
+    if isinstance(row, (ast.Import, ast.ImportFrom)) and len(row.names) == 1:
+        alias, = row.names
+        direct = isinstance(row, ast.ImportFrom) and row.level == 0 and row.module == "gevent" and alias.name == "get_hub"
+        if direct or isinstance(row, ast.Import) and alias.name == "gevent":
+            symbol = alias.asname or alias.name
+            if symbol in occupied | gevent.keys() | hubs or symbol.startswith("__"):
+                raise ValueError("ambiguous worker hook import")
+            gevent[symbol] = direct
+            return True
+    if not isinstance(row, ast.Assign) or len(row.targets) != 1:
+        return False
+    target, = row.targets
+    value = row.value
+    if (isinstance(target, ast.Name) and target.id not in occupied | gevent.keys() | hubs and not target.id.startswith("__")
+            and isinstance(value, ast.Call) and not value.args and not value.keywords):
+        function = value.func
+        if (isinstance(function, ast.Name) and gevent.get(function.id) is True or
+                isinstance(function, ast.Attribute) and function.attr == "get_hub" and isinstance(function.value, ast.Name)
+                and gevent.get(function.value.id) is False):
+            hubs.add(target.id)
+            return True
+    return (_hub_limit(target, hubs) and isinstance(value, ast.Constant) and type(value.value) is int
+            and 1 <= value.value <= 1024)
+
+
+def _hub_limit(node, hubs):
+    return (isinstance(node, ast.Attribute) and node.attr == "maxsize" and isinstance(node.value, ast.Attribute)
+            and node.value.attr == "threadpool" and isinstance(node.value.value, ast.Name) and node.value.value.id in hubs)
+
+
+def _hook_value(node, worker, imports, local, hubs=frozenset()):
+    if _hub_limit(node, hubs):
+        return
     if isinstance(node, ast.Name) and node.id in local:
         return
     if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
@@ -274,13 +312,13 @@ def _hook_value(node, worker, imports, local):
         authority = node.func.value.id, node.func.attr
         if authority in {("resource", "getrlimit"), ("os", "getpid")} and authority[0] in imports:
             for value in node.args:
-                _hook_value(value, worker, imports, local)
+                _hook_value(value, worker, imports, local, hubs)
             return
     if isinstance(node, (ast.Tuple, ast.List, ast.JoinedStr)):
         for value in node.values if isinstance(node, ast.JoinedStr) else node.elts:
             if isinstance(value, ast.FormattedValue) and value.conversion == -1 and value.format_spec is None:
                 value = value.value
-            _hook_value(value, worker, imports, local)
+            _hook_value(value, worker, imports, local, hubs)
         return
     ast.literal_eval(node)
 
@@ -352,12 +390,19 @@ def _account(value):
     return _ACCOUNT.fullmatch(value) and value != "root"
 
 
-def _account_setup(value, groups, users, working):
+def _account_setup(value, groups, users, working, data_paths=None):
     for command in value.split(" && "):
         args = command.split()
         if len(args) < 2:
             raise Unsupported("unsupported_docker_setup")
         family, account = args[0], args[-1]
+        if data_paths is not None and family == "mkdir" and args[1] in {"-p", "--parents"} and len(args) > 2:
+            data_paths.update(_data_directory(path, working) for path in args[2:])
+            continue
+        if data_paths is not None and family == "chown" and len(args) >= 3 and _owned_by(args[1], users):
+            if not all(_data_directory(path, working) in data_paths for path in args[2:]):
+                raise Unsupported("unproved_docker_data_ownership")
+            continue
         if family == "chown":
             if (working is None or len(args) != 4 or args[1] not in {"-R", "--recursive"}
                     or account != "/" + working or not _owned_by(args[2], users)):
@@ -388,7 +433,7 @@ def _account_setup(value, groups, users, working):
                 if group is None:
                     raise Unsupported("unproved_docker_user_group")
             elif option in {"-s", "--shell"} and family in {"useradd", "adduser"} and argument in {
-                    "/usr/sbin/nologin", "/sbin/nologin", "/bin/false"}:
+                    "/usr/sbin/nologin", "/sbin/nologin", "/bin/false", *({"/bin/bash"} if data_paths is not None else set())}:
                 continue
             else:
                 raise Unsupported("unsupported_docker_account_option")
@@ -407,12 +452,24 @@ def _owned_by(value, users):
     return user in users and (not marker or users[user] == group)
 
 
-def docker_launch(path, text, context, inventory):
+def _data_directory(value, working):
+    if (working is None or not value.startswith("/") or not _PATH.fullmatch(value)
+            or ".." in value.split("/")):
+        raise Unsupported("unproved_docker_data_directory")
+    target = PurePosixPath("/" + value.lstrip("/"))
+    root = PurePosixPath("/" + working)
+    if not target.is_relative_to(root) or target == root:
+        raise Unsupported("unproved_docker_data_directory")
+    return target
+
+
+def docker_launch(path, text, context, inventory, *, declared=False):
     instructions = list(_docker_instructions(text))
     if not instructions or instructions[0][0] != "FROM" or not _PYTHON_BASE.fullmatch(instructions[0][1]):
         raise Unsupported("unsupported_docker_base")
     working, copies, launch, ran, requirements = None, 0, None, False, False
     groups, users, account, os_setup = {}, {}, None, False
+    data_paths = set() if declared else None
     for operation, value, first, last in instructions[1:]:
         if operation == "WORKDIR" and working is None and not copies and not launch and value.startswith("/"):
             working = relative("", value[1:])
@@ -440,7 +497,7 @@ def docker_launch(path, text, context, inventory):
             if not os_setup and not copies and _OS_PACKAGES.fullmatch(value):
                 os_setup = True
             else:
-                _account_setup(value, groups, users, working)
+                _account_setup(value, groups, users, working, data_paths)
         elif operation == "USER" and not account and not launch and _owned_by(value, users):
             account = value
         elif operation in {"CMD", "ENTRYPOINT"} and launch is None:
@@ -458,5 +515,12 @@ def docker_launch(path, text, context, inventory):
     launch, config = launch
     if config is None and posixpath.join(context, "gunicorn.conf.py") in inventory:
         raise Unsupported("unproved_implicit_gunicorn_config")
+    root = PurePosixPath("/" + working)
+    for target in data_paths or ():
+        for step in (target, *target.parents):
+            if step == root:
+                break
+            if posixpath.join(context, str(step.relative_to(root))) in inventory:
+                raise Unsupported("docker_data_directory_overlays_source")
     return launch, relative(context, config) if config else None, requirements, working, tuple(
-        (path, first, last) for _, _, first, last in instructions)
+        (path, first, last) for _, _, first, last in instructions), tuple(sorted(data_paths or ()))

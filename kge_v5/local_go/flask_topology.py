@@ -167,7 +167,7 @@ class Modules:
             raise Unsupported("framework_import_authority_shadowed")
 
 
-def bindings(module):
+def bindings(module, *, declared=False):
     """Inventory an ordinary module's top-level bindings and limit definition-time evaluation."""
     result = {}
     for row in body(module.body):
@@ -177,9 +177,11 @@ def bindings(module):
             args = row.args
             annotations = (arg.annotation for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs,
                                                        *filter(None, (args.vararg, args.kwarg))))
-            if (row.type_params or not _annotation(row.returns, result)
-                    or any(not _none_default(value) for value in (*args.defaults, *filter(None, args.kw_defaults)))
-                    or any(not _annotation(value, result) for value in annotations)):
+            annotation = _declared_annotation if declared else _annotation
+            default = (lambda node: isinstance(node, ast.Constant)) if declared else _none_default
+            if (row.type_params or not annotation(row.returns, result)
+                    or any(not default(value) for value in (*args.defaults, *filter(None, args.kw_defaults)))
+                    or any(not annotation(value, result) for value in annotations)):
                 raise Unsupported("unsupported_python_definition")
             keys = [row.name]
         else:
@@ -202,6 +204,18 @@ def from_import(bindings, symbol, module, imported):
     row = bindings.get(symbol)
     return (isinstance(row, ast.ImportFrom) and row.level == 0 and row.module == module
             and any(alias.name == imported and (alias.asname or alias.name) == symbol for alias in row.names))
+
+
+def _declared_annotation(value, names):
+    if _annotation(value, names):
+        return True
+    if isinstance(value, ast.Name):
+        binding = names.get(value.id)
+        return isinstance(binding, ast.ImportFrom) and any(
+            (alias.asname or alias.name) == value.id and not alias.name.startswith("_") for alias in binding.names)
+    if isinstance(value, ast.BinOp) and isinstance(value.op, ast.BitOr):
+        return _declared_annotation(value.left, names) and _declared_annotation(value.right, names)
+    return False
 
 
 def ordinary(bindings, special_calls=(), *, allow_routes=False):
@@ -321,9 +335,9 @@ def _local_bindings(function):
     return result
 
 
-def entry(modules, module, variable):
+def entry(modules, module, variable, *, declared=False):
     path, tree = modules.at(module)
-    names = bindings(tree)
+    names = bindings(tree, declared=declared)
     row = names.get(variable)
     _, value = assignment(row)
     if not isinstance(value, ast.Call) or not name(value.func) or value.args or value.keywords:
@@ -385,10 +399,149 @@ def _factory_body(statements, parameter):
             yield from _factory_body(row.body if branch else row.orelse, parameter)
 
 
-def application(modules, module, function, entry_module, entry_variable):
+def _literal_config_key(key):
+    return (isinstance(key, str) and re.fullmatch(r"[A-Z][A-Z0-9_]*", key)
+            and key not in {"SERVER_NAME", "APPLICATION_ROOT", "TRUSTED_HOSTS", "HOST_MATCHING", "SUBDOMAIN_MATCHING"}
+            and not key.startswith(("JINJA_", "STATIC_", "TEMPLATE_")))
+
+
+def _config_write(row, app):
+    if isinstance(row, ast.Assign) and len(row.targets) == 1:
+        target = row.targets[0]
+        if (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Attribute)
+                and target.value.attr == "config" and name(target.value.value) == app
+                and _literal_config_key(literal(target.slice))):
+            return (row.value,)
+        return None
+    if not isinstance(row, ast.Expr) or not isinstance(row.value, ast.Call):
+        return None
+    value = row.value
+    if (not isinstance(value.func, ast.Attribute) or value.func.attr not in {"from_mapping", "update"}
+            or not isinstance(value.func.value, ast.Attribute) or value.func.value.attr != "config"
+            or name(value.func.value.value) != app or len(value.args) > 1):
+        return None
+    if value.args and not isinstance(value.args[0], ast.Dict):
+        return None
+    if not all(_literal_config_key(item.arg) for item in value.keywords) or (
+            value.args and not all(_literal_config_key(literal(key)) for key in value.args[0].keys)):
+        return None
+    return (*(value.args[0].values if value.args else ()), *(item.value for item in value.keywords))
+
+
+def _error_handler_loop(row, app, names, protected):
+    if not isinstance(row, ast.For) or row.orelse or len(row.body) != 1 or not isinstance(row.body[0], ast.Expr):
+        return False
+    call_ = row.body[0].value
+    if (not member(call_, app, "register_error_handler") or call_.keywords or len(call_.args) != 2
+            or not isinstance(row.iter, (ast.List, ast.Tuple)) or not row.iter.elts):
+        return False
+    handlers = (ast.FunctionDef, ast.ImportFrom)
+    if isinstance(row.target, ast.Name) and row.target.id not in protected | {app}:
+        return (name(call_.args[0]) == row.target.id and isinstance(names.get(name(call_.args[1])), handlers)
+                and all(type(literal(item)) is int and 400 <= literal(item) <= 599 for item in row.iter.elts))
+    if not isinstance(row.target, (ast.Tuple, ast.List)) or len(row.target.elts) != 2:
+        return False
+    keys = [name(item) for item in row.target.elts]
+    if any(not key or key in protected | {app} for key in keys) or len(set(keys)) != 2 or keys != [name(arg) for arg in call_.args]:
+        return False
+    return all(isinstance(item, (ast.List, ast.Tuple)) and len(item.elts) == 2
+               and type(literal(item.elts[0])) is int and 400 <= literal(item.elts[0]) <= 599
+               and isinstance(names.get(name(item.elts[1])), handlers) for item in row.iter.elts)
+
+
+def _tracked_module(modules, module):
+    path = posixpath.join(modules.context, *module.split("."))
+    return any(path + suffix in modules.inventory for suffix in (".py", "/__init__.py"))
+
+
+def _opaque_extension(modules, path, binding, symbol):
+    if isinstance(binding, ast.ImportFrom):
+        module, exported = modules.imported(path, binding, symbol)
+    elif isinstance(binding, ast.Import):
+        aliases = [alias.name for alias in binding.names if (alias.asname or alias.name) == symbol]
+        if len(aliases) != 1:
+            raise Unsupported("unproved_extension_binding")
+        module, exported = aliases[0], None
+    else:
+        raise Unsupported("unproved_extension_binding")
+    root = module.split(".")[0]
+    if not _tracked_module(modules, module):
+        if getattr(binding, "level", 0) or _tracked_module(modules, root):
+            raise Unsupported("unresolved_local_extension")
+        return (span(path, binding),)
+    if exported is None:
+        raise Unsupported("unproved_local_extension")
+    owner, tree = modules.at(module)
+    names = bindings(tree, declared=True)
+    declaration = names.get(exported)
+    _, initializer = assignment(declaration)
+    factory = name(initializer.func) if isinstance(initializer, ast.Call) else None
+    authority = names.get(factory)
+    if not isinstance(authority, ast.ImportFrom) or authority.level or not authority.module:
+        raise Unsupported("unproved_local_extension")
+    if _tracked_module(modules, authority.module.split(".")[0]):
+        raise Unsupported("unproved_local_extension")
+    for definition in names.values():
+        if isinstance(definition, ast.FunctionDef) and definition.decorator_list:
+            raise Unsupported("unproved_local_extension")
+        if isinstance(definition, ast.Assign):
+            _, value = assignment(definition)
+            if not isinstance(value, ast.Constant):
+                callee = names.get(name(value.func)) if isinstance(value, ast.Call) else None
+                if (not isinstance(callee, ast.ImportFrom) or callee.level or not callee.module
+                        or _tracked_module(modules, callee.module.split(".")[0])):
+                    raise Unsupported("unproved_local_extension")
+                try:
+                    for argument in (*value.args, *(item.value for item in value.keywords)):
+                        ast.literal_eval(argument)
+                except (ValueError, TypeError, RecursionError):
+                    raise Unsupported("unproved_local_extension") from None
+        if any(isinstance(node, ast.Attribute) and node.attr in {"route", "add_url_rule", "register_blueprint", "url_map",
+                                                                  "jinja_env", "static_folder", "template_folder"}
+               for node in ast.walk(definition)):
+            raise Unsupported("local_application_authority_effect")
+    return span(path, binding), span(owner, authority), span(owner, declaration)
+
+
+def _declared_bootstrap(row, app, path, modules, names, protected):
+    config = _config_write(row, app)
+    if config is not None:
+        for value in config:
+            _bootstrap(ast.Expr(value=value), app, protected | {app})
+        return [("literal_flask_configuration", (span(path, row),))]
+    if _error_handler_loop(row, app, names, protected):
+        return [("fixed_error_handler_registration", (span(path, row),))]
+    if isinstance(row, ast.Expr) and isinstance(row.value, ast.Call):
+        value = row.value
+        if [name(arg) for arg in value.args] == [app] and not value.keywords:
+            if isinstance(value.func, ast.Attribute) and value.func.attr == "init_app" and name(value.func.value):
+                extension = name(value.func.value)
+                evidence = _opaque_extension(modules, path, names.get(extension), extension)
+                return [("opaque_application_initializer", (*evidence, span(path, value)))]
+            symbol = name(value.func)
+            binding = names.get(symbol)
+            if isinstance(binding, ast.ImportFrom) and not binding.level and binding.module:
+                matches = [item.name for item in binding.names if (item.asname or item.name) == symbol]
+                if matches in (["init_app"], ["initialize_app"]) and not _tracked_module(modules, binding.module.split(".")[0]):
+                    return [("opaque_application_initializer", (span(path, binding), span(path, value)))]
+    if isinstance(row, ast.If):
+        out = []
+        for statement in (*row.body, *row.orelse):
+            recognized = _declared_bootstrap(statement, app, path, modules, names, protected)
+            if recognized is None:
+                _bootstrap(statement, app, protected | {app})
+            else:
+                out.extend(recognized)
+        if out:
+            _bootstrap(ast.Expr(value=row.test), app, protected | {app})
+            return [(kind, (span(path, row.test), *proof)) for kind, proof in out]
+    return None
+
+
+def application(modules, module, function, entry_module, entry_variable, *, declared=False):
     modules.trusted_flask()
     path, tree = modules.at(module)
-    rows = bindings(tree)
+    rows = bindings(tree, declared=declared)
     entry_row = rows.get(entry_variable) if module == entry_module else None
     factory = rows.get(function)
     parameter = _factory_parameter(factory)
@@ -404,7 +557,7 @@ def application(modules, module, function, entry_module, entry_variable):
     if not statements or not isinstance(statements[-1], ast.Return):
         raise Unsupported("unproved_flask_factory_return")
     variable, invoke, create, roots, authority_import = None, None, None, None, None
-    locals_seen = set()
+    locals_seen, escapes = set(), []
     local_names = _local_bindings(factory)
     if (local_names.intersection({"__name__", "__file__"}) or parameter and (
             parameter in local_names or parameter in {"__name__", "__file__"})):
@@ -414,9 +567,9 @@ def application(modules, module, function, entry_module, entry_variable):
     names = {key: row for key, row in names.items() if key not in local_names}
     values = {key: value for key, value in values.items() if key not in local_names}
     for row in statements[:-1]:
-        if isinstance(row, ast.ImportFrom):
+        if isinstance(row, ast.ImportFrom) or declared and isinstance(row, ast.Import):
             for alias in row.names:
-                symbol = alias.asname or alias.name
+                symbol = alias.asname or alias.name.split(".")[0]
                 if symbol in locals_seen or symbol == "*" or symbol.startswith("__") or symbol == variable:
                     raise Unsupported("ambiguous_factory_import")
                 locals_seen.add(symbol)
@@ -428,6 +581,11 @@ def application(modules, module, function, entry_module, entry_variable):
                 raise Unsupported("shadowed_flask_receiver")
             create, authority_import = row, names[name(row.value.func)]
             continue
+        if declared and variable:
+            admitted = _declared_bootstrap(row, variable, path, modules, names, set(rows) | locals_seen)
+            if admitted is not None:
+                escapes.extend(admitted)
+                continue
         if (variable and isinstance(row, ast.Expr) and isinstance(row.value, ast.Call) and name(row.value.func)
                 and [name(arg) for arg in row.value.args] == [variable] and not row.value.keywords):
             if invoke is not None or name(row.value.func) == variable:
@@ -458,7 +616,7 @@ def application(modules, module, function, entry_module, entry_variable):
     else:
         registrar_module, remote_name = modules.imported(path, registrar_binding, registrar_name)
         registrar_path, registrar_tree = modules.at(registrar_module)
-        registrar_bindings = bindings(registrar_tree)
+        registrar_bindings = bindings(registrar_tree, declared=declared)
         ordinary(registrar_bindings)
         registrar = registrar_bindings.get(remote_name)
         authority += (span(path, registrar_binding),)
@@ -490,7 +648,7 @@ def application(modules, module, function, entry_module, entry_variable):
     for symbol, (target, original) in blueprints.items():
         binding = local_imports.get(symbol, registrar_bindings.get(symbol))
         context = (*authority, span(registrar_path, registrar), span(registrar_path, binding))
-        blueprint, discovered = blueprint_routes(modules, target, original, context)
+        blueprint, discovered = blueprint_routes(modules, target, original, context, declared=declared)
         if blueprint in names:
             raise Unsupported("duplicate_blueprint_name")
         names.add(blueprint)
@@ -498,12 +656,12 @@ def application(modules, module, function, entry_module, entry_variable):
         if len(routes) > MAX_ROUTES:
             raise Unsupported("application_route_budget")
     repeated = Counter((method, pattern) for method, pattern, *_ in routes)
-    return roots, authority, routes, repeated
+    return roots, authority, routes, repeated, tuple(escapes)
 
 
-def blueprint_routes(modules, module, symbol, context):
+def blueprint_routes(modules, module, symbol, context, *, declared=False):
     path, tree = modules.at(module)
-    names = bindings(tree)
+    names = bindings(tree, declared=declared)
     declaration = names.get(symbol)
     ordinary(names, (declaration,), allow_routes=True)
     _, value = assignment(declaration)
@@ -531,11 +689,14 @@ def blueprint_routes(modules, module, symbol, context):
             if registration in auth:
                 continue
             pattern, methods = _route_decorator(registration, symbol)
-            if route(pattern) and (handler.args.posonlyargs or handler.args.args or handler.args.kwonlyargs or
-                                   handler.args.vararg or handler.args.kwarg):
+            args = handler.args
+            fixed = args.posonlyargs + args.args
+            required = (fixed or args.kwonlyargs) if not declared else (
+                len(args.defaults) != len(fixed) or any(item is None for item in args.kw_defaults))
+            if route(pattern) and (required or args.vararg or args.kwarg):
                 raise Unsupported("unsupported_literal_route_handler_signature")
             handler_proof = (*proof, span(path, registration), *auth_proof, (path, handler.lineno, handler.lineno))
-            template = page_template(path, names, handler) if "GET" in methods else None
+            template = page_template(path, names, handler, declared=declared) if "GET" in methods else None
             rows.extend((item, pattern, path, handler.name, handler_proof, template) for item in methods)
     return literal(value.args[0]), rows
 
@@ -567,7 +728,7 @@ def _route_decorator(registration, symbol):
     return pattern, methods
 
 
-def page_template(path, names, handler):
+def page_template(path, names, handler, *, declared=False):
     statements = body(handler.body)
     if (not statements or not isinstance(statements[-1], ast.Return)
             or not isinstance((value := statements[-1].value), ast.Call) or len(value.args) != 1
@@ -580,7 +741,7 @@ def page_template(path, names, handler):
     for row in statements[:-1]:
         key, expr = assignment(row)
         if (not key or key in locals_ or key in names or key.startswith("__")
-                or not _context_value(expr, names, locals_)):
+                or not (_context_value(expr, names, locals_) or declared and _declared_context(expr, names, locals_))):
             return None
         locals_[key] = row
     values = {item.arg: item.value for item in value.keywords if item.arg and (
@@ -609,3 +770,19 @@ def _context_value(expr, names, locals_):
         return False
     return all(isinstance(arg, ast.Constant) or name(arg) in locals_ for arg in expr.args) and all(
         arg.arg and (isinstance(arg.value, ast.Constant) or name(arg.value) in locals_) for arg in expr.keywords)
+
+
+def _declared_context(expr, names, locals_):
+    if isinstance(expr, ast.Dict):
+        return all(isinstance(key, ast.Constant) for key in expr.keys) and all(
+            _context_value(item, names, locals_) or _declared_context(item, names, locals_) for item in expr.values)
+    if isinstance(expr, ast.Subscript):
+        config, values = expr.value, (expr.slice,)
+    elif (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute) and expr.func.attr == "get"
+          and 1 <= len(expr.args) <= 2 and not expr.keywords):
+        config, values = expr.func.value, expr.args
+    else:
+        return False
+    return (isinstance(config, ast.Attribute) and config.attr == "config"
+            and from_flask(names, name(config.value), "current_app") and _literal_config_key(literal(values[0]))
+            and all(isinstance(item, ast.Constant) for item in values[1:]))

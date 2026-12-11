@@ -12,7 +12,10 @@ from kge_v5.sources.registry import RegistryError
 
 
 VERSION = "kge-application-topology/1"
+DECLARED_VERSION = "kge-application-topology/2"
 ENDPOINTS = {"PAGE_CALLS_ENDPOINT": ("UIPage", "APIEndpoint"), "ENDPOINT_RUN_BY": ("APIEndpoint", "Service")}
+DECLARED_ENDPOINTS = {"DECLARED_PAGE_REQUEST_MATCH": ENDPOINTS["PAGE_CALLS_ENDPOINT"],
+                      "DECLARED_ENDPOINT_HOSTING": ENDPOINTS["ENDPOINT_RUN_BY"]}
 MAX_RECORDS = 4000
 MAX_LINES = 12_000
 
@@ -72,20 +75,31 @@ class Projection:
         self.check_budget()
         return id_
 
-    def edge(self, kind, source, target, proof):
-        if (self.nodes[source]["kind"], self.nodes[target]["kind"]) != ENDPOINTS[kind]:
+    def edge(self, kind, source, target, proof, authority=()):
+        if (self.nodes[source]["kind"], self.nodes[target]["kind"]) != (ENDPOINTS | DECLARED_ENDPOINTS)[kind]:
             raise RegistryError("INVALID_APPLICATION_TOPOLOGY")
+        qualification = {}
+        if kind in DECLARED_ENDPOINTS:
+            gaps = [{"kind": reason, "evidenceIds": self.citations(spans)} for reason, spans in authority]
+            qualification = {"basis": "explicit_declarations", "effectiveRouting": "unknown", "authorityGaps": gaps}
+            proof = (*proof, *(span for _, spans in authority for span in spans))
         evidence = self.citations(proof)
         id_ = bundle._id("topology-edge", self.repository, kind, source, target)
         if id_ in self.edges:
-            evidence = list(dict.fromkeys([*self.edges[id_]["evidenceIds"], *evidence]))
-        self.edges[id_] = {"id": id_, "type": kind, "from": source, "to": target, "evidenceIds": evidence}
+            previous = self.edges[id_]
+            evidence = list(dict.fromkeys([*previous["evidenceIds"], *evidence]))
+            if qualification:
+                qualification["authorityGaps"] = [*previous["authorityGaps"], *[
+                    gap for gap in qualification["authorityGaps"] if gap not in previous["authorityGaps"]]]
+        self.edges[id_] = {"id": id_, "type": kind, "from": source, "to": target, "evidenceIds": evidence, **qualification}
         self.check_budget()
 
-    def resolve_page(self, template_path, roots, flags, template_proof, page_id, endpoints, proof, included):
+    def resolve_page(self, template_path, roots, flags, template_proof, page_id, endpoints, proof, included, authority):
+        declared = bool(authority)
         try:
             templates, static, static_url = roots
-            scripts, inheritance = browser.static_scripts(template_path, templates, static, static_url, self.text, flags)
+            scripts, inheritance = browser.static_scripts(template_path, templates, static, static_url, self.text, flags,
+                                                           declared=declared)
             if not scripts:
                 raise flask.Unsupported("no_proved_static_script")
             call_sites = []
@@ -95,7 +109,7 @@ class Projection:
             for path, ownership in scripts:
                 if path not in self.text or not self.raw[path] or not included(path) or not included(ownership[0]):
                     raise flask.Unsupported("static_script_unavailable")
-                requests, gaps = browser.requests(self.text[path])
+                requests, gaps = browser.requests(self.text[path], declared=declared)
                 if ownership[0] != template_path:
                     shared.extend((ownership, (path, 1, len(self.raw[path]))))
                     continue
@@ -112,10 +126,11 @@ class Projection:
                 self.gaps["no_unique_registered_get"] += 1
             else:
                 endpoint, target_proof = remote
-                self.edge("PAGE_CALLS_ENDPOINT", page_id, endpoint, (*proof, *template_proof, *inheritance, *shared,
-                                                                    ownership, *request, *target_proof))
+                kind = "DECLARED_PAGE_REQUEST_MATCH" if declared else "PAGE_CALLS_ENDPOINT"
+                self.edge(kind, page_id, endpoint, (*proof, *template_proof, *inheritance, *shared,
+                                                    ownership, *request, *target_proof), authority)
 
-    def mount_boundary(self, targets, workdir, context, config_path, modules, roots, routes):
+    def mount_boundary(self, targets, workdir, context, config_path, modules, roots, routes, *, declared=False):
         if not targets:
             return
         decisive, uncertain = set(modules.modules.values()), set()
@@ -123,6 +138,8 @@ class Projection:
         import_names = set(modules.modules) | {"flask", "flask_login", "pathlib", "typing"}
         if config_path:
             import_names.update(deployment._CONFIG_IMPORTS)
+            if declared:
+                import_names.add("gevent")
         for module in import_names:
             stem = posixpath.join(context, *module.split("."))
             decisive.update((stem + ".py", stem + "/__init__.py"))
@@ -139,7 +156,8 @@ class Projection:
                 decisive.add(resolved)
                 if resolved not in self.text:
                     raise flask.Unsupported("template_unavailable")
-                scripts, inheritance = browser.static_scripts(resolved, templates, static, static_url, self.text, flags)
+                scripts, inheritance = browser.static_scripts(resolved, templates, static, static_url, self.text, flags,
+                                                               declared=declared)
             except flask.Unsupported:
                 uncertain.update((templates, static))
                 continue
@@ -147,14 +165,14 @@ class Projection:
             decisive.update(path for path, _ in scripts)
         deployment.mount_boundary(targets, workdir, context, decisive, uncertain)
 
-    def application(self, manifest, service_name, row, locations, volumes):
-        context, docker, declared = deployment.service(manifest, service_name, row, locations)
+    def application(self, manifest, service_name, row, locations, volumes, *, declared=False):
+        context, docker, manifest_proof = deployment.service(manifest, service_name, row, locations)
         targets, mount_proof = deployment.service_mounts(manifest, service_name, row.get("volumes", []), locations,
                                                          volumes, self.inventory)
         if docker not in self.text:
             raise flask.Unsupported("dockerfile_unavailable")
-        (module, variable), config_path, requirements, workdir, launch = deployment.docker_launch(
-            docker, self.text[docker], context, self.inventory)
+        (module, variable), config_path, requirements, workdir, launch, data_paths = deployment.docker_launch(
+            docker, self.text[docker], context, self.inventory, declared=declared)
         ignore = next((path for path in (docker + ".dockerignore", posixpath.join(context, ".dockerignore"))
                        if path in self.inventory), None)
         if ignore and ignore not in self.text:
@@ -168,20 +186,28 @@ class Projection:
         if config_path:
             if config_path not in self.text or not included(config_path):
                 raise flask.Unsupported("gunicorn_config_unavailable")
-            config = deployment.config_support(config_path, self.text[config_path], context, self.inventory)
+            config = deployment.config_support(config_path, self.text[config_path], context, self.inventory, declared=declared)
         if requirements and not included(posixpath.join(context, "requirements.txt")):
             raise flask.Unsupported("docker_copy_source_excluded")
         modules = flask.Modules(self.text, self.inventory, context)
-        factory_module, factory, entry = flask.entry(modules, module, variable)
-        roots, factory_proof, routes, repeated = flask.application(modules, factory_module, factory, module, variable)
+        factory_module, factory, entry = flask.entry(modules, module, variable, declared=declared)
+        roots, factory_proof, routes, repeated, escapes = flask.application(
+            modules, factory_module, factory, module, variable, declared=declared)
         package_proof = modules.package_support()
         if any(not included(path) for path in modules.modules.values()):
             raise flask.Unsupported("decisive_build_source_excluded")
-        self.mount_boundary(targets, workdir, context, config_path, modules, roots, routes)
-        deployment_proof = (*declared, *mount_proof, *launch, *ignore_proof, *config, *entry, *factory_proof, *package_proof)
+        self.mount_boundary((*targets, *data_paths), workdir, context, config_path, modules, roots, routes, declared=declared)
+        deployment_proof = (*manifest_proof, *mount_proof, *launch, *ignore_proof, *config, *entry, *factory_proof, *package_proof)
+        authority = ()
+        if declared:
+            authority = (*escapes, ("declared_launch_effects_unknown", (*manifest_proof, *launch, *config, *entry)))
+            if mount_proof:
+                authority += (("mounted_configuration_unknown", mount_proof),)
+            self.gaps["effective_routing_unproved"] += 1
         owner = [context, factory_module, factory]
+        service_context = {"effectiveRouting": "unknown"} if declared else {}
         service = self.node("Service", manifest, service_name, manifest, service_name, deployment_proof,
-                            entryPoint=module + ":" + variable, buildContext=context or ".")
+                            entryPoint=module + ":" + variable, buildContext=context or ".", **service_context)
         competing = [(method, pattern) for method, pattern, *_ in routes if not flask.route(pattern)]
         endpoints, pages = {}, []
         for method, pattern, path, handler, proof, page in routes:
@@ -216,9 +242,10 @@ class Projection:
             id_ = self.node("APIEndpoint", path, method + " " + pattern, owner, [method, pattern], proof,
                             method=method, route=pattern, handler=handler)
             endpoints[method, pattern] = id_, proof
-            self.edge("ENDPOINT_RUN_BY", id_, service, (*proof, *deployment_proof))
+            self.edge("DECLARED_ENDPOINT_HOSTING" if declared else "ENDPOINT_RUN_BY", id_, service,
+                      (*proof, *deployment_proof), authority)
         for template, flags, template_proof, id_, proof in pages:
-            self.resolve_page(template, roots, flags, template_proof, id_, endpoints, proof, included)
+            self.resolve_page(template, roots, flags, template_proof, id_, endpoints, proof, included, authority)
 
     def run(self):
         manifests = sorted(path for path in self.text if _compose(path))
@@ -239,26 +266,31 @@ class Projection:
             for key, row in sorted(rows.items()):
                 try:
                     self.application(path, key, row, locations, volumes)
-                except flask.Unsupported as error:
-                    self.gaps[str(error)] += 1
+                except flask.Unsupported:
+                    try:
+                        self.application(path, key, row, locations, volumes, declared=True)
+                    except flask.Unsupported as error:
+                        self.gaps[str(error)] += 1
         return self.result()
 
     def result(self):
-        artifact = {"schemaVersion": VERSION, "snapshot": self.base["snapshot"], "tree": self.tree,
+        version = DECLARED_VERSION if any(node.get("effectiveRouting") for node in self.nodes.values()) else VERSION
+        endpoints = ENDPOINTS | DECLARED_ENDPOINTS if version == DECLARED_VERSION else ENDPOINTS
+        artifact = {"schemaVersion": version, "snapshot": self.base["snapshot"], "tree": self.tree,
                     "baseRevision": bundle.revision(self.base), "declarationsRevision": self.declarations["revision"],
                     "nodes": sorted(self.nodes.values(), key=lambda row: row["id"]),
                     "edges": sorted(self.edges.values(), key=lambda row: row["id"]),
                     "evidence": sorted(self.evidence.values(), key=lambda row: row["id"])}
         artifact["revision"] = "topology:" + bundle._digest(artifact)
         node_kinds = {"File"}
-        node_kinds.update(kind for endpoints in ENDPOINTS.values() for kind in endpoints)
+        node_kinds.update(kind for pair in endpoints.values() for kind in pair)
         report = {"trackedCandidates": self.tracked_count, "readCandidates": self.read_count,
                   "representedFiles": sorted(self.represented), "omissions": dict(sorted((+self.gaps).items())),
                   "nodeCounts": bundle.counts(artifact["nodes"], "kind"),
                   "edgeCounts": bundle.counts(artifact["edges"], "type"), "citationCount": len(self.evidence),
-                  "vocabulary": {"schemaVersion": VERSION, "nodeKinds": sorted(node_kinds),
+                  "vocabulary": {"schemaVersion": version, "nodeKinds": sorted(node_kinds),
                                  "predicates": {key: {"sourceKind": left, "targetKinds": [right]}
-                                                for key, (left, right) in ENDPOINTS.items()}},
+                                                for key, (left, right) in endpoints.items()}},
                   "runtime": "unknown"}
         return artifact, report
 
