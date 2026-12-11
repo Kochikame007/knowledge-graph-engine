@@ -79,6 +79,28 @@ def plain_function(node, parameters):
             and not node.type_params)
 
 
+def _annotation(value, names):
+    if value is None or isinstance(value, ast.Constant) and (value.value is None or isinstance(value.value, str)):
+        return True
+    if isinstance(value, ast.Name):
+        return (value.id not in names and value.id in {"bool", "dict", "float", "int", "list", "object", "set", "str", "tuple"}
+                or from_flask(names, value.id, "Flask")
+                or any(from_import(names, value.id, "typing", item) for item in ("Any", "Optional", "Union")))
+    if isinstance(value, ast.BinOp) and isinstance(value.op, ast.BitOr):
+        return _annotation(value.left, names) and _annotation(value.right, names)
+    if isinstance(value, ast.Subscript) and name(value.value):
+        outer = name(value.value)
+        if (outer not in names and outer in {"dict", "list", "set", "tuple"}
+                or any(from_import(names, outer, "typing", item) for item in ("Optional", "Union"))):
+            arguments = value.slice.elts if isinstance(value.slice, ast.Tuple) else (value.slice,)
+            return all(_annotation(arg, names) for arg in arguments)
+    return False
+
+
+def _none_default(value):
+    return isinstance(value, ast.Constant) and value.value is None
+
+
 class Modules:
     def __init__(self, texts, inventory, context):
         self.texts, self.inventory, self.context = texts, inventory, context
@@ -125,14 +147,15 @@ class Modules:
         matched = [alias.name for alias in node.names if (alias.asname or alias.name) == symbol]
         if len(matched) != 1:
             raise Unsupported("local_import_missing")
-        package = posixpath.relpath(posixpath.dirname(path), self.context or ".").replace("/", ".")
-        parts = [] if package == "." else package.split(".")
-        if node.level and (not parts or node.level > len(parts)):
-            raise Unsupported("relative_import_outside_context")
+        parts = []
         if node.level:
+            package = posixpath.relpath(posixpath.dirname(path) or ".", self.context or ".")
+            if package in {".", ".."} or package.startswith("../"):
+                raise Unsupported("relative_import_outside_context")
+            parts = package.split("/")
+            if node.level > len(parts):
+                raise Unsupported("relative_import_outside_context")
             parts = parts[:len(parts) - node.level + 1]
-        else:
-            parts = []
         module = ".".join([*parts, *([node.module] if node.module else [])])
         if not node.module or not module:
             raise Unsupported("unsupported_local_import")
@@ -140,7 +163,7 @@ class Modules:
 
     def trusted_flask(self):
         if any(posixpath.join(self.context, p) in self.inventory for p in
-               ("flask.py", "flask/__init__.py", "pathlib.py", "pathlib/__init__.py")):
+               ("flask.py", "flask/__init__.py", "pathlib.py", "pathlib/__init__.py", "typing.py", "typing/__init__.py")):
             raise Unsupported("framework_import_authority_shadowed")
 
 
@@ -151,9 +174,12 @@ def bindings(module):
         if isinstance(row, (ast.Import, ast.ImportFrom)):
             keys = [alias.asname or alias.name.split(".")[0] for alias in row.names]
         elif isinstance(row, ast.FunctionDef):
-            if (row.type_params or row.returns is not None or row.args.defaults or any(row.args.kw_defaults)
-                    or any(arg.annotation for arg in (*row.args.posonlyargs, *row.args.args, *row.args.kwonlyargs,
-                                                       *filter(None, (row.args.vararg, row.args.kwarg))))):
+            args = row.args
+            annotations = (arg.annotation for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs,
+                                                       *filter(None, (args.vararg, args.kwarg))))
+            if (row.type_params or not _annotation(row.returns, result)
+                    or any(not _none_default(value) for value in (*args.defaults, *filter(None, args.kw_defaults)))
+                    or any(not _annotation(value, result) for value in annotations)):
                 raise Unsupported("unsupported_python_definition")
             keys = [row.name]
         else:
@@ -321,14 +347,51 @@ def _literal_registration(row, owner, registered):
     return name(args[0])
 
 
+def _factory_parameter(node):
+    if not isinstance(node, ast.FunctionDef) or node.decorator_list or node.type_params:
+        raise Unsupported("unsupported_flask_factory")
+    args = node.args
+    parameters = (*args.posonlyargs, *args.args, *args.kwonlyargs)
+    if args.vararg or args.kwarg or len(parameters) > 1:
+        raise Unsupported("unsupported_flask_factory")
+    if not parameters:
+        return None
+    defaults = (*args.defaults, *args.kw_defaults)
+    if len(defaults) != 1 or not _none_default(defaults[0]):
+        raise Unsupported("unsupported_flask_factory")
+    return parameters[0].arg
+
+
+def _default_branch(test, parameter):
+    if name(test) == parameter:
+        return False
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not) and name(test.operand) == parameter:
+        return True
+    if (isinstance(test, ast.Compare) and len(test.ops) == 1 and len(test.comparators) == 1
+            and name(test.left) == parameter and _none_default(test.comparators[0])):
+        if isinstance(test.ops[0], ast.Is):
+            return True
+        if isinstance(test.ops[0], ast.IsNot):
+            return False
+    return None
+
+
+def _factory_body(statements, parameter):
+    for row in statements:
+        branch = _default_branch(row.test, parameter) if parameter and isinstance(row, ast.If) else None
+        if branch is None:
+            yield row
+        else:
+            yield from _factory_body(row.body if branch else row.orelse, parameter)
+
+
 def application(modules, module, function, entry_module, entry_variable):
     modules.trusted_flask()
     path, tree = modules.at(module)
     rows = bindings(tree)
     entry_row = rows.get(entry_variable) if module == entry_module else None
     factory = rows.get(function)
-    if not isinstance(factory, ast.FunctionDef) or not plain_function(factory, []):
-        raise Unsupported("unsupported_flask_factory")
+    parameter = _factory_parameter(factory)
     directory = posixpath.dirname(path)
     values, path_rows, names = {}, [], {}
     for key, row in rows.items():
@@ -337,14 +400,17 @@ def application(modules, module, function, entry_module, entry_variable):
             path_rows.append(row)
         names[key] = row
     ordinary(rows, (entry_row, *path_rows))
-    statements = body(factory.body)
+    statements = list(_factory_body(body(factory.body), parameter))
     if not statements or not isinstance(statements[-1], ast.Return):
         raise Unsupported("unproved_flask_factory_return")
     variable, invoke, create, roots, authority_import = None, None, None, None, None
     locals_seen = set()
     local_names = _local_bindings(factory)
-    if local_names.intersection({"__name__", "__file__"}):
+    if (local_names.intersection({"__name__", "__file__"}) or parameter and (
+            parameter in local_names or parameter in {"__name__", "__file__"})):
         raise Unsupported("shadowed_factory_authority")
+    if parameter:
+        local_names.add(parameter)
     names = {key: row for key, row in names.items() if key not in local_names}
     values = {key: value for key, value in values.items() if key not in local_names}
     for row in statements[:-1]:
@@ -503,15 +569,43 @@ def _route_decorator(registration, symbol):
 
 def page_template(path, names, handler):
     statements = body(handler.body)
-    if (len(statements) != 1 or not isinstance(statements[0], ast.Return)
-            or not isinstance((value := statements[0].value), ast.Call) or not value.args or len(value.args) != 1
+    if (not statements or not isinstance(statements[-1], ast.Return)
+            or not isinstance((value := statements[-1].value), ast.Call) or len(value.args) != 1
             or not from_flask(names, name(value.func), "render_template")):
         return None
     template = literal(value.args[0])
     if not isinstance(template, str):
         return None
-    values = {item.arg: literal(item.value) for item in value.keywords if item.arg and isinstance(item.value, ast.Constant)}
+    locals_ = {}
+    for row in statements[:-1]:
+        key, expr = assignment(row)
+        if (not key or key in locals_ or key in names or key.startswith("__")
+                or not _context_value(expr, names, locals_)):
+            return None
+        locals_[key] = row
+    values = {item.arg: item.value for item in value.keywords if item.arg and (
+        isinstance(item.value, ast.Constant) or name(item.value) in locals_)}
     if len(values) != len(value.keywords) or "url_for" in values or not template.endswith(".html"):
         return None
-    flags = {key: item for key, item in values.items() if isinstance(item, bool)}
-    return template, flags, (span(path, names[name(value.func)]), span(path, value))
+    used = {name(value) for value in values.values()} & locals_.keys()
+    if used != locals_.keys():
+        return None
+    flags = {key: literal(item) for key, item in values.items() if isinstance(literal(item), bool)}
+    return template, flags, (span(path, names[name(value.func)]), *(span(path, row) for row in locals_.values()),
+                             span(path, value))
+
+
+def _context_value(expr, names, locals_):
+    try:
+        ast.literal_eval(expr)
+        return True
+    except (ValueError, TypeError, RecursionError):
+        pass
+    if not isinstance(expr, ast.Call) or not (callee := name(expr.func)) or (
+            callee in {"eval", "exec", "globals", "locals", "vars", "setattr", "delattr", "getattr", "compile", "__import__"}
+            or callee.startswith("__") or from_flask(names, callee, "render_template")):
+        return False
+    if callee not in names and callee not in {"dict", "list", "tuple", "set", "str", "int", "float", "bool"}:
+        return False
+    return all(isinstance(arg, ast.Constant) or name(arg) in locals_ for arg in expr.args) and all(
+        arg.arg and (isinstance(arg.value, ast.Constant) or name(arg.value) in locals_) for arg in expr.keywords)

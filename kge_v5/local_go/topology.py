@@ -115,11 +115,45 @@ class Projection:
                 self.edge("PAGE_CALLS_ENDPOINT", page_id, endpoint, (*proof, *template_proof, *inheritance, *shared,
                                                                     ownership, *request, *target_proof))
 
-    def application(self, manifest, service_name, row, locations):
+    def mount_boundary(self, targets, workdir, context, config_path, modules, roots, routes):
+        if not targets:
+            return
+        decisive, uncertain = set(modules.modules.values()), set()
+        # Include the import alternatives that would have made the pinned proof ambiguous.
+        import_names = set(modules.modules) | {"flask", "flask_login", "pathlib", "typing"}
+        if config_path:
+            import_names.update(deployment._CONFIG_IMPORTS)
+        for module in import_names:
+            stem = posixpath.join(context, *module.split("."))
+            decisive.update((stem + ".py", stem + "/__init__.py"))
+        decisive.add(config_path or posixpath.join(context, "gunicorn.conf.py"))
+        templates, static, static_url = roots
+        for _, _, _, _, _, page in routes:
+            if page is None:
+                continue
+            template, flags, _ = page
+            try:
+                resolved = deployment.relative(templates, template)
+                if not resolved.startswith(templates + "/"):
+                    raise flask.Unsupported("template_unavailable")
+                decisive.add(resolved)
+                if resolved not in self.text:
+                    raise flask.Unsupported("template_unavailable")
+                scripts, inheritance = browser.static_scripts(resolved, templates, static, static_url, self.text, flags)
+            except flask.Unsupported:
+                uncertain.update((templates, static))
+                continue
+            decisive.update(path for path, *_ in inheritance)
+            decisive.update(path for path, _ in scripts)
+        deployment.mount_boundary(targets, workdir, context, decisive, uncertain)
+
+    def application(self, manifest, service_name, row, locations, volumes):
         context, docker, declared = deployment.service(manifest, service_name, row, locations)
+        targets, mount_proof = deployment.service_mounts(manifest, service_name, row.get("volumes", []), locations,
+                                                         volumes, self.inventory)
         if docker not in self.text:
             raise flask.Unsupported("dockerfile_unavailable")
-        (module, variable), config_path, requirements, launch = deployment.docker_launch(
+        (module, variable), config_path, requirements, workdir, launch = deployment.docker_launch(
             docker, self.text[docker], context, self.inventory)
         ignore = next((path for path in (docker + ".dockerignore", posixpath.join(context, ".dockerignore"))
                        if path in self.inventory), None)
@@ -134,7 +168,7 @@ class Projection:
         if config_path:
             if config_path not in self.text or not included(config_path):
                 raise flask.Unsupported("gunicorn_config_unavailable")
-            config = deployment.config_support(config_path, self.text[config_path])
+            config = deployment.config_support(config_path, self.text[config_path], context, self.inventory)
         if requirements and not included(posixpath.join(context, "requirements.txt")):
             raise flask.Unsupported("docker_copy_source_excluded")
         modules = flask.Modules(self.text, self.inventory, context)
@@ -143,7 +177,8 @@ class Projection:
         package_proof = modules.package_support()
         if any(not included(path) for path in modules.modules.values()):
             raise flask.Unsupported("decisive_build_source_excluded")
-        deployment_proof = (*declared, *launch, *ignore_proof, *config, *entry, *factory_proof, *package_proof)
+        self.mount_boundary(targets, workdir, context, config_path, modules, roots, routes)
+        deployment_proof = (*declared, *mount_proof, *launch, *ignore_proof, *config, *entry, *factory_proof, *package_proof)
         owner = [context, factory_module, factory]
         service = self.node("Service", manifest, service_name, manifest, service_name, deployment_proof,
                             entryPoint=module + ":" + variable, buildContext=context or ".")
@@ -197,13 +232,13 @@ class Projection:
                 self.gaps["compose_override_requires_merge"] += 1
                 continue
             try:
-                rows, locations = deployment.compose(path, self.text[path])
+                rows, locations, volumes = deployment.compose(path, self.text[path])
             except flask.Unsupported as error:
                 self.gaps[str(error)] += 1
                 continue
             for key, row in sorted(rows.items()):
                 try:
-                    self.application(path, key, row, locations)
+                    self.application(path, key, row, locations, volumes)
                 except flask.Unsupported as error:
                     self.gaps[str(error)] += 1
         return self.result()

@@ -83,6 +83,33 @@ def composed_sample():
     return files
 
 
+def recovery_sample():
+    files = composed_sample()
+    files["compose.yaml"] += ("    volumes:\n      - data:/application/widget/static/cache\n"
+                               "      - ./settings.local:/application/.env:ro\nvolumes:\n  data: {}\n")
+    files["backend/Dockerfile"] = files["backend/Dockerfile"].replace(
+        "WORKDIR", "RUN apt-get update && apt-get install -y --no-install-recommends \\\n"
+        "    ca-certificates curl \\\n    && rm -rf /var/lib/apt/lists/*\n"
+        "RUN groupadd --system readers && useradd --system --gid readers reader\nWORKDIR",
+    ).replace("COPY . .", "COPY --chown=reader:readers . .\n"
+              "RUN chown -R reader:readers /application\nUSER reader:readers")
+    files["backend/settings/gunicorn.py"] += (
+        "def post_fork(server, worker):\n    import resource\n"
+        "    limits = resource.getrlimit(resource.RLIMIT_NOFILE)\n"
+        "    worker.resource_limit = limits\n    server.log.info('Prepared worker %s', worker.pid)\n"
+    )
+    factory = files["backend/widget/__init__.py"]
+    files["backend/widget/__init__.py"] = factory.replace("def make_site():", "def make_site(config: dict | None = None) -> Framework:").replace(
+        "    if site.config['DEVELOPMENT']:", "    if config is not None:\n        site.config.update(config)\n"
+        "    if site.config['DEVELOPMENT']:",
+    )
+    screens = files["backend/widget/screens.py"]
+    files["backend/widget/screens.py"] = screens.replace("    return render_template", "    details = {'rows': 3}\n    return render_template").replace(
+        "enhanced=True)", "enhanced=True, details=details)",
+    )
+    return files
+
+
 class ApplicationTopologyTests(unittest.TestCase):
     def project(self, changes=None, withheld=None):
         sources = sample()
@@ -192,6 +219,83 @@ class ApplicationTopologyTests(unittest.TestCase):
             graph, summary, _ = self.project()
         self.assertEqual((graph["nodes"], graph["edges"], graph["evidence"]), ([], [], []))
         self.assertEqual(summary["omissions"]["application_graph_budget"], 1)
+
+    def test_bounded_recovery_positive_and_exact_mount_citations(self):
+        fixture = recovery_sample()
+        graph, summary, data = self.project(fixture)
+        self.assertEqual(summary["edgeCounts"], {"ENDPOINT_RUN_BY": 2, "PAGE_CALLS_ENDPOINT": 2}, summary)
+        self.assertEqual(summary["runtime"], "unknown")
+        self.assertNotIn("settings.local", summary["representedFiles"])
+        nodes = {row["id"]: row for row in graph["nodes"]}
+        evidence = {row["id"]: row for row in graph["evidence"]}
+        service, = [row for row in nodes.values() if row["kind"] == "Service"]
+        cited = {path: set() for path in ("compose.yaml", "backend/Dockerfile")}
+        for id_ in service["evidenceIds"]:
+            cite = evidence[id_]
+            path = nodes[cite["fileId"]]["path"]
+            if path in cited:
+                lines = data[path].splitlines(keepends=True)
+                fragment = b"".join(lines[cite["startLine"] - 1:cite["endLine"]])
+                self.assertEqual(sha256(fragment).hexdigest(), cite["sha256"])
+                cited[path].add(fragment.strip())
+        self.assertTrue({b"- data:/application/widget/static/cache", b"- ./settings.local:/application/.env:ro",
+                         b"data: {}"} <= cited["compose.yaml"])
+        self.assertTrue(any(b"apt-get update" in item and b"ca-certificates" in item and b"rm -rf" in item
+                            for item in cited["backend/Dockerfile"]))
+
+        # An absolute import works when the entry module is directly under the build-context root.
+        root = {name.removeprefix("backend/"): text for name, text in fixture.items()}
+        root["compose.yaml"] = root["compose.yaml"].replace("build: ./backend", "build: .")
+        _, root_summary, _ = self.project(root)
+        self.assertEqual(root_summary["edgeCounts"], summary["edgeCounts"], root_summary)
+
+    def test_mount_shadowing_and_unresolved_source_are_withheld(self):
+        fixture = recovery_sample()
+        manifest = fixture["compose.yaml"]
+        for target in ("/", "/application//./", "/application/startup.py", "/application/startup.py/child",
+                       "/application/settings", "/application/settings/gunicorn.py", "/application/widget/static/inventory.js",
+                       "/application/widget/static/shared.js", "/application/widget/templates/frame.html", "/usr/local/bin"):
+            with self.subTest(target=target):
+                denied, summary, _ = self.project({**fixture, "compose.yaml": manifest.replace(
+                    "      - ./settings.local:/application/.env:ro\n", "").replace("/application/widget/static/cache", target)})
+                self.assertFalse(denied["edges"])
+                self.assertEqual(summary["omissions"].get("service_mount_shadows_proof"), 1, summary)
+        for alteration in (
+                manifest.replace("data: {}", "data:\n    driver_opts:\n      type: nfs"),
+                manifest.replace("data: {}", "data:\n    external: true"),
+                manifest.replace("data:/", "missing:/"),
+                manifest.replace("./settings.local:/application/.env:ro", "./settings.local:/application/.env:rw"),
+                manifest.replace("./settings.local", "/host/settings.local"),
+                manifest.replace("/application/widget/static/cache", "/application/../run/data"),
+                manifest.replace("/application/widget/static/cache", "/application/${CACHE}"),
+                manifest.replace("/application/.env:ro", "/application/widget/static/cache/config:ro"),
+                manifest.replace("data:/application/widget/static/cache", "type: volume"),
+        ):
+            with self.subTest(alteration=alteration):
+                denied, _, _ = self.project({**fixture, "compose.yaml": alteration})
+                self.assertFalse(denied["edges"])
+
+    def test_recovery_rejects_launch_script_flag_and_import_alterations(self):
+        fixture = recovery_sample()
+        docker, config = "backend/Dockerfile", "backend/settings/gunicorn.py"
+        factory, page = "backend/widget/__init__.py", "backend/widget/screens.py"
+        changes = (
+            (docker, fixture[docker].replace("&& rm -rf /var/lib/apt/lists/*", "&& chmod 777 /application")),
+            (docker, fixture[docker].replace("chown -R reader:readers /application", "chown -R reader:readers /usr/local")),
+            (docker, fixture[docker].replace("USER reader:readers", "USER unknown")),
+            (config, fixture[config].replace("worker.resource_limit", "worker.wsgi")),
+            (config, fixture[config].replace("import resource", "import sys")),
+            ("backend/resource.py", "value = 'shadow'\n"),
+            (factory, fixture[factory].replace("| None = None", "| None = False")),
+            (factory, fixture[factory].replace("-> Framework:", "-> compute_annotation():")),
+            (page, fixture[page].replace("enhanced=True", "enhanced=details")),
+            (page, fixture[page].replace("'overview.html', enhanced", "template_name, enhanced")),
+            (page, fixture[page].replace("details = {'rows': 3}", "render_template = other_renderer\n    details = {'rows': 3}")),
+        )
+        for path, source in changes:
+            with self.subTest(path=path, source=source):
+                denied, _, _ = self.project({**fixture, path: source})
+                self.assertFalse(any(edge["type"] == "PAGE_CALLS_ENDPOINT" for edge in denied["edges"]))
 
     def test_ordinary_git_build_embeds_optional_addendum(self):
         with TemporaryDirectory() as scratch:
