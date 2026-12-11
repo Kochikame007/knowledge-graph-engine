@@ -32,3 +32,19 @@ python3.14 -B -m kge_v5 go-graph traverse "$out/bundle.json" $callee --direction
 ## Independent gate
 
 QE owns the chosen Chi pin and reference, its normal public HTTPS checkout and local parity, the real offline browser, graph-only question and citation controls, and the separately approved bounded local model comparison. Developer used the retained Clock checkout and fabricated inputs. Actual GitHub access, Chi, the browser interaction and local inference were outside the Developer replay.
+
+## Build-variant correction
+
+Replacement `0633ec0f8bcb68a7c1c8de003fe00eeefb1cefcd`, engine tree `0d4774ae7e3527b279638a2366c4a7b2362a4780`. On Chi commit `23c395f8524a30334126ca16fb4d37b88745b9b9`, three build-conditional files in two package directories caused the original analyzer to mark all 475 otherwise eligible call candidates `incomplete_package`. This occurred before name resolution. The replacement inventories the possible names of parsed variants, withholds affected caller, target, receiver type and qualified selector bindings, and keeps the full package gate for incomplete authority. Variant bodies and declarations stay out of the export.
+
+The same pinned local checkout emitted 46 static call edges and retained the exact original 168 declaration edges and 201 nodes. Two fresh builds produced identical artifacts. All 214 citations rehashed from the pinned Git objects and the checkout remained clean. The Clock bundle, viewer and summary were byte-identical to the original checkpoint. Focused and compatibility tests passed 41/41 and schema checks passed 22/22. The existing local Git fixture fetch needed a rerun with the Windows sandbox's disposable fixture controls enabled. [Chi replacement artifacts](../demo-output/iteration-1-go-dev-0633ec0/chi-a/) · [Digests and coverage](../demo-output/iteration-1-go-dev-0633ec0/verification.json)
+
+```powershell
+$env:PYTHONPATH = '.;tests/v5;demo-output/clock-tree-sitter-trial/deps'
+$env:GIT_CONFIG_COUNT = '0'
+python3.14 -B -m unittest -v test_local_go_graph test_source test_evidence test_query test_compiler test_explorer
+python3.14 -B docs/iteration-0-schema/validate_minimal_repository.py
+python3.14 -B -m kge_v5 go-graph build --checkout demo-output/iteration1-qe/chi-v5.2.2 --commit 23c395f8524a30334126ca16fb4d37b88745b9b9 --output demo-output/go-chi-variant-replay
+```
+
+The Chi revision is `rev:c867e400ed929cf562af579759779c0849f76b5228043eb447980fce989ef80d`. Bundle SHA-256 `eee0a49b289b745c355b89709a089df09b3fc7f661464aede86d231fcad51c1c`. This replay measured extraction and artifact compatibility. The held-out benchmark remained with QE and the Developer replay used no model.
