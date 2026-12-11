@@ -188,7 +188,7 @@ def config_support(path, text, context, inventory, *, declared=False):
         raise Unsupported("gunicorn_config_import_shadowed")
     try:
         rows = ast.parse(text).body
-        imports = set()
+        imports, seen, opaque = set(), set(), []
         for row in rows:
             if isinstance(row, ast.Expr) and isinstance(row.value, ast.Constant) and isinstance(row.value.value, str):
                 continue
@@ -198,18 +198,68 @@ def config_support(path, text, context, inventory, *, declared=False):
                 continue
             if (isinstance(row, ast.Assign) and len(row.targets) == 1 and isinstance(row.targets[0], ast.Name)
                     and row.targets[0].id in settings):
+                if declared and row.targets[0].id in seen:
+                    raise ValueError("ambiguous Gunicorn setting")
+                seen.add(row.targets[0].id)
                 _worker_value(row.value, imports)
                 continue
             if (isinstance(row, ast.FunctionDef) and not row.decorator_list and row.name in hooks and not row.type_params
                     and not row.returns and not row.args.defaults and not any(row.args.kw_defaults)
                     and all(arg.annotation is None for arg in (*row.args.args, *row.args.posonlyargs, *row.args.kwonlyargs))
                     and not row.args.vararg and not row.args.kwarg):
-                _gunicorn_hook(row, declared=declared)
+                if declared:
+                    if row.name in seen:
+                        raise ValueError("ambiguous Gunicorn hook")
+                    seen.add(row.name)
+                    _reject_hook_launch_override(row)
+                    opaque.append((path, row.lineno, row.end_lineno))
+                else:
+                    _gunicorn_hook(row)
                 continue
             raise ValueError("unsupported Gunicorn setting")
     except (SyntaxError, ValueError, RecursionError):
         raise Unsupported("unproved_gunicorn_config") from None
-    return ((path, 1, len(text.splitlines())),) if text.splitlines() else ()
+    lines = text.splitlines()
+    return (((path, 1, len(lines)),) if lines else ()), tuple(opaque)
+
+
+def _reject_hook_launch_override(hook):
+    fields = {"wsgi_app", "wsgi", "app", "app_uri", "pythonpath", "chdir", "raw_env", "default_proc_name"}
+    environment = {"GUNICORN_CMD_ARGS", "PYTHONPATH", "PYTHONHOME", "FLASK_APP", "PATH"}
+    launch_calls = {"chdir", "execve", "execv", "execvp", "execvpe", "execl", "execle", "execlp", "execlpe"}
+    setting_calls = {"setattr", "delattr", "set", "pop", "putenv", "update", "setdefault", "unsetenv"}
+    path_aliases = {alias.asname or alias.name for node in ast.walk(hook) if isinstance(node, ast.ImportFrom)
+                    and node.module == "sys" for alias in node.names if alias.name in {"path", "modules"}}
+    sys_aliases = {"sys", *(alias.asname or alias.name for node in ast.walk(hook) if isinstance(node, ast.Import)
+                            for alias in node.names if alias.name == "sys")}
+    os_functions = {alias.asname or alias.name: alias.name for node in ast.walk(hook) if isinstance(node, ast.ImportFrom)
+                    and node.module == "os" for alias in node.names if alias.name in launch_calls | setting_calls}
+    for node in ast.walk(hook):
+        if isinstance(node, ast.Attribute) and (
+                node.attr in fields and isinstance(node.ctx, (ast.Store, ast.Del))
+                or node.attr in {"path", "modules"} and isinstance(node.value, ast.Name) and node.value.id in sys_aliases):
+            raise ValueError("explicit Gunicorn launch override in hook")
+        if isinstance(node, ast.Name) and node.id in path_aliases:
+            raise ValueError("explicit Gunicorn import override in hook")
+        if isinstance(node, ast.Subscript) and isinstance(node.ctx, (ast.Store, ast.Del)) and isinstance(node.slice, ast.Constant):
+            if isinstance(node.slice.value, str) and node.slice.value in fields | environment:
+                raise ValueError("explicit Gunicorn launch override in hook")
+        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Delete)):
+            targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else (node.target,)
+            if any(isinstance(item, ast.Attribute) and item.attr in fields for target in targets for item in ast.walk(target)):
+                raise ValueError("explicit Gunicorn target override in hook")
+        if isinstance(node, ast.Call):
+            member = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None)
+            if isinstance(node.func, ast.Name):
+                member = os_functions.get(member, member)
+            if member in launch_calls | {"exec", "eval"}:
+                raise ValueError("explicit Gunicorn entry override in hook")
+            if member in setting_calls:
+                selectors = (*node.args, *(keyword.value for keyword in node.keywords))
+                keys = {value.value for selector in selectors for value in ast.walk(selector)
+                        if isinstance(value, ast.Constant) and isinstance(value.value, str)}
+                if keys.intersection(fields | environment) or any(keyword.arg in fields | environment for keyword in node.keywords):
+                    raise ValueError("explicit Gunicorn launch override in hook")
 
 
 def _worker_value(node, imports):
@@ -228,27 +278,25 @@ def _worker_value(node, imports):
         ast.literal_eval(node)
 
 
-def _gunicorn_hook(row, *, declared=False):
+def _gunicorn_hook(row):
     parameters = {arg.arg for arg in row.args.args}
     worker_hooks = {"post_fork": 1, "post_worker_init": 0, "worker_exit": 1}
     index = worker_hooks.get(row.name)
     worker = row.args.args[index].arg if index is not None and index < len(row.args.args) else None
-    imports, local, gevent, hubs = set(), set(), {}, set()
+    imports, local = set(), set()
     for item in row.body:
         if isinstance(item, (ast.Pass, ast.Return)) and getattr(item, "value", None) is None:
             continue
         if isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant) and isinstance(item.value.value, str):
             continue
-        if declared and worker and _gevent_worker_step(item, parameters | imports | local, gevent, hubs):
-            continue
         if worker and isinstance(item, ast.Import) and all(alias.name in _CONFIG_IMPORTS and not alias.asname
-                                                           and alias.name not in parameters | local | gevent.keys() | hubs
+                                                           and alias.name not in parameters | local
                                                            for alias in item.names):
             imports.update(alias.name for alias in item.names)
             continue
         if worker and isinstance(item, ast.Assign) and len(item.targets) == 1:
             target = item.targets[0]
-            if (isinstance(target, ast.Name) and target.id not in parameters | imports | local | gevent.keys() | hubs
+            if (isinstance(target, ast.Name) and target.id not in parameters | imports | local
                     and not target.id.startswith("__")):
                 _hook_value(item.value, worker, imports, local)
                 local.add(target.id)
@@ -264,43 +312,10 @@ def _gunicorn_hook(row, *, declared=False):
                                     or target[2] not in {"debug", "info", "warning", "error", "critical"}):
             raise ValueError("unproved Gunicorn hook effect")
         for value in item.value.args:
-            _hook_value(value, worker, imports, local, hubs)
+            _hook_value(value, worker, imports, local)
 
 
-def _gevent_worker_step(row, occupied, gevent, hubs):
-    if isinstance(row, (ast.Import, ast.ImportFrom)) and len(row.names) == 1:
-        alias, = row.names
-        direct = isinstance(row, ast.ImportFrom) and row.level == 0 and row.module == "gevent" and alias.name == "get_hub"
-        if direct or isinstance(row, ast.Import) and alias.name == "gevent":
-            symbol = alias.asname or alias.name
-            if symbol in occupied | gevent.keys() | hubs or symbol.startswith("__"):
-                raise ValueError("ambiguous worker hook import")
-            gevent[symbol] = direct
-            return True
-    if not isinstance(row, ast.Assign) or len(row.targets) != 1:
-        return False
-    target, = row.targets
-    value = row.value
-    if (isinstance(target, ast.Name) and target.id not in occupied | gevent.keys() | hubs and not target.id.startswith("__")
-            and isinstance(value, ast.Call) and not value.args and not value.keywords):
-        function = value.func
-        if (isinstance(function, ast.Name) and gevent.get(function.id) is True or
-                isinstance(function, ast.Attribute) and function.attr == "get_hub" and isinstance(function.value, ast.Name)
-                and gevent.get(function.value.id) is False):
-            hubs.add(target.id)
-            return True
-    return (_hub_limit(target, hubs) and isinstance(value, ast.Constant) and type(value.value) is int
-            and 1 <= value.value <= 1024)
-
-
-def _hub_limit(node, hubs):
-    return (isinstance(node, ast.Attribute) and node.attr == "maxsize" and isinstance(node.value, ast.Attribute)
-            and node.value.attr == "threadpool" and isinstance(node.value.value, ast.Name) and node.value.value.id in hubs)
-
-
-def _hook_value(node, worker, imports, local, hubs=frozenset()):
-    if _hub_limit(node, hubs):
-        return
+def _hook_value(node, worker, imports, local):
     if isinstance(node, ast.Name) and node.id in local:
         return
     if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
@@ -312,13 +327,13 @@ def _hook_value(node, worker, imports, local, hubs=frozenset()):
         authority = node.func.value.id, node.func.attr
         if authority in {("resource", "getrlimit"), ("os", "getpid")} and authority[0] in imports:
             for value in node.args:
-                _hook_value(value, worker, imports, local, hubs)
+                _hook_value(value, worker, imports, local)
             return
     if isinstance(node, (ast.Tuple, ast.List, ast.JoinedStr)):
         for value in node.values if isinstance(node, ast.JoinedStr) else node.elts:
             if isinstance(value, ast.FormattedValue) and value.conversion == -1 and value.format_spec is None:
                 value = value.value
-            _hook_value(value, worker, imports, local, hubs)
+            _hook_value(value, worker, imports, local)
         return
     ast.literal_eval(node)
 

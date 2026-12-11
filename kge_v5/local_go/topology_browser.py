@@ -1,5 +1,6 @@
 """Conservative Jinja static-script ownership and literal browser fetch proof."""
 
+import ast
 from html.parser import HTMLParser
 import posixpath
 import re
@@ -19,16 +20,21 @@ _GLOBALS = re.compile(r"\b(?:window|document)\b")
 _DOM_CALL = re.compile(r"\s*\.\s*(?:addEventListener|querySelector(?:All)?|getElementById)\s*\(")
 _DOM_CREATE = re.compile(r"\s*\.\s*(createElement|createTextNode)\s*\(")
 _DOM_SCOPE_ESCAPE = re.compile(r"\b(?:ownerDocument|defaultView|contentWindow|contentDocument|innerHTML|outerHTML|"
-                               r"insertAdjacentHTML|setAttribute|createElementNS|srcdoc)\b")
+                               r"insertAdjacentHTML|createElementNS|srcdoc)\b")
+_SET_ATTRIBUTE = re.compile(r"\b([A-Za-z_$][\w$]*)\s*\.\s*(setAttribute)\s*\(")
+_JS_NAME = re.compile(r"[A-Za-z_$][\w$]*")
+_PROMISE = re.compile(r"\s*\.\s*(?:then|catch|finally)\s*\(")
 _DISPLAY_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", re.ASCII)
 _FORCE_ESCAPE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s*\|\s*forceescape", re.ASCII)
 _DISPLAY_TAGS = frozenset({"a", "article", "aside", "b", "br", "button", "code", "dd", "div", "dl", "dt", "em",
                            "footer", "h1", "h2", "h3", "header", "i", "label", "li", "main", "ol", "p", "pre",
                            "section", "small", "span", "strong", "ul"})
+_DOM_DISPLAY_TAGS = _DISPLAY_TAGS | {"caption", "table", "tbody", "td", "th", "thead", "tr", "h4", "h5", "h6"}
 _EXTENDS = re.compile(r"""extends\s+(['"])([A-Za-z0-9_./-]+)\1""")
 _BLOCK = re.compile(r"block\s+([A-Za-z_]\w*)", re.ASCII)
 _IIFE = re.compile(r"\(\s*(?:function\s*\(\s*\)|\(\s*\)\s*=>)\s*\{")
 _FUNCTION = re.compile(r"\bfunction\s+([A-Za-z_$][\w$]*)\s*\([^{}]*?\)\s*\{")
+_DECLARED_FUNCTION = re.compile(r"\bfunction\s+([A-Za-z_$][\w$]*)\s*\((?:[^{}]|\{\s*\})*?\)\s*\{")
 MAX_SCRIPT_OCCURRENCES = 256
 
 
@@ -174,9 +180,45 @@ def _display_fragment(fragment, flags):
         raise Unsupported("unbalanced_jinja_display_branch")
 
 
+def _display_condition(value):
+    try:
+        expression = ast.parse(value, mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    return all(isinstance(node, (ast.Expression, ast.Load, ast.Name, ast.Attribute, ast.Constant, ast.BoolOp,
+                                 ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.Compare, ast.Eq, ast.NotEq, ast.Is, ast.IsNot))
+               and not getattr(node, "attr", "").startswith("_") for node in ast.walk(expression))
+
+
+def _display_attribute(fragment, flags):
+    if not fragment.strip():
+        return None
+    # Quotes in a Jinja expression are not part of the surrounding HTML value.
+    expressions, json_expressions = [], []
+
+    def escaped(token):
+        value = token[0][2:-2].strip()
+        if token[0].startswith("{{") and (value in flags or _FORCE_ESCAPE.fullmatch(value)):
+            expressions.append(token.span())
+            return _mask(token[0])
+        if token[0].startswith("{{") and re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s*\|\s*tojson", value):
+            expressions.append(token.span())
+            json_expressions.append(token.start())
+            return _mask(token[0])
+        raise Unsupported("unsupported_jinja_attribute_expression")
+
+    value = _JINJA.sub(escaped, fragment)
+    match = re.fullmatch(r"""\s+(data-[a-z][a-z0-9_-]*)\s*=\s*(["'])((?:(?!\2)[^<>])*)\2\s*""", value)
+    if not match or match[1] in {"data-src", "data-script", "data-base", "data-url"}:
+        raise Unsupported("unproved_jinja_display_attribute")
+    if json_expressions and match[2] != "'" or not all(match.start(3) <= left < right <= match.end(3) for left, right in expressions):
+        raise Unsupported("unproved_jinja_display_attribute_escaping")
+    return match[1]
+
+
 def _display_branches(text, flags):
     tokens = list(_JINJA.finditer(text))
-    edits, markers = [], set()
+    edits, markers, attributes = [], set(), set()
     cursor = 0
     while cursor < len(tokens):
         token = tokens[cursor]
@@ -185,9 +227,10 @@ def _display_branches(text, flags):
         if not token[0].startswith("{%") or not value.startswith("if ") or condition in flags:
             cursor += 1
             continue
-        if not _DISPLAY_NAME.fullmatch(condition):
+        if not _display_condition(condition):
             raise Unsupported("unsupported_jinja_display_condition")
         start, last, seen_else = token.start(), token.end(), False
+        branches = []
         cursor += 1
         while cursor < len(tokens):
             end = tokens[cursor]
@@ -195,30 +238,46 @@ def _display_branches(text, flags):
             if not end[0].startswith("{%"):
                 continue
             # Each possible body must be locally balanced and independent of the script slot.
-            _display_fragment(text[last:end.start()], flags)
+            branches.append(text[last:end.start()])
             value = end[0][2:-2].strip()
             if value == "endif":
                 break
-            if seen_else or value != "else" and (not value.startswith("elif ") or not _DISPLAY_NAME.fullmatch(
+            if seen_else or value != "else" and (not value.startswith("elif ") or not _display_condition(
                     value.removeprefix("elif ").removeprefix("not "))):
                 raise Unsupported("unsupported_jinja_display_branch")
             seen_else = value == "else"
             last = end.end()
         else:
             raise Unsupported("unfinished_jinja_markup")
-        marker = "d" + str(len(edits))
-        sentinel = "<!--" + marker + "-->"
+        # Attribute fragments need a distinct lexical witness. A marker parsed as
+        # text/comment, quoted data, or a script attribute proves no valid slot.
+        has_attribute = any(re.match(r"\s+data-", branch) for branch in branches)
+        marker = ("data-kge-d" if has_attribute else "d") + str(len(edits))
+        if has_attribute:
+            names = {_display_attribute(branch, flags) for branch in branches} - {None}
+            following = text[end.end():]
+            if (len(names) != 1 or not following or not (following[0].isspace() or following.startswith((">", "/>")))
+                    or marker in text):
+                raise Unsupported("unproved_jinja_display_attribute")
+            sentinel = " " + marker + '="" '
+            attributes.add(marker)
+        else:
+            for fragment in branches:
+                _display_fragment(fragment, flags)
+            sentinel = "<!--" + marker + "-->"
+            markers.add(marker)
         mask = _mask(text[start:end.end()])
-        if sentinel in text or "\n" in mask[:len(sentinel)] or len(sentinel) > len(mask):
+        position = re.search(r" {" + str(len(sentinel)) + r"}", mask) if has_attribute else None
+        offset = position.start() if position else 0
+        if sentinel in text or "\n" in mask[offset:offset + len(sentinel)] or offset + len(sentinel) > len(mask):
             raise Unsupported("unproved_jinja_display_position")
-        edits.append((start, end.end(), sentinel + mask[len(sentinel):]))
-        markers.add(marker)
+        edits.append((start, end.end(), mask[:offset] + sentinel + mask[offset + len(sentinel):]))
     pieces = []
     previous = 0
     for start, end, fill in edits:
         pieces.extend((text[previous:start], fill))
         previous = end
-    return "".join((*pieces, text[previous:])), markers
+    return "".join((*pieces, text[previous:])), markers, attributes
 
 
 def _render_shape(text, flags, *, declared=False):
@@ -282,17 +341,24 @@ def _render_shape(text, flags, *, declared=False):
 
 
 class _Scripts(HTMLParser):
-    def __init__(self, urls, rendered, static_url):
+    def __init__(self, urls, rendered, static_url, display_attributes=()):
         super().__init__(convert_charrefs=False)
         self.urls = urls
         self.scripts = []
         self.script = None
         self.inert = []
         self.comments = set()
+        self.display_attributes, self.seen_attributes = display_attributes, set()
         self.static_url = static_url.rstrip("/") + "/"
         self.offsets = [0, *(match.end() for match in re.finditer("\n", rendered))]
 
     def handle_starttag(self, tag, attrs):
+        markers = [key for key, value in attrs if key in self.display_attributes and value == ""]
+        if markers:
+            if (tag not in _DISPLAY_TAGS or self.inert or len(set(markers)) != len(markers)
+                    or self.seen_attributes.intersection(markers)):
+                raise Unsupported("unproved_jinja_display_attribute_position")
+            self.seen_attributes.update(markers)
         if tag in {"template", "noscript", "textarea", "title", "iframe", "xmp", "noembed", "noframes", "plaintext",
                    "svg", "math"}:
             self.inert.append(tag)
@@ -346,13 +412,14 @@ class _Scripts(HTMLParser):
 
 def static_scripts(template, templates, static, static_url, texts, flags, *, declared=False):
     shape, segments, ownership = _template_source(template, templates, texts)
-    shape, markers = _display_branches(shape, flags) if declared else (shape, set())
+    shape, markers, attributes = _display_branches(shape, flags) if declared else (shape, set(), set())
     rendered, urls, display_markers = _render_shape(shape, flags, declared=declared)
-    parser = _Scripts(urls, rendered, static_url)
+    active_attributes = {marker for marker in attributes if ' ' + marker + '=""' in rendered}
+    parser = _Scripts(urls, rendered, static_url, active_attributes)
     parser.feed(rendered)
     parser.close()
     required = display_markers | {marker for marker in markers if "<!--" + marker + "-->" in rendered}
-    if not required <= parser.comments:
+    if not required <= parser.comments or active_attributes != parser.seen_attributes:
         raise Unsupported("unproved_jinja_display_position")
     if parser.script or parser.inert:
         raise Unsupported("unfinished_browser_markup")
@@ -376,21 +443,25 @@ def static_scripts(template, templates, static, static_url, texts, flags, *, dec
     return scripts, ownership
 
 
-def requests(text, *, declared=False):
+def requests(text, *, declared=False, allow_opaque_dom=False):
     neutral, code = typescript_source_views(text)
     globals_ = list(_GLOBALS.finditer(code))
     if (any(token in code for token in ("\\", "/", "'", '"', "`", "<!--", "-->")) or "`" in text
             or re.search(r"\r(?!\n)|[\u2028\u2029]", text)
             or re.search(r"\b(?:with|eval|Function|globalThis|self|parent|top|frames|import|this|constructor|"
                          r"__proto__|prototype|Object|Reflect)\b", code)
-            or declared and (_DOM_SCOPE_ESCAPE.search(neutral) or len(globals_) > MAX_SCRIPT_OCCURRENCES)
-            or any(not _dom_call(neutral, code, match, declared) for match in globals_)):
+            or declared and (_DOM_SCOPE_ESCAPE.search(neutral) or len(globals_) > MAX_SCRIPT_OCCURRENCES)):
         raise Unsupported("unproved_fetch_authority")
-    calls, definitions, invocations = (list(pattern.finditer(code)) for pattern in (_FETCH, _FUNCTION, _IIFE))
+    function_pattern = _DECLARED_FUNCTION if allow_opaque_dom else _FUNCTION
+    calls, definitions, invocations = (list(pattern.finditer(code)) for pattern in (_FETCH, function_pattern, _IIFE))
     if sum(map(len, (calls, definitions, invocations))) > MAX_SCRIPT_OCCURRENCES:
         raise Unsupported("script_occurrence_budget")
     result, gaps = [], 0
     functions = [(match, _close_brace(code, match.end() - 1)) for match in definitions]
+    opaque_globals, helper_uses, opaque = _opaque_dom(neutral, code, globals_, functions) if allow_opaque_dom else (set(), [], ())
+    if (any(match.start() not in opaque_globals and not _dom_call(neutral, code, match, declared) for match in globals_)
+            or declared and not allow_opaque_dom and re.search(r"\bsetAttribute\b", neutral)):
+        raise Unsupported("unproved_fetch_authority")
     wrappers = [(match, end) for match in invocations if (end := _close_brace(code, match.end() - 1))
                 and re.match(r"\s*\)\s*\(\s*\)", code[end + 1:])]
     for match in calls:
@@ -402,6 +473,9 @@ def requests(text, *, declared=False):
         offset = match.end() + len(after) - len(after.lstrip())
         value = _ARGUMENT.match(neutral, offset)
         if not value or not route(value[2]):
+            gaps += 1
+            continue
+        if helper_uses and not _downstream_helpers(code, helper_uses, _promise_callbacks(code, value.end()), functions):
             gaps += 1
             continue
         enclosing = [(start, end) for start, end in functions if start.end() <= match.start() < end]
@@ -419,7 +493,170 @@ def requests(text, *, declared=False):
         last = text.count("\n", 0, value.end()) + 1
         result.append((value[2], ((first, last), *tuple((text.count("\n", 0, a) + 1, text.count("\n", 0, b) + 1)
                                                         for a, b in proof))))
-    return result, gaps
+    opaque_spans = tuple((text.count("\n", 0, left) + 1, text.count("\n", 0, right) + 1) for left, right in opaque)
+    return result, gaps, opaque_spans
+
+
+def _arguments(code, start, close=")"):
+    stack, arguments, left = [], [], start
+    pairs = {"(": ")", "[": "]", "{": "}"}
+    for position in range(start, len(code)):
+        token = code[position]
+        if token in pairs:
+            stack.append(pairs[token])
+        elif token in ")]}" and stack:
+            if token != stack.pop():
+                break
+        elif token == close:
+            arguments.append((left, position))
+            return arguments, position
+        elif token in ")]}" and not stack:
+            break
+        elif token == "," and not stack:
+            arguments.append((left, position))
+            left = position + 1
+    raise Unsupported("unproved_javascript_argument_boundary")
+
+
+def _display_record(neutral, code, left, right, tag):
+    value = neutral[left:right]
+    opening = left + len(value) - len(value.lstrip())
+    if not value.lstrip().startswith("{"):
+        return False
+    fields, end = _arguments(code, opening + 1, "}")
+    if neutral[end + 1:right].strip():
+        return False
+    seen = set()
+    for first, last in fields:
+        field = neutral[first:last].strip()
+        if not field and first == fields[-1][0]:
+            continue
+        item = re.fullmatch(r"""(?:([A-Za-z][\w-]*)|(['"])([A-Za-z][\w-]*)\2)\s*:\s*(.+)""", field, re.S)
+        if not item:
+            return False
+        key = (item[1] or item[3]).lower()
+        if key in seen or not re.fullmatch(r"(?:class(?:name)?|id|href|title|type|role|rel|target|aria-[a-z-]+|data-[a-z-]+)", key):
+            return False
+        if key in {"rel", "target"} and tag != "a":
+            return False
+        if key == "href" and (tag != "a" or not re.match(
+                r"""(['"])(?:/[A-Za-z0-9_~-][A-Za-z0-9_~./?=-]*\1\s*(?:\+|$)|/\1\s*$)""", item[4])):
+            return False
+        seen.add(key)
+    return True
+
+
+def _references(code, definition):
+    return [hit for hit in re.finditer(rf"(?<![\w$]){re.escape(definition[1])}(?![\w$])", code)
+            if hit.start() != definition.start(1)]
+
+
+def _record_setter(code, offset, setter, parameters):
+    if len(parameters) < 2:
+        return False
+    attrs = re.escape(parameters[1])
+    loop = re.search(rf"\bfor\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s+in\s+{attrs}\s*\)\s*\{{?\s*$",
+                     code[offset:setter.start()])
+    if not loop or loop[1] in parameters or loop[1] == setter[1]:
+        return False
+    arguments, _ = _arguments(code, setter.end())
+    if len(arguments) != 2:
+        return False
+    key, value = (code[left:right].strip() for left, right in arguments)
+    return key == loop[1] and re.fullmatch(rf"{attrs}\s*\[\s*{re.escape(key)}\s*\]", value) is not None
+
+
+def _opaque_dom(neutral, code, globals_, functions):
+    setters = list(_SET_ATTRIBUTE.finditer(code))
+    if len(setters) != len(list(re.finditer(r"\bsetAttribute\b", neutral))):
+        raise Unsupported("unproved_dom_setter_binding")
+    accepted, used_setters, calls, witnesses = set(), set(), [], []
+    for item in globals_:
+        create = _DOM_CREATE.match(code, item.end())
+        if item[0] != "document" or not create or create[1] != "createElement" or _dom_call(neutral, code, item, True):
+            continue
+        owners = [(definition, end) for definition, end in functions if definition.end() <= item.start() < end]
+        if not owners:
+            raise Unsupported("unproved_dom_helper_owner")
+        definition, end = min(owners, key=lambda owner: owner[1] - owner[0].start())
+        raw_parameters = [key.strip() for key in definition[0].split("(", 1)[1].rsplit(")", 1)[0].split(",")]
+        parameter_matches = [re.fullmatch(r"([A-Za-z_$][\w$]*)(?:\s*=\s*(?:\{\s*\}|null|undefined))?", key)
+                             for key in raw_parameters]
+        if not 1 <= len(parameter_matches) <= 4 or not all(parameter_matches) or "=" in raw_parameters[0]:
+            raise Unsupported("unproved_dom_helper_parameters")
+        parameters = [key[1] for key in parameter_matches]
+        if len(set(parameters)) != len(parameters):
+            raise Unsupported("unproved_dom_helper_parameters")
+        if not re.match(rf"\s*{re.escape(parameters[0])}\s*\)", code[create.end():]):
+            raise Unsupported("unproved_dom_element_binding")
+        node = re.search(r"(?:^|[;{}\n])\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$", code[definition.end():item.start()])
+        if not node or node[1] in parameters:
+            raise Unsupported("unproved_dom_element_binding")
+        scope = code[definition.end():end]
+        if len(re.findall(rf"(?<![\w$]){re.escape(parameters[0])}(?![\w$])", scope)) != 1 or re.search(
+                rf"(?<![\w$]){re.escape(node[1])}\s*(?:\[|(?:\+\+|--|[+\-*/%]?=(?!=)))", scope[node.end():]):
+            raise Unsupported("reassigned_dom_element_binding")
+        for setter in setters:
+            if definition.end() <= setter.start() < end:
+                if (setter[1] != node[1] or setter.start() <= item.start()
+                        or re.search(r"\bfunction\b|=>", code[item.start():setter.start()])
+                        or not _record_setter(code, create.end(), setter, parameters)):
+                    raise Unsupported("unproved_dom_setter_binding")
+                used_setters.add(setter.start())
+        references = _references(code, definition)
+        if not references or len(references) > MAX_SCRIPT_OCCURRENCES:
+            raise Unsupported("unproved_dom_helper_calls")
+        for use in references:
+            opening = re.match(r"\s*\(", code[use.end():])
+            before = code[:use.start()].rstrip()
+            if not opening or before.endswith(".") or re.search(r"\b(?:function|new)$", before):
+                raise Unsupported("unproved_dom_helper_calls")
+            arguments, stop = _arguments(code, use.end() + opening.end())
+            a, b = arguments[0]
+            literal = re.fullmatch(r"\s*(['\"])([a-z][a-z0-9]*)\1\s*", neutral[a:b])
+            if not literal or literal[2] not in _DOM_DISPLAY_TAGS or len(arguments) > len(parameters) or (
+                    len(arguments) > 1 and not _display_record(neutral, code, *arguments[1], literal[2])):
+                raise Unsupported("unproved_dom_helper_call_arguments")
+            calls.append(use.start())
+            witnesses.append((use.start(), stop))
+        accepted.add(item.start())
+        witnesses.append((definition.start(), end))
+    if len(used_setters) != len(setters):
+        raise Unsupported("unproved_dom_setter_binding")
+    return accepted, calls, tuple(sorted(set(witnesses)))
+
+
+def _promise_callbacks(code, after):
+    ranges = []
+    while match := _PROMISE.match(code, after):
+        args, after = _arguments(code, match.end())
+        for left, right in args:
+            callback = code[left:right].strip()
+            if _JS_NAME.fullmatch(callback) or re.match(r"(?:function\b|(?:[A-Za-z_$][\w$]*|\([^()]*\))\s*=>)", callback):
+                ranges.append((left, right))
+        after += 1
+    return ranges
+
+
+def _downstream_helpers(code, positions, callbacks, functions, stack=frozenset()):
+    for position in positions:
+        if any(left <= position < right for left, right in callbacks):
+            continue
+        owners = [(definition, end) for definition, end in functions if definition.end() <= position < end]
+        if not owners or len(stack) >= 8:
+            return False
+        definition, _ = min(owners, key=lambda owner: owner[1] - owner[0].start())
+        if definition.start() in stack:
+            return False
+        uses = _references(code, definition)
+        if not uses or any(not any(left <= use.start() < right and code[left:right].strip() == definition[1]
+                                   for left, right in callbacks) and (
+                code[:use.start()].rstrip().endswith(".") or re.search(r"\b(?:function|new)\s*$", code[:use.start()])
+                or not re.match(r"\s*\(", code[use.end():])) for use in uses):
+            return False
+        if not _downstream_helpers(code, (use.start() for use in uses), callbacks, functions, stack | {definition.start()}):
+            return False
+    return True
 
 
 def _dom_call(neutral, code, match, declared):

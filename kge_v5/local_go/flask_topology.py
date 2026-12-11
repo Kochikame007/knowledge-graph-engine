@@ -503,7 +503,31 @@ def _opaque_extension(modules, path, binding, symbol):
     return span(path, binding), span(owner, authority), span(owner, declaration)
 
 
-def _declared_bootstrap(row, app, path, modules, names, protected):
+def _assigned_escape(row, app, path, modules, names, protected, fresh):
+    target, value = assignment(row)
+    if (target not in fresh or target in protected | {app} or target.startswith("__") or not isinstance(value, ast.Call)
+            or not (symbol := name(value.func))):
+        return None
+    binding = names.get(symbol)
+    if (not isinstance(binding, ast.ImportFrom) or binding.level or not binding.module
+            or _tracked_module(modules, binding.module.split(".")[0])):
+        return None
+    exact = [argument for argument in value.args if name(argument) == app]
+    exact.extend(item.value for item in value.keywords if item.arg == "app" and name(item.value) == app)
+    if len(exact) != 1 or any(item.arg is None for item in value.keywords):
+        return None
+    for argument in (*value.args, *(item.value for item in value.keywords)):
+        if argument is exact[0]:
+            continue
+        if isinstance(argument, ast.Starred):
+            return None
+        _bootstrap(ast.Expr(value=argument), app, protected | {app})
+    return [("opaque_application_initializer", (span(path, binding), span(path, row)))]
+
+
+def _declared_bootstrap(row, app, path, modules, names, protected, fresh):
+    if assigned := _assigned_escape(row, app, path, modules, names, protected, fresh):
+        return assigned
     config = _config_write(row, app)
     if config is not None:
         for value in config:
@@ -527,7 +551,7 @@ def _declared_bootstrap(row, app, path, modules, names, protected):
     if isinstance(row, ast.If):
         out = []
         for statement in (*row.body, *row.orelse):
-            recognized = _declared_bootstrap(statement, app, path, modules, names, protected)
+            recognized = _declared_bootstrap(statement, app, path, modules, names, protected, fresh)
             if recognized is None:
                 _bootstrap(statement, app, protected | {app})
             else:
@@ -559,6 +583,8 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
     variable, invoke, create, roots, authority_import = None, None, None, None, None
     locals_seen, escapes = set(), []
     local_names = _local_bindings(factory)
+    fresh = {key for key, count in Counter(node.id for node in ast.walk(factory) if isinstance(node, ast.Name)).items()
+             if count == 1} if declared else set()
     if (local_names.intersection({"__name__", "__file__"}) or parameter and (
             parameter in local_names or parameter in {"__name__", "__file__"})):
         raise Unsupported("shadowed_factory_authority")
@@ -582,7 +608,7 @@ def application(modules, module, function, entry_module, entry_variable, *, decl
             create, authority_import = row, names[name(row.value.func)]
             continue
         if declared and variable:
-            admitted = _declared_bootstrap(row, variable, path, modules, names, set(rows) | locals_seen)
+            admitted = _declared_bootstrap(row, variable, path, modules, names, set(rows) | locals_seen, fresh)
             if admitted is not None:
                 escapes.extend(admitted)
                 continue

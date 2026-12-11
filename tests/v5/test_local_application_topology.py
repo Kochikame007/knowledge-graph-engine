@@ -138,6 +138,37 @@ def declared_sample():
     return files
 
 
+def consolidated_sample():
+    files = declared_sample()
+    config = "backend/settings/gunicorn.py"
+    files[config] = files[config].replace("    limits =", "    observe_worker(worker)\n    limits =")
+    factory = "backend/widget/__init__.py"
+    files[factory] = ("from limiter_package import Limiter\n" + files[factory]).replace(
+        "    cache.init_app(site)", "    local_limiter = Limiter(app=site, labels=['display'])")
+    template = "backend/widget/templates/overview.html"
+    files[template] = files[template].replace("<h1>Inventory</h1>",
+        "<h1{% if details and details.enabled %} data-display='{{ details|tojson }}'{% endif %}>Inventory</h1>")
+    files["backend/widget/static/inventory.js"] = (
+        "(function () {\n"
+        "  function makeElement(tag, attrs) {\n"
+        "    const element = document.createElement(tag);\n"
+        "    for (const key in attrs) element.setAttribute(key, attrs[key]);\n"
+        "    return element;\n"
+        "  }\n"
+        "  function render(entry) {\n"
+        "    const item = makeElement('a', {href: '/entries/' + entry.id, title: 'Open'});\n"
+        "    item.appendChild(document.createTextNode(entry.name));\n"
+        "  }\n"
+        "  function requestStats() {\n"
+        "    fetch('/api/inventory').then(response => response.json()).then(render);\n"
+        "    fetch('/computed/' + filter);\n"
+        "  }\n"
+        "  requestStats();\n"
+        "})();\n"
+    )
+    return files
+
+
 class ApplicationTopologyTests(unittest.TestCase):
     def project(self, changes=None, withheld=None):
         sources = sample()
@@ -362,6 +393,68 @@ class ApplicationTopologyTests(unittest.TestCase):
         self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
         for edge in graph["edges"]:
             self.assertIn("opaque_application_initializer", {gap["kind"] for gap in edge["authorityGaps"]})
+
+    def test_consolidated_declared_fixture_cites_bounded_authority(self):
+        graph, summary, text = self.project(consolidated_sample())
+        self.assertEqual(summary["edgeCounts"], {"DECLARED_ENDPOINT_HOSTING": 2, "DECLARED_PAGE_REQUEST_MATCH": 2}, summary)
+        nodes = {row["id"]: row for row in graph["nodes"]}
+        evidence = {row["id"]: row for row in graph["evidence"]}
+        for edge in graph["edges"]:
+            self.assertEqual(edge["effectiveRouting"], "unknown")
+            gaps = {gap["kind"]: gap["evidenceIds"] for gap in edge["authorityGaps"]}
+            expected = {"opaque_application_initializer": b"local_limiter = Limiter(app=site",
+                        "opaque_worker_hook": b"observe_worker(worker)"}
+            if edge["type"] == "DECLARED_PAGE_REQUEST_MATCH":
+                expected["opaque_dom_behavior"] = b"element.setAttribute(key, attrs[key])"
+            else:
+                self.assertNotIn("opaque_dom_behavior", gaps)
+            for reason, snippet in expected.items():
+                fragments = []
+                for id_ in gaps[reason]:
+                    self.assertIn(id_, edge["evidenceIds"])
+                    cite = evidence[id_]
+                    path = nodes[cite["fileId"]]["path"]
+                    lines = text[path].splitlines(keepends=True)
+                    fragment = b"".join(lines[cite["startLine"] - 1:cite["endLine"]])
+                    self.assertEqual(sha256(fragment).hexdigest(), cite["sha256"])
+                    fragments.append(fragment)
+                self.assertTrue(any(snippet in fragment for fragment in fragments), reason)
+
+    def test_consolidated_guards_reject_authority_changes(self):
+        fixture = consolidated_sample()
+        config, factory = "backend/settings/gunicorn.py", "backend/widget/__init__.py"
+        template = "backend/widget/templates/overview.html"
+        script = "backend/widget/static/inventory.js"
+        changes = (
+            (config, fixture[config] + "wsgi_app = 'other:application'\n"),
+            (config, fixture[config] + "workers = 4\n"),
+            (config, fixture[config].replace("observe_worker(worker)", "sys.path.insert(0, '/another')")),
+            (config, fixture[config].replace("observe_worker(worker)", "worker.cfg.set('wsgi_app', 'other:app')")),
+            (factory, fixture[factory].replace("local_limiter =", "site =")),
+            (factory, fixture[factory].replace("    from .installer", "    Limiter = another\n    from .installer")),
+            (factory, fixture[factory].replace("    from .installer", "    local_limiter = another\n    from .installer")),
+            (factory, fixture[factory].replace("from limiter_package import Limiter", "from .extensions import Cache as Limiter")),
+            (template, fixture[template].replace("details and details.enabled", "details and call_me()")),
+            (template, fixture[template].replace("data-display", "src")),
+            (template, fixture[template].replace("'{{ details|tojson }}'", '"{{ details|tojson }}"')),
+            (template, fixture[template].replace("{{ details|tojson }}", "{{ details }}")),
+            (template, fixture[template].replace("<h1{%", "<h1 title=\"{%")),
+            (template, fixture[template].replace("{% endif %}>Inventory", "{% endif %}id='joined'>Inventory")),
+            (script, fixture[script].replace("makeElement('a'", "makeElement('script'")),
+            (script, fixture[script].replace("makeElement('a'", "makeElement('base'")),
+            (script, fixture[script].replace("createElement(tag)", "createElement('script')")),
+            (script, fixture[script].replace("createElement(tag)", "createElement(tag = 'base')")),
+            (script, fixture[script].replace("setAttribute(key, attrs[key])", "setAttribute('onclick', code)")),
+            (script, fixture[script].replace("    fetch('/api/inventory')", "    fetch = other;\n    fetch('/api/inventory')")),
+            (script, fixture[script].replace("    fetch('/api/inventory')", "    render(other);\n    fetch('/api/inventory')")),
+            (script, fixture[script].replace("    const item = makeElement", "    const alias = makeElement;\n    const item = alias")),
+            (script, fixture[script].replace("'/entries/' + entry.id", "'/' + entry.id")),
+        )
+        for path, value in changes:
+            with self.subTest(path=path, value=value):
+                graph, _, _ = self.project({**fixture, path: value})
+                self.assertFalse(any(edge["type"] in {"DECLARED_PAGE_REQUEST_MATCH", "PAGE_CALLS_ENDPOINT"}
+                                     for edge in graph["edges"]))
 
     def test_declared_controls_preserve_authority_and_ownership_denials(self):
         fixture = declared_sample()

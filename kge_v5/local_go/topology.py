@@ -109,18 +109,20 @@ class Projection:
             for path, ownership in scripts:
                 if path not in self.text or not self.raw[path] or not included(path) or not included(ownership[0]):
                     raise flask.Unsupported("static_script_unavailable")
-                requests, gaps = browser.requests(self.text[path], declared=declared)
+                requests, gaps, opaque_dom = browser.requests(self.text[path], declared=declared,
+                                                                allow_opaque_dom=declared and ownership[0] == template_path)
                 if ownership[0] != template_path:
                     shared.extend((ownership, (path, 1, len(self.raw[path]))))
                     continue
                 if gaps:
                     self.gaps["unsupported_fetch_target_or_options"] += gaps
-                call_sites.extend((target, ownership, tuple((path, start, end) for start, end in spans))
+                dom_gaps = (("opaque_dom_behavior", tuple((path, start, end) for start, end in opaque_dom)),) if opaque_dom else ()
+                call_sites.extend((target, ownership, tuple((path, start, end) for start, end in spans), dom_gaps)
                                   for target, spans in requests)
         except flask.Unsupported as error:
             self.gaps[str(error)] += 1
             return
-        for target, ownership, request in call_sites:
+        for target, ownership, request, dom_gaps in call_sites:
             remote = endpoints.get(("GET", target))
             if remote is None:
                 self.gaps["no_unique_registered_get"] += 1
@@ -128,7 +130,7 @@ class Projection:
                 endpoint, target_proof = remote
                 kind = "DECLARED_PAGE_REQUEST_MATCH" if declared else "PAGE_CALLS_ENDPOINT"
                 self.edge(kind, page_id, endpoint, (*proof, *template_proof, *inheritance, *shared,
-                                                    ownership, *request, *target_proof), authority)
+                                                    ownership, *request, *target_proof), (*authority, *dom_gaps))
 
     def mount_boundary(self, targets, workdir, context, config_path, modules, roots, routes, *, declared=False):
         if not targets:
@@ -182,11 +184,12 @@ class Projection:
         def included(path):
             return not deployment.excluded(path, context, rules)
 
-        config = ()
+        config, opaque_hooks = (), ()
         if config_path:
             if config_path not in self.text or not included(config_path):
                 raise flask.Unsupported("gunicorn_config_unavailable")
-            config = deployment.config_support(config_path, self.text[config_path], context, self.inventory, declared=declared)
+            config, opaque_hooks = deployment.config_support(config_path, self.text[config_path], context, self.inventory,
+                                                              declared=declared)
         if requirements and not included(posixpath.join(context, "requirements.txt")):
             raise flask.Unsupported("docker_copy_source_excluded")
         modules = flask.Modules(self.text, self.inventory, context)
@@ -201,6 +204,8 @@ class Projection:
         authority = ()
         if declared:
             authority = (*escapes, ("declared_launch_effects_unknown", (*manifest_proof, *launch, *config, *entry)))
+            if opaque_hooks:
+                authority += (("opaque_worker_hook", opaque_hooks),)
             if mount_proof:
                 authority += (("mounted_configuration_unknown", mount_proof),)
             self.gaps["effective_routing_unproved"] += 1
