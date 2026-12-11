@@ -1,4 +1,4 @@
-"""Offline rendering of the canonical cited answer and an optional checked focus."""
+"""Offline rendering of the canonical cited answer and checked model sentences."""
 
 from hashlib import sha256
 from html import escape
@@ -50,29 +50,7 @@ def _fields(values):
     return "".join(f"<dt>{escape(label)}</dt><dd>{escape(str(value))}</dd>" for label, value in values.items())
 
 
-def _explain_focus(result, focus, names):
-    edge = focus["edge"]
-    left = names.get(edge["from"], edge["from"])
-    right = names.get(edge["to"], edge["to"])
-    if result["query"]["mode"] == "path":
-        steps = result["paths"][0]["steps"]
-        index = steps.index(focus)
-        if index:
-            return (f"At step {index + 1} of {len(steps)}, this relationship continues the path from {left}, "
-                    f"where the preceding step ends, to {right}.")
-        return (f"This first relationship takes the path from {left} to {right}. "
-                f"The next step starts at {right}.")
-    calls = next(group["calls"] for group in result["callers"] if focus in group["calls"])
-    sentence = (f"This call site is included because its caller is {left} and its target is {right}, "
-                f"the destination of the incoming search.")
-    if len(calls) > 1:
-        sentence += f" The scoped graph records {len(calls)} distinct call sites from this caller."
-    if "file" in result["query"]:
-        sentence += f" The call site is cited in {focus['citationPath']}, the requested caller file."
-    return sentence
-
-
-def render(result, *, status="omitted", focus=None, labels=None):
+def render(result, *, status="omitted", sentences=None, labels=None):
     snapshot, query, coverage = result["snapshot"], result["query"], result.get("coverage", {})
     heading = _STATUS[result["status"]]
     if result.get("reason") == "runtime_evidence_unavailable":
@@ -99,9 +77,13 @@ def render(result, *, status="omitted", focus=None, labels=None):
     callers = "".join(f'<section><h3>{escape(_label(row["caller"]))}</h3><ul>'
                       + "".join(f"<li>{_step(step, names)}</li>" for step in row["calls"]) + "</ul></section>"
                       for row in result.get("callers", ()))
-    explanation = (f"<p>The local model selected this verified step. KGE describes its role in the result.</p>"
-                   f"<p>{escape(_explain_focus(result, focus, names))}</p>{_step(focus, names)}"
-                   if focus is not None else f"<p>{_EXPLANATION_STATUS[status]}</p>")
+    if sentences:
+        explanation = "<p>Local model explanation. KGE verified the sentences and attached the citations.</p>"
+        for item in sentences:
+            explanation += (f"<p>{escape(item['sentence'])}</p><ul>"
+                            + "".join(f"<li>{_step(row, names)}</li>" for row in item["rows"]) + "</ul>")
+    else:
+        explanation = f"<p>{_EXPLANATION_STATUS[status]}</p>"
     return ("""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
@@ -130,7 +112,7 @@ def _write_page(path, content):
             temporary.unlink(missing_ok=True)
 
 
-def export(result, output, *, ollama_url=None, retain_model_evidence=False, labels=None):
+def export(result, output, *, ollama_url=None, retain_model_evidence=False, public_labels=False, labels=None):
     """Write the canonical view before any optional provider work."""
     output.mkdir(exist_ok=True)
     canonical, page = output / "canonical.json", output / "reader.html"
@@ -144,8 +126,9 @@ def export(result, output, *, ollama_url=None, retain_model_evidence=False, labe
     if ollama_url is not None:
         from kge_v5.local_go.reader_explanation import explain
 
-        explanation, focus = explain(result, ollama_url, output, retain=retain_model_evidence)
-        _write_page(page, render(result, status=explanation["status"], focus=focus, labels=labels))
+        explanation, sentences = explain(result, ollama_url, output, retain=retain_model_evidence,
+                                         public_labels=public_labels, labels=labels)
+        _write_page(page, render(result, status=explanation["status"], sentences=sentences, labels=labels))
     _atomic(output / "explanation.json", explanation)
     return {"revision": result["revision"], "snapshot": result["snapshot"], "status": result["status"],
             "resultId": explanation["resultId"], "explanationStatus": explanation["status"],

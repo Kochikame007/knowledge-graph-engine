@@ -1,17 +1,17 @@
-"""Single bounded local selection over the reader's already verified facts."""
+"""Validate one bounded explanation over the reader's already verified facts."""
 
 import ctypes
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 from time import monotonic
 
 from kge_v5.execution import ModelProviderError
 from kge_v5.graph.compiler import canonical_json
-from kge_v5.graph.publication import _atomic
 from kge_v5.local_go.reader import identity
 from kge_v5.providers.model_ollama import OllamaProvider, _digest_value, _json, _remaining
 from kge_v5.sources.registry import RegistryError
@@ -22,48 +22,85 @@ MODEL_DIGEST = "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72
 DAEMON = "0.40.21"
 OPTIONS = {"temperature": 0, "seed": 41, "num_ctx": 8192, "num_predict": 384, "num_gpu": 999}
 MAX_CHOICES = 24
+MAX_SENTENCES = 2
+MAX_SENTENCE_LENGTH = 320
 MAX_PROMPT_TOKENS = 6000
 MAX_WIRE_BYTES = 10_000
 MAX_RESPONSE_BYTES = 16_384
 _INSTRUCTION = (
-    "Select one verified step to highlight. For a path, prefer the hop that connects the most useful "
-    "intermediate node. For incoming calls, prefer a call site that illustrates a repeated caller if one "
-    "exists. Use the offered topology and call-site counts. If no step deserves emphasis, abstain. "
-    "Return only the requested JSON with the exact resultId and requestId. Use status select with one "
-    "offered focus handle, or status abstain with null focus. Never add a claim, citation, or prose."
+    "Explain this verified static result in one or two short sentences. Choose useful claims and "
+    "order them for the reader. For each claim, copy one offered sentence exactly with its claimId "
+    "and complete supports in the given order. For a path, explain how adjacent calls connect. "
+    "For callers, explain why the caller is included or the number of observed call sites. "
+    "Return only JSON with the exact resultId and requestId. Use status explain and a sentences "
+    "array of objects with claimId, sentence, and supports, or status abstain with sentences []."
 )
+_IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+_LABEL = re.compile(rf"(?:{_IDENT}|\(\*?{_IDENT}\)\.{_IDENT})")
 
 
-def _options(result):
+def _options(result, labels):
     if result["status"] != "supported" or result.get("coverage", {}).get("completeWithinScope") is not True:
         return {}, "scope_not_supported"
     paths = result.get("paths")
     if paths is not None and len(paths) != 1:
         return {}, "ambiguous_path"
-    if paths is not None:
-        rows = paths[0]["steps"]
-    else:
-        rows = [step for row in result["callers"] for step in row["calls"]]
+    groups = [row["calls"] for row in result.get("callers", ())]
+    rows = paths[0]["steps"] if paths is not None else [step for group in groups for step in group]
     if not 2 <= len(rows) <= MAX_CHOICES:
         return {}, "selection_size"
-    return {f"s{index}": row for index, row in enumerate(rows, 1)}, None
+    if any(row["edge"]["type"] != "CALLS" for row in rows):
+        return {}, "relation_not_supported"
+
+    names = dict(labels or {})
+    for node in (paths[0]["nodes"] if paths is not None else (row["caller"] for row in result["callers"])):
+        names[node["id"]] = node.get("name")
+    endpoints = {row["edge"][key] for row in rows for key in ("from", "to")}
+    if any(not isinstance(names.get(key), str) or len(names[key]) > 64 or not _LABEL.fullmatch(names[key])
+           for key in endpoints) or len({names[key] for key in endpoints}) != len(endpoints):
+        return {}, "public_labels_unavailable"
+    supports = {row["edge"]["id"]: f"s{index}" for index, row in enumerate(rows, 1)}
+    claims = {}
+
+    def add(statements, proof):
+        claims[f"k{len(claims) + 1}"] = {"sentences": statements, "rows": tuple(proof),
+                                        "supports": [supports[row["edge"]["id"]] for row in proof]}
+
+    if paths is not None:
+        for first, second in zip(rows, rows[1:]):
+            left, right = first["edge"], second["edge"]
+            if left["to"] != right["from"]:
+                return {}, "disconnected_path"
+            start, middle, end = (names[key] for key in (left["from"], left["to"], right["to"]))
+            add([f"In this path, {start} calls {middle} and {middle} calls {end}.",
+                 f"The path links {start} to {end} through two calls that meet at {middle}."], (first, second))
+    else:
+        for group in groups:
+            edge = group[0]["edge"]
+            caller, target = names[edge["from"]], names[edge["to"]]
+            scope = "this file's caller list" if "file" in result["query"] else "the caller list"
+            sites = "one recorded call site" if len(group) == 1 else f"{len(group)} distinct recorded call sites"
+            add([f"{caller} appears in {scope} because it calls {target}.",
+                 f"The scoped graph records {sites} from {caller} to {target}."], group)
+    return claims, None
 
 
-def _envelope(result, choices):
+def _envelope(result, claims):
     result_id = identity(result)
-    nodes, citations = {}, {}
-    steps = []
-    for key, row in choices.items():
-        edge, cite = row["edge"], row["citation"]
-        steps.append({"handle": key, "relation": edge["type"],
-                      "from": nodes.setdefault(edge["from"], f"n{len(nodes) + 1}"),
-                      "to": nodes.setdefault(edge["to"], f"n{len(nodes) + 1}"),
-                      "citation": citations.setdefault(cite["id"], f"c{len(citations) + 1}")})
-    packet = {"resultId": result_id, "mode": result["query"]["mode"], "steps": steps}
+    offered = [{"claimId": key, "sentences": value["sentences"], "supports": value["supports"]}
+               for key, value in claims.items()]
+    packet = {"resultId": result_id, "mode": result["query"]["mode"], "claims": offered}
     packet["requestId"] = "request:" + sha256(canonical_json(
         [packet, secrets.token_hex(16), MODEL_DIGEST, DAEMON, OPTIONS, _INSTRUCTION]).encode()).hexdigest()
+    support_ids = list(dict.fromkeys(handle for claim in offered for handle in claim["supports"]))
+    sentence = {"claimId": {"enum": list(claims)}, "sentence": {"type": "string", "maxLength": MAX_SENTENCE_LENGTH},
+                "supports": {"type": "array", "minItems": 1, "maxItems": MAX_CHOICES,
+                             "items": {"enum": support_ids}}}
     fields = {"resultId": {"const": result_id}, "requestId": {"const": packet["requestId"]},
-              "status": {"enum": ["select", "abstain"]}, "focus": {"enum": [*choices, None]}}
+              "status": {"enum": ["explain", "abstain"]},
+              "sentences": {"type": "array", "maxItems": MAX_SENTENCES, "items":
+                            {"type": "object", "properties": sentence, "required": list(sentence),
+                             "additionalProperties": False}}}
     schema = {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
     prompt = ("<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n"
               + _INSTRUCTION + "<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n"
@@ -147,28 +184,42 @@ def _check_loaded(provider, deadline, outcome):
                          "bytes": size, "vramBytes": vram}
 
 
-def _validate(raw, result_id, request_id, choices):
+def _validate(raw, result_id, request_id, claims):
     reply = _json(raw)
-    if (set(reply) != {"resultId", "requestId", "status", "focus"}
+    if (set(reply) != {"resultId", "requestId", "status", "sentences"}
             or reply["resultId"] != result_id or reply["requestId"] != request_id):
         raise ModelProviderError("READER_EXPLANATION_MISMATCH")
-    if reply["status"] == "abstain" and reply["focus"] is None:
-        return None
-    if reply["status"] != "select" or not isinstance(reply["focus"], str) or reply["focus"] not in choices:
+    sentences = reply["sentences"]
+    if reply["status"] == "abstain" and sentences == []:
+        return []
+    if reply["status"] != "explain" or not isinstance(sentences, list) or not 1 <= len(sentences) <= MAX_SENTENCES:
         raise ModelProviderError("READER_EXPLANATION_UNSUPPORTED")
-    return reply["focus"]
+    validated, seen = [], set()
+    for item in sentences:
+        if (not isinstance(item, dict) or set(item) != {"claimId", "sentence", "supports"}
+                or not isinstance(item["claimId"], str) or item["claimId"] in seen):
+            raise ModelProviderError("READER_EXPLANATION_UNSUPPORTED")
+        key = item["claimId"]
+        claim = claims.get(key)
+        if claim is None or item["sentence"] not in claim["sentences"] or item["supports"] != claim["supports"]:
+            raise ModelProviderError("READER_EXPLANATION_UNSUPPORTED")
+        seen.add(key)
+        validated.append({**item, "rows": claim["rows"]})
+    return validated
 
 
-def explain(result, url, output, *, retain=False):
+def explain(result, url, output, *, retain=False, public_labels=False, labels=None):
     result_id = identity(result)
     outcome = {"resultId": result_id, "status": "withheld", "providerRequestAttempted": False}
-    choices, reason = _options(result)
+    if not public_labels:
+        return {**outcome, "reason": "public_labels_not_authorized"}, None
+    claims, reason = _options(result, labels)
     if reason is not None:
         return {**outcome, "reason": reason}, None
     dispatched = False
     try:
         provider = _provider(url)
-        envelope, request_id, bound, wire = _envelope(result, choices)
+        envelope, request_id, bound, wire = _envelope(result, claims)
         outcome.update(requestId=request_id, requestSha256=sha256(wire).hexdigest(), promptTokenUpperBound=bound,
                        ollamaVersion=DAEMON, model=MODEL, modelDigest=MODEL_DIGEST)
         deadline = monotonic() + provider.timeout
@@ -195,14 +246,16 @@ def explain(result, url, output, *, retain=False):
             raise ModelProviderError("READER_REPLY_INVALID")
         _check_loaded(provider, deadline, outcome)
         try:
-            focus = _validate(raw, result_id, request_id, choices)
+            validated = _validate(raw, result_id, request_id, claims)
         except ModelProviderError as error:
             return {**outcome, "reason": error.code, "providerRequestAttempted": True}, None
-        if focus is None:
+        if not validated:
             return {**outcome, "status": "abstained", "providerRequestAttempted": True}, None
-        row = choices[focus]
-        return {**outcome, "status": "validated", "providerRequestAttempted": True, "focus": focus,
-                "edgeId": row["edge"]["id"], "citationId": row["citation"]["id"]}, row
+        assertions = [{"claimId": item["claimId"], "sentence": item["sentence"],
+                       "supports": [{"handle": handle, "edgeId": row["edge"]["id"], "citationId": row["citation"]["id"]}
+                                    for handle, row in zip(item["supports"], item["rows"])]} for item in validated]
+        return {**outcome, "status": "validated", "providerRequestAttempted": True,
+                "sentences": assertions}, validated
     except (OSError, RegistryError) as error:
         if isinstance(error, ModelProviderError) and error.usage is not None:
             outcome["usage"] = {"inputTokens": error.usage.input_tokens, "outputTokens": error.usage.output_tokens}

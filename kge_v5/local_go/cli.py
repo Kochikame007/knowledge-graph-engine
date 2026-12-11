@@ -34,6 +34,8 @@ def load_parser(parser_class):
     reader = actions.add_parser("read", help="Export canonical JSON and an offline reader for a structured query")
     reader.add_argument("--output", required=True, type=Path)
     reader.add_argument("--ollama-url", help="Optionally request one explanation from the pinned local Ollama profile")
+    reader.add_argument("--allow-public-labels", action="store_true",
+                        help="Authorize offering verified public symbol names to local Ollama")
     reader.add_argument("--retain-model-evidence", action="store_true", help="Keep the request and raw reply separately")
     _answer_arguments(reader)
     root.set_defaults(json=True)
@@ -142,7 +144,8 @@ def run(args):
         labels = {node["id"]: node.get("name", node.get("path"))
                   for node in document["nodes"] if node["id"] in scope_nodes}
         return export(result, args.output.resolve(), ollama_url=args.ollama_url,
-                      retain_model_evidence=args.retain_model_evidence, labels=labels)
+                      retain_model_evidence=args.retain_model_evidence, public_labels=args.allow_public_labels,
+                      labels=labels)
     budget = TraversalBudget(depth=args.depth, nodes=args.nodes, edges=args.edges, work=args.work)
     return bundle.traverse(document, args.seed, direction=args.direction, relation=args.relation, budget=budget)
 

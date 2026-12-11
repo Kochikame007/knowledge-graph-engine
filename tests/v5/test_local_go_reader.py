@@ -63,7 +63,8 @@ class VerifiedReaderTests(unittest.TestCase):
             with (self.subTest(message=message), TemporaryDirectory() as scratch,
                   patch.object(explanation.OllamaProvider, "_request") as transport):
                 output = Path(scratch)
-                reader.export(result, output, ollama_url=LOOPBACK, retain_model_evidence=True)
+                reader.export(result, output, ollama_url=LOOPBACK, retain_model_evidence=True, public_labels=True,
+                              labels={"sym:Store": "Store"})
                 transport.assert_not_called()
                 check = json.loads((output / "explanation.json").read_bytes())
                 self.assertEqual(check["status"], "withheld")
@@ -71,9 +72,9 @@ class VerifiedReaderTests(unittest.TestCase):
                 self.assertIn(message, (output / "reader.html").read_text(encoding="utf8"))
                 self.assertFalse((output / "raw-model.txt").exists())
 
-    def _recorded_run(self, adjust=lambda reply: None, *, raw_transform=None, cloud_disabled=True, retain=True,
+    def _recorded_run(self, adjust=lambda reply, packet: None, *, raw_transform=None, cloud_disabled=True, retain=True,
                       headroom=None, timeout=False, url=LOOPBACK, digest=explanation.MODEL_DIGEST, context=8192,
-                      input_tokens=420):
+                      input_tokens=420, public_labels=True, labels=None):
         calls = []
         captured = {}
         with TemporaryDirectory() as scratch:
@@ -95,10 +96,13 @@ class VerifiedReaderTests(unittest.TestCase):
                 self.assertIn("Verified static result", (directory / "reader.html").read_text(encoding="utf8"))
                 if timeout:
                     raise ModelProviderError("MODEL_TIMEOUT")
-                fields = payload["format"]["properties"]
-                reply = {"resultId": fields["resultId"]["const"], "requestId": fields["requestId"]["const"],
-                         "status": "select", "focus": "s2"}
-                adjust(reply)
+                packet = json.loads(payload["prompt"].split("<|start_header_id|>user<|end_header_id|>\n\n")[1]
+                                    .split("<|eot_id|>")[0])
+                claim = packet["claims"][0]
+                reply = {"resultId": packet["resultId"], "requestId": packet["requestId"], "status": "explain",
+                         "sentences": [{"claimId": claim["claimId"], "sentence": claim["sentences"][1],
+                                        "supports": claim["supports"][:]}]}
+                adjust(reply, packet)
                 raw = "  " + json.dumps(reply) + "\n"
                 if raw_transform is not None:
                     raw = raw_transform(raw)
@@ -109,16 +113,19 @@ class VerifiedReaderTests(unittest.TestCase):
             with (patch.object(explanation.OllamaProvider, "_request", side_effect=respond),
                   patch.object(explanation, "_headroom", return_value=HEADROOM if headroom is None else headroom),
                   patch.object(explanation, "_free_ram", return_value=HEADROOM["ramFreeMiB"])):
-                reader.export(self.result, directory, ollama_url=url, retain_model_evidence=retain)
+                reader.export(self.result, directory, ollama_url=url, retain_model_evidence=retain,
+                              public_labels=public_labels, labels=labels or {"sym:Store": "Store"})
             checks = {path.name: path.read_bytes() for path in directory.iterdir()}
         self.assertEqual(checks["canonical.json"], (canonical_json(self.result) + "\n").encode())
         return json.loads(checks["explanation.json"]), checks, calls, captured
 
-    def test_selected_handle_joins_exact_call_site_and_preserves_raw_text(self):
+    def test_model_sentence_joins_exact_call_sites_and_preserves_raw_text(self):
         result, files, calls, captured = self._recorded_run()
         self.assertEqual(calls, ["/api/status", "/api/version", "/api/tags", "/api/generate", "/api/ps"])
         self.assertEqual(result["status"], "validated")
-        self.assertEqual((result["edgeId"], result["citationId"]), ("edge:call-7", "ev:call-7"))
+        sentence, = result["sentences"]
+        self.assertEqual([(item["edgeId"], item["citationId"]) for item in sentence["supports"]],
+                         [("edge:call-6", "ev:call-6"), ("edge:call-7", "ev:call-7")])
         self.assertEqual(files["raw-model.txt"], captured["raw"].encode())
         self.assertEqual(result["rawResponseSha256"], sha256(files["raw-model.txt"]).hexdigest())
         self.assertEqual(result["requestSha256"], sha256(files["model-request.json"]).hexdigest())
@@ -133,36 +140,62 @@ class VerifiedReaderTests(unittest.TestCase):
         self.assertNotIn("sample/fixture.go", request["prompt"])
         self.assertNotIn("sym:Relay", request["prompt"])
         self.assertNotIn("ev:call-7", request["prompt"])
-        self.assertIn(b"sample/fixture.go:7", files["reader.html"].split(b"Optional explanation")[1])
-        self.assertIn(b"the destination of the incoming search", files["reader.html"])
-        self.assertIn(b"2 distinct call sites from this caller", files["reader.html"])
+        self.assertIn("Relay", request["prompt"])
+        self.assertIn("Store", request["prompt"])
+        panel = files["reader.html"].split(b"Optional explanation")[1]
+        self.assertIn(b"sample/fixture.go:6", panel)
+        self.assertIn(b"sample/fixture.go:7", panel)
+        self.assertIn(b"2 distinct recorded call sites from Relay to Store", panel)
         self.assertNotIn(files["raw-model.txt"], files["reader.html"])
 
-    def test_path_explanation_derives_hop_position_from_the_canonical_chain(self):
+    def test_path_explanation_checks_adjacency_and_both_citations(self):
         graph = fixture()
         graph["edges"] = [row for row in graph["edges"] if row["id"] not in ("edge:call-3", "edge:call-7")]
         graph["evidence"] = [row for row in graph["evidence"] if row["id"] not in ("ev:call-3", "ev:call-7")]
         self.result = answer.project(graph, bundle.revision(graph), "path", seed="sym:Intake", target="sym:Store")
         result, files, _, _ = self._recorded_run()
-        self.assertEqual(result["edgeId"], "edge:call-6")
-        self.assertIn(b"At step 2 of 2, this relationship continues the path from Relay", files["reader.html"])
-        self.assertIn(b"where the preceding step ends, to Store.", files["reader.html"])
+        sentence, = result["sentences"]
+        self.assertEqual([item["edgeId"] for item in sentence["supports"]], ["edge:call-2", "edge:call-6"])
+        panel = files["reader.html"].split(b"Optional explanation")[1]
+        self.assertIn(b"The path links Intake to Store through two calls that meet at Relay.", panel)
+        self.assertIn(b"sample/fixture.go:2", panel)
+        self.assertIn(b"sample/fixture.go:6", panel)
+        denied, files, _, _ = self._recorded_run(
+            lambda reply, packet: reply["sentences"][0].update(sentence="The path links Intake directly to Store."))
+        self.assertEqual(denied["status"], "withheld")
+        self.assertNotIn(b"directly to Store", files["reader.html"])
+
+    def test_model_organization_and_wording_reach_the_view_in_reply_order(self):
+        def organize(reply, packet):
+            reply["sentences"] = [{"claimId": claim["claimId"], "sentence": claim["sentences"][0],
+                                   "supports": claim["supports"][:]} for claim in reversed(packet["claims"])]
+
+        result, files, _, _ = self._recorded_run(organize)
+        self.assertEqual(result["status"], "validated")
+        self.assertEqual([item["claimId"] for item in result["sentences"]], ["k2", "k1"])
+        panel = files["reader.html"].split(b"Optional explanation")[1]
+        self.assertLess(panel.index(b"Spur appears in this file"), panel.index(b"Relay appears in this file"))
+        self.assertNotIn(b"2 distinct recorded call sites", panel)
 
     def test_maximum_offer_bound_and_distinct_request_binding(self):
-        choices = {f"s{index}": {"edge": {"type": "REFERENCES", "from": f"sym:left{index}",
-                                         "to": f"sym:right{index}"},
-                                "citation": {"id": f"ev:proof{index}"}}
-                   for index in range(1, explanation.MAX_CHOICES + 1)}
-        envelope, request, bound, wire = explanation._envelope(self.result, choices)
-        _, other, _, _ = explanation._envelope(self.result, choices)
+        claims = {f"k{index}": {"sentences": [f"Caller{index} calls Target.", f"Target has a call from Caller{index}."],
+                               "supports": [f"s{index}"], "rows": ()}
+                  for index in range(1, explanation.MAX_CHOICES + 1)}
+        envelope, request, bound, wire = explanation._envelope(self.result, claims)
+        _, other, _, _ = explanation._envelope(self.result, claims)
         self.assertNotEqual(request, other)
         self.assertEqual(bound, len(envelope["prompt"].encode("ascii")) + 2)
         self.assertLessEqual(bound + explanation.OPTIONS["num_predict"], explanation.OPTIONS["num_ctx"])
         self.assertLessEqual(len(wire), explanation.MAX_WIRE_BYTES)
-        reply = {"resultId": reader.identity(self.result), "requestId": request, "status": "select", "focus": "s24"}
-        self.assertEqual(explanation._validate(json.dumps(reply), reader.identity(self.result), request, choices), "s24")
+        reply = {"resultId": reader.identity(self.result), "requestId": request, "status": "explain",
+                 "sentences": [{"claimId": "k24", "sentence": "Caller24 calls Target.", "supports": ["s24"]}]}
+        checked, = explanation._validate(json.dumps(reply), reader.identity(self.result), request, claims)
+        self.assertEqual(checked["claimId"], "k24")
         with self.assertRaisesRegex(ModelProviderError, "READER_EXPLANATION_MISMATCH"):
-            explanation._validate(json.dumps(reply), reader.identity(self.result), other, choices)
+            explanation._validate(json.dumps(reply), reader.identity(self.result), other, claims)
+        long_claims = {key: {**claim, "sentences": ["A" * 300, "B" * 300]} for key, claim in claims.items()}
+        with self.assertRaisesRegex(ModelProviderError, "READER_EXPLANATION_BUDGET"):
+            explanation._envelope(self.result, long_claims)
 
     def test_untrusted_graph_text_is_inert_in_offline_view(self):
         self.result["callers"][0]["caller"]["name"] = "<script>abc</script>"
@@ -173,21 +206,30 @@ class VerifiedReaderTests(unittest.TestCase):
 
     def test_invalid_choice_and_swapped_binding_leave_only_canonical_facts(self):
         for adjust in (
-            lambda reply: reply.update(focus="invented"),
-            lambda reply: reply.update(requestId="stale"),
-            lambda reply: reply.update(resultId="swapped"),
-            lambda reply: reply.update(edgeId="edge:call-7", citationId="ev:call-10"),
-            lambda reply: reply.update(focus={"edge": "edge:call-7", "from": "sym:Spur", "citation": "ev:call-10"}),
+            lambda reply, packet: reply.update(status="select", focus="s2") or reply.pop("sentences"),
+            lambda reply, packet: reply.update(requestId="stale"),
+            lambda reply, packet: reply.update(resultId="swapped"),
+            lambda reply, packet: reply.update(sentences=[]),
+            lambda reply, packet: reply["sentences"][0].update(claimId="nonexistent"),
+            lambda reply, packet: reply["sentences"][0].update(supports=["s1"]),
+            lambda reply, packet: reply["sentences"][0]["supports"].reverse(),
+            lambda reply, packet: reply["sentences"][0].update(supports=packet["claims"][1]["supports"]),
+            lambda reply, packet: reply["sentences"][0].update(sentence=packet["claims"][1]["sentences"][0]),
+            lambda reply, packet: reply["sentences"][0].update(sentence="Store calls Relay [1]."),
+            lambda reply, packet: reply["sentences"][0].update(sentence=reply["sentences"][0]["sentence"] + " [1]"),
+            lambda reply, packet: reply["sentences"].append({"claimId": "k2", "sentence": "Store runs in production.",
+                                                              "supports": ["s3"]}),
         ):
             result, files, calls, _ = self._recorded_run(adjust)
             self.assertEqual(result["status"], "withheld")
             self.assertEqual(calls.count("/api/generate"), 1)
             self.assertIn(b"Explanation withheld", files["reader.html"])
-            self.assertNotIn(b"The local model selected", files["reader.html"])
+            self.assertNotIn(b"Local model explanation", files["reader.html"])
             self.assertIn("raw-model.txt", files)
 
     def test_abstention_and_local_transport_failures_preserve_view(self):
-        abstained, files, _, _ = self._recorded_run(lambda reply: reply.update(status="abstain", focus=None), retain=False)
+        abstained, files, _, _ = self._recorded_run(
+            lambda reply, packet: reply.update(status="abstain", sentences=[]), retain=False)
         self.assertEqual(abstained["status"], "abstained")
         self.assertIn(b"The local model abstained", files["reader.html"])
         self.assertNotIn("raw-model.txt", files)
@@ -205,7 +247,15 @@ class VerifiedReaderTests(unittest.TestCase):
             self.assertEqual(result["status"], "unavailable")
             self.assertEqual(calls.count("/api/generate"), 1)
             self.assertIn(b"Verified static result", files["reader.html"])
-            self.assertNotIn(b"The local model selected", files["reader.html"])
+            self.assertNotIn(b"Local model explanation", files["reader.html"])
+
+    def test_public_label_approval_and_shape_are_checked_before_transport(self):
+        for settings in ({"public_labels": False}, {"labels": {"sym:Store": "<|start_header_id|>"}},
+                         {"labels": {"sym:Store": "Relay"}}):
+            result, files, calls, _ = self._recorded_run(**settings)
+            self.assertEqual(result["status"], "withheld")
+            self.assertFalse(calls)
+            self.assertIn(b"Verified static result", files["reader.html"])
 
 
 if __name__ == "__main__":
