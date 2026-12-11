@@ -22,6 +22,23 @@ Use an existing parent and a new or empty output directory. Put output outside t
 
 The build reads tracked Git objects and verifies each selected blob against its Git object ID. Local worktree changes are outside the snapshot. `bundle.json` is the closed minimal graph, `summary.json` records the exact tree, revision, dependencies, supported scope, outcomes and bounds, and `viewer.html` embeds the same graph and pin for offline use. Open the HTML file in a browser, search for a file or symbol, choose direction and relationship, and open an edge's pinned citation. Output is staged locally before the directory is installed.
 
+## Build separate Go coverage profiles
+
+```powershell
+python3.14 -B -m kge_v5 go-graph build --checkout $source --commit $commit --output demo-output/go-default
+python3.14 -B -m kge_v5 go-graph build --checkout $source --commit $commit --output demo-output/go-linux --include-tests --include-examples --target linux/amd64 --go-release 1.24
+python3.14 -B -m kge_v5 go-graph build --checkout $source --commit $commit --output demo-output/go-windows --include-tests --include-examples --target windows/amd64 --go-release 1.24
+python3.14 -B -m kge_v5 go-graph coverage-union demo-output/go-default/summary.json demo-output/go-linux/summary.json demo-output/go-windows/summary.json
+```
+
+The default graph retains its ordinary scope. Test inclusion gives internal test files access to ordinary declarations in their own package. External tests have distinct declaration IDs, and verified imports can only reach independently resolved ordinary targets. Ordinary callers are always proved without test files. Example declarations use their tracked paths. Example call proof requires an identified containing Go module and keeps module import resolution within that module.
+
+Each explicit target produces its own graph. Supply a release from 1.17 through 1.27 and optional repeated `--tag` values. Supported targets include amd64 and arm64 on Linux, Windows, macOS and FreeBSD, arm64 on Android and iOS, and wasm on JS and WASI. The profile establishes the `gc` compiler tag and disables cgo. It checks recognized platform filename suffixes, leading modern and legacy constraints, and agreement between dual directives. Unsupported toolchain tags, malformed headers and incomplete relevant packages withhold proof. These are static profiles, with no application or test execution. [Go build constraints](https://pkg.go.dev/cmd/go#hdr-Build_constraints)
+
+The coverage summary records every tracked path and groups Go files by ordinary, test, example, or example test. Conditional membership is a separate dimension. A path is admitted when it reaches ordinary extraction, parsed when it has a valid parsed Go header/body, represented when the graph contains its file node, and linked when it owns a proved outgoing call citation. Declaration edges and proved calls are counted separately. Legacy conditional files can have a valid parse without representation. The union combines file-stage membership only and requires the same pinned snapshot, tree and inventory.
+
+The browser opens a bounded directed neighborhood. Select a node and expand incoming or outgoing connections, or center on it for a fresh neighborhood. The graph catalog searches the full artifact. Its paginated relationship list offers keyboard access to canonical edge IDs and exact pinned citations.
+
 ## Traverse from any node ID
 
 ```powershell
@@ -64,7 +81,7 @@ The model returns one or two ordered sentences using offered wording about adjac
 
 ## Coverage
 
-The graph contains parsed ordinary Go files and unique callable definitions, with exact raw Git declaration and call-line hashes. Supported call proof covers unqualified same-package functions, selectors on a declared concrete method receiver and qualified functions in an independently resolved package of the same tracked module. Parsed build variants contribute only a conservative inventory of possible name collisions. Variant bodies and declarations stay outside the graph. A possible collision with the caller, callee, receiver type or package selector withholds the affected link. An incomplete inventory, including an unsupported variant, cgo, missing content or a read limit, can withhold calls for the directory. Test files and dependency folders are excluded. The graph describes static source bindings within those limits. Absence from the graph establishes only a scoped result.
+The graph contains parsed Go files and unique callable definitions, with exact raw Git declaration and call-line hashes. Supported call proof covers unqualified same-package functions, selectors on a declared concrete method receiver and qualified functions in an independently resolved package of the same tracked module. In the default profile, parsed build variants contribute a conservative inventory of possible name collisions. A possible collision with the caller, callee, receiver type or package selector withholds the affected link. An incomplete inventory, including an unsupported variant, cgo, missing content or a read limit, can withhold calls for the directory. Dependency folders stay outside the graph. The graph describes static source bindings within those limits. Absence from the graph establishes only a scoped result.
 
 One explicit field selection on a concrete caller receiver can also resolve to a method on a unique local concrete struct. Proof withholds embedded or promoted fields, interfaces, ambiguous types or methods, lexical shadows, and possible receiver or field changes before dispatch. When emitted, `summary.json.fieldReceiverProofs` lists exact field and concrete-type declaration locators and byte digests keyed by canonical edge ID. The bundle keeps its original call and callable declaration citations.
 

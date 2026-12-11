@@ -355,7 +355,8 @@ func (l *Locker) Inspect() *Parcel { return nil }
             document = json.loads(artifact.read_bytes())
             viewer = (output / "viewer.html").read_text(encoding="utf-8").split('type="application/json">')[1].split("</script>")[0]
             shown = json.loads(viewer)
-            self.assertEqual(shown, {"bundle": document, "revision": record["revision"], "tree": record["tree"]})
+            self.assertEqual(shown, {"bundle": document, "revision": record["revision"], "tree": record["tree"],
+                                     "profile": record["coverage"]["profile"]})
             for node in document["nodes"]:
                 result = cli("traverse", artifact, node["id"], "--direction", "both")
                 self.assertEqual(result.returncode, 0, result.stderr)

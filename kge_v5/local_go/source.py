@@ -80,7 +80,7 @@ def _blob(root, object_id, size):
     return data
 
 
-def _snapshot(root, name, origin=None, expected=None):
+def _snapshot(root, name, origin=None, expected=None, *, include_examples=False):
     root = _checkout_root(LocalBinding("repo:local-go", root))
     metadata = root / ".git"
     if any(os.path.lexists(metadata / name) for name in ("commondir", "gitdir")):
@@ -106,16 +106,20 @@ def _snapshot(root, name, origin=None, expected=None):
     if truncated or len(rows) > MAX_ENTRIES:
         raise RegistryError("GIT_TREE_BUDGET_EXCEEDED")
 
-    go, manifests, skipped, seen = {}, {}, {}, {}
+    go, manifests, skipped, seen, inventory = {}, {}, {}, {}, {}
     used = 0
     for row in rows:
         header, path = row.split(b"\t", 1)
         parts = _portable_parts(path, seen)
         path = "/".join(parts)
         mode, kind, object_id, size = header.split()
+        inventory[path] = {"kind": kind.decode("ascii"), "bytes": None if size == b"-" else int(size)}
         if not (parts[-1] == "go.mod" or path.endswith(".go")):
             continue
-        if _excluded(parts) or any(p in ("testdata",) or p.startswith((".", "_")) for p in parts):
+        hidden = any(p == "testdata" or p.startswith((".", "_")) and
+                     not (include_examples and p == "_examples" and index < len(parts) - 1)
+                     for index, p in enumerate(parts))
+        if _excluded(parts) or hidden:
             skipped[path] = "excluded_path"
         elif kind != b"blob" or mode not in (b"100644", b"100755"):
             skipped[path] = "nonregular_git_entry"
@@ -132,10 +136,10 @@ def _snapshot(root, name, origin=None, expected=None):
             _, name = github_url(configured.decode("utf-8").rstrip("\r\n"))
         except (RegistryError, UnicodeError):
             pass
-    return commit, tree, name, go, manifests, skipped, len(rows)
+    return commit, tree, name, go, manifests, skipped, len(rows), inventory
 
 
-def load_snapshot(checkout, url, output, expected=None):
+def load_snapshot(checkout, url, output, expected=None, *, include_examples=False):
     if expected is not None and not _OID.fullmatch(expected.encode("ascii", errors="replace")):
         raise RegistryError("INVALID_COMMIT")
     if url is not None:
@@ -143,8 +147,8 @@ def load_snapshot(checkout, url, output, expected=None):
         with TemporaryDirectory(prefix="kge-go-") as temporary:
             root = Path(temporary) / "checkout"
             _clone(origin, root, expected)
-            return _snapshot(root, name, origin, expected)
+            return _snapshot(root, name, origin, expected, include_examples=include_examples)
     root = Path(os.path.abspath(checkout))
     if output.is_relative_to(root.resolve()):
         raise RegistryError("OUTPUT_WITHIN_SOURCE")
-    return _snapshot(root, root.name, expected=expected)
+    return _snapshot(root, root.name, expected=expected, include_examples=include_examples)

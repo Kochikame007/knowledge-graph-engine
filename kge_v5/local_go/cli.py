@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from kge_v5.graph.compiler import canonical_json
 from kge_v5.graph.explorer import render_data
 from kge_v5.graph.query import TraversalBudget
-from kge_v5.local_go import answer, bundle, proof, source
+from kge_v5.local_go import answer, build_profile, bundle, coverage, proof, source
 from kge_v5.sources.registry import RegistryError
 
 
@@ -21,6 +21,13 @@ def load_parser(parser_class):
     origin.add_argument("--github-url", metavar="URL")
     build.add_argument("--commit", metavar="FULL_OID", help="Require an exact local HEAD or fetch an exact public commit")
     build.add_argument("--output", required=True, type=Path)
+    build.add_argument("--include-tests", action="store_true")
+    build.add_argument("--include-examples", action="store_true")
+    build.add_argument("--target", metavar="GOOS/GOARCH", help="Select one explicit Go build target")
+    build.add_argument("--go-release", metavar="1.MINOR", help="Release tags for the explicit build target")
+    build.add_argument("--tag", action="append", default=[], help="Opt in to a custom build tag")
+    accounting = actions.add_parser("coverage-union", help="Count each pinned file once across multiple profile summaries")
+    accounting.add_argument("summaries", nargs="+", type=Path)
     query = actions.add_parser("traverse", help="Follow links using only a bundle")
     query.add_argument("bundle", type=Path)
     query.add_argument("seed")
@@ -73,20 +80,25 @@ def _build(args):
     output = args.output.absolute()
     _output_ready(output)
     output = output.resolve()
+    profile = build_profile.Profile.from_args(args.target, args.go_release, args.tag,
+                                               args.include_tests, args.include_examples)
     go_parser = proof.parser()
-    commit, tree, name, go, manifests, skipped, total = source.load_snapshot(
-        args.checkout, args.github_url, output, args.commit)
+    commit, tree, name, go, manifests, skipped, total, inventory = source.load_snapshot(
+        args.checkout, args.github_url, output, args.commit, include_examples=profile.examples)
+    audit = {}
     files, definitions, calls, paths, definition_counts, call_counts, module, field_proofs = proof.analyze(
-        go, manifests, skipped, go_parser)
+        go, manifests, skipped, go_parser, profile=profile, audit=audit)
     document, proved, field_witnesses = bundle.build(module or name, commit, files, definitions, calls, field_proofs)
     bundle.validate(document, files=files, proven=proved)
     serialized = (canonical_json(document) + "\n").encode()
     if len(serialized) > bundle.MAX_BUNDLE:
         raise RegistryError("GO_GRAPH_BUDGET_EXCEEDED")
+    ledger, categories = coverage.account(inventory, files, paths, audit, document)
     summary = {"schemaVersion": "1.0", "revision": bundle.revision(document), "snapshot": document["snapshot"],
                "tree": tree, "schemaSha256": bundle.SCHEMA_SHA, "python": sys.version.split()[0],
                "dependencies": proof.DEPENDENCIES, "goGrammarAbi": 15,
                "coverage": {"scope": "bounded_static_go", "fullCallCoverage": False, "trackedEntries": total,
+                            "profile": profile.summary(), "pathCoverage": ledger, "categoryCounts": categories,
                             "nodeCounts": bundle.counts(document["nodes"], "kind"),
                             "edgeCounts": bundle.counts(document["edges"], "type"),
                             "fileOutcomes": dict(sorted(paths.items())), "definitionOutcomes": dict(definition_counts),
@@ -95,7 +107,8 @@ def _build(args):
                                        "totalBlobBytes": source.MAX_BYTES, "gitMetadataEntries": source.MAX_GIT_METADATA}}}
     if field_witnesses:
         summary["fieldReceiverProofs"] = field_witnesses
-    viewer_data = render_data({"bundle": document, "revision": summary["revision"], "tree": tree})
+    viewer_data = render_data({"bundle": document, "revision": summary["revision"], "tree": tree,
+                               "profile": profile.summary()})
     template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
     with TemporaryDirectory(prefix=".kge-go-", dir=output.parent) as staging:
         ready = Path(staging) / "result"
@@ -107,7 +120,9 @@ def _build(args):
         if output.exists():
             output.rmdir()
         ready.rename(output)
-    return {**summary, "artifacts": {key: str(output / filename) for key, filename in
+    console_summary = {**summary, "coverage": {key: value for key, value in summary["coverage"].items()
+                                               if key != "pathCoverage"}}
+    return {**console_summary, "artifacts": {key: str(output / filename) for key, filename in
                                      (("bundle", "bundle.json"), ("summary", "summary.json"), ("viewer", "viewer.html"))}}
 
 
@@ -132,6 +147,10 @@ def _read_bundle(path):
 def run(args):
     if args.action == "build":
         return _build(args)
+    if args.action == "coverage-union":
+        if len(args.summaries) > 16:
+            raise RegistryError("GO_COVERAGE_PROFILE_LIMIT")
+        return coverage.union([_read_bundle(path) for path in args.summaries])
     document = _read_bundle(args.bundle)
     if args.action in ("answer", "read"):
         result = _answer(document, args)

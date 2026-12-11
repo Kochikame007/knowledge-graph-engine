@@ -4,12 +4,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KGE Go repository graph</title>
 <style>
-body {font: 1rem system-ui,sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 70rem}
+body {font:1rem system-ui,sans-serif; margin:2rem auto; padding:0 1rem; max-width:76rem; color:#172e39}
 code, dd {overflow-wrap: anywhere}
 label, select, input {margin: .3rem 0}
 input {width: min(100%, 32rem)}
 li {margin-block: .45rem}
-button {text-align: left}
+button {text-align:left; cursor:pointer; padding:.3rem .55rem}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible {outline:3px solid #315c94; outline-offset:3px}
+button[aria-pressed="true"] {border:2px solid #315c94; background:#e4eff9}
+.graph-scroll {overflow-x:auto; background:#ecf4f2; border:1px solid #afc8c6}
+canvas {display:block; width:100%; min-width:48rem; cursor:pointer}
+.controls {display:flex; flex-wrap:wrap; align-items:center; gap:.55rem}
+.scope {border-block:1px solid #afc8c6; padding:.55rem 0}
 </style>
 <h1>KGE Go repository graph</h1>
 <dl>
@@ -18,10 +24,25 @@ button {text-align: left}
   <dt>Revision</dt><dd id="revision"></dd>
 </dl>
 <p id="counts"></p>
-<p>This graph shows statically established links within the supported Go source subset. See <code>summary.json</code> for coverage.</p>
+<p class="scope" id="profile"></p>
+<p>Static source relationships. See <code>summary.json</code> for extraction coverage.</p>
+<h2 id="diagram-heading">Directed neighborhood</h2>
+<p id="diagram-help">Select a node to explore its links, or use the relationship list below. Arrows point toward the canonical target.</p>
+<div class="graph-scroll"><canvas id="diagram" width="1100" height="610" role="img" aria-labelledby="diagram-heading" aria-describedby="diagram-help"></canvas></div>
+<p id="graph-status" role="status"></p>
+<div class="controls">
+  <button id="expand-in" type="button">Expand incoming</button>
+  <button id="expand-out" type="button">Expand outgoing</button>
+  <button id="center" type="button">Center on selected node</button>
+</div>
+<h2 id="edge-heading" tabindex="-1">Selected connection</h2>
+<p id="edge-detail">Select a connection to inspect its citation.</p>
+<h2>Graph catalog</h2>
 <label for="filter">Find a file or symbol by name or ID</label><br>
 <input id="filter" type="search"><p id="search-status" role="status"></p>
 <ul id="matches"></ul>
+<button id="previous" type="button" hidden>Previous matches</button>
+<button id="next" type="button" hidden>Next matches</button>
 <h2 id="seed" tabindex="-1">Select a file or symbol</h2>
 <p><code id="seed-id"></code></p>
 <label for="direction">Direction</label>
@@ -30,11 +51,13 @@ button {text-align: left}
 <select id="relation"><option value="">All</option><option>DECLARES</option><option>REFERENCES</option><option>CALLS</option></select>
 <p id="results-status" role="status"></p>
 <ol id="links"></ol>
+<button id="previous-links" type="button" hidden>Previous connections</button>
+<button id="next-links" type="button" hidden>Next connections</button>
 <script id="data" type="application/json">__KGE_GO_DATA__</script>
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
-const {bundle, revision, tree} = JSON.parse(byId("data").textContent);
+const {bundle, revision, tree, profile} = JSON.parse(byId("data").textContent);
 const text = (id, value) => { byId(id).textContent = value; };
 const label = row => row.path ?? row.name;
 const nodes = new Map(bundle.nodes.map(row => [row.id, row]));
@@ -47,48 +70,102 @@ for (const edge of bundle.edges) {
   incoming.get(edge.to).push(edge);
 }
 let seed;
+let selectedEdge, searchPage = 0, relationshipPage = 0;
+const canvas = byId("diagram"), ink = canvas.getContext("2d");
+const visibleNodes = new Set(), visibleEdges = new Map();
+const points = new Map(), hitEdges = [];
+const NODE_LIMIT = 24, EDGE_LIMIT = 36, EXPANSION_LIMIT = 12;
 text("commit", bundle.snapshot.commit);
 text("tree", tree);
 text("revision", revision);
 text("counts", bundle.nodes.length + " nodes, " + bundle.edges.length + " links.");
-function choose(id) {
+text("profile", (profile.target
+  ? profile.target + ", Go " + profile.release + ", tags " + (profile.tags.join(", ") || "none") + ", cgo disabled."
+  : "Default build context. Conditional files stay outside the graph.")
+  + (profile.tests ? " Tests included in separate proof scopes." : " Tests excluded.")
+  + " Examples " + (profile.examples ? "included" : "excluded") + ".");
+function links(id, direction) {
+  const relation = byId("relation").value, matches = new Map();
+  for (const [orientation, index] of [["outgoing", outgoing], ["incoming", incoming]]) {
+    if (direction !== "both" && direction !== orientation) continue;
+    for (const edge of index.get(id) ?? []) {
+      if ((!relation || relation === edge.type) && !matches.has(edge.id)) matches.set(edge.id, [edge, orientation]);
+    }
+  }
+  return [...matches.values()].sort((a, b) => a[0].id.localeCompare(b[0].id));
+}
+function inspect(edge, focus = true) {
+  selectedEdge = edge.id;
+  const cite = citations.get(edge.evidenceId);
+  text("edge-detail", label(nodes.get(edge.from)) + " " + edge.type + " " + label(nodes.get(edge.to)) + ". "
+    + nodes.get(cite.fileId).path + ":" + cite.startLine + "–" + cite.endLine + ". SHA-256 " + cite.sha256
+    + ". Edge " + edge.id + ". Evidence " + cite.id + ".");
+  paint();
+  for (const control of byId("links").querySelectorAll("button[data-edge]")) {
+    control.setAttribute("aria-pressed", String(control.dataset.edge === selectedEdge));
+  }
+  if (focus) byId("edge-heading").focus();
+}
+function expand(direction) {
+  if (!seed) return;
+  const available = links(seed, direction).filter(([edge]) => !visibleEdges.has(edge.id));
+  let added = 0;
+  for (const [edge] of available) {
+    const extra = [...new Set([edge.from, edge.to])].filter(id => !visibleNodes.has(id));
+    if (added === EXPANSION_LIMIT || visibleEdges.size === EDGE_LIMIT || visibleNodes.size + extra.length > NODE_LIMIT) break;
+    extra.forEach(id => visibleNodes.add(id));
+    visibleEdges.set(edge.id, edge);
+    added++;
+  }
+  text("graph-status", visibleNodes.size + " of " + NODE_LIMIT + " visible nodes, " + visibleEdges.size
+    + " of " + EDGE_LIMIT + " visible links." + (added < available.length ? " More links exist." : "")
+    + (!visibleEdges.size ? " No visible links for this selection." : ""));
+  paint();
+}
+function choose(id, stay = false, focus = true) {
   seed = id;
+  relationshipPage = 0;
   text("seed", label(nodes.get(seed)));
   text("seed-id", seed);
+  if (!stay || !visibleNodes.has(id)) {
+    visibleEdges.clear();
+    visibleNodes.clear();
+    visibleNodes.add(id);
+    selectedEdge = undefined;
+    text("edge-detail", "Select a connection to inspect its citation.");
+    expand(byId("direction").value);
+  } else {
+    paint();
+  }
   showLinks();
-  byId("seed").focus();
+  if (focus) byId("seed").focus();
 }
-function button(id) {
+function button(id, stay = false) {
   const result = document.createElement("button");
   result.type = "button";
   result.textContent = label(nodes.get(id));
-  result.addEventListener("click", () => choose(id));
+  result.addEventListener("click", () => choose(id, stay));
   return result;
 }
 function search() {
   const needle = byId("filter").value.trim().toLowerCase();
   const matches = bundle.nodes.filter(row => label(row).toLowerCase().includes(needle) || row.id.includes(needle));
-  byId("matches").replaceChildren(...matches.slice(0, 30).map(row => {
+  const offset = searchPage * 30;
+  byId("matches").replaceChildren(...matches.slice(offset, offset + 30).map(row => {
     const result = document.createElement("li");
     result.append(button(row.id), " ", row.kind);
     return result;
   }));
-  text("search-status", matches.length > 30 ? "Showing 30 of " + matches.length + " matches. Refine your search." :
-    matches.length + " matches.");
+  byId("previous").hidden = !searchPage;
+  byId("next").hidden = offset + 30 >= matches.length;
+  text("search-status", matches.length > 30 ? "Showing " + (offset + 1) + "–" + Math.min(offset + 30, matches.length)
+    + " of " + matches.length + " matches." : matches.length + " matches.");
 }
 function showLinks() {
   if (!seed) return;
-  const direction = byId("direction").value;
-  const relation = byId("relation").value;
-  const matches = new Map();
-  for (const [orientation, index] of [["outgoing", outgoing], ["incoming", incoming]]) {
-    if (direction !== "both" && direction !== orientation) continue;
-    for (const edge of index.get(seed) ?? []) {
-      if ((!relation || relation === edge.type) && !matches.has(edge.id)) matches.set(edge.id, [edge, orientation]);
-    }
-  }
-  const results = [...matches.values()].sort((a, b) => a[0].id.localeCompare(b[0].id));
-  byId("links").replaceChildren(...results.slice(0, 80).map(([edge, orientation]) => {
+  const results = links(seed, byId("direction").value);
+  const offset = relationshipPage * 80;
+  byId("links").replaceChildren(...results.slice(offset, offset + 80).map(([edge, orientation]) => {
     const result = document.createElement("li");
     const cite = citations.get(edge.evidenceId);
     const details = document.createElement("details");
@@ -96,16 +173,122 @@ function showLinks() {
     summary.textContent = "Pinned citation";
     details.append(summary, nodes.get(cite.fileId).path + ":" + cite.startLine + "–" + cite.endLine,
       document.createElement("br"), "SHA-256 " + cite.sha256, document.createElement("br"), edge.id);
+    const evidenceButton = document.createElement("button");
+    evidenceButton.type = "button";
+    evidenceButton.dataset.edge = edge.id;
+    evidenceButton.textContent = "Select connection";
+    evidenceButton.setAttribute("aria-pressed", String(edge.id === selectedEdge));
+    evidenceButton.addEventListener("click", () => inspect(edge));
     result.append(orientation + " " + edge.type + " ",
-      button(orientation === "outgoing" ? edge.to : edge.from), details);
+      button(orientation === "outgoing" ? edge.to : edge.from, true), " ", evidenceButton, details);
     return result;
   }));
-  text("results-status", results.length > 80 ? "Showing 80 of " + results.length + " links." :
+  byId("previous-links").hidden = !relationshipPage;
+  byId("next-links").hidden = offset + 80 >= results.length;
+  text("results-status", results.length > 80 ? "Showing " + (offset + 1) + "–" + Math.min(offset + 80, results.length)
+    + " of " + results.length + " links." :
     results.length ? results.length + " links." : "No matching link in this graph.");
 }
-byId("filter").addEventListener("input", search);
-byId("direction").addEventListener("change", showLinks);
-byId("relation").addEventListener("change", showLinks);
+function paint() {
+  if (!ink || !seed) return;
+  ink.clearRect(0, 0, canvas.width, canvas.height);
+  points.clear();
+  hitEdges.length = 0;
+  const center = [canvas.width / 2, canvas.height / 2];
+  const around = [...visibleNodes].filter(id => id !== seed);
+  points.set(seed, center);
+  const rings = around.length > 12 ? [around.slice(0, 8), around.slice(8)] : [around];
+  rings.forEach((ring, depth) => ring.forEach((id, index) => {
+    const angle = index / ring.length * Math.PI * 2 - Math.PI / 2 + depth * .18;
+    const inner = rings.length === 2 && depth === 0;
+    points.set(id, [center[0] + Math.cos(angle) * (inner ? 240 : 440),
+                    center[1] + Math.sin(angle) * (inner ? 130 : 240)]);
+  }));
+  const lanes = new Map();
+  for (const edge of visibleEdges.values()) {
+    const key = [edge.from, edge.to].sort().join(" ");
+    if (!lanes.has(key)) lanes.set(key, []);
+    lanes.get(key).push(edge);
+  }
+  for (const lane of lanes.values()) lane.forEach((edge, index) => stroke(edge, index, lane.length));
+  ink.font = "14px system-ui";
+  ink.textAlign = "center";
+  ink.textBaseline = "middle";
+  for (const [id, [x, y]] of points) {
+    ink.fillStyle = id === seed ? "#17394b" : (nodes.get(id).kind === "File" ? "#daf0e3" : "#ffffff");
+    ink.strokeStyle = "#315466";
+    ink.lineWidth = id === seed ? 3 : 1;
+    ink.fillRect(x - 63, y - 17, 126, 34);
+    ink.strokeRect(x - 63, y - 17, 126, 34);
+    ink.fillStyle = id === seed ? "#ffffff" : "#172e39";
+    const name = label(nodes.get(id));
+    let length = name.length, displayed = name;
+    while (length > 0 && ink.measureText(displayed).width > 112) displayed = name.slice(0, --length) + "…";
+    ink.fillText(displayed, x, y);
+  }
+}
+function stroke(edge, index, count) {
+  const [fx, fy] = points.get(edge.from), [tx, ty] = points.get(edge.to);
+  let x, y, angle, hit;
+  const active = edge.id === selectedEdge;
+  ink.strokeStyle = active ? "#314cb0" : (edge.type === "CALLS" ? "#34617c" : "#51766f");
+  ink.fillStyle = ink.strokeStyle;
+  ink.lineWidth = active ? 3.5 : 1.5;
+  ink.beginPath();
+  if (edge.from === edge.to) {
+    x = tx + 42; y = ty - 17; angle = 2.0;
+    ink.moveTo(fx + 30, fy - 17);
+    ink.bezierCurveTo(fx + 22, fy - 61 - index * 5, fx + 85, fy - 61 - index * 5, x, y);
+    hit = [fx + 50, fy - 47 - index * 4];
+  } else {
+    const dx = tx - fx, dy = ty - fy, distance = Math.hypot(dx, dy);
+    const ux = dx / distance, uy = dy / distance;
+    const radius = Math.min(63 / Math.abs(ux), 17 / Math.abs(uy));
+    const offset = (index - (count - 1) / 2) * 23 * (edge.from < edge.to ? 1 : -1);
+    const cx = (fx + tx) / 2 - uy * offset, cy = (fy + ty) / 2 + ux * offset;
+    const sx = fx + ux * radius, sy = fy + uy * radius;
+    x = tx - ux * radius; y = ty - uy * radius;
+    angle = Math.atan2(y - cy, x - cx);
+    ink.moveTo(sx, sy);
+    ink.quadraticCurveTo(cx, cy, x, y);
+    hit = [(sx + 2 * cx + x) / 4, (sy + 2 * cy + y) / 4];
+  }
+  ink.stroke();
+  ink.beginPath();
+  ink.moveTo(x, y);
+  ink.lineTo(x - 11 * Math.cos(angle - .48), y - 11 * Math.sin(angle - .48));
+  ink.lineTo(x - 11 * Math.cos(angle + .48), y - 11 * Math.sin(angle + .48));
+  ink.closePath();
+  ink.fill();
+  hitEdges.push({edge, hit});
+}
+canvas.addEventListener("click", event => {
+  const bounds = canvas.getBoundingClientRect();
+  const x = (event.clientX - bounds.left) * canvas.width / bounds.width;
+  const y = (event.clientY - bounds.top) * canvas.height / bounds.height;
+  const node = [...points].find(([, [a, b]]) => Math.abs(x - a) <= 63 && Math.abs(y - b) <= 17);
+  if (node) {
+    choose(node[0], true, false);
+    return;
+  }
+  const hit = hitEdges.map(({edge, hit}) => [Math.hypot(x - hit[0], y - hit[1]), edge])
+    .sort((a, b) => a[0] - b[0])[0];
+  if (hit && hit[0] <= 16) inspect(hit[1], false);
+});
+byId("filter").addEventListener("input", () => { searchPage = 0; search(); });
+byId("previous").addEventListener("click", () => { searchPage--; search(); byId("filter").focus(); });
+byId("next").addEventListener("click", () => { searchPage++; search(); byId("filter").focus(); });
+byId("direction").addEventListener("change", () => { if (seed) choose(seed, false, false); });
+byId("relation").addEventListener("change", () => { if (seed) choose(seed, false, false); });
+byId("expand-in").addEventListener("click", () => expand("incoming"));
+byId("expand-out").addEventListener("click", () => expand("outgoing"));
+byId("center").addEventListener("click", () => { if (seed) choose(seed, false, false); });
+byId("previous-links").addEventListener("click", () => { relationshipPage--; showLinks(); byId("seed").focus(); });
+byId("next-links").addEventListener("click", () => { relationshipPage++; showLinks(); byId("seed").focus(); });
 search();
+const initial = bundle.edges.find(edge => edge.type === "CALLS" && edge.from !== edge.to) ?? bundle.edges[0];
+const initialNode = initial?.from ?? bundle.nodes[0]?.id;
+if (initialNode) choose(initialNode, false, false);
+else text("graph-status", "This artifact contains no represented nodes.");
 </script>
 </html>

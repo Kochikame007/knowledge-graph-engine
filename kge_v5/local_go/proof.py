@@ -1,12 +1,13 @@
 """Tree-sitter declarations and bounded Go lexical call resolution."""
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import PurePosixPath
 import re
 
 from kge_v5.sources.registry import RegistryError
+from kge_v5.local_go import build_profile
 
 
 DEPENDENCIES = {"tree-sitter": "0.25.2", "tree-sitter-go": "0.25.0", "jsonschema": "4.26.0"}
@@ -233,9 +234,44 @@ def _receiver_effects(data, caller, fields):
     return tuple((effect.start_byte, exit_before(effect)) for effect in effects)
 
 
-def analyze(go, manifests, skipped, go_parser):
+def analyze(go, manifests, skipped, go_parser, *, profile=build_profile.Profile(), audit=None):
+    audit = {} if audit is None else audit
+    if not profile.tests:
+        return _analyze(go, manifests, skipped, go_parser, profile, audit)
+
+    # Test package variants may see ordinary declarations in their own
+    # namespace. Ordinary results are always established without tests.
+    normal_audit, tested_audit = {}, {}
+    ordinary = _analyze(go, manifests, skipped, go_parser, replace(profile, tests=False), normal_audit)
+    tested = _analyze(go, manifests, skipped, go_parser, profile, tested_audit)
+    files, definitions, calls, paths, counts, _, module, witnesses = ordinary
+    test_definitions = {key: item for key, item in tested[1].items()
+                        if item.path.endswith("_test.go") and key not in definitions}
+    definitions.update(test_definitions)
+    for path, disposition in tested[3].items():
+        if path.endswith("_test.go"):
+            paths[path] = disposition
+            if path in tested[0]:
+                files[path] = tested[0][path]
+    test_calls = [call for call in tested[2] if call[0] in test_definitions and call[1] in definitions]
+    calls.extend(test_calls)
+    witnesses.update({(left, right, span): tested[7][left, right, span] for left, right, span, _ in test_calls
+                      if (left, right, span) in tested[7]})
+    audit.update(normal_audit)
+    audit.update((path, info) for path, info in tested_audit.items() if path.endswith("_test.go"))
+    totals = Counter()
+    for row in audit.values():
+        totals.update(row.get("callOutcomes", {}))
+    counts.clear()
+    for row in audit.values():
+        counts.update(row.get("definitionOutcomes", {}))
+    return files, definitions, calls, paths, counts, totals, module, witnesses
+
+
+def _analyze(go, manifests, skipped, go_parser, profile, audit):
     files, scopes, imports, definitions = {}, defaultdict(set), {}, []
     names, structs, blocked = Counter(), Counter(), set()
+    test_scopes, test_blocked, packages = defaultdict(set), set(), {}
     variant_names, variant_scopes = set(), defaultdict(set)
     structures = {}
     definition_counts = Counter()
@@ -244,51 +280,78 @@ def analyze(go, manifests, skipped, go_parser):
     dispositions = dict(skipped)
     blocked.update(_directory(path) for path, reason in skipped.items()
                    if path.endswith(".go") and not path.endswith("_test.go") and reason != "excluded_path")
+    test_blocked.update(_directory(path) for path, reason in skipped.items()
+                        if path.endswith("_test.go") and reason != "excluded_path")
 
     for path, data in sorted(go.items()):
         filename = PurePosixPath(path).stem
-        if filename.endswith("_test"):
+        is_test = filename.endswith("_test")
+        if is_test and not profile.tests:
             dispositions[path] = "test_file"
             continue
         folder = _directory(path)
-        conditional = ("_" in filename and filename.rsplit("_", 1)[-1] in _PLATFORMS) or bool(_BUILD.search(data))
+        invalid = test_blocked if is_test else blocked
+        constraint_stem = filename.removesuffix("_test")
+        conditional = ("_" in constraint_stem and constraint_stem.rsplit("_", 1)[-1] in _PLATFORMS) or bool(_BUILD.search(data))
+        stage = audit.setdefault(path, {"conditional": conditional})
+        if profile.target and not profile.filename(path):
+            dispositions[path] = "build_profile_excluded"
+            continue
         try:
             data.decode("utf-8")
         except UnicodeDecodeError:
             dispositions[path] = "unsupported_encoding"
-            blocked.add(folder)
+            invalid.add(folder)
             continue
         root = go_parser.parse(data).root_node
         clause = next((node for node in root.named_children if node.type == "package_clause"), None)
         if root.has_error or clause is None:
             dispositions[path] = "parse_error"
-            blocked.add(folder)
+            invalid.add(folder)
             continue
+        stage["parsed"] = True
+        if profile.target and conditional:
+            try:
+                active = build_profile.header(profile, data, root, clause)
+            except ValueError:
+                dispositions[path] = "unsupported_build_constraint"
+                invalid.add(folder)
+                continue
+            if not active:
+                dispositions[path] = "build_profile_excluded"
+                continue
         specs = [item for node in root.named_children if node.type == "import_declaration"
                  for item in _walk(node) if item.type == "import_spec"]
         imports_raw = [_token(data, item.child_by_field_name("path")) for item in specs]
         if any(path in (b'"C"', b'`C`') for path in imports_raw):
             dispositions[path] = "build_conditional_cgo"
-            blocked.add(folder)
+            invalid.add(folder)
+            continue
+        if profile.target and any(not (_IMPORT.fullmatch(item) or _RAW_IMPORT.fullmatch(item)) for item in imports_raw):
+            dispositions[path] = "unsupported_profile_import_literal"
+            invalid.add(folder)
             continue
         package = (folder, _token(data, clause.named_children[0]).decode())
-        if conditional:
+        if conditional and not profile.target:
             keys = _variant_names(root, data, package)
             if (keys is None or _LINKNAME.search(data)
                     or any(not (_IMPORT.fullmatch(path) or _RAW_IMPORT.fullmatch(path)) for path in imports_raw)):
                 dispositions[path] = "build_conditional_unenumerated"
-                blocked.add(folder)
+                invalid.add(folder)
             else:
                 dispositions[path] = "build_conditional_inventoried"
                 variant_names.update(keys)
-                variant_scopes[folder].add(package)
+                if not is_test:
+                    variant_scopes[folder].add(package)
             continue
         dispositions[path] = "parsed"
         if _LINKNAME.search(data):
             dispositions[path] = "parsed_with_linkname"
-            blocked.add(folder)
+            invalid.add(folder)
         files[path] = data
-        scopes[folder].add(package)
+        declarations = stage.setdefault("definitionOutcomes", Counter())
+        packages[path] = package
+        (test_scopes if is_test else scopes)[folder].add(package)
         imports[path] = specs
 
         for node in root.named_children:
@@ -315,8 +378,9 @@ def analyze(go, manifests, skipped, go_parser):
                         if base is not None:
                             names[(*package, base, name)] += 1
                         else:
-                            blocked.add(folder)
+                            invalid.add(folder)
                         definition_counts["unsupported_receiver"] += 1
+                        declarations["unsupported_receiver"] += 1
                         continue
                     receiver_name, pointer, receiver_type = match.groups()
                     receiver = receiver_type.decode()
@@ -326,23 +390,49 @@ def analyze(go, manifests, skipped, go_parser):
                     definitions.append(Definition(path, package, name, receiver, receiver_name, bool(pointer), node, body))
                 else:
                     definition_counts["no_go_body"] += 1
+                    declarations["no_go_body"] += 1
 
     unique = {}
     for item in definitions:
+        outcomes = audit[item.path]["definitionOutcomes"]
         if names[item.key] != 1:
             definition_counts["ambiguous_declaration"] += 1
+            outcomes["ambiguous_declaration"] += 1
         elif item.name == "_" or item.name == "init" and not item.receiver:
             definition_counts["not_addressable"] += 1
+            outcomes["not_addressable"] += 1
         else:
             unique[item.key] = item
+            outcomes["emitted"] += 1
     definition_counts["emitted"] = len(unique)
     blocked.update(folder for folder, packages in scopes.items() if len(packages) != 1)
     blocked.update(folder for folder, packages in variant_scopes.items() if packages - scopes.get(folder, set()))
     package_of = {folder: next(iter(packages)) for folder, packages in scopes.items() if len(packages) == 1}
+    for folder, tests in test_scopes.items():
+        ordinary = package_of.get(folder)
+        if ordinary is not None:
+            allowed = {ordinary, (folder, ordinary[1] + "_test")}
+            if tests - allowed:
+                test_blocked.add(folder)
+        elif folder in scopes or len(tests) != 1 or next(iter(tests))[1].endswith("_test"):
+            test_blocked.add(folder)
 
     def module_for(folder):
         directory = PurePosixPath(folder)
         return next((str(candidate) for candidate in (directory, *directory.parents) if str(candidate) in modules), None)
+
+    for path, package in packages.items():
+        folder, name = package
+        module_root = module_for(folder)
+        kind = "ordinary"
+        if path.endswith("_test.go"):
+            if folder in test_blocked:
+                kind = "unproved_test_context"
+            elif folder not in package_of:
+                kind = "test_only_package"
+            else:
+                kind = "internal_test" if package == package_of[folder] else "external_test"
+        audit[path].update(package=name, packageContext=kind, moduleRoot=module_root, module=modules.get(module_root))
 
     def package_imports(path):
         data = files[path]
@@ -363,7 +453,10 @@ def analyze(go, manifests, skipped, go_parser):
                     suffix = address[len(module) + 1:]
                     folder = str(PurePosixPath(root) / suffix)
                     portable = not suffix or all(part not in ("", ".", "..") for part in suffix.split("/"))
-                    if portable and folder != _directory(path) and module_for(folder) == root:
+                    current = packages[path]
+                    ordinary = package_of.get(folder)
+                    external_test = path.endswith("_test.go") and ordinary and current[1] == ordinary[1] + "_test"
+                    if portable and (folder != current[0] or external_test) and module_for(folder) == root:
                         destination = package_of.get(folder)
                         if destination is not None and destination[1] == "main":
                             destination = None
@@ -383,6 +476,10 @@ def analyze(go, manifests, skipped, go_parser):
         locals_ = _local_bindings(data, caller.node, caller.body)
         owner = structures.get((*caller.package, caller.receiver))
         receiver_effects = _receiver_effects(data, caller, owner[2]) if owner and owner[2] else ()
+        is_test = caller.path.endswith("_test.go")
+        caller_blocked = blocked | test_blocked if is_test else blocked
+        file_outcomes = audit[caller.path].setdefault("callOutcomes", Counter())
+        module_missing = "_examples" in PurePosixPath(caller.path).parts and not modules.get(module_for(caller.package[0]))
         for call in _walk(caller.body):
             if call.type != "call_expression":
                 continue
@@ -391,24 +488,30 @@ def analyze(go, manifests, skipped, go_parser):
             while current != caller.body and current.type != "func_literal":
                 current = current.parent
             if current.type == "func_literal":
-                call_counts["nested_function"] += 1
+                file_outcomes["nested_function"] += 1
+                continue
+            if module_missing:
+                file_outcomes["unproved_example_module"] += 1
                 continue
             function = call.child_by_field_name("function")
             if function.type == "selector_expression" and (
                     match := _FIELD_SELECTOR.fullmatch(_token(data, function))):
                 target, reason, witness = _resolve_field(caller, call, match.groups(), unique, names, structures,
-                                                         blocked, variant_names, locals_, receiver_effects)
-                call_counts[reason] += 1
+                                                         caller_blocked, variant_names, locals_, receiver_effects)
                 if target is not None:
                     span = _span(call)
                     calls.append((caller.key, target.key, span, reason))
                     field_proofs[(caller.key, target.key, span)].add(witness)
-                continue
-            target, reason = _resolve(caller, call, data, unique, structs, blocked, variant_names,
-                                      bindings, unknown_import, locals_)
-            call_counts[reason] += 1
-            if target is not None:
-                calls.append((caller.key, target.key, _span(call), reason))
+            else:
+                target, reason = _resolve(caller, call, data, unique, structs, caller_blocked, variant_names,
+                                          bindings, unknown_import, locals_)
+                if target is not None and target.path.endswith("_test.go") and target.package != caller.package:
+                    target, reason = None, "test_only_cross_package"
+                if target is not None:
+                    calls.append((caller.key, target.key, _span(call), reason))
+            file_outcomes[reason] += 1
+    for row in audit.values():
+        call_counts.update(row.get("callOutcomes", {}))
     return files, unique, calls, dispositions, definition_counts, call_counts, modules.get("."), field_proofs
 
 
