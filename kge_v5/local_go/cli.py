@@ -48,9 +48,9 @@ def _build(args):
     go_parser = proof.parser()
     commit, tree, name, go, manifests, skipped, total = source.load_snapshot(
         args.checkout, args.github_url, output, args.commit)
-    files, definitions, calls, paths, definition_counts, call_counts, module = proof.analyze(
+    files, definitions, calls, paths, definition_counts, call_counts, module, field_proofs = proof.analyze(
         go, manifests, skipped, go_parser)
-    document, proved = bundle.build(module or name, commit, files, definitions, calls)
+    document, proved, field_witnesses = bundle.build(module or name, commit, files, definitions, calls, field_proofs)
     bundle.validate(document, files=files, proven=proved)
     serialized = (canonical_json(document) + "\n").encode()
     if len(serialized) > bundle.MAX_BUNDLE:
@@ -65,6 +65,8 @@ def _build(args):
                             "callOutcomes": dict(call_counts),
                             "limits": {"gitEntries": source.MAX_ENTRIES, "blobBytes": source.MAX_BLOB,
                                        "totalBlobBytes": source.MAX_BYTES, "gitMetadataEntries": source.MAX_GIT_METADATA}}}
+    if field_witnesses:
+        summary["fieldReceiverProofs"] = field_witnesses
     viewer_data = render_data({"bundle": document, "revision": summary["revision"], "tree": tree})
     template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
     with TemporaryDirectory(prefix=".kge-go-", dir=output.parent) as staging:

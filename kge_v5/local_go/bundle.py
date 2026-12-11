@@ -34,7 +34,7 @@ def _line_bytes(data):
     return [part + b"\n" for part in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
 
 
-def build(repository, commit, files, definitions, calls):
+def build(repository, commit, files, definitions, calls, field_proofs=None):
     from kge_v5.local_go.proof import _span
 
     repository_id = _id("repo", repository)
@@ -42,30 +42,43 @@ def build(repository, commit, files, definitions, calls):
     symbols = {key: _id("sym", repository_id, *key) for key in definitions}
     nodes = [{"id": item, "kind": "File", "path": path} for path, item in file_ids.items()]
     nodes.extend({"id": symbols[key], "kind": "Symbol", "name": item.display} for key, item in definitions.items())
-    edges, citations, proven = {}, {}, set()
+    edges, citations, proven, field_witnesses = {}, {}, set(), {}
     lines = {path: _line_bytes(data) for path, data in files.items()}
+
+    def location(path, span):
+        first, last = span
+        if not 1 <= first <= last <= len(lines[path]):
+            raise RegistryError("GO_GRAPH_CITATION_MISMATCH")
+        digest = sha256(b"".join(lines[path][first - 1:last])).hexdigest()
+        return {"path": path, "startLine": first, "endLine": last, "sha256": digest}
 
     def emit(relation, left, right, path, span):
         first, last = span
         file_id = file_ids[path]
-        digest = sha256(b"".join(lines[path][first - 1:last])).hexdigest()
+        digest = location(path, span)["sha256"]
         citation = _id("ev", commit, file_id, first, last, digest)
         identity = _id("edge", relation, left, right, first, last)
         citations[citation] = {"id": citation, "fileId": file_id, "startLine": first, "endLine": last,
                                "sha256": digest, "method": "static_extraction"}
         edges[identity] = {"id": identity, "type": relation, "from": left, "to": right, "evidenceId": citation}
+        return identity
 
     for key, item in definitions.items():
         emit("DECLARES", file_ids[item.path], symbols[key], item.path, _span(item.node))
     for left, right, span, _ in calls:
         path = definitions[left].path
-        emit("CALLS", symbols[left], symbols[right], path, span)
+        identity = emit("CALLS", symbols[left], symbols[right], path, span)
         proven.add((symbols[left], symbols[right], file_ids[path], *span))
+        if field_proofs and (witnesses := field_proofs.get((left, right, span))):
+            field_witnesses[identity] = [
+                {"fieldDeclaration": location(*field), "concreteTypeDeclaration": location(*concrete)}
+                for field, concrete in sorted(witnesses)
+            ]
     bundle = {"schemaVersion": "1.0", "snapshot": {"repositoryId": repository_id, "commit": commit},
               "nodes": sorted(nodes, key=lambda row: row["id"]),
               "edges": sorted(edges.values(), key=lambda row: row["id"]),
               "evidence": sorted(citations.values(), key=lambda row: row["id"])}
-    return bundle, proven
+    return bundle, proven, field_witnesses
 
 
 def validate(bundle, *, files=None, proven=None):

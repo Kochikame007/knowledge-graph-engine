@@ -20,6 +20,8 @@ _MODULE = re.compile(rb'(?m)^[ \t]*module[ \t]+(?:"([A-Za-z0-9._/-]+)"|([A-Za-z0
 _IDENTIFIER = rb"[A-Za-z_][A-Za-z_0-9]*"
 _RECEIVER = re.compile(rb"\(\s*(" + _IDENTIFIER + rb")\s+(\*?)\s*(" + _IDENTIFIER + rb")\s*,?\s*\)")
 _SELECTOR = re.compile(rb"(" + _IDENTIFIER + rb")\s*\.\s*(" + _IDENTIFIER + rb")")
+_FIELD_SELECTOR = re.compile(_SELECTOR.pattern + rb"\s*\.\s*(" + _IDENTIFIER + rb")")
+_FIELD_TYPE = re.compile(rb"\*?\s*(" + _IDENTIFIER + rb")")
 _IMPORT = re.compile(rb'"([A-Za-z0-9._/-]+)"')
 _RAW_IMPORT = re.compile(rb'`([A-Za-z0-9._/-]+)`')
 
@@ -143,10 +145,52 @@ def _variant_names(root, data, package):
     return keys
 
 
+def _struct_fields(structure, data):
+    """Index explicit fields. Implicit fields can compete but cannot prove a call."""
+    fields = defaultdict(list)
+    for field in structure.named_children[0].named_children:
+        if field.type != "field_declaration":
+            continue
+        field_type = field.child_by_field_name("type")
+        labels = field.children_by_field_name("name")
+        if not labels:
+            # Embedded declarations have an implicit name, including qualified
+            # and instantiated types. Hold this struct for field proof.
+            return {}
+        exact = _FIELD_TYPE.fullmatch(_token(data, field_type))
+        for label in labels:
+            fields[_token(data, label)].append((exact[1].decode(), _span(field)) if exact else None)
+    return fields
+
+
+def _receiver_effect(data, caller, fields):
+    """First direct receiver write, bare escape, address use or opaque receiver call."""
+    receiver = caller.receiver_name
+    for node in _walk(caller.body):
+        if node.type in ("assignment_statement", "short_var_declaration", "range_clause", "receive_statement"):
+            left = node.child_by_field_name("left")
+            if left is not None and receiver in _names(data, left):
+                return node.start_byte
+        if node.type == "unary_expression" and _token(data, node).startswith(b"&") and receiver in _names(data, node):
+            return node.start_byte
+        if node.type != "identifier" or _token(data, node) != receiver:
+            continue
+        selector = node.parent
+        if selector.type != "selector_expression" or selector.child_by_field_name("operand") != node:
+            return node.start_byte
+        if _token(data, selector.child_by_field_name("field")) not in fields:
+            return selector.start_byte
+        use = selector.parent
+        if use.type == "call_expression" and use.child_by_field_name("function") == selector:
+            return use.start_byte
+    return None
+
+
 def analyze(go, manifests, skipped, go_parser):
     files, scopes, imports, definitions = {}, defaultdict(set), {}, []
     names, structs, blocked = Counter(), Counter(), set()
     variant_names, variant_scopes = set(), defaultdict(set)
+    structures = {}
     definition_counts = Counter()
     modules = {_directory(path): _module_name(data) for path, data in manifests.items()}
     modules.update({_directory(path): None for path in skipped if path.endswith("/go.mod") or path == "go.mod"})
@@ -209,6 +253,7 @@ def analyze(go, manifests, skipped, go_parser):
                         kind = spec.child_by_field_name("type")
                         if spec.type == "type_spec" and kind is not None and kind.type == "struct_type":
                             structs[(*package, name)] += 1
+                            structures[(*package, name)] = (path, _span(spec), _struct_fields(kind, data))
             elif node.type in ("function_declaration", "method_declaration"):
                 label = node.child_by_field_name("name")
                 name = _token(data, label).decode()
@@ -283,11 +328,14 @@ def analyze(go, manifests, skipped, go_parser):
 
     call_counts = Counter()
     calls = []
+    field_proofs = defaultdict(set)
     imports_by_path = {path: package_imports(path) for path in files}
     for caller in unique.values():
         data = files[caller.path]
         bindings, unknown_import = imports_by_path[caller.path]
         locals_ = _local_bindings(data, caller.node, caller.body)
+        owner = structures.get((*caller.package, caller.receiver))
+        receiver_effect = _receiver_effect(data, caller, owner[2]) if owner and owner[2] else None
         for call in _walk(caller.body):
             if call.type != "call_expression":
                 continue
@@ -298,12 +346,66 @@ def analyze(go, manifests, skipped, go_parser):
             if current.type == "func_literal":
                 call_counts["nested_function"] += 1
                 continue
+            function = call.child_by_field_name("function")
+            if function.type == "selector_expression" and (
+                    match := _FIELD_SELECTOR.fullmatch(_token(data, function))):
+                target, reason, witness = _resolve_field(caller, call, match.groups(), unique, names, structures,
+                                                         blocked, variant_names, locals_, receiver_effect)
+                call_counts[reason] += 1
+                if target is not None:
+                    span = _span(call)
+                    calls.append((caller.key, target.key, span, reason))
+                    field_proofs[(caller.key, target.key, span)].add(witness)
+                continue
             target, reason = _resolve(caller, call, data, unique, structs, blocked, variant_names,
                                       bindings, unknown_import, locals_)
             call_counts[reason] += 1
             if target is not None:
                 calls.append((caller.key, target.key, _span(call), reason))
-    return files, unique, calls, dispositions, definition_counts, call_counts, modules.get(".")
+    return files, unique, calls, dispositions, definition_counts, call_counts, modules.get("."), field_proofs
+
+
+def _resolve_field(caller, call, selector, unique, names, structures, blocked, variants, locals_, receiver_effect):
+    operand, field, member = selector
+    package = caller.package
+    if package[0] in blocked:
+        return None, "incomplete_package", None
+    if caller.key in variants or (*package, "", caller.receiver) in variants:
+        return None, "variant_binding_overlap", None
+    if operand != caller.receiver_name or operand in locals_:
+        return None, "unproved_field_lexical_binding", None
+    structure = structures.get((*package, caller.receiver))
+    if structure is None or names[(*package, "", caller.receiver)] != 1:
+        return None, "unproved_field_owner", None
+    if receiver_effect is not None:
+        # Arguments are evaluated before dispatch. A later write inside an
+        # enclosing loop can also occur before a subsequent visit to the call.
+        if receiver_effect < call.end_byte:
+            return None, "unproved_field_receiver_stability", None
+        parent = call.parent
+        while parent != caller.body:
+            if parent.type == "for_statement" and receiver_effect < parent.end_byte:
+                return None, "unproved_field_receiver_stability", None
+            parent = parent.parent
+        if any(node.type == "goto_statement" for node in _walk(caller.body)):
+            return None, "unproved_field_receiver_stability", None
+    field_path, _, fields = structure
+    candidates = fields.get(field, ())
+    if len(candidates) != 1 or candidates[0] is None:
+        return None, "unproved_explicit_field", None
+    receiver, field_span = candidates[0]
+    key = (*package, receiver, member.decode())
+    type_key = (*package, "", receiver)
+    if type_key in variants or key in variants:
+        return None, "variant_binding_overlap", None
+    declaration = structures.get((*package, receiver))
+    if declaration is None or names[type_key] != 1:
+        return None, "unproved_field_type", None
+    target = unique.get(key)
+    if target is None:
+        return None, "missing_or_ambiguous_declaration", None
+    type_path, type_span, _ = declaration
+    return target, "proved_concrete_field_receiver", ((field_path, field_span), (type_path, type_span))
 
 
 def _resolve(caller, call, data, unique, structs, blocked, variants, imports, unknown_import, locals_):

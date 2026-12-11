@@ -44,7 +44,7 @@ func Helper() {}
 """,
             "lib/target.go": b"package actualname\nfunc Exported() {}\n",
         })
-        _, definitions, calls, _, _, counts, _ = result
+        _, definitions, calls, _, _, counts, *_ = result
         names = {(definitions[left].display, definitions[right].display) for left, right, _, _ in calls}
         self.assertEqual(names, {("(*A).Left", "(*A).Right"), ("(*A).Left", "Helper"),
                                  ("(*A).Left", "Exported")})
@@ -64,7 +64,7 @@ func Helper() {}
         }
         for name, code in cases.items():
             with self.subTest(name=name):
-                _, _, calls, _, _, counts, _ = self.acquire({
+                _, _, calls, _, _, counts, *_ = self.acquire({
                     "entry.go": b"package sample\n" + code,
                     "target.go": b"package sample\nfunc Pick() {}\n",
                 })
@@ -107,7 +107,7 @@ func (a *Item) Pick() {}
             "option_windows.go": b"package sample\nfunc (a *Different) Other() {}\n",
             "lib/option.go": b"//go:build custom\n\npackage provider\nvar unrelated = 1\n",
         }
-        parsed, definitions, calls, dispositions, _, counts, _ = self.acquire({**ordinary, **alternate})
+        parsed, definitions, calls, dispositions, _, counts, *_ = self.acquire({**ordinary, **alternate})
         self.assertEqual(parsed.keys(), ordinary.keys())
         self.assertEqual({key[-1] for key in definitions}, {"Entry", "Pick", "Use"})
         self.assertEqual(len(calls), 2)
@@ -141,11 +141,72 @@ func (b *B) Right() {}
         self.assertFalse(result[2])
         self.assertEqual(result[5]["missing_or_ambiguous_declaration"], 1)
 
+    def test_explicit_field_dispatch_and_exact_declaration_witnesses(self):
+        sources = {
+            "call.go": b"package sample\nfunc (r *Cabinet) Dispatch() { r.drawer.Send() }\n",
+            "types.go": (b"package sample\ntype Cabinet struct {\n drawer *Drawer\n}\n"
+                         b"type Drawer struct{}\ntype Other struct{}\n"),
+            "methods.go": (b"package sample\nfunc (d *Drawer) Send() {}\nfunc (d *Other) Send() {}\n"),
+            "optional_linux.go": b"package sample\nfunc (d *Other) Optional() {}\n",
+        }
+        files, definitions, calls, _, _, count, _, witnesses = self.acquire(sources)
+        self.assertEqual(count, {"proved_concrete_field_receiver": 1})
+        source_key, target_key, _, _ = calls[0]
+        self.assertEqual((definitions[source_key].display, definitions[target_key].display),
+                         ("(*Cabinet).Dispatch", "(*Drawer).Send"))
+        document, proved, field_witnesses = bundle.build("sample", "1" * 40, files, definitions, calls, witnesses)
+        bundle.validate(document, files=files, proven=proved)
+        edge, = [edge for edge in document["edges"] if edge["type"] == "CALLS"]
+        details, = field_witnesses[edge["id"]]
+        self.assertEqual(details["fieldDeclaration"], {"path": "types.go", "startLine": 3, "endLine": 3,
+                         "sha256": sha256(b" drawer *Drawer\n").hexdigest()})
+        self.assertEqual(details["concreteTypeDeclaration"]["sha256"], sha256(b"type Drawer struct{}\n").hexdigest())
+        for seed, direction in ((edge["from"], "outgoing"), (edge["to"], "incoming")):
+            result = bundle.traverse(document, seed, direction=direction, relation="CALLS")
+            self.assertEqual(result["edges"][0]["edge"], edge)
+
+    def test_explicit_field_dispatch_withholds_uncertain_authority(self):
+        declarations = b"type Bin struct { inner *Channel }\ntype Channel struct{}\n"
+        methods = b"func (c *Channel) Deliver() {}\n"
+        header = b"func (b *Bin) Start() { "
+        invocation = b"b.inner.Deliver()"
+        for reason, types, implementation, body in [
+            ("unproved_explicit_field", declarations.replace(b"inner *Channel", b"*Channel"), methods, invocation),
+            ("unproved_explicit_field", declarations.replace(b"inner *Channel", b"inner *Channel; inner *Channel"),
+             methods, invocation),
+            ("unproved_field_type", declarations.replace(b"struct{}\n", b"interface { Deliver() }\n"),
+             b"", invocation),
+            ("unproved_field_type", declarations.replace(b"inner *Channel", b"inner *Unknown"), methods, invocation),
+            ("missing_or_ambiguous_declaration", declarations + b"type Spare struct{}\n",
+             b"func (s *Spare) Deliver() {}\n", invocation),
+            ("missing_or_ambiguous_declaration", declarations, methods * 2, invocation),
+            ("unproved_field_lexical_binding", declarations, methods, b"b := &Bin{}; " + invocation),
+            ("unproved_field_receiver_stability", declarations, methods, b"b = &Bin{}; " + invocation),
+            ("unproved_field_receiver_stability", declarations, methods, b"b.inner = &Channel{}; " + invocation),
+            ("unproved_field_receiver_stability", declarations, methods,
+             b"slot := &b.inner; *slot = &Channel{}; " + invocation),
+            ("unproved_field_receiver_stability", declarations, methods,
+             b"for { " + invocation + b"; b.inner = &Channel{} }"),
+        ]:
+            with self.subTest(reason=reason, source=body):
+                result = self.acquire({"entry.go": b"package sample\n" + types + implementation + header + body + b" }\n"})
+                self.assertFalse(result[2])
+                self.assertEqual(result[5][reason], 1)
+        ordinary = {"entry.go": b"package sample\n" + declarations + methods + header
+                    + invocation + b"; b.inner = &Channel{} }\n"}
+        self.assertEqual(self.acquire(ordinary)[5], {"proved_concrete_field_receiver": 1})
+        for competitor in (b"type Bin struct{}\n", b"type Channel struct{}\n", methods):
+            result = self.acquire({**ordinary, "variant_linux.go": b"package sample\n" + competitor})
+            self.assertEqual(result[5], {"variant_binding_overlap": 1})
+        for reason in ("blob_budget", "nonregular_git_entry"):
+            result = proof.analyze(ordinary, {}, {"unknown_linux.go": reason}, proof.parser())
+            self.assertEqual(result[5], {"incomplete_package": 1})
+
     def test_bundle_validation_and_bounded_lookup(self):
         files, definitions, calls, *_ = self.acquire({
             "main.go": b"package sample\r\nfunc Entry() { Pick() }\r\nfunc Pick() {}",
         })
-        document, proven = bundle.build("example.test/probe", "1" * 40, files, definitions, calls)
+        document, proven, _ = bundle.build("example.test/probe", "1" * 40, files, definitions, calls)
         bundle.validate(document, files=files, proven=proven)
         edge, = [edge for edge in document["edges"] if edge["type"] == "CALLS"]
         outgoing = bundle.traverse(document, edge["from"], direction="outgoing", relation="CALLS")
