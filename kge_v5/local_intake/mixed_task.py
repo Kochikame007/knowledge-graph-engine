@@ -13,8 +13,8 @@ from .task_ollama_wire import _object, _wrap
 
 
 WIRE_PROFILE = "kge-mixed-repository-priority-llama32-raw/1"
-OBJECTIVE = ("Choose the first proof pass for inspection. Consider the estimated source volume and the "
-             "explicit manifest ownership witnesses. Both lanes will run in the selected order.")
+OBJECTIVE = ("Prefer the first pass that gives richer declared module ownership. "
+             "Retain both supported scopes and show what remains unsupported.")
 
 
 def _projection(offers, binding):

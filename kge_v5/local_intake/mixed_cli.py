@@ -200,6 +200,7 @@ def _replay(args, binding):
         raise RegistryError("MIXED_CAPTURE_MISMATCH")
     capture = attachment._record(meta, "MIXED_CAPTURE_MISMATCH")
     if (capture.get("schemaVersion") != "kge-mixed-repository-capture/1" or capture.get("binding") != binding
+            or capture.get("objective") != OBJECTIVE
             or capture.get("actor") not in {"scripted-peer", "model", "provider"}):
         raise RegistryError("MIXED_CAPTURE_MISMATCH")
     return directory, capture
@@ -239,7 +240,7 @@ def _decide(args, task, live, files):
     if live:
         audit = peer.record(evidence, decision)
     capture = {"schemaVersion": "kge-mixed-repository-capture/1", "sessionId": session.session_id,
-               "binding": task.binding, "actor": actor, "wireSha256": sha256(body).hexdigest(),
+               "binding": task.binding, "objective": OBJECTIVE, "actor": actor, "wireSha256": sha256(body).hexdigest(),
                "replySha256": sha256(raw).hexdigest(), "decisionSha256": sha256(attachment._encode(decision)).hexdigest()}
     if original is not None and capture != original:
         raise RegistryError("MIXED_CAPTURE_MISMATCH")

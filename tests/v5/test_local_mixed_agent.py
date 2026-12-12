@@ -100,6 +100,14 @@ class MixedAgentTests(LocalIntakeFixture, unittest.TestCase):
         wire = (self.root / "go-first/decision-wire.json").read_text()
         for value in (self.commit, "Workshop", "run.go", "Spark", "example.invalid"):
             self.assertNotIn(value, wire)
+        prompt = json.loads(wire)["prompt"]
+        instruction = prompt.split("<|start_header_id|>system<|end_header_id|>\n\n", 1)[1].split("<|eot_id|>", 1)[0]
+        objective = ("Prefer the first pass that gives richer declared module ownership. "
+                     "Retain both supported scopes and show what remains unsupported.")
+        self.assertEqual(instruction, objective + " Return one exact structured choice and the request token.")
+        for filename in ("decision-request.json", "capture.json", "admission-template.json"):
+            record = json.loads((self.root / "go-first" / filename).read_bytes())
+            self.assertEqual(record["objective"], objective)
 
     def test_scope_denials_and_exact_replay(self):
         code, result = self.scripted("wide", mutate=lambda step: step["choice"].update(path="other"))
@@ -114,6 +122,13 @@ class MixedAgentTests(LocalIntakeFixture, unittest.TestCase):
         code, result = self.invoke(*self.args("replay"), "--replay", capture.parent, "--capture-sha256", capture_sha)
         self.assertEqual((code, result["executionMode"]), (0, "replay"), result)
         self.assertEqual((self.root / "replay/decision-wire.json").read_bytes(), (capture.parent / "decision-wire.json").read_bytes())
+        original = capture.read_bytes()
+        revised = _encode({**json.loads(original), "objective": "Prioritize the smaller source volume."})
+        capture.write_bytes(revised)
+        self.assertEqual(self.invoke(*self.args("edited-objective-replay"), "--replay", capture.parent,
+                                     "--capture-sha256", sha256(revised).hexdigest())[1]["error"],
+                         "MIXED_CAPTURE_MISMATCH")
+        capture.write_bytes(original)
         with (capture.parent / "decision-reply.bin").open("ab") as stream:
             stream.write(b" ")
         self.assertEqual(self.invoke(*self.args("edited-replay"), "--replay", capture.parent,
@@ -262,9 +277,14 @@ class MixedAgentTests(LocalIntakeFixture, unittest.TestCase):
             approved["binding"]["tree"] = "0" * 40
             authority.write_bytes(_encode(approved))
             self.assertEqual(self.invoke(*args("wrong-tree"))[1]["error"], "MIXED_ADMISSION_SCOPE_DENIED")
+            changed_objective = _encode({**json.loads(frozen), "objective": "Prioritize the smaller source volume."})
+            authority.write_bytes(changed_objective)
+            launch.write_bytes(_encode({**launch_record, "admissionSha256": sha256(changed_objective).hexdigest()}))
+            self.assertEqual(self.invoke(*args("wrong-objective"))[1]["error"], "MIXED_ADMISSION_SCOPE_DENIED")
             send.assert_not_called()
         self.assertFalse((self.root / "mixed-repository-live-claims").exists())
         authority.write_bytes(frozen)
+        launch.write_bytes(_encode(launch_record))
         posts = []
 
         def transport(provider, route, deadline, payload, **callbacks):

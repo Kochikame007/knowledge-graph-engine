@@ -49,3 +49,13 @@ The [machine audit](../demo-output/iteration2-mixed-repository-verified-dev/cita
 To reproduce the demo in a fresh location, copy `run-offline.py`, `audit-citations.py` and `verify-edge.cjs` to a new sibling under `demo-output`; run them in that order using the environment above. The browser script uses the existing disposable Edge transport in `demo-output/GetaBreak-full-build`. A freshly generated Git fixture and fresh task session have new commit and request IDs.
 
 Independent fit of the held-out pin, installed exact launch and actual model decision remain QE work. Go call coverage is limited to existing static proof. A successful script or controlled transport supplies no live model credit. No GitHub smoke workflow, external egress, governed lifecycle or prior artifacts were changed.
+
+## Objective alignment replacement
+
+The replacement over `4d448cc2c374fd3168f2bf4e7edbce84980bcf08` uses the reviewed objective verbatim in the actual model system instruction, host request, newly captured replay record and admission template. It explicitly prefers a first pass with richer declared module ownership and keeps both supported lanes and unsupported coverage in scope. The same projection continues to offer both executable orders. Estimated source volume stays observable as a fact. Neither order is selected or endorsed by the host prompt.
+
+The [replacement preparation](../demo-output/iteration2-mixed-repository-objective-dev/prepared) on the retained neutral Git pin produced byte-identical offers, inventory and scopes. Its wire was 2,879 bytes with a conservative 1,529-token bound. Wire SHA-256 `0c1567029293945683150106d3a239fcf8877033c6271f59f9928cf21ca014a6`. Normalized wire contract SHA-256 `1b4b2828b7e70d560e82f916b584a88289ea2a2ce99753cf636ed000c05fe998`. The old neutral capture under the held wording was refused before extraction and its evidence was retained.
+
+The scoped regressions compare the exact instruction on the serialized wire with the request, capture and admission objective. They also rehash a capture bearing a replacement objective and pair a rehashed altered admission with a matching launch digest. The replay is refused, and the altered admission stops before provider receipt or durable reservation. Both exact scripted alternatives remain executable with their existing order and opening-focus effects. No provider was called. QE needs a new objective-bound capture and independently reviewed admission on this pin before the live gate.
+
+All 29 focused offline tests passed using `python3.14 -B -m unittest test_local_mixed_agent test_local_host_attachment test_local_agent_task_ollama test_local_agent_task` with the dependency path above.
