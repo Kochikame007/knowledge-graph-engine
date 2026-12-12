@@ -251,7 +251,9 @@ def _spring_witnesses(path, source, shadowed):
             key = verb.upper(), route, symbol
             witnesses.setdefault(key, []).append((annotation, match.end() + remainder.end()))
     accepted = []
-    controller_anchor = ((position + class_mapping.start()) if class_mapping else controller.start())
+    controller_anchor = controller.start()
+    if class_mapping:
+        controller_anchor = min(controller_anchor, position + class_mapping.start())
     for fact in facts:
         matches = witnesses.get((fact["method"], fact["path"], fact["handler"]), ())
         if len(matches) != 1 or fact.get("competingHandlerDeclaration"):

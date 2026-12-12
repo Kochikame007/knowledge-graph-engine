@@ -109,6 +109,37 @@ class LocalJavaGraphTests(unittest.TestCase):
                 raw = b"".join(raw.splitlines(keepends=True)[loc["startLine"] - 1:loc["endLine"]])
             self.assertEqual(sha256(raw).hexdigest(), loc["sha256"])
 
+    def test_prefixed_handler_cites_the_controller_authority_and_mapping_in_either_order(self):
+        files = self.base()
+        controller_marker = "@RestController"
+        prefix_marker = '@RequestMapping("/forge")'
+        for module, annotations in (("first", (controller_marker, prefix_marker)),
+                                    ("second", (prefix_marker, controller_marker))):
+            name = location(module)
+            files[name] = files[name].replace("\n@RestController", "\n"
+                "import org.springframework.web.bind.annotation.RequestMapping;\n\n"
+                "// Unrelated heading\n" + "\n".join(annotations))
+        pin = self.commit(files)
+        _, result, _ = self.build(pin)
+        edges = [edge for edge in result["edges"].values() if edge["relation"] == "HANDLED_BY"]
+        self.assertEqual(len(edges), 2)
+        for edge in edges:
+            with self.subTest(handler=edge["target"]):
+                endpoint = result["nodes"][edge["source"]]
+                self.assertEqual(endpoint["label"], "GET /forge/chosen")
+                module = endpoint["key"][0]
+                path = location(module)
+                locs = [result["citations"][item] for item in result["nodes"][edge["target"]]["citations"]]
+                class_loc = min(locs, key=lambda item: item["startLine"])
+                self.assertIn(class_loc["id"], edge["citations"])
+                self.assertEqual(class_loc["path"], path)
+                raw = self.git("cat-file", "blob", f"{pin}:{path}")
+                cited = b"".join(raw.splitlines(keepends=True)[class_loc["startLine"] - 1:class_loc["endLine"]])
+                expected = ((controller_marker + "\n" + prefix_marker) if module == "first" else
+                            (prefix_marker + "\n" + controller_marker)) + "\npublic class Sample {\n"
+                self.assertEqual(cited, expected.encode())
+                self.assertEqual(class_loc["sha256"], sha256(cited).hexdigest())
+
     def test_conflicting_same_line_rival_and_undeclared_module_withheld(self):
         files = self.base()
         files["pom.xml"] = pom("parent", "first", "missing")
