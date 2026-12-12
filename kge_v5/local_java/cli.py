@@ -45,7 +45,19 @@ def load_parser(parser_class):
     read_document.add_argument("directory", type=Path)
     read_document.add_argument("--revision", required=True)
     read_document.add_argument("--node", help="Read the facts and citations adjacent to one exact node ID")
-    for command in (build, traverse, view, read_document):
+    advice_export = commands.add_parser("advice-export", help="Export an enrolled synthetic recommendation packet")
+    advice_import = commands.add_parser("advice-import", help="Validate a returned synthetic recommendation")
+    for command in (advice_export, advice_import):
+        command.add_argument("--input", type=Path, required=True, help="Exact enrolled synthetic checkout")
+        command.add_argument("--plan", type=Path, required=True, help="Original ambiguous local plan")
+        command.add_argument("--enrollment", type=Path, required=True, help="Private reviewed synthetic case record")
+        command.add_argument("--enrollment-sha256", required=True, help="Exact independently frozen enrollment digest")
+    advice_export.add_argument("--output", type=Path, required=True, help="Fresh private packet directory")
+    advice_import.add_argument("--packet", type=Path, required=True, help="Original private packet directory")
+    advice_import.add_argument("--binding-id", required=True, help="Exact locally retained export binding ID")
+    advice_import.add_argument("--reply", type=Path, help="Exact original reply bytes when available")
+    advice_import.add_argument("--unobservable", action="store_true", help="Record a reply without validating advice")
+    for command in (build, traverse, view, read_document, advice_export, advice_import):
         command.add_argument("--json", action="store_true")
     return root
 
@@ -260,5 +272,9 @@ def run(args):
         from kge_v5.local_intake.document import read
 
         return read(args.directory, args.revision, args.node)
+    if args.command in {"advice-export", "advice-import"}:
+        from kge_v5.local_intake import advice
+
+        return advice.export(args) if args.command == "advice-export" else advice.import_reply(args)
     document = graph.load(args.directory, args.revision)
     return graph.traverse(document, args.seed, args.direction, args.relation)

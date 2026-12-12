@@ -670,8 +670,11 @@ def main(argv=None):
         return 5
     print(json.dumps(result, ensure_ascii=True, indent=None if args.json else 2,
                      separators=(",", ":") if args.json else None))
-    if argv and argv[0] == "repo-graph" and getattr(args, "input", None) is not None:
-        return 4 if result["status"] in {"ambiguous", "unsupported", "stale"} else 0
+    if argv and argv[0] == "repo-graph":
+        if args.command == "build" and args.input is not None:
+            return 4 if result["status"] in {"ambiguous", "unsupported", "stale"} else 0
+        if args.command == "advice-import":
+            return 0 if result["validation"] == "validated" else 4
     return 0
 
 

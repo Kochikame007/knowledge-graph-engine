@@ -18,7 +18,7 @@ from kge_v5.sources.registry import RegistryError
 from test_local_java_graph import controller, location, pom
 
 
-class AutomaticLocalIntakeTests(unittest.TestCase):
+class LocalIntakeFixture:
     def setUp(self):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -52,6 +52,8 @@ class AutomaticLocalIntakeTests(unittest.TestCase):
         self.git(root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                  "commit", "-qm", "Fixture")
 
+
+class AutomaticLocalIntakeTests(LocalIntakeFixture, unittest.TestCase):
     def test_markdown_plan_replay_offsets_and_source_absent_reader(self):
         source = self.root / "notes.md"
         raw = ("\ufeff# Cited title\r\n\r\n## Straße\r\n\r\n~~~md\r\n# False heading\r\n~~~\r\n\r\n"

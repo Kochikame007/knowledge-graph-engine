@@ -94,7 +94,7 @@ def _declined(binding, objective, reason, **fields):
     return Discovery(_plan(binding, objective, "unsupported", reason, **fields))
 
 
-def read_plan(path, expected, input_path):
+def read_plan(path, expected, input_path, *, status="plan-ready"):
     if path.suffix.casefold() != ".json":
         raise RegistryError("INVALID_LOCAL_PLAN")
     path = local_path(path)
@@ -105,7 +105,7 @@ def read_plan(path, expected, input_path):
                 or not re.fullmatch(r"plan:[0-9a-f]{64}", expected)
                 or plan["planId"] != expected
                 or _id("plan", {key: value for key, value in plan.items() if key != "planId"}) != expected
-                or plan["status"] != "plan-ready"):
+                or plan["status"] != status):
             raise ValueError
         if plan["source"]["path"] != str(input_path):
             raise RegistryError("LOCAL_PLAN_SOURCE_MISMATCH")
@@ -140,6 +140,35 @@ def check_checkout(root, commit, inventory):
         if entry["mode"] != "120000" and os.path.lexists(path) and _redirects(path):
             raise RegistryError("UNSAFE_PATH")
     _checked_commit(root, commit, None)
+
+
+def qualify_git_lane(root, lane, manifest_ref, limits):
+    manifest = "go.mod" if lane == "go" else "pom.xml"
+    adapter = {"id": lane, "version": "1.0" if lane == "go" else "kge-local-java/1"}
+    try:
+        text = source._blob(root, *manifest_ref).decode("utf-8-sig")
+        if lane == "go":
+            declared_text.module(text.splitlines())
+            limits.update(declarationBytes=source.MAX_DECLARATION_BYTES, topologyBytes=source.MAX_TOPOLOGY_BYTES)
+        else:
+            from kge_v5.local_java import proof
+
+            _maven(manifest, text, literal_modules=True)
+            limits.update(javaRouteAnnotationsPerFile=proof.MAX_MAPPINGS, extractedFacts=proof.MAX_FACTS)
+    except RegistryError:
+        raise
+    except (ValueError, ParseError):
+        return None, "UNSUPPORTED_LOCAL_MANIFEST"
+    if lane == "go":
+        from kge_v5.local_go import build_profile, proof
+
+        try:
+            proof.parser()
+        except RegistryError as error:
+            return None, error.code
+        adapter["dependencies"] = proof.DEPENDENCIES
+        adapter["profile"] = build_profile.Profile.from_args(None, None, [], False, False).summary()
+    return adapter, None
 
 
 def _git_plan(path, objective, expected=None):
@@ -179,35 +208,15 @@ def _git_plan(path, objective, expected=None):
                 "eligibleSourcePaths": eligible, "candidates": candidates}
     common = {"inventory": inventory, "evidence": evidence, "limits": limits}
     if len(candidates) == 2:
-        return Discovery(_plan(binding, objective, "ambiguous", "MULTIPLE_LOCAL_ADAPTERS", **common))
+        return Discovery(_plan(binding, objective, "ambiguous", "MULTIPLE_LOCAL_ADAPTERS", **common),
+                         pinned=pinned, repository=repository)
     if not candidates:
         return _declined(binding, objective, "INSUFFICIENT_LOCAL_EVIDENCE", **common)
     lane, = candidates
     manifest = "go.mod" if lane == "go" else "pom.xml"
-    adapter = {"id": lane, "version": "1.0" if lane == "go" else "kge-local-java/1"}
-    try:
-        text = source._blob(root, *manifests[manifest]).decode("utf-8-sig")
-        if lane == "go":
-            declared_text.module(text.splitlines())
-            limits.update(declarationBytes=source.MAX_DECLARATION_BYTES, topologyBytes=source.MAX_TOPOLOGY_BYTES)
-        else:
-            from kge_v5.local_java import proof
-
-            _maven(manifest, text, literal_modules=True)
-            limits.update(javaRouteAnnotationsPerFile=proof.MAX_MAPPINGS, extractedFacts=proof.MAX_FACTS)
-    except RegistryError:
-        raise
-    except (ValueError, ParseError):
-        return _declined(binding, objective, "UNSUPPORTED_LOCAL_MANIFEST", **common)
-    if lane == "go":
-        from kge_v5.local_go import build_profile, proof
-
-        try:
-            proof.parser()
-        except RegistryError as error:
-            return _declined(binding, objective, error.code, **common)
-        adapter["dependencies"] = proof.DEPENDENCIES
-        adapter["profile"] = build_profile.Profile.from_args(None, None, [], False, False).summary()
+    adapter, error = qualify_git_lane(root, lane, manifests[manifest], limits)
+    if error:
+        return _declined(binding, objective, error, **common)
     return Discovery(_plan(binding, objective, "plan-ready", "LOCAL_ADAPTER_SELECTED", adapter=adapter, **common),
                      pinned=pinned, repository=repository)
 
