@@ -114,7 +114,7 @@ def _topology_inputs(root, candidates):
     return data, withheld
 
 
-def _snapshot(root, name, origin=None, expected=None, *, include_examples=False):
+def pinned_tree(root, origin=None, expected=None, *, require_clean=False):
     root = _checkout_root(LocalBinding("repo:local-go", root))
     metadata = root / ".git"
     if any(os.path.lexists(metadata / name) for name in ("commondir", "gitdir")):
@@ -134,21 +134,31 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
     commit = _revision(root, "HEAD^{commit}")
     if expected is not None and expected != commit:
         raise RegistryError("REVISION_UNAVAILABLE")
-    _checked_commit(root, commit, origin, metadata_only=True)
+    _checked_commit(root, commit, origin, metadata_only=not require_clean)
     tree = _revision(root, f"{commit}^{{tree}}")
     rows, truncated = _tree(root, commit, 8 * MAX_BLOB)
     if truncated or len(rows) > MAX_ENTRIES:
         raise RegistryError("GIT_TREE_BUDGET_EXCEEDED")
+    return root, commit, tree, rows
 
-    go, manifests, skipped, seen, inventory, declaration_inputs = {}, {}, {}, {}, {}, {}
-    used = declaration_bytes = 0
-    topology_candidates = {}
+
+def tracked_entries(rows):
+    seen = {}
     for row in rows:
         header, path = row.split(b"\t", 1)
         parts = _portable_parts(path, seen)
         path = "/".join(parts)
         mode, kind, object_id, size = header.split()
         regular = kind == b"blob" and mode in (b"100644", b"100755")
+        yield parts, path, kind, object_id, size, regular
+
+
+def _snapshot(root, name, origin=None, expected=None, *, include_examples=False):
+    root, commit, tree, rows = pinned_tree(root, origin, expected)
+    go, manifests, skipped, inventory, declaration_inputs = {}, {}, {}, {}, {}
+    used = declaration_bytes = 0
+    topology_candidates = {}
+    for parts, path, kind, object_id, size, regular in tracked_entries(rows):
         inventory[path] = {"kind": kind.decode("ascii"), "bytes": None if size == b"-" else int(size),
                            "ordinary": regular and not _excluded(parts)}
         if (_compose(path) or parts[-1].startswith("Dockerfile")
@@ -170,7 +180,7 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
                      for index, p in enumerate(parts))
         if _excluded(parts) or hidden:
             skipped[path] = "excluded_path"
-        elif kind != b"blob" or mode not in (b"100644", b"100755"):
+        elif not regular:
             skipped[path] = "nonregular_git_entry"
         elif int(size) > MAX_BLOB or used + int(size) > MAX_BYTES:
             skipped[path] = "blob_budget"

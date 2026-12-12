@@ -68,6 +68,10 @@ def _registered_modules(registry, repository_id):
 
 def _declared_module_boundaries(facts, evidence):
     """Find literal child projects witnessed by a root project and by each child manifest."""
+    return _declared_module_inventory(facts, evidence)[0]
+
+
+def _declared_module_inventory(facts, evidence):
     projects = {}
     for fact in facts:
         if (fact["kind"] != "build.maven-project" or fact.get("adapter") != "maven"
@@ -93,6 +97,7 @@ def _declared_module_boundaries(facts, evidence):
                 declared.setdefault(parent, []).append(child)
                 parents.setdefault(child, []).append(parent)
     boundary = dict.fromkeys((projects.keys() | parents.keys()) - {root})
+    proved_parents = {}
     pending = [(root, frozenset())] if len(projects.get(root, ())) == 1 else []
     while pending:
         parent, ancestry = pending.pop()
@@ -103,8 +108,9 @@ def _declared_module_boundaries(facts, evidence):
                 continue
             child_fact, = projects[child]
             boundary[child] = sorted(proof | set(child_fact["evidenceIds"]))
+            proved_parents[child] = parent
             pending.append((child, proof))
-    return boundary
+    return boundary, proved_parents
 
 
 def _module_endpoint_scopes(facts, evidence, boundaries):

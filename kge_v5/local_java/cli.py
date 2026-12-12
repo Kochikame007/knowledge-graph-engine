@@ -1,0 +1,175 @@
+"""Ordinary single-user static Java repository graph command."""
+
+from collections import Counter
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from kge_v5.graph.compiler import canonical_json
+from kge_v5.graph.explorer import render_data
+from kge_v5.local_go import source
+from kge_v5.local_go.bundle import MAX_BUNDLE, _id
+from kge_v5.local_go.cli import _output_ready
+from kge_v5.sources.registry import RegistryError
+from kge_v5.sources.source import _checked_commit, _excluded, _git
+
+from . import graph, proof
+
+
+def load_parser(parser_class):
+    root = parser_class(prog="python -m kge_v5 repo-graph", description="Build and inspect a pinned repository graph.")
+    commands = root.add_subparsers(dest="command", required=True)
+    build = commands.add_parser("build", help="Build a standalone repository graph from an exact clean checkout")
+    build.add_argument("--language", choices=("java",), required=True)
+    build.add_argument("--checkout", type=Path, required=True)
+    build.add_argument("--commit", required=True)
+    build.add_argument("--output", type=Path, required=True)
+    traverse = commands.add_parser("traverse", help="Read one directed neighborhood from a standalone artifact")
+    traverse.add_argument("directory", type=Path)
+    traverse.add_argument("seed")
+    traverse.add_argument("--revision", required=True)
+    traverse.add_argument("--direction", choices=("outgoing", "incoming"), required=True)
+    traverse.add_argument("--relation", choices=tuple(graph.RELATIONS), required=True)
+    for command in (build, traverse):
+        command.add_argument("--json", action="store_true")
+    return root
+
+
+def _identity(root):
+    # Inspect local configuration only. An origin is an identity label, never a transport destination here.
+    try:
+        origin = _git(root, "config", "--local", "--no-includes", "--get", "remote.origin.url")
+        normalized, name = source.github_url(origin.decode().rstrip("\r\n"))
+        return _id("repo", normalized.casefold()), name
+    except (RegistryError, UnicodeError):
+        return _id("repo", root.as_uri()), root.name
+
+
+def _eligible(parts, category, regular):
+    if category == "other":
+        return "outside_java_maven_scope"
+    if not regular:
+        return "nonregular_git_entry"
+    if _excluded(parts) or any(part.startswith(".") for part in parts):
+        return "excluded_path"
+    if category == "java":
+        ordinary = any(parts[index:index + 3] == ["src", "main", "java"] for index in range(len(parts) - 3))
+        if not ordinary:
+            return "outside_maven_main_java_layout"
+    return None
+
+
+def _read(root, rows):
+    texts, blobs, coverage = {}, {}, {}
+    used = 0
+    for parts, path, kind, object_id, raw_size, regular in source.tracked_entries(rows):
+        category = "maven" if parts[-1] == "pom.xml" else "java" if path.endswith(".java") else "other"
+        excluded = _eligible(parts, category, regular)
+        size = None if raw_size == b"-" else int(raw_size)
+        details = {"category": category, "kind": kind.decode(), "bytes": size, "eligible": excluded is None,
+                   "attempted": False, "represented": False, "linked": False, "outcome": excluded}
+        coverage[path] = details
+        if excluded:
+            continue
+        if size > source.MAX_BLOB or used + size > source.MAX_BYTES:
+            details["outcome"] = "blob_budget"
+            continue
+        details["attempted"] = True
+        blob = source._blob(root, object_id, size)
+        used += len(blob)
+        try:
+            decoded = blob.decode("utf-8-sig")
+            if "\0" in decoded or "\r" in decoded.replace("\r\n", ""):
+                raise ValueError("unsupported text boundaries")
+        except (ValueError, UnicodeError):
+            details["outcome"] = "unsupported_text"
+            continue
+        texts[path] = decoded
+        blobs[path] = blob
+        details["outcome"] = "inspected"
+    return texts, blobs, coverage, used
+
+
+def _summary(document, coverage, used, boundaries):
+    for record_type, flag in (("nodes", "represented"), ("edges", "linked")):
+        for record in document[record_type].values():
+            for item in record["citations"]:
+                coverage[document["citations"][item]["path"]][flag] = True
+    unresolved = {"unsupported_text", "unsupported_manifest", "unsupported_module_declaration",
+                  "unsupported_controller", "unsupported_java_authority", "route_inventory_budget",
+                  "unsupported_route", "unresolved_owner", "ambiguous_handler", "incomplete_module_inventory",
+                  "blob_budget"}
+    categories = {}
+    for category in ("java", "maven", "other"):
+        details = [item for item in coverage.values() if item["category"] == category]
+        categories[category] = {
+            "tracked": len(details), **{key: sum(record[key] for record in details)
+                                       for key in ("eligible", "attempted", "represented", "linked")},
+            "unresolved": sum(record["outcome"] in unresolved for record in details),
+            "outcomes": dict(Counter(record["outcome"] for record in details)),
+        }
+    return {"schemaVersion": graph.SCHEMA, "snapshot": document["snapshot"], "revision": document["revision"],
+            "runtime": graph.RUNTIME, "scope": "literal Maven declarations and supported static Spring controllers",
+            "coverage": {"trackedEntries": len(coverage), "categoryCounts": categories, "pathCoverage": coverage,
+                         "blobBytesRead": used, "limits": {"gitEntries": source.MAX_ENTRIES,
+                                                           "gitMetadataEntries": source.MAX_GIT_METADATA,
+                                                           "blobBytes": source.MAX_BLOB,
+                                                           "totalBlobBytes": source.MAX_BYTES,
+                                                           "javaRouteAnnotationsPerFile": proof.MAX_MAPPINGS,
+                                                           "extractedFacts": proof.MAX_FACTS,
+                                                           "graphArtifactBytes": MAX_BUNDLE}},
+            "proof": {"nodes": dict(Counter(node["kind"] for node in document["nodes"].values())),
+                      "edges": dict(Counter(edge["relation"] for edge in document["edges"].values())),
+                      "ambiguousEndpoints": len(document["ambiguousEndpointIds"]),
+                      "unprovedModulePaths": sorted(path.as_posix() for path, proof in boundaries.items()
+                                                    if not proof),
+                      "citations": len(document["citations"])}}
+
+
+def _build(args):
+    if not source._OID.fullmatch(args.commit.encode("ascii", errors="replace")):
+        raise RegistryError("INVALID_COMMIT")
+    output = args.output.absolute()
+    _output_ready(output)
+    output = output.resolve()
+    root = Path(os.path.abspath(args.checkout))
+    if output.is_relative_to(root.resolve()):
+        raise RegistryError("OUTPUT_WITHIN_SOURCE")
+    root, commit, tree, rows = source.pinned_tree(root, expected=args.commit, require_clean=True)
+    repository_id, name = _identity(root)
+    snapshot = {"repositoryId": repository_id, "repository": name, "commit": commit, "tree": tree}
+    texts, blobs, coverage, used = _read(root, rows)
+
+    def cite(path, offsets):
+        text = texts[path]
+        span = None if offsets is None else tuple(text.count("\n", 0, offset) + 1 for offset in offsets)
+        return graph.citation(snapshot, path, blobs[path], span)
+
+    witnesses = proof.extract(texts, coverage, cite)
+    document = graph.validate(graph.project(snapshot, witnesses), pinned_bytes=blobs)
+    serialized = (canonical_json(document) + "\n").encode()
+    if len(serialized) > MAX_BUNDLE:
+        raise RegistryError("JAVA_GRAPH_BUDGET_EXCEEDED")
+    summary = _summary(document, coverage, used, witnesses[3])
+    template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
+    _checked_commit(root, commit, None)
+    with TemporaryDirectory(prefix=".kge-java-", dir=output.parent) as staging:
+        ready = Path(staging) / "result"
+        ready.mkdir()
+        (ready / "graph.json").write_bytes(serialized)
+        (ready / "summary.json").write_bytes((canonical_json(summary) + "\n").encode())
+        (ready / "viewer.html").write_text(template.replace("__KGE_JAVA_DATA__", render_data(document), 1),
+                                          encoding="utf-8")
+        _output_ready(output)
+        if output.exists():
+            output.rmdir()
+        ready.rename(output)
+    return {"revision": document["revision"], "snapshot": snapshot, "proof": summary["proof"],
+            "artifacts": {"graph": "graph.json", "coverage": "summary.json", "viewer": "viewer.html"}}
+
+
+def run(args):
+    if args.command == "build":
+        return _build(args)
+    document = graph.load(args.directory, args.revision)
+    return graph.traverse(document, args.seed, args.direction, args.relation)

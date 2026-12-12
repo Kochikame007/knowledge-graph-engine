@@ -43,7 +43,8 @@ class Parser(argparse.ArgumentParser):
 
 def parser():
     root = Parser(prog="python -m kge_v5", description="Onboard, ingest, review and query V5 knowledge.",
-                  epilog="For the standalone Go repository graph, run python -m kge_v5 go-graph --help.")
+                  epilog=("For standalone graphs, run python -m kge_v5 repo-graph --help (Java) "
+                          "or python -m kge_v5 go-graph --help (Go)."))
     root.add_argument("--workspace", required=True, help="Knowledge workspace configured by the host")
     root.add_argument("--host-config", required=True, help="Deployment-owned configuration JSON")
     root.add_argument("--json", action="store_true", help="Emit compact JSON")
@@ -648,11 +649,13 @@ class Commands:
 def main(argv=None):
     try:
         argv = sys.argv[1:] if argv is None else argv
-        if argv and argv[0] == "go-graph":
-            from kge_v5.local_go.cli import load_parser, run
-
-            args = load_parser(Parser).parse_args(argv[1:])
-            result = run(args)
+        if argv and argv[0] in {"go-graph", "repo-graph"}:
+            if argv[0] == "go-graph":
+                from kge_v5.local_go import cli
+            else:
+                from kge_v5.local_java import cli
+            args = cli.load_parser(Parser).parse_args(argv[1:])
+            result = cli.run(args)
         else:
             args = parser().parse_args(argv)
             host = LocalHost(read_json(args.host_config), args.workspace)

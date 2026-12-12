@@ -10,10 +10,20 @@ from kge_v5.sources.registry import RegistryError
 from kge_v5.yaml_subset import documents
 
 
-def _maven(path, text):
+def _maven(path, text, *, literal_modules=False):
     if re.search(r"<!\s*(?:DOCTYPE|ENTITY)", text, re.IGNORECASE):
         raise ValueError("unsupported XML declaration")
     root = ET.fromstring(text)
+    if literal_modules:
+        # The standalone lane needs an unambiguous literal project declaration.
+        namespace = "{http://maven.apache.org/POM/4.0.0}" if root.tag.startswith("{") else ""
+        if (root.tag != namespace + "project" or len(root.findall(namespace + "artifactId")) != 1
+                or len(root.findall(namespace + "modules")) > 1
+                or any(element.tag != namespace + "module" or len(element) or element.attrib
+                       for group in root.findall(namespace + "modules") for element in group)
+                or any(element.tag not in {namespace + name for name in ("artifactId", "modules")}
+                       for element in root if element.tag.rsplit("}", 1)[-1] in {"artifactId", "modules"})):
+            raise ValueError("ambiguous Maven declaration")
     for element in root.iter():
         element.tag = element.tag.rsplit("}", 1)[-1]
     if root.tag != "project":
