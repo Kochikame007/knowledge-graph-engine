@@ -4,6 +4,7 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
@@ -234,6 +235,47 @@ class LocalJavaGraphTests(unittest.TestCase):
         with self.errors("DIRTY_CHECKOUT"):
             self.build(pin, "dirty")
         self.assertFalse((self.root / "wrong").exists() or (self.root / "dirty").exists())
+
+    def test_view_renders_from_artifacts_only_and_checks_summary_identity(self):
+        directory, result, summary = self.build(self.commit(self.base()))
+        output = self.root / "fresh.html"
+        parser = cli.load_parser(Parser)
+        cmd = ["view", str(directory), "--revision", result["revision"], "--output", str(output)]
+        original = {name: (directory / name).read_bytes() for name in ("graph.json", "summary.json", "viewer.html")}
+        opened = []
+        open_path = Path.open
+
+        def audited(path, *args, **kwargs):
+            if path.parent == directory:
+                opened.append(path.name)
+            return open_path(path, *args, **kwargs)
+
+        with (patch.object(subprocess, "run", side_effect=AssertionError("view used Git")),
+              patch.object(cli, "_read", side_effect=AssertionError("view used intake")),
+              patch.object(Path, "open", audited)):
+            response = cli.run(parser.parse_args(cmd))
+        self.assertEqual(opened, ["graph.json", "summary.json"])
+        self.assertEqual(response["revision"], result["revision"])
+        self.assertEqual(output.read_bytes(), original["viewer.html"])
+        html = output.read_text(encoding="utf-8")
+        graph_data = re.search(r'<script id="graph-data" type="application/json">(.*?)</script>', html)
+        self.assertIsNotNone(graph_data)
+        self.assertEqual(json.loads(graph_data[1]), result)
+        self.assertIn('"trackedEntries":7', html)
+        self.assertEqual({name: (directory / name).read_bytes() for name in original}, original)
+        with self.errors("OUTPUT_NOT_EMPTY"):
+            cli.run(parser.parse_args(cmd))
+        output = self.root / "rejected.html"
+        cmd[-1] = str(output)
+        invalid = deepcopy(summary)
+        invalid["revision"] = "rev:" + "0" * 64
+        invalid_counts = deepcopy(summary)
+        invalid_counts["coverage"]["categoryCounts"]["java"]["represented"] = 44
+        for value, error in ((invalid, "JAVA_SUMMARY_MISMATCH"), (invalid_counts, "INVALID_JAVA_SUMMARY")):
+            (directory / "summary.json").write_bytes((canonical_json(value) + "\n").encode())
+            with self.errors(error):
+                cli.run(parser.parse_args(cmd))
+            self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

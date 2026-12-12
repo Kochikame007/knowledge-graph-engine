@@ -6,186 +6,559 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Java repository graph</title>
 <style>
-  :root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #192831; background: #eef2ef; }
+  :root {
+    color-scheme: light;
+    font: 16px/1.45 system-ui, sans-serif;
+    color: #142c3c;
+    background: #f1f5f7;
+    --line: #c4d4de;
+    --teal: #21645e;
+    --blue: #225d99;
+    --plum: #765184;
+    --focus: #0757af;
+  }
+  * { box-sizing: border-box; }
   body { margin: 0; }
-  main { max-width: 72rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); overflow-wrap: anywhere; }
-  h1 { font-size: clamp(1.9rem, 5vw, 3rem); margin: .25rem 0; letter-spacing: -.035em; }
-  h2, h3, p { margin-top: .25rem; }
-  .header { border-top: .35rem solid #0b6659; padding-top: 1rem; }
-  code, .scope { color: #375457; }
-  label { display: block; font-weight: 650; }
-  input, button { font: inherit; color: inherit; }
-  input { box-sizing: border-box; width: min(100%, 35rem); padding: .65rem; border: 1px solid #496564; border-radius: .35rem; }
-  button { text-align: left; background: white; border: 1px solid #496564; padding: .5rem .7rem; border-radius: .4rem; cursor: pointer; max-width: 100%; }
-  button:hover { background: #e5f3ea; }
-  :focus-visible { outline: 3px solid #0867a4; outline-offset: 3px; }
-  #results, .links { padding: 0; list-style: none; display: grid; gap: .5rem; }
-  #results { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
-  #results button { width: 100%; height: 100%; }
-  #inspector, #overview { border: 1px solid #9ab0aa; border-radius: .6rem; background: #f9fcf9; padding: 1rem; margin: 1.25rem 0; }
-  .links > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, auto) minmax(0, 1fr); align-items: center; gap: .6rem; border-bottom: 1px solid #cdded7; padding: .5rem 0; }
-  .arrow { color: #0a5b4c; text-align: center; font-weight: 650; overflow-wrap: anywhere; }
-  .arrow b { display: block; font-size: 1.5rem; }
-  small { display: block; }
-  details { margin: .7rem 0; }
+  main { max-width: 100rem; margin: auto; padding: clamp(.75rem, 2.6vw, 2.5rem); }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: clamp(1.65rem, 4vw, 2.75rem); letter-spacing: -.046em; line-height: 1.12; }
+  h2 { font-size: 1.2rem; }
+  h3 { font-size: 1rem; }
+  button, input { font: inherit; color: inherit; }
+  button {
+    background: white; color: #142c3c; border: 1px solid #a9bdcb; border-radius: .3rem;
+    padding: .34rem .62rem; cursor: pointer; text-align: left; overflow-wrap: anywhere;
+  }
+  button:hover { background: #e7f0f8; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  code, .map-node { font-family: ui-monospace, Consolas, monospace; }
+  code { overflow-wrap: anywhere; }
+  .scope { color: #365366; margin-top: .35rem; }
+  .scope-panel { margin-top: .6rem; font-size: .86rem; }
   summary { cursor: pointer; }
-  #back { margin-bottom: .75rem; }
-  @media (max-width: 38rem) {
-    .links > li { grid-template-columns: minmax(0, 1fr); border: 1px solid #cdded7; padding: .55rem; border-radius: .4rem; }
-    .arrow { text-align: left; }
-    .arrow b { display: inline; }
-    .arrow b::before { content: "↓"; font-size: 1.15rem; }
-    .arrow b span { display: none; }
+  .metadata { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .6rem; }
+  .metadata dd { margin: 0; min-width: 0; }
+  .metadata table { border-collapse: collapse; }
+  .metadata th, .metadata td { padding: .15rem .35rem; text-align: right; }
+  .metadata th:first-child { text-align: left; }
+  .coverage-scroll { overflow: auto; margin: .5rem 0; }
+  .search-area { margin: 1rem 0; display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: .3rem 1rem; align-items: end; }
+  .search-area label { font-size: .9rem; font-weight: 700; display: block; }
+  input { width: 100%; padding: .42rem .6rem; background: white; border: 1px solid #839fae; border-radius: .3rem; }
+  #search-status { font-size: .82rem; color: #365366; grid-column: 1 / -1; }
+  #results { display: flex; gap: .35rem; flex-wrap: wrap; max-height: 8rem; overflow: auto; padding: 4px; margin: 0; list-style: none; }
+  #results button { font-size: .83rem; }
+  #results.browse { flex-wrap: nowrap; }
+  #results.browse li { flex: none; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); align-items: start; gap: 1rem; }
+  .panel { min-width: 0; background: white; border: 1px solid var(--line); border-radius: .55rem; }
+  .map-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .35rem 1rem; padding: .8rem .9rem; }
+  .map-controls { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .map-controls button, #back { font-size: .84rem; }
+  button[aria-pressed="true"] { background: #dcebf9; border-color: #336b9b; }
+  #graph-status { color: #365366; font-size: .82rem; }
+  #viewport { position: relative; overflow: auto; max-height: min(63rem, 76vh); min-height: 10rem; background: #eaf2f6; border-block: 1px solid var(--line); }
+  #frame { position: relative; overflow: hidden; margin-inline: auto; }
+  #surface {
+    position: absolute; inset: 0 auto auto 0; transform-origin: 0 0;
+    background-image: radial-gradient(#b9cdda 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+  .band { position: absolute; border-bottom: 1px solid #c1d6e2; width: 100%; background: #f9fcfeac; pointer-events: none; }
+  .band:nth-child(even) { background: #dfeef5a1; }
+  .lane-heading { position: absolute; top: 8px; font-size: 13px; font-weight: 750; pointer-events: none; }
+  #wires { position: absolute; inset: 0; overflow: visible; }
+  .wire { fill: none; stroke-width: 1.8; color: var(--teal); stroke: currentColor; pointer-events: none; }
+  .wire.ownership { color: var(--blue); }
+  .wire.handler { color: var(--plum); }
+  .wire.submodule { stroke-dasharray: 4 3; }
+  .wire.related { stroke-width: 2.8; }
+  .wire.selected { stroke-width: 4; }
+  .wire.quiet { opacity: .29; }
+  .wire-hit { fill: none; stroke: transparent; stroke-width: 15; cursor: pointer; pointer-events: stroke; }
+  .wire-hit:hover + .wire, .wire-hit:focus-visible + .wire { stroke-width: 4; opacity: 1; }
+  .map-node {
+    position: absolute; font-size: 12px; line-height: 1.15; padding: 0 7px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; border-color: #68869a; background: #fdfefe;
+  }
+  .map-node[data-kind="MavenProject"] { background: #1d4256; color: white; border-color: #1d4256; font-weight: 750; }
+  .map-node[data-kind="MavenModule"] { border-inline-start: 4px solid var(--teal); }
+  .map-node[data-kind="APIEndpoint"] { border-inline-start: 4px solid var(--blue); }
+  .map-node[data-kind="JavaHandler"] { border-inline-start: 4px solid var(--plum); }
+  .map-node.quiet { color: #3f5a6b; background: #edf3f6; }
+  .map-node.related { border-color: #2d6585; }
+  .map-node.selected { box-shadow: 0 0 0 2px #1a578a; background: #d0e7f8; color: #142c3c; }
+  .legend { display: flex; flex-wrap: wrap; gap: .2rem .95rem; margin: 0; padding: .55rem .9rem; list-style: none; font-size: .81rem; }
+  .legend li::before { content: "→"; color: var(--teal); font-weight: 750; margin-inline-end: .3rem; }
+  .legend .ownership::before { color: var(--blue); }
+  .legend .handler::before { color: var(--plum); }
+  #inspector { padding: .85rem; overflow-wrap: anywhere; }
+  #selected { margin: .35rem 0; overflow-wrap: anywhere; }
+  #selected-type, #link-status { font-size: .82rem; color: #365366; }
+  #selected-proof { font-size: .87rem; margin: .45rem 0 .8rem; }
+  .evidence { margin-block: .55rem; }
+  .evidence ul { padding-left: 1rem; margin: .25rem 0; }
+  .evidence li { padding: .25rem 0; }
+  .evidence small { display: block; }
+  .links { list-style: none; margin: .35rem 0; padding: 0; }
+  .links > li { border-top: 1px solid var(--line); padding: .5rem 0; }
+  .links p { font-size: .84rem; margin-bottom: .25rem; }
+  .link-actions { display: flex; gap: .25rem; flex-wrap: wrap; }
+  .link-actions button { font-size: .78rem; }
+  #edge-pair { margin-top: .55rem; }
+  #edge-pair > p { margin-bottom: .3rem; }
+  [hidden] { display: none !important; }
+  @media (max-width: 68rem) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 35rem) {
+    .search-area { grid-template-columns: minmax(0, 1fr); align-items: start; }
+    #results { max-height: 5.8rem; }
+    #viewport { max-height: 60vh; }
   }
 </style>
 </head>
 <body>
 <main>
-  <header class="header">
+  <header>
     <h1 id="title">Java repository graph</h1>
     <p class="scope">Static Maven declarations and Spring controller routes. Runtime and deployment are unknown.</p>
-    <p><code id="pin"></code></p>
-    <p id="totals"></p>
+    <details class="scope-panel">
+      <summary id="revision-summary"></summary>
+      <dl class="metadata">
+        <dt>Graph revision</dt><dd><code id="revision"></code></dd>
+        <dt>Source commit</dt><dd><code id="pin"></code></dd>
+        <dt>Source tree</dt><dd><code id="tree"></code></dd>
+      </dl>
+      <div id="coverage" class="coverage-scroll"></div>
+    </details>
   </header>
-  <section aria-labelledby="search-heading">
-    <h2 id="search-heading">Find a node</h2>
-    <label for="search">Name, module or route</label>
-    <input id="search" type="search" autocomplete="off" placeholder="GET /current">
+  <section class="search-area" aria-label="Find a node">
+    <div><label for="search">Find a node by name, module or route</label>
+      <input id="search" type="search" autocomplete="off" placeholder="GET /current"></div>
+    <ul id="results" aria-label="Search results"></ul>
     <p id="search-status" role="status"></p>
-    <ul id="results"></ul>
   </section>
-  <section id="inspector" aria-labelledby="selected" hidden>
-    <button id="back" type="button">Back</button>
-    <h2 id="selected" tabindex="-1"></h2>
-    <p id="selected-type"></p>
-    <div id="selected-proof"></div>
-    <h3>Directed relationships</h3>
-    <p id="link-status"></p>
-    <ul class="links" id="neighbors"></ul>
-  </section>
-  <section id="overview" aria-labelledby="overview-heading">
-    <h2 id="overview-heading">Maven overview</h2>
-    <p id="overview-status"></p>
-    <ul class="links" id="module-links"></ul>
-  </section>
+  <div class="workspace">
+    <section class="panel" aria-labelledby="map-heading">
+      <div class="map-head">
+        <div><h2 id="map-heading">Repository topology</h2><p id="graph-status"></p></div>
+        <div class="map-controls" aria-label="Graph view">
+          <button id="fit" type="button" aria-pressed="false">Fit graph</button>
+          <button id="actual" type="button" aria-pressed="false">Full size</button>
+          <button id="reset" type="button">Reset view</button>
+        </div>
+      </div>
+      <div id="viewport" tabindex="0" role="region" aria-label="Scrollable repository topology">
+        <div id="frame"><div id="surface">
+          <div id="bands" aria-hidden="true"></div>
+          <svg id="wires" role="group" aria-label="Graph relationships"></svg>
+          <div id="map-nodes"></div>
+        </div></div>
+      </div>
+      <ul class="legend" id="legend" aria-label="Directed edge types"></ul>
+    </section>
+    <section class="panel" id="inspector" aria-label="Selection inspector">
+      <button id="back" type="button" hidden>Back</button>
+      <h2 id="selected" tabindex="-1">Graph inspector</h2>
+      <p id="selected-type"></p>
+      <div id="selected-proof"></div>
+      <div id="edge-pair" hidden></div>
+      <section id="relationship-list">
+        <h3>Directed relationships</h3>
+        <p id="link-status"></p>
+        <ul class="links" id="neighbors"></ul>
+      </section>
+    </section>
+  </div>
 </main>
 <script id="graph-data" type="application/json">__KGE_JAVA_DATA__</script>
+<script id="coverage-data" type="application/json">__KGE_JAVA_COVERAGE__</script>
 <script>
 "use strict";
 const data = JSON.parse(document.getElementById("graph-data").textContent);
+const coverage = JSON.parse(document.getElementById("coverage-data").textContent);
 const byId = id => document.getElementById(id);
+const kinds = {MavenProject:"Maven project", MavenModule:"Maven module", APIEndpoint:"HTTP endpoint", JavaHandler:"Java handler"};
+const relations = {
+  DECLARES_MODULE:{label:"declares module", style:"module", color:"#21645e"},
+  DECLARES_SUBMODULE:{label:"declares submodule", style:"submodule", color:"#21645e"},
+  OWNS_ENDPOINT:{label:"owns endpoint", style:"ownership", color:"#225d99"},
+  HANDLED_BY:{label:"handled by", style:"handler", color:"#765184"},
+};
 const nodes = Object.values(data.nodes);
 const edges = Object.values(data.edges);
+const root = nodes.find(node => node.kind === "MavenProject");
+const adjacency = new Map(nodes.map(node => [node.id, []]));
+for (const edge of edges) {
+  adjacency.get(edge.source).push(edge);
+  if (edge.source !== edge.target) adjacency.get(edge.target).push(edge);
+}
+const listLimit = 24;
+const graphLimit = 180;
+const edgeLimit = 360;
 const history = [];
-const cap = 24;
-const kinds = {MavenProject:"Maven project", MavenModule:"Maven module", APIEndpoint:"HTTP endpoint", JavaHandler:"Java handler"};
-const relations = {DECLARES_MODULE:"declares module", DECLARES_SUBMODULE:"declares submodule",
-                   OWNS_ENDPOINT:"owns endpoint", HANDLED_BY:"handled by"};
-function element(tag, content) {
-  const node = document.createElement(tag);
-  if (content !== undefined) node.textContent = content;
-  return node;
+const graphButtons = new Map();
+const graphWires = new Map();
+const columns = {
+  MavenProject:{x:14, width:115}, MavenModule:{x:180, width:174},
+  APIEndpoint:{x:416, width:176}, JavaHandler:{x:669, width:331},
+};
+const graphWidth = 1014;
+let graphHeight = 0;
+let selection = null;
+let zoom = "fit";
+
+function element(tag, text) {
+  const item = document.createElement(tag);
+  if (text !== undefined) item.textContent = text;
+  return item;
 }
-function owner(node) { return node.owner ? data.nodes[node.owner].label : ""; }
-function title(node) { return owner(node) ? node.label + " · " + owner(node) : node.label; }
-function button(item, parent, from, direction) {
-  const node = data.nodes[item];
-  const control = element("button", title(node));
-  control.type = "button";
-  control.dataset.node = item;
-  if (direction) control.dataset.direction = direction;
-  control.addEventListener("click", () => {
-    history.push({from, opener:control});
-    show(item, true);
-  });
-  parent.append(control);
+function svg(tag, attributes) {
+  const item = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) item.setAttribute(name, value);
+  return item;
 }
-function evidence(ids, group) {
-  const disclosure = element("details");
-  disclosure.append(element("summary", group + " (" + ids.length + ")"));
+function title(node) {
+  const owner = data.nodes[node.owner];
+  return owner ? node.label + " · " + owner.label : node.label;
+}
+function compare(a, b) { return title(a).localeCompare(title(b)) || a.id.localeCompare(b.id); }
+function related(id, relation) {
+  return adjacency.get(id).filter(edge => edge.source === id && edge.relation === relation);
+}
+function edgeText(edge) {
+  return title(data.nodes[edge.source]) + " → " + relations[edge.relation].label + " → " + title(data.nodes[edge.target]);
+}
+function control(text, record, key) {
+  const button = element("button", text);
+  button.type = "button";
+  button.dataset[record.type] = record.id;
+  button.dataset.control = key;
+  button.addEventListener("click", () => select(record, button));
+  return button;
+}
+function evidence(ids, label, open = false) {
+  const details = element("details");
+  details.className = "evidence";
+  details.open = open;
+  details.append(element("summary", label + " (" + ids.length + ")"));
   const list = element("ul");
   for (const id of ids) {
     const citation = data.citations[id];
-    const item = element("li", citation.path + (citation.scope === "lines" ?
-      " · Lines " + citation.startLine + "–" + citation.endLine : " · Whole file"));
+    const extent = citation.scope === "lines" ? "Lines " + citation.startLine + "–" + citation.endLine : "Whole file";
+    const item = element("li", citation.path + " · " + extent);
     item.append(element("small", "SHA-256 " + citation.sha256), element("small", id));
     list.append(item);
   }
-  disclosure.append(list);
-  return disclosure;
+  if (ids.length) details.append(list);
+  else details.append(element("p", "No citations in this export."));
+  return details;
 }
-function link(edge, focus) {
-  const item = element("li");
-  item.dataset.edge = edge.id;
-  const arrow = element("div", relations[edge.relation]);
-  arrow.className = "arrow";
-  const tip = element("b");
-  tip.setAttribute("aria-hidden", "true");
-  tip.append(element("span", "→"));
-  arrow.append(tip);
-  const left = element("div");
-  const right = element("div");
-  if (focus === edge.source) left.append(element("span", title(data.nodes[edge.source])));
-  else button(edge.source, left, focus, "incoming");
-  if (focus === edge.target) right.append(element("span", title(data.nodes[edge.target])));
-  else button(edge.target, right, focus, "outgoing");
-  item.append(left, arrow, right);
-  right.append(evidence(edge.citations, "Relationship citations"));
-  return item;
+function relationship(edge, focus) {
+  const row = element("li");
+  row.dataset.edge = edge.id;
+  row.append(element("p", edgeText(edge)));
+  const actions = element("div");
+  actions.className = "link-actions";
+  const target = edge.source === focus ? edge.target : edge.source;
+  const direction = edge.source === focus ? "outgoing" : "incoming";
+  const follow = control((direction === "outgoing" ? "To " : "From ") + title(data.nodes[target]),
+    {type:"node", id:target}, "follow-" + edge.id);
+  follow.dataset.direction = direction;
+  actions.append(follow, control("Inspect relationship", {type:"edge", id:edge.id}, "edge-" + edge.id));
+  row.append(actions);
+  return row;
 }
-function show(id, focus) {
-  const node = data.nodes[id];
-  byId("inspector").hidden = false;
-  byId("selected").textContent = title(node);
-  byId("selected-type").textContent = kinds[node.kind];
-  byId("selected-proof").replaceChildren(evidence(node.citations, "Node citations"), element("code", node.id));
-  const related = edges.filter(edge => edge.source === id || edge.target === id);
-  const sorted = related.sort((a, b) => Number(b.relation === "HANDLED_BY") - Number(a.relation === "HANDLED_BY"));
-  byId("neighbors").replaceChildren(...sorted.slice(0, cap).map(edge => link(edge, id)));
-  byId("link-status").textContent = related.length ?
-    Math.min(related.length, cap) + " of " + related.length + " relationships. Arrows show canonical direction." :
-    "No relationships in this graph.";
-  if (focus) byId("selected").focus();
+function select(record, opener) {
+  history.push({selection, opener});
+  show(record);
+  if (record.type === "node" && !opener?.classList.contains("map-node")) revealNode(record.id);
+  byId("selected").focus();
+}
+function show(record) {
+  selection = record;
+  const edge = record?.type === "edge" ? data.edges[record.id] : null;
+  const node = record?.type === "node" ? data.nodes[record.id] : null;
+  const focused = node || root;
+  byId("back").hidden = !history.length;
+  byId("selected").textContent = edge ? relations[edge.relation].label : (node ? title(node) : "Graph inspector");
+  byId("selected-type").textContent = edge ? "Directed relationship" :
+    (node ? kinds[node.kind] : "Choose a node or relationship to inspect its evidence.");
+  byId("selected-proof").replaceChildren();
+  const pair = byId("edge-pair");
+  pair.replaceChildren();
+  pair.hidden = !edge;
+  byId("relationship-list").hidden = !!edge;
+  if (edge) {
+    const source = control("Source · " + title(data.nodes[edge.source]), {type:"node", id:edge.source}, "source-" + edge.id);
+    const target = control("Target · " + title(data.nodes[edge.target]), {type:"node", id:edge.target}, "target-" + edge.id);
+    const endpoints = element("div");
+    endpoints.className = "link-actions";
+    endpoints.append(source, target);
+    pair.append(element("p", edgeText(edge)), endpoints, evidence(edge.citations, "Relationship citations", true),
+      element("code", edge.id));
+  } else {
+    if (node) byId("selected-proof").append(evidence(node.citations, "Node citations"), element("code", node.id));
+    const links = focused ? [...adjacency.get(focused.id)] : [];
+    links.sort((a, b) => Number(b.relation === "HANDLED_BY") - Number(a.relation === "HANDLED_BY") ||
+      edgeText(a).localeCompare(edgeText(b)));
+    byId("neighbors").replaceChildren(...links.slice(0, listLimit).map(item => relationship(item, focused.id)));
+    byId("link-status").textContent = links.length ?
+      Math.min(links.length, listLimit) + " of " + links.length + " relationships" +
+        (node ? "" : " from the Maven project") + ". Arrows show canonical direction." :
+      "No relationships for this node in this export.";
+  }
+  spotlight(node, edge);
+}
+function spotlight(node, edge) {
+  const activeNodes = new Set(edge ? [edge.source, edge.target] : []);
+  const activeEdges = new Set(edge ? [edge.id] : []);
+  if (node) {
+    activeNodes.add(node.id);
+    for (const link of adjacency.get(node.id)) {
+      activeEdges.add(link.id);
+      activeNodes.add(link.source);
+      activeNodes.add(link.target);
+    }
+  }
+  for (const id of activeNodes) {
+    for (const link of adjacency.get(id)) {
+      if (link.target !== id) continue;
+      activeEdges.add(link.id);
+      activeNodes.add(link.source);
+    }
+  }
+  const active = !!(node || edge);
+  for (const [id, button] of graphButtons) {
+    button.classList.toggle("selected", id === node?.id);
+    button.classList.toggle("related", activeNodes.has(id));
+    button.classList.toggle("quiet", active && !activeNodes.has(id));
+    button.setAttribute("aria-pressed", String(id === node?.id));
+  }
+  for (const [id, wire] of graphWires) {
+    wire.classList.toggle("selected", id === edge?.id);
+    wire.classList.toggle("related", activeEdges.has(id));
+    wire.classList.toggle("quiet", active && !activeEdges.has(id));
+  }
+  const missing = (node && !graphButtons.has(node.id)) || (edge && !graphWires.has(edge.id));
+  byId("graph-status").textContent = graphButtons.size + " of " + nodes.length + " nodes · " +
+    graphWires.size + " of " + edges.length + " directed edges" +
+    (missing ? ". This selection is outside the drawn graph." : "");
+}
+function search() {
+  const query = byId("search").value.trim().toLowerCase();
+  const found = nodes.filter(node => query ?
+    [title(node), node.id, kinds[node.kind]].join(" ").toLowerCase().includes(query) :
+    node.kind === "APIEndpoint").sort(compare);
+  byId("results").classList.toggle("browse", !query);
+  byId("results").replaceChildren(...found.slice(0, listLimit).map(node => {
+    const row = element("li");
+    row.append(control(title(node), {type:"node", id:node.id}, "result-" + node.id));
+    return row;
+  }));
+  byId("search-status").textContent = found.length ?
+    Math.min(found.length, listLimit) + " of " + found.length + (query ? " matching nodes" : " HTTP endpoints") + "." :
+    (query ? "No matching nodes in this export." : "No HTTP endpoints in this export. Search includes all node types.");
+}
+function layout() {
+  const points = new Map();
+  const rowHeight = 31;
+  const midline = rowHeight / 2;
+  let y = 34;
+  function add(node, midline) {
+    if (points.size >= graphLimit || points.has(node.id)) return;
+    points.set(node.id, {...columns[node.kind], y:midline});
+  }
+  if (root) add(root, y + midline);
+  function band(start, end) {
+    const row = element("div");
+    row.className = "band";
+    row.style.top = start + "px";
+    row.style.height = end - start + "px";
+    byId("bands").append(row);
+  }
+  const modules = nodes.filter(node => node.kind === "MavenModule").sort((a, b) =>
+    Number(!!related(b.id, "OWNS_ENDPOINT").length) - Number(!!related(a.id, "OWNS_ENDPOINT").length) || compare(a, b));
+  for (const module of modules) {
+    if (points.size >= graphLimit) break;
+    const start = y;
+    const endpoints = related(module.id, "OWNS_ENDPOINT").map(edge => data.nodes[edge.target]).sort(compare);
+    add(module, y + midline);
+    for (const endpoint of endpoints) {
+      if (points.size >= graphLimit) break;
+      const handlers = related(endpoint.id, "HANDLED_BY").map(edge => data.nodes[edge.target]).sort(compare);
+      const firstRow = y;
+      add(endpoint, y + midline);
+      for (const handler of handlers) {
+        if (!points.has(handler.id) && points.size < graphLimit) {
+          add(handler, y + midline);
+          y += rowHeight;
+        }
+      }
+      if (y === firstRow) y += rowHeight;
+    }
+    y = Math.max(y, start + rowHeight) + 4;
+    band(start, y);
+  }
+  for (const node of nodes) {
+    if (points.size >= graphLimit) break;
+    if (!points.has(node.id)) {
+      add(node, y + midline);
+      y += rowHeight;
+    }
+  }
+  graphHeight = Math.max(y + 6, 90);
+  return points;
+}
+function draw() {
+  const points = layout();
+  const svgLayer = byId("wires");
+  svgLayer.setAttribute("width", graphWidth);
+  svgLayer.setAttribute("height", graphHeight);
+  const defs = svg("defs", {});
+  for (const relation of Object.values(relations)) {
+    const marker = svg("marker", {id:"arrow-" + relation.style, markerWidth:9, markerHeight:8,
+      refX:8, refY:4, orient:"auto", markerUnits:"userSpaceOnUse"});
+    marker.append(svg("path", {d:"M 0 0 L 9 4 L 0 8 Z", fill:relation.color}));
+    defs.append(marker);
+  }
+  svgLayer.append(defs);
+  for (const edge of edges) {
+    if (graphWires.size >= edgeLimit) break;
+    const source = points.get(edge.source);
+    const target = points.get(edge.target);
+    if (!source || !target) continue;
+    const relation = relations[edge.relation];
+    const x1 = source.x + source.width;
+    const x2 = target.x - 5;
+    const bend = Math.round((x1 + x2) / 2);
+    const path = source.x === target.x ?
+      "M " + x1 + " " + source.y + " C " + (x1 + 38) + " " + source.y + " " +
+        (x1 + 38) + " " + target.y + " " + (x1 + 5) + " " + target.y :
+      "M " + x1 + " " + source.y + " C " + bend + " " + source.y + " " +
+        bend + " " + target.y + " " + x2 + " " + target.y;
+    const group = svg("g", {"data-edge":edge.id, "data-source":edge.source, "data-target":edge.target});
+    const hit = svg("path", {d:path, class:"wire-hit", tabindex:"-1", role:"button", "aria-label":edgeText(edge)});
+    const tip = svg("title", {});
+    tip.textContent = edgeText(edge);
+    hit.append(tip);
+    hit.addEventListener("click", () => select({type:"edge", id:edge.id}, hit));
+    hit.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        select({type:"edge", id:edge.id}, hit);
+      }
+    });
+    const wire = svg("path", {d:path, class:"wire " + relation.style, "aria-hidden":"true",
+      "marker-end":"url(#arrow-" + relation.style + ")"});
+    group.append(hit, wire);
+    svgLayer.append(group);
+    graphWires.set(edge.id, wire);
+  }
+  for (const [kind, column] of Object.entries(columns)) {
+    const heading = element("span", kinds[kind]);
+    heading.className = "lane-heading";
+    heading.style.left = column.x + "px";
+    heading.setAttribute("aria-hidden", "true");
+    byId("surface").append(heading);
+  }
+  for (const [id, point] of points) {
+    const node = data.nodes[id];
+    const display = node.kind === "JavaHandler" ? node.label.split(".").at(-1) : node.label;
+    const button = control(display, {type:"node", id}, "map-" + id);
+    button.title = title(node);
+    button.setAttribute("aria-label", title(node) + " · " + kinds[node.kind]);
+    button.className = "map-node";
+    button.dataset.kind = node.kind;
+    Object.assign(button.style, {left:point.x+"px", top:point.y-13+"px", width:point.width+"px", height:"26px"});
+
+    byId("map-nodes").append(button);
+    graphButtons.set(id, button);
+  }
+  for (const [key, relation] of Object.entries(relations)) {
+    if (!edges.some(edge => edge.relation === key)) continue;
+    const item = element("li", relation.label);
+    item.className = relation.style;
+    byId("legend").append(item);
+  }
+}
+function sizeGraph() {
+  const viewport = byId("viewport");
+  const scale = zoom === "actual" ? 1 : Math.min(1, viewport.clientWidth / graphWidth);
+  Object.assign(byId("frame").style, {width:Math.floor(graphWidth * scale)+"px", height:Math.ceil(graphHeight * scale)+"px"});
+  Object.assign(byId("surface").style, {width:graphWidth+"px", height:graphHeight+"px", transform:"scale("+scale+")"});
+  byId("fit").setAttribute("aria-pressed", String(zoom === "fit"));
+  byId("actual").setAttribute("aria-pressed", String(zoom === "actual"));
+}
+function revealNode(id) {
+  const button = graphButtons.get(id);
+  if (!button) return;
+  const view = byId("viewport");
+  const outer = view.getBoundingClientRect();
+  const inner = button.getBoundingClientRect();
+  if (inner.left < outer.left || inner.right > outer.right ||
+      inner.top < outer.top || inner.bottom > outer.bottom) {
+    view.scrollBy(inner.left - outer.left - (view.clientWidth - inner.width) / 2,
+      inner.top - outer.top - (view.clientHeight - inner.height) / 2);
+  }
+}
+function renderCoverage() {
+  const holder = byId("coverage");
+  if (!coverage) {
+    holder.textContent = "Coverage counters are unavailable in this HTML export.";
+    return;
+  }
+  const table = element("table");
+  table.append(element("caption", coverage.trackedEntries + " tracked paths in the pinned source"));
+  const head = element("tr");
+  head.append(...["Category", "Tracked", "Represented"].map(label => {
+    const cell = element("th", label);
+    cell.scope = "col";
+    return cell;
+  }));
+  table.append(head);
+  for (const [name, counts] of Object.entries(coverage.categories)) {
+    const row = element("tr");
+    const cell = element("th", {java:"Java",maven:"Maven",other:"Other"}[name] || name);
+    cell.scope = "row";
+    row.append(cell, ...["tracked", "represented"]
+      .map(key => element("td", counts[key])));
+    table.append(row);
+  }
+  holder.append(table);
 }
 byId("back").addEventListener("click", () => {
   const step = history.pop();
   if (!step) return;
-  if (step.from) {
-    const target = step.opener.dataset.node;
-    const direction = step.opener.dataset.direction;
-    show(step.from, false);
-    const restored = [...byId("neighbors").querySelectorAll("button")]
-      .find(control => control.dataset.node === target && control.dataset.direction === direction);
-    (restored || byId("selected")).focus();
-  } else {
-    byId("inspector").hidden = true;
-    (step.opener.isConnected ? step.opener : byId("search")).focus();
-  }
+  show(step.selection);
+  const key = step.opener?.dataset.control;
+  const restored = step.opener?.isConnected ? step.opener :
+    [...document.querySelectorAll("[data-control]")].find(item => item.dataset.control === key);
+  (restored || byId("search")).focus();
 });
-function search() {
-  const query = byId("search").value.trim().toLowerCase();
-  const found = nodes.filter(node => [title(node), node.id, kinds[node.kind]].join(" ").toLowerCase().includes(query) &&
-                                    (query || node.kind === "APIEndpoint"));
-  found.sort((a, b) => title(a).localeCompare(title(b)));
-  byId("results").replaceChildren();
-  for (const node of found.slice(0, cap)) {
-    const row = element("li");
-    button(node.id, row, null);
-    byId("results").append(row);
-  }
-  byId("search-status").textContent = query ?
-    Math.min(cap, found.length) + " of " + found.length + " matching nodes" :
-    Math.min(cap, found.length) + " of " + found.length + " HTTP endpoints. Search includes all node types.";
-}
-const modules = edges.filter(edge => edge.relation.startsWith("DECLARES_"))
-  .sort((a, b) => title(data.nodes[a.target]).localeCompare(title(data.nodes[b.target])));
-byId("module-links").replaceChildren(...modules.slice(0, cap).map(edge => link(edge, null)));
-byId("overview-status").textContent = Math.min(cap, modules.length) + " of " + modules.length + " module relationships";
+byId("fit").addEventListener("click", () => { zoom = "fit"; sizeGraph(); });
+byId("actual").addEventListener("click", () => { zoom = "actual"; sizeGraph(); });
+byId("reset").addEventListener("click", () => {
+  zoom = "fit";
+  history.length = 0;
+  show(null);
+  byId("search").value = "";
+  search();
+  sizeGraph();
+  byId("viewport").scrollTo(0, 0);
+});
 byId("title").textContent = data.snapshot.repository + " · Java graph";
+byId("revision-summary").textContent = "Revision " + data.revision.replace(/^rev:/, "").slice(0, 12) +
+  (coverage ? " · " + coverage.trackedEntries + " tracked paths" : " · Source scope and coverage");
+byId("revision").textContent = data.revision;
 byId("pin").textContent = data.snapshot.commit;
-byId("totals").textContent = nodes.length + " nodes · " + edges.length + " directed relationships";
+byId("tree").textContent = data.snapshot.tree;
 byId("search").addEventListener("input", search);
+renderCoverage();
+draw();
 search();
+show(null);
+sizeGraph();
+new ResizeObserver(sizeGraph).observe(byId("viewport"));
 </script>
 </body>
 </html>

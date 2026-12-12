@@ -1,6 +1,7 @@
 """Ordinary single-user static Java repository graph command."""
 
 from collections import Counter
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,7 +31,11 @@ def load_parser(parser_class):
     traverse.add_argument("--revision", required=True)
     traverse.add_argument("--direction", choices=("outgoing", "incoming"), required=True)
     traverse.add_argument("--relation", choices=tuple(graph.RELATIONS), required=True)
-    for command in (build, traverse):
+    view = commands.add_parser("view", help="Render a validated standalone graph and its coverage summary")
+    view.add_argument("directory", type=Path)
+    view.add_argument("--revision", required=True)
+    view.add_argument("--output", type=Path, required=True)
+    for command in (build, traverse, view):
         command.add_argument("--json", action="store_true")
     return root
 
@@ -59,11 +64,17 @@ def _eligible(parts, category, regular):
     return None
 
 
+def _category(path):
+    if path.rsplit("/", 1)[-1] == "pom.xml":
+        return "maven"
+    return "java" if path.endswith(".java") else "other"
+
+
 def _read(root, rows):
     texts, blobs, coverage = {}, {}, {}
     used = 0
     for parts, path, kind, object_id, raw_size, regular in source.tracked_entries(rows):
-        category = "maven" if parts[-1] == "pom.xml" else "java" if path.endswith(".java") else "other"
+        category = _category(path)
         excluded = _eligible(parts, category, regular)
         size = None if raw_size == b"-" else int(raw_size)
         details = {"category": category, "kind": kind.decode(), "bytes": size, "eligible": excluded is None,
@@ -127,6 +138,61 @@ def _summary(document, coverage, used, boundaries):
                       "citations": len(document["citations"])}}
 
 
+def _viewer_coverage(document, summary):
+    if (summary["schemaVersion"] != document["schemaVersion"] or summary["snapshot"] != document["snapshot"]
+            or summary["revision"] != document["revision"] or summary["runtime"] != document["runtime"]):
+        raise RegistryError("JAVA_SUMMARY_MISMATCH")
+    coverage = summary["coverage"]
+    paths = coverage["pathCoverage"]
+    represented = {document["citations"][citation]["path"]
+                   for node in document["nodes"].values() for citation in node["citations"]}
+    counts = {category: {"tracked": 0, "represented": 0} for category in ("java", "maven", "other")}
+    for path, record in paths.items():
+        category = _category(path)
+        visible = path in represented
+        if record["category"] != category or record["represented"] is not visible:
+            raise RegistryError("INVALID_JAVA_SUMMARY")
+        counts[category]["tracked"] += 1
+        counts[category]["represented"] += visible
+    if (type(coverage["trackedEntries"]) is not int or coverage["trackedEntries"] != len(paths)
+            or not represented <= paths.keys()
+            or any(type(coverage["categoryCounts"][category][field]) is not int
+                   or coverage["categoryCounts"][category][field] != count
+                   for category, fields in counts.items() for field, count in fields.items())):
+        raise RegistryError("INVALID_JAVA_SUMMARY")
+    return {"trackedEntries": len(paths), "categories": counts}
+
+
+def _render_viewer(document, summary):
+    coverage = _viewer_coverage(document, summary)
+    template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
+    return (template.replace("__KGE_JAVA_COVERAGE__", render_data(coverage), 1)
+            .replace("__KGE_JAVA_DATA__", render_data(document), 1))
+
+
+def _view(args):
+    document = graph.load(args.directory, args.revision)
+    try:
+        with (args.directory / "summary.json").open("rb") as handle:
+            raw = handle.read(MAX_BUNDLE + 1)
+        if len(raw) > MAX_BUNDLE:
+            raise RegistryError("INVALID_JAVA_SUMMARY")
+        summary = json.loads(raw)
+        if raw != (canonical_json(summary) + "\n").encode():
+            raise RegistryError("INVALID_JAVA_SUMMARY")
+        html = _render_viewer(document, summary)
+    except RegistryError:
+        raise
+    except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        raise RegistryError("INVALID_JAVA_SUMMARY") from None
+    try:
+        with args.output.open("x", encoding="utf-8") as output:
+            output.write(html)
+    except FileExistsError:
+        raise RegistryError("OUTPUT_NOT_EMPTY") from None
+    return {"revision": document["revision"], "snapshot": document["snapshot"], "viewer": str(args.output)}
+
+
 def _build(args):
     if not source._OID.fullmatch(args.commit.encode("ascii", errors="replace")):
         raise RegistryError("INVALID_COMMIT")
@@ -152,15 +218,14 @@ def _build(args):
     if len(serialized) > MAX_BUNDLE:
         raise RegistryError("JAVA_GRAPH_BUDGET_EXCEEDED")
     summary = _summary(document, coverage, used, witnesses[3])
-    template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
+    html = _render_viewer(document, summary)
     _checked_commit(root, commit, None)
     with TemporaryDirectory(prefix=".kge-java-", dir=output.parent) as staging:
         ready = Path(staging) / "result"
         ready.mkdir()
         (ready / "graph.json").write_bytes(serialized)
         (ready / "summary.json").write_bytes((canonical_json(summary) + "\n").encode())
-        (ready / "viewer.html").write_text(template.replace("__KGE_JAVA_DATA__", render_data(document), 1),
-                                          encoding="utf-8")
+        (ready / "viewer.html").write_text(html, encoding="utf-8")
         _output_ready(output)
         if output.exists():
             output.rmdir()
@@ -172,5 +237,7 @@ def _build(args):
 def run(args):
     if args.command == "build":
         return _build(args)
+    if args.command == "view":
+        return _view(args)
     document = graph.load(args.directory, args.revision)
     return graph.traverse(document, args.seed, args.direction, args.relation)
