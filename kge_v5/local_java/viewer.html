@@ -77,6 +77,14 @@
   .wire.quiet { opacity: .29; }
   .wire-hit { fill: none; stroke: transparent; stroke-width: 15; cursor: pointer; pointer-events: stroke; }
   .wire-hit:hover + .wire, .wire-hit:focus-visible + .wire { stroke-width: 4; opacity: 1; }
+  #edge-labels { position: absolute; inset: 0; pointer-events: none; }
+  .edge-label {
+    position: absolute; transform: translate(-100%, -50%); pointer-events: auto;
+    border: 1px solid currentColor; border-radius: .25rem; background: #f9fcfe;
+    padding: 0 4px; color: var(--relation-color); font-size: 11px;
+    font-weight: 650; line-height: 16px; white-space: nowrap;
+  }
+  .edge-label:hover, .edge-label:focus-visible, .edge-label.selected { background: #dcebf9; }
   .map-node {
     position: absolute; font-size: 12px; line-height: 1.15; padding: 0 7px; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; border-color: #68869a; background: #fdfefe;
@@ -88,10 +96,8 @@
   .map-node.quiet { color: #3f5a6b; background: #edf3f6; }
   .map-node.related { border-color: #2d6585; }
   .map-node.selected { box-shadow: 0 0 0 2px #1a578a; background: #d0e7f8; color: #142c3c; }
-  .legend { display: flex; flex-wrap: wrap; gap: .2rem .95rem; margin: 0; padding: .55rem .9rem; list-style: none; font-size: .81rem; }
-  .legend li::before { content: "→"; color: var(--teal); font-weight: 750; margin-inline-end: .3rem; }
-  .legend .ownership::before { color: var(--blue); }
-  .legend .handler::before { color: var(--plum); }
+  .legend { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin: 0; padding: 0 .9rem .5rem; list-style: none; font-size: .81rem; }
+  .legend strong { color: var(--relation-color); }
   #inspector { padding: .85rem; overflow-wrap: anywhere; }
   #selected { margin: .35rem 0; overflow-wrap: anywhere; }
   #selected-type, #link-status { font-size: .82rem; color: #365366; }
@@ -144,17 +150,19 @@
         <div class="map-controls" aria-label="Graph view">
           <button id="fit" type="button" aria-pressed="false">Fit graph</button>
           <button id="actual" type="button" aria-pressed="false">Full size</button>
+          <button id="toggle-labels" type="button" aria-pressed="false">Show edge labels</button>
           <button id="reset" type="button">Reset view</button>
         </div>
       </div>
+      <ul class="legend" id="legend" aria-label="Directed relationship key"></ul>
       <div id="viewport" tabindex="0" role="region" aria-label="Scrollable repository topology">
         <div id="frame"><div id="surface">
           <div id="bands" aria-hidden="true"></div>
           <svg id="wires" role="group" aria-label="Graph relationships"></svg>
           <div id="map-nodes"></div>
+          <div id="edge-labels" role="group" aria-label="Relationship labels"></div>
         </div></div>
       </div>
-      <ul class="legend" id="legend" aria-label="Directed edge types"></ul>
     </section>
     <section class="panel" id="inspector" aria-label="Selection inspector">
       <button id="back" type="button" hidden>Back</button>
@@ -179,10 +187,10 @@ const coverage = JSON.parse(document.getElementById("coverage-data").textContent
 const byId = id => document.getElementById(id);
 const kinds = {MavenProject:"Maven project", MavenModule:"Maven module", APIEndpoint:"HTTP endpoint", JavaHandler:"Java handler"};
 const relations = {
-  DECLARES_MODULE:{label:"declares module", style:"module", color:"#21645e"},
-  DECLARES_SUBMODULE:{label:"declares submodule", style:"submodule", color:"#21645e"},
-  OWNS_ENDPOINT:{label:"owns endpoint", style:"ownership", color:"#225d99"},
-  HANDLED_BY:{label:"handled by", style:"handler", color:"#765184"},
+  DECLARES_MODULE:{label:"declares module", direction:"Project → module", style:"module", color:"#21645e"},
+  DECLARES_SUBMODULE:{label:"declares submodule", direction:"Module → submodule", style:"submodule", color:"#21645e"},
+  OWNS_ENDPOINT:{label:"owns endpoint", direction:"Module → HTTP endpoint", style:"ownership", color:"#225d99"},
+  HANDLED_BY:{label:"handled by", direction:"HTTP endpoint → Java handler", style:"handler", color:"#765184"},
 };
 const nodes = Object.values(data.nodes);
 const edges = Object.values(data.edges);
@@ -198,14 +206,16 @@ const edgeLimit = 360;
 const history = [];
 const graphButtons = new Map();
 const graphWires = new Map();
+const graphLabels = new Map();
 const columns = {
-  MavenProject:{x:14, width:115}, MavenModule:{x:180, width:174},
-  APIEndpoint:{x:416, width:176}, JavaHandler:{x:669, width:331},
+  MavenProject:{x:14, width:115}, MavenModule:{x:250, width:174},
+  APIEndpoint:{x:545, width:176}, JavaHandler:{x:842, width:280},
 };
-const graphWidth = 1014;
+const graphWidth = 1136;
 let graphHeight = 0;
 let selection = null;
 let zoom = "fit";
+let showAllLabels = false;
 
 function element(tag, text) {
   const item = document.createElement(tag);
@@ -339,10 +349,19 @@ function spotlight(node, edge) {
     wire.classList.toggle("related", activeEdges.has(id));
     wire.classList.toggle("quiet", active && !activeEdges.has(id));
   }
+  syncLabels();
   const missing = (node && !graphButtons.has(node.id)) || (edge && !graphWires.has(edge.id));
   byId("graph-status").textContent = graphButtons.size + " of " + nodes.length + " nodes · " +
     graphWires.size + " of " + edges.length + " directed edges" +
     (missing ? ". This selection is outside the drawn graph." : "");
+}
+function syncLabels() {
+  const focused = document.activeElement.closest("[data-edge]")?.dataset.edge;
+  for (const [id, label] of graphLabels) {
+    const wire = graphWires.get(id);
+    label.hidden = !showAllLabels && !wire.classList.contains("related") && id !== focused;
+    label.classList.toggle("selected", wire.classList.contains("selected"));
+  }
 }
 function search() {
   const query = byId("search").value.trim().toLowerCase();
@@ -428,14 +447,14 @@ function draw() {
     const target = points.get(edge.target);
     if (!source || !target) continue;
     const relation = relations[edge.relation];
-    const x1 = source.x + source.width;
+    // The terminal segment shares the target's unique row with its label.
+    const sameColumn = source.x === target.x;
+    const x1 = sameColumn ? source.x : source.x + source.width;
     const x2 = target.x - 5;
-    const bend = Math.round((x1 + x2) / 2);
-    const path = source.x === target.x ?
-      "M " + x1 + " " + source.y + " C " + (x1 + 38) + " " + source.y + " " +
-        (x1 + 38) + " " + target.y + " " + (x1 + 5) + " " + target.y :
-      "M " + x1 + " " + source.y + " C " + bend + " " + source.y + " " +
-        bend + " " + target.y + " " + x2 + " " + target.y;
+    const approach = x2 - 108;
+    const bend = sameColumn ? approach - 7 : (x1 + approach) / 2;
+    const path = "M " + x1 + " " + source.y + " C " + bend + " " + source.y + " " +
+      bend + " " + target.y + " " + approach + " " + target.y + " H " + x2;
     const group = svg("g", {"data-edge":edge.id, "data-source":edge.source, "data-target":edge.target});
     const hit = svg("path", {d:path, class:"wire-hit", tabindex:"-1", role:"button", "aria-label":edgeText(edge)});
     const tip = svg("title", {});
@@ -453,6 +472,14 @@ function draw() {
     group.append(hit, wire);
     svgLayer.append(group);
     graphWires.set(edge.id, wire);
+    const label = control(relation.label, {type:"edge", id:edge.id}, "label-" + edge.id);
+    label.className = "edge-label";
+    label.setAttribute("aria-label", edgeText(edge));
+    label.style.setProperty("--relation-color", relation.color);
+    label.style.left = (x2 - 10) + "px";
+    label.style.top = target.y + "px";
+    byId("edge-labels").append(label);
+    graphLabels.set(edge.id, label);
   }
   for (const [kind, column] of Object.entries(columns)) {
     const heading = element("span", kinds[kind]);
@@ -476,8 +503,9 @@ function draw() {
   }
   for (const [key, relation] of Object.entries(relations)) {
     if (!edges.some(edge => edge.relation === key)) continue;
-    const item = element("li", relation.label);
-    item.className = relation.style;
+    const item = element("li", relation.direction + " · ");
+    item.style.setProperty("--relation-color", relation.color);
+    item.append(element("strong", relation.label));
     byId("legend").append(item);
   }
 }
@@ -533,7 +561,14 @@ byId("back").addEventListener("click", () => {
   const key = step.opener?.dataset.control;
   const restored = step.opener?.isConnected ? step.opener :
     [...document.querySelectorAll("[data-control]")].find(item => item.dataset.control === key);
-  (restored || byId("search")).focus();
+  const fallback = restored?.hidden ? graphWires.get(restored.dataset.edge)?.previousElementSibling : null;
+  (fallback || restored || byId("search")).focus();
+});
+document.addEventListener("focusin", syncLabels);
+byId("toggle-labels").addEventListener("click", event => {
+  showAllLabels = !showAllLabels;
+  event.currentTarget.setAttribute("aria-pressed", String(showAllLabels));
+  syncLabels();
 });
 byId("fit").addEventListener("click", () => { zoom = "fit"; sizeGraph(); });
 byId("actual").addEventListener("click", () => { zoom = "actual"; sizeGraph(); });
