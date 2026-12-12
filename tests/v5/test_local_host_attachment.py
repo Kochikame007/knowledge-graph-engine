@@ -127,6 +127,47 @@ class HostAttachmentTests(LocalIntakeFixture, unittest.TestCase):
                 self.assertFalse((self.root / name / "inspection-plan.json").exists())
         self.assertEqual((self.base / "graph.json").read_bytes(), self.original)
 
+    def test_link_and_image_metadata_cannot_supply_a_reference(self):
+        links = (
+            '[manual](iron-works)',
+            '[manual](iron-works "local service notes")',
+            '[manual](notes "iron-works")',
+            "![diagram](<iron-works in (archive)> 'iron-works-extra')",
+            '[status](notes (iron-works))',
+            '[status](notes "a ) mark and iron-works")',
+        )
+        for index, link in enumerate(links):
+            with self.subTest(link=link):
+                name = f"opaque-{index}"
+                self.write(f"# Handover\n\nConsult {link} for context.\n")
+                code, result = self.invoke(*self.args(name))
+                trace = self.trace(name)
+                self.assertEqual((code, result["status"], result["reads"]), (0, "abstain", 2))
+                self.assertEqual(trace["selection"]["reason"], "REFERENCE_NOT_FOUND")
+                self.assertNotIn("lookup", trace["selection"])
+                self.assertFalse((self.root / name / "decision-wire.json").exists())
+
+    def test_visible_prose_keeps_exact_citation_but_uncertain_link_withholds(self):
+        paragraph = 'Consult ![diagram](iron-works-extra "iron-works-extra") for Iron-Works.\n'
+        self.write(f"# Handover\n\n{paragraph}")
+        code, result = self.scripted("visible")
+        self.assertEqual((code, result["status"]), (0, "propose"))
+        plan = json.loads((self.root / "visible/inspection-plan.json").read_bytes())
+        self.assertEqual(plan["target"]["node"]["label"], "iron-works")
+        self.assertEqual(plan["passage"]["text"], paragraph)
+        self.assertEqual(plan["passage"]["citation"]["sha256"], sha256(paragraph.encode()).hexdigest())
+
+        for index, bad in enumerate(('[guide](notes "iron-works)', '[guide](part(archive) "iron-works")',
+                                     '[guide](<notes "iron-works")')):
+            with self.subTest(bad=bad):
+                name = f"uncertain-{index}"
+                self.write(f"# Handover\n\nIron-Works uses {bad}.\n")
+                code, result = self.invoke(*self.args(name))
+                trace = self.trace(name)
+                self.assertEqual((code, result["status"], result["reads"]), (0, "abstain", 2))
+                self.assertEqual(trace["selection"]["reason"], "REFERENCE_METADATA_UNCERTAIN")
+                self.assertFalse((self.root / name / "decision-wire.json").exists())
+
     def test_opt_in_checkpoint_posts_once_only_after_four_reads_and_keeps_legacy_claim(self):
         self.write("# Handover\n\nThe iron-works intake uses a staged ledger.\n")
         grant = self.root / "original-admission.json"

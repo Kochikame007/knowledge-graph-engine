@@ -14,7 +14,10 @@ _HTTP = re.compile(r"\b(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|TRACE)\s+(/[^\s`'
 _MODULE = re.compile(rf"\b(?:MavenModule|Maven module|module|service)\s*:\s*({_NAME})(?![\w.-])", re.I)
 _LABEL = re.compile(r"(?<![\w./@-])[A-Za-z][A-Za-z0-9_.]*(?:-[A-Za-z0-9_.]+)+(?![\w./@-])")
 _URI = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s<>]+")
-_LINK_TARGET = re.compile(r"\]\([^()\s]+\)")
+_LINK_OPEN = re.compile(r"\]\(")
+_LINK_METADATA = re.compile(
+    r"""\s*(?:<[^<>\\\r\n]*>|[^\s<>()'"\\]+)?(?:\s+(?:"[^"\\\r\n]*"|'[^'\\\r\n]*'|\([^()\\\r\n]*\)))?\s*\)"""
+)
 _TAG = re.compile(r"</?[A-Za-z][^<>]*>")
 
 
@@ -23,8 +26,20 @@ def _tokens(text):
 
 
 def _references(text):
+    visible = []
+    end = 0
+    for opening in _LINK_OPEN.finditer(text):
+        if opening.start() < end:
+            continue
+        metadata = _LINK_METADATA.match(text, opening.end())
+        if metadata is None:
+            return None
+        visible.append(text[end:opening.end() - 1])
+        end = metadata.end()
+    visible.append(text[end:])
+    text = " ".join(visible)
     refs = {}
-    for opaque in (_LINK_TARGET, _URI, _TAG):
+    for opaque in (_URI, _TAG):
         text = opaque.sub(" ", text)
 
     def add(kind, label):
@@ -105,6 +120,8 @@ class HostAttachmentTask(AttachmentTask):
         if len(history) == 2:
             self.scope["passage"] = self.passages[self._resolve(found["passage"], "passage")]
             references = _references(found["text"])
+            if references is None:
+                return self._stop("REFERENCE_METADATA_UNCERTAIN", "abstain", reason="incomplete_evidence")
             self.scope.update(referenceCount=len(references), references=references[:8])
             if not references:
                 return self._stop("REFERENCE_NOT_FOUND", "abstain", reason="no_match")
