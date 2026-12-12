@@ -7,10 +7,11 @@ from kge_v5.acquisition.java_spring import spring_post_inventory
 from kge_v5.compiler import canonical_json, compile_graph
 from kge_v5.evidence import EvidenceRegistry, Locator, SnapshotReader
 from kge_v5.extraction import Adapter, _java, extract_snapshot
+from kge_v5.graph.explorer import explorer_payload
 from kge_v5.ingestion_plan import assess_acquisition, plan_ingestion
 from kge_v5.mechanism_catalog import mechanism_fingerprint, mechanism_versions
 from kge_v5.mechanisms import CorrelationBudget, CorrelationResult, Correlator, CoverageGap, MechanismRegistry
-from kge_v5.reconcile import prepare_contribution, reconcile
+from kge_v5.reconcile import prepare_contribution, reconcile, stage_contribution
 from kge_v5.query import GraphQuery
 from kge_v5.registry import RegistryError, _load, approve_registry, setup
 from kge_v5.source import SourceScope
@@ -436,6 +437,168 @@ class CoverageTests(unittest.TestCase):
                         if locator.start_line else text)
 
         return extract_snapshot(Reader(), **options)
+
+    def _module_route_files(self):
+        files = {"pom.xml": "<project><artifactId>root</artifactId><modules>"
+                 "<module>billing</module><module>reporting</module></modules></project>"}
+        for module in ("billing", "reporting"):
+            files[f"{module}/pom.xml"] = f"<project><artifactId>{module}</artifactId></project>"
+            files[f"{module}/Current.java"] = f"""package {module};
+import org.springframework.web.bind.annotation.*;
+@RestController
+public class Current {{
+    @GetMapping("/current")
+    public String {module}() {{ return "current"; }}
+}}
+"""
+        return files
+
+    def test_declared_modules_scope_routes_and_replace_legacy_identity(self):
+        files = self._module_route_files()
+        registry = {"enterpriseId": ENTERPRISE, "schemaVersion": "1.1",
+                    "repositories": [{"id": REPO, "ownershipMode": "repository"}]}
+        extraction = self.extract(files)
+        candidate = prepare_contribution(REPO, None, extraction, repository_scope=True)
+        model = reconcile(registry, {REPO: candidate})
+        compiled = compile_graph(model)
+        old_source = self.extract({"billing/Current.java": files["billing/Current.java"]})
+        legacy = prepare_contribution(REPO, None, old_source, repository_scope=True)
+        old_route, = (item for item in legacy["concepts"] if item["kind"] == "APIOperation")
+        scoped = stage_contribution(registry, {REPO: legacy}, candidate)["model"]
+        self.assertNotIn(old_route["id"], scoped["concepts"])
+        self.assertIn(old_route["id"], scoped.get("tombstones", {}))
+        routes = {model["concepts"][item["ownerId"]]["name"]: item for item in model["concepts"].values()
+                  if item["kind"] == "APIOperation"}
+        self.assertEqual(set(routes), {"billing", "reporting"})
+        prioritized = explorer_payload(compiled, [REPO], allowed=lambda *_: True, max_views=5, section_limit=1)
+        capped = explorer_payload(compiled, [REPO], allowed=lambda *_: True, max_views=3, section_limit=1)
+        self.assertTrue(capped["truncated"])
+        for name, route in routes.items():
+            edges = [edge for edge in model["assertions"].values()
+                     if edge["type"] == "HANDLED_BY" and edge["from"] == route["id"]]
+            edge, = edges
+            self.assertEqual(model["concepts"][edge["to"]]["properties"]["symbol"], name)
+            self.assertIn(edge["id"], prioritized["views"][route["id"]]["neighborhood"]["outgoing"])
+            self.assertIn(edge["id"], prioritized["views"][edge["to"]]["neighborhood"]["incoming"])
+            self.assertIn(edge["to"], capped["nodes"])
+            self.assertNotIn(edge["to"], capped["views"])
+            query = GraphQuery(compiled, allowed=lambda kind, key: True)
+            for direction, left, right in (("outgoing", route["id"], edge["to"]), ("incoming", edge["to"], route["id"])):
+                walk = query.paths(left, right, direction=direction, edge_types=("HANDLED_BY",))
+                self.assertEqual(walk["paths"][0]["assertionIds"], [edge["id"]])
+            self.assertEqual({model["evidence"][item]["path"] for item in edge["evidenceIds"]},
+                             {"pom.xml", f"{name}/pom.xml", f"{name}/Current.java"})
+            denials = (("concept", route["ownerId"]), *(("evidence", key) for key in edge["evidenceIds"]))
+            for denial in denials:
+                restricted = GraphQuery(compiled, allowed=lambda kind, key: (kind, key) != denial)
+                self.assertNotIn(route["id"], restricted._view["concepts"])
+                self.assertNotIn(edge["to"], restricted._view["concepts"])
+                self.assertNotIn(edge["id"], restricted._view["assertions"])
+        without_roots = self.extract({path: value for path, value in files.items() if path != "pom.xml"})
+        unresolved = prepare_contribution(REPO, None, without_roots, repository_scope=True)
+        self.assertIn("ENDPOINT_OWNER_UNRESOLVED", unresolved["diagnostics"])
+        self.assertFalse(any(item["kind"] == "APIOperation" for item in unresolved["concepts"]))
+
+    def test_module_route_partial_refresh_preserves_siblings_and_prior_revision(self):
+        files = self._module_route_files()
+        registry = {"enterpriseId": ENTERPRISE, "schemaVersion": "1.1",
+                    "repositories": [{"id": REPO, "ownershipMode": "repository"}]}
+
+        def prepare(paths):
+            return prepare_contribution(REPO, None, self.extract({path: files[path] for path in paths}),
+                                        repository_scope=True)
+
+        first = prepare(("billing/Current.java",))
+        second = prepare(("reporting/Current.java",))
+        old_route, = (item["id"] for item in first["concepts"] if item["kind"] == "APIOperation")
+        # Reconstruct the historical legacy merge produced before module identities.
+        for group in ("concepts", "assertions"):
+            entries = {row["id"]: row for row in first[group]}
+            for row in second[group]:
+                if row["id"] in entries:
+                    entries[row["id"]]["evidenceIds"] += row["evidenceIds"]
+                else:
+                    entries[row["id"]] = row
+            first[group] = list(entries.values())
+        first["evidence"].update(second["evidence"])
+        historic = compile_graph(reconcile(registry, {REPO: first}))
+        partial = prepare(("pom.xml", "billing/pom.xml", "billing/Current.java"))
+        self.assertFalse(partial["complete"])
+        update = stage_contribution(registry, {REPO: first}, partial)
+        self.assertNotIn(old_route, update["model"]["concepts"])
+        self.assertIn("ENDPOINT_SIBLING_UNSEEN", update["diagnostics"])
+        self.assertIn(old_route, GraphQuery(historic, allowed=lambda *_: True)._view["concepts"])
+        unmatched = stage_contribution(registry, {REPO: second}, partial)
+        self.assertIn(old_route, unmatched["model"]["concepts"])
+        full = prepare(files)
+        full["complete"] = True
+        after = stage_contribution(registry, update["contributions"], full)
+        by_owner = {after["model"]["concepts"][row["ownerId"]]["name"]: row["id"]
+                    for row in after["model"]["concepts"].values() if row["kind"] == "APIOperation"}
+        self.assertEqual(set(by_owner), {"billing", "reporting"})
+        successive = stage_contribution(registry, after["contributions"], partial)
+        self.assertTrue(set(by_owner.values()) <= successive["model"]["concepts"].keys())
+        fallback = stage_contribution(registry, successive["contributions"], prepare(("billing/Current.java",)))
+        self.assertNotIn(old_route, fallback["model"]["concepts"])
+        self.assertTrue(set(by_owner.values()) <= fallback["model"]["concepts"].keys())
+        new_name = self.extract({"billing/Current.java": files["billing/Current.java"].replace("/current", "/renamed")})
+        without_owner = prepare_contribution(REPO, None, new_name, repository_scope=True)
+        unresolved = stage_contribution(registry, fallback["contributions"], without_owner)
+        self.assertFalse(any(row["kind"] == "APIOperation" and row["properties"]["path"] == "/renamed"
+                             for row in unresolved["model"]["concepts"].values()))
+        self.assertIn("ENDPOINT_OWNER_UNRESOLVED", unresolved["diagnostics"])
+        withheld = stage_contribution(registry, fallback["contributions"], partial, retired_paths=("reporting/pom.xml",))
+        self.assertNotIn(by_owner["reporting"], withheld["model"]["concepts"])
+        self.assertIn("ENDPOINT_SCOPE_INCOMPLETE", withheld["diagnostics"])
+        restored = stage_contribution(registry, withheld["contributions"], full)
+        self.assertTrue(set(by_owner.values()) <= restored["model"]["concepts"].keys())
+
+    def test_module_route_withholds_ambiguous_owner_and_conflicting_handlers(self):
+        files = self._module_route_files()
+        registry = {"enterpriseId": ENTERPRISE, "schemaVersion": "1.1",
+                    "repositories": [{"id": REPO, "ownershipMode": "repository"}]}
+
+        def prepare(data):
+            return prepare_contribution(REPO, None, self.extract(data), repository_scope=True)
+
+        for invalid in ({path: data for path, data in files.items() if path != "billing/pom.xml"},
+                        {**files, "pom.xml": files["pom.xml"].replace("<module>billing</module>",
+                                                                      "<module>billing</module><module>billing</module>")}):
+            candidate = prepare(invalid)
+            self.assertIn("ENDPOINT_OWNER_UNRESOLVED", candidate["diagnostics"])
+            self.assertEqual([row["properties"]["symbol"] for row in candidate["concepts"]
+                              if row["kind"] == "CodeSymbol"], ["reporting"])
+        prior = prepare(files)
+        overload = files["billing/Current.java"].rsplit("}", 1)[0] + (
+            '@GetMapping("/current") public String billing(int limit) { return "rival"; }\n}\n')
+        for rival in ({**files, "billing/Rival.java": files["billing/Current.java"].replace("class Current", "class Rival")},
+                      {**files, "billing/Current.java": overload}):
+            collision = prepare(rival)
+            self.assertIn("ENDPOINT_HANDLER_CONFLICT", collision["diagnostics"])
+            update = stage_contribution(registry, {REPO: prior}, collision)
+            routes = [row for row in update["model"]["concepts"].values() if row["kind"] == "APIOperation"]
+            self.assertEqual([update["model"]["concepts"][row["ownerId"]]["name"] for row in routes], ["reporting"])
+
+        rival = {key: value for key, value in files.items() if not key.startswith("billing/Current")}
+        rival["billing/Rival.java"] = files["billing/Current.java"].replace("class Current", "class Rival")
+        incomplete = prepare(rival)
+        hidden = stage_contribution(registry, {REPO: prior}, incomplete)
+        self.assertIn("ENDPOINT_HANDLER_UNSEEN", hidden["diagnostics"])
+        self.assertFalse(any(row["kind"] == "APIOperation"
+                             and hidden["model"]["concepts"][row["ownerId"]]["name"] == "billing"
+                             for row in hidden["model"]["concepts"].values()))
+        replaced = stage_contribution(registry, {REPO: prior}, incomplete, retired_paths=("billing/Current.java",))
+        self.assertTrue(any(row["kind"] == "APIOperation"
+                            and replaced["model"]["concepts"][row["ownerId"]]["name"] == "billing"
+                            for row in replaced["model"]["concepts"].values()))
+
+        extraction = self.extract(files)
+        controller = next(row for row in extraction["candidates"] if row.get("handler") == "billing")
+        controller["adapter"] = "neighboring-declaration"
+        nearby = prepare_contribution(REPO, None, extraction, repository_scope=True)
+        self.assertIn("ENDPOINT_OWNER_UNRESOLVED", nearby["diagnostics"])
+        self.assertEqual([row["properties"]["symbol"] for row in nearby["concepts"]
+                          if row["kind"] == "CodeSymbol"], ["reporting"])
 
     def test_openapi_handler_requires_compatible_generator_and_unique_override(self):
         files = {

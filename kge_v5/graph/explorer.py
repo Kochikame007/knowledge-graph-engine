@@ -37,11 +37,27 @@ def explorer_payload(graph, roots, *, allowed, max_views=40, max_bytes=2 * 1024 
             continue
         if item not in authorized_roots:
             authorized_roots.append(item)
-    pending = deque(authorized_roots)
-    visited = set(authorized_roots)
+    # Reserve continuation for visible endpoint/handler pairs before expanding the general graph.
+    scopes = set(authorized_roots)
+    endpoints = sorted(item["id"] for item in query._view["concepts"].values()
+                       if item["kind"] == "APIOperation" and item.get("moduleEndpointScope") == 1
+                       and scopes.intersection((item.get("ownerId"), item.get("contributionId"))))
+    handlers = sorted({edge["to"] for endpoint in endpoints for key in query._view["forward"][endpoint]
+                       if (edge := query._view["assertions"][key])["type"] == "HANDLED_BY"})
+    priority = set(endpoints) | set(handlers)
+    pending = deque(dict.fromkeys((*authorized_roots, *endpoints, *handlers)))
+    visited = set(pending)
     views = {}
     proof = {}
     nodes = {}
+
+    def present(item):
+        record = _node_view(item)
+        if item["kind"] == "APIOperation" and item.get("moduleEndpointScope") == 1:
+            owner = query._view["concepts"].get(item.get("ownerId"))
+            if owner is not None and owner.get("name"):
+                record["providerName"] = owner["name"]
+        return record
 
     def retain_assertion(assertion_id):
         if assertion_id in proof:
@@ -63,7 +79,7 @@ def explorer_payload(graph, roots, *, allowed, max_views=40, max_bytes=2 * 1024 
         proof[assertion_id] = record
         for key in ("from", "to", "resolvedTargetId"):
             if key in edge:
-                nodes[edge[key]] = _node_view(query._view["concepts"][edge[key]])
+                nodes[edge[key]] = present(query._view["concepts"][edge[key]])
 
     def visible_descendants(root):
         collected = {root}
@@ -119,8 +135,8 @@ def explorer_payload(graph, roots, *, allowed, max_views=40, max_bytes=2 * 1024 
         expanded["limited"] |= scope_limited
         relevant = view["confirmedRelevantApplications"]
         views[item_id] = {
-            "concept": _node_view(details["concept"]),
-            "children": [{**item, "concept": _node_view(item["concept"])} for item in view["children"]],
+            "concept": present(details["concept"]),
+            "children": [{**item, "concept": present(item["concept"])} for item in view["children"]],
             "coverage": details["coverage"],
             "freshness": details["freshness"],
             **({"reference": details["reference"]} if "reference" in details else {}),
@@ -129,6 +145,7 @@ def explorer_payload(graph, roots, *, allowed, max_views=40, max_bytes=2 * 1024 
             "relevantApplications": relevant[:section_limit],
             "collapsed": collapsed, "expanded": expanded,
             "crosslinks": {"incoming": [], "outgoing": []},
+            "neighborhood": {"incoming": [], "outgoing": [], "limited": False},
             "limits": {"children": view["nextCursor"] is not None,
                        "engineering": view["engineeringCursor"] is not None,
                        "evidence": details["evidenceLimited"], "relevance": len(relevant) > section_limit},
@@ -146,6 +163,21 @@ def explorer_payload(graph, roots, *, allowed, max_views=40, max_bytes=2 * 1024 
                 retain_assertion(edge["id"])
                 views[item_id]["crosslinks"][direction].append(edge["id"])
                 outgoing.append(connection["neighborId"])
+        neighbors = []
+        for direction in ("incoming", "outgoing"):
+            page = query.connections(item_id, direction=direction, limit=section_limit)
+            neighborhood = views[item_id]["neighborhood"]
+            records = {row["assertion"]["id"]: row["neighborId"] for row in page["items"]}
+            if item_id in priority:
+                index, other = ("reverse", "from") if direction == "incoming" else ("forward", "to")
+                implementations = {key: edge[other] for key in query._view[index][item_id]
+                                   if (edge := query._view["assertions"][key])["type"] == "HANDLED_BY"}
+                records = {**implementations, **records}
+            neighborhood["limited"] |= page["nextCursor"] is not None or len(records) > section_limit
+            for edge_id, neighbor in list(records.items())[:section_limit]:
+                retain_assertion(edge_id)
+                neighborhood[direction].append(edge_id)
+                neighbors.append(neighbor)
         for group in (collapsed, expanded):
             for item in group["exact"]:
                 outgoing.append(item["to"])
@@ -166,7 +198,7 @@ def explorer_payload(graph, roots, *, allowed, max_views=40, max_bytes=2 * 1024 
                 del nodes[key]
             byte_limited = True
             break
-        for item in (*child_ids, *relevant[:section_limit], *outgoing):
+        for item in (*child_ids, *relevant[:section_limit], *outgoing, *neighbors):
             if item not in visited:
                 visited.add(item)
                 pending.append(item)

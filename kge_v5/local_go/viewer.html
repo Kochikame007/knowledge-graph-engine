@@ -4,38 +4,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KGE repository graph</title>
 <style>
-body {font:1rem system-ui,sans-serif; margin:2rem auto; padding:0 1rem; max-width:76rem; color:#172e39}
+:root {color-scheme:light; font:1rem "Segoe UI",system-ui,sans-serif; background:#f0f3f9; color:#192843}
+* {box-sizing:border-box}
+body {margin:0 auto; max-width:100rem; padding:1.25rem clamp(.85rem,3vw,3rem)}
+header {border-bottom:1px solid #cfd9ee; margin-bottom:1rem}
+h1 {margin:.15rem 0; font-size:clamp(1.8rem,3.5vw,2.8rem); letter-spacing:-.03em}
+h2 {font-size:1.05rem; margin:.5rem 0}
+summary {color:#354bb1; cursor:pointer}
 code, dd {overflow-wrap: anywhere}
 dl {display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.25rem .9rem}
 dd {margin:0}
 label, select, input {margin: .3rem 0}
 input {width: min(100%, 32rem)}
 li {margin-block: .45rem}
-button {text-align:left; cursor:pointer; padding:.3rem .55rem}
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible {outline:3px solid #315c94; outline-offset:3px}
-button[aria-pressed="true"] {border:2px solid #315c94; background:#e4eff9}
-.graph-scroll {overflow-x:auto; background:#ecf4f2; border:1px solid #afc8c6}
+button {text-align:left; cursor:pointer; padding:.36rem .6rem; background:#f8faff; color:#233b86; border:1px solid #a8b6dc; border-radius:.3rem; font:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible {outline:3px solid #5269dc; outline-offset:3px}
+button[aria-pressed="true"] {border-color:#4155b4; background:#dfe7ff}
+.graph-scroll {overflow-x:auto; border:1px solid #cfd9ee; border-radius:.35rem}
 canvas {display:block; width:100%; height:clamp(300px,52vh,580px); min-width:48rem; cursor:pointer}
 .controls {display:flex; flex-wrap:wrap; align-items:center; gap:.55rem}
-.scope {border-block:1px solid #afc8c6; padding:.55rem 0}
+.scope {color:#465a7c}
 .legend {display:flex; flex-wrap:wrap; gap:.35rem 1rem; font-size:.9rem}
-.legend span {padding:.2rem .4rem; border:1px solid #afc8c6}
+.legend span {padding:.2rem .4rem; border:1px solid #b8c8e5; border-radius:.3rem; background:#fff}
+.workspace {display:grid; grid-template-columns:minmax(0,1fr) minmax(17rem,.43fr); align-items:start; gap:1rem; margin-top:1rem}
+.surface {min-width:0; background:#fdfeff; border:1px solid #d3dded; border-radius:.45rem; padding:.85rem}
+.inspector {min-width:0; background:#fdfeff; border:1px solid #d3dded; border-top:3px solid #4359bd; border-radius:.45rem; padding:.85rem; overflow-wrap:anywhere}
+.inspector section + section {margin-top:1rem; padding-top:.6rem; border-top:1px solid #d3dded}
+.catalog {margin-top:1rem}
+@media (max-width:65rem) {.workspace {grid-template-columns:1fr}}
 </style>
+<header>
 <h1>KGE repository graph</h1>
+<p id="counts"></p>
+<p class="scope" id="profile"></p>
+<details>
+<summary>Source snapshot</summary>
 <dl>
   <dt>Commit</dt><dd id="commit"></dd>
   <dt>Tree</dt><dd id="tree"></dd>
   <dt>Revision</dt><dd id="revision"></dd>
 </dl>
-<p id="counts"></p>
-<p class="scope" id="profile"></p>
 <p>Static source declarations. See <code>summary.json</code> for extraction coverage. Source names identify declarations and files.</p>
+</details>
+</header>
+<main>
 <div id="categories" class="controls" aria-label="Graph category navigation"></div>
 <div class="legend" aria-label="Node type legend">
   <span>Go · files, functions, methods</span><span>Docs · documents, headings</span>
   <span>Modules · module, version, requirement</span><span>Workflows · workflow, job</span>
   <span>Reference · external or unresolved target</span>
 </div>
+<div class="workspace">
+<section class="surface" aria-labelledby="diagram-heading">
 <h2 id="diagram-heading">Directed neighborhood</h2>
 <p id="diagram-help">Select a node to explore its links, or use the relationship list below. Arrows point toward the canonical target.</p>
 <div class="controls">
@@ -45,16 +65,27 @@ canvas {display:block; width:100%; height:clamp(300px,52vh,580px); min-width:48r
 </div>
 <p id="graph-status" role="status"></p>
 <div class="graph-scroll"><canvas id="diagram" width="1100" height="610" role="img" aria-labelledby="diagram-heading" aria-describedby="diagram-help"></canvas></div>
+</section>
+<aside class="inspector" aria-label="Graph inspector">
+<section>
 <h2 id="edge-heading" tabindex="-1">Selected connection</h2>
 <p id="edge-detail">Select a connection to inspect its citation.</p>
+</section>
+<section>
 <h2 id="node-heading">Selected node</h2>
 <dl id="node-detail"></dl>
+</section>
+</aside>
+</div>
+<section class="surface catalog" aria-label="Graph catalog">
 <h2>Graph catalog</h2>
 <label for="filter">Find a declaration or file by name, path or ID</label><br>
 <input id="filter" type="search"><p id="search-status" role="status"></p>
 <ul id="matches"></ul>
 <button id="previous" type="button" hidden>Previous matches</button>
 <button id="next" type="button" hidden>Next matches</button>
+</section>
+<section class="surface catalog" aria-label="Connections">
 <h2 id="seed" tabindex="-1">Select a file or symbol</h2>
 <p><code id="seed-id"></code></p>
 <label for="direction">Direction</label>
@@ -65,6 +96,8 @@ canvas {display:block; width:100%; height:clamp(300px,52vh,580px); min-width:48r
 <ol id="links"></ol>
 <button id="previous-links" type="button" hidden>Previous connections</button>
 <button id="next-links" type="button" hidden>Next connections</button>
+</section>
+</main>
 <script id="data" type="application/json">__KGE_GO_DATA__</script>
 <script>
 "use strict";

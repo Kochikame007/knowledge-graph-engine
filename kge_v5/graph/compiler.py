@@ -171,7 +171,8 @@ def _deployment_claim(item):
 
 
 def _decisive_claim(item):
-    return _deployment_claim(item) or item.get("nativeRpcDependency") == 1 or item.get("angularHttpCaller") == 1
+    return (_deployment_claim(item) or item.get("nativeRpcDependency") == 1 or item.get("angularHttpCaller") == 1
+            or item.get("moduleEndpointScope") == 1)
 
 
 def visible_graph(graph, allowed, *, include_conditional=False):
@@ -184,6 +185,8 @@ def visible_graph(graph, allowed, *, include_conditional=False):
 
     concepts = {key: concept for key, concept in concepts.items()
                 if not _decisive_claim(concept) or decisive(concept)}
+    concepts = {key: concept for key, concept in concepts.items()
+                if concept.get("moduleEndpointScope") != 1 or concept.get("ownerId") in concepts}
     assertions = {
         edge_id: deepcopy(edge) for edge_id, edge in graph["assertions"].items()
         if edge["from"] in concepts and edge["to"] in concepts and allowed("assertion", edge_id) is True

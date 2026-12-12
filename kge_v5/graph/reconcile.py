@@ -66,6 +66,76 @@ def _registered_modules(registry, repository_id):
             if item["repositoryId"] == repository_id and "sourcePath" in item}
 
 
+def _declared_module_boundaries(facts, evidence):
+    """Find literal child projects witnessed by a root project and by each child manifest."""
+    projects = {}
+    for fact in facts:
+        if (fact["kind"] != "build.maven-project" or fact.get("adapter") != "maven"
+                or not isinstance(fact.get("modules"), list)):
+            continue
+        citations = fact["evidenceIds"]
+        paths = {evidence[citation]["path"] for citation in citations}
+        if len(paths) == 1:
+            path = PurePosixPath(paths.pop())
+            if path.name == "pom.xml":
+                projects.setdefault(path.parent, []).append(fact)
+    root = PurePosixPath(".")
+    declared, parents = {}, {}
+    for parent, records in projects.items():
+        for fact in records:
+            for relative in fact["modules"]:
+                if not isinstance(relative, str) or not relative or "$" in relative or "\\" in relative:
+                    continue
+                path = PurePosixPath(relative)
+                if path.is_absolute() or ".." in path.parts or ":" in relative or path == root:
+                    continue
+                child = parent / path
+                declared.setdefault(parent, []).append(child)
+                parents.setdefault(child, []).append(parent)
+    boundary = dict.fromkeys((projects.keys() | parents.keys()) - {root})
+    pending = [(root, frozenset())] if len(projects.get(root, ())) == 1 else []
+    while pending:
+        parent, ancestry = pending.pop()
+        parent_fact, = projects[parent]
+        proof = ancestry | set(parent_fact["evidenceIds"])
+        for child in declared.get(parent, ()):
+            if parents[child] != [parent] or len(projects.get(child, ())) != 1:
+                continue
+            child_fact, = projects[child]
+            boundary[child] = sorted(proof | set(child_fact["evidenceIds"]))
+            pending.append((child, proof))
+    return boundary
+
+
+def _module_endpoint_scopes(facts, evidence, boundaries):
+    scopes, unresolved, handlers = {}, set(), {}
+    conflicts = set()
+    for index, fact in enumerate(facts):
+        if (fact["kind"] != "api.operation" or not fact.get("method") or not fact.get("path")
+                or not fact.get("handler") or fact.get("springGetSlot") is True):
+            continue
+        citations = fact.get("controllerEvidenceIds", fact.get("implementationEvidenceIds", fact["evidenceIds"]))
+        if not citations or not set(citations) <= set(fact["evidenceIds"]):
+            raise ModelError("EVIDENCE_MISSING")
+        paths = {PurePosixPath(evidence[citation]["path"]) for citation in citations}
+        owners = {next((parent for parent in path.parents if parent in boundaries), None) for path in paths}
+        scope = None
+        if owners != {None}:
+            if (len(owners) != 1 or not boundaries.get(scope := next(iter(owners)))
+                    or len(paths) != 1 or any(path.suffix != ".java" for path in paths)
+                    or fact.get("routeOwnerKind") != "controller"
+                    or not (fact.get("adapter") == "java-spring" or "controllerEvidenceIds" in fact)):
+                unresolved.add(index)
+                continue
+            scopes[index] = scope
+        key = scope, fact["method"], fact["path"], fact.get("version", "")
+        if scope is not None and fact.get("competingHandlerDeclaration") is True:
+            conflicts.add(key)
+        handlers.setdefault(key, set()).add((fact["handler"], tuple(sorted(paths))))
+    conflicts.update(key for key, rivals in handlers.items() if len(rivals) > 1)
+    return scopes, unresolved, conflicts
+
+
 def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None,
                          module_applications=None, ledger=None, repository_scope=False, semantic_review=None,
                          registry=None):
@@ -111,6 +181,22 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
     operation_facts = {}
     test_requests = []
     contract_operations = []
+    for fact in facts:
+        citations = fact.get("evidenceIds")
+        if (not isinstance(citations, list) or not citations or any(
+                item not in evidence or evidence[item].get("snapshotId") != snapshot_id
+                or evidence[item].get("repositoryId") != repository_id for item in citations)):
+            raise ModelError("EVIDENCE_MISSING")
+    infer_boundaries = repository_scope and application_id is None and not configured and guided_http is None
+    boundaries = _declared_module_boundaries(facts, evidence) if infer_boundaries else {}
+    endpoint_scopes, unresolved_owners, conflicts = (_module_endpoint_scopes(facts, evidence, boundaries)
+                                                     if infer_boundaries else ({}, set(), set()))
+    if unresolved_owners:
+        diagnostics.add("ENDPOINT_OWNER_UNRESOLVED")
+    scoped_conflicts = {_id("api", _id("module", repository_id, scope.as_posix()), method, path, version)
+                        for scope, method, path, version in conflicts if scope is not None}
+    scoped_routes = {(facts[index]["method"], facts[index]["path"], facts[index].get("version", ""))
+                     for index in endpoint_scopes}
 
     def node(item_id, kind, fact, properties=None, owner=None):
         item = {"id": item_id, "kind": kind, "contributionId": repository_id,
@@ -133,12 +219,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             item["evidenceIds"] = sorted(set(item["evidenceIds"]) | set(previous["evidenceIds"]))
         assertions[item["id"]] = item
 
-    for fact in facts:
-        citations = fact.get("evidenceIds")
-        if (not isinstance(citations, list) or not citations or any(
-                item not in evidence or evidence[item].get("snapshotId") != snapshot_id
-                or evidence[item].get("repositoryId") != repository_id for item in citations)):
-            raise ModelError("EVIDENCE_MISSING")
+    for index, fact in enumerate(facts):
+        citations = fact["evidenceIds"]
         kind = fact["kind"]
         ownership = set()
         for citation in citations:
@@ -179,8 +261,27 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 node(_id("ref", repository_id, service_key, method, path, properties["version"]),
                      "ExternalReference", fact, properties)
                 continue
+            scope = endpoint_scopes.get(index)
+            if index in unresolved_owners:
+                continue
+            route_key = method, path, properties["version"]
+            if (scope, *route_key) in conflicts:
+                diagnostics.add("ENDPOINT_OWNER_UNRESOLVED" if scope is None else "ENDPOINT_HANDLER_CONFLICT")
+                continue
+            if (scope is None and route_key in scoped_routes and not fact.get("handler")):
+                diagnostics.add("ENDPOINT_OWNER_UNRESOLVED")
+                continue
+            witness = fact
+            if scope is not None:
+                manifest = {"evidenceIds": boundaries[scope]}
+                owner = node(_id("module", repository_id, scope.as_posix()), "Module", manifest, owner=repository_id)
+                concepts[owner].update(name=scope.as_posix(), moduleEndpointScope=1)
+                relationship(repository_id, "CONTAINS", owner, manifest, moduleEndpointScope=1)
+                witness = {**fact, "evidenceIds": sorted(set(citations) | set(boundaries[scope]))}
             operation = node(_id("api", owner, method, path, properties["version"]),
-                             "APIOperation", fact, properties, owner=owner)
+                             "APIOperation", witness, properties, owner=owner)
+            if scope is not None:
+                concepts[operation]["moduleEndpointScope"] = 1
             if guided_http and guided_http["kind"] == "provider" and fact.get("guidedHttpProof") is True:
                 conditional_http.append({"apiId": operation, "ruleVersion": 1, "snapshotId": snapshot_id})
             if fact.get("springGetSlot") is True:
@@ -195,25 +296,33 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
                 source = {**fact, "evidenceIds": implementation_ids}
                 if "controllerEvidenceIds" in fact:
                     contract_operations.append((owner, operation, fact))
+            source_proof = source if scope is None else {
+                **source, "evidenceIds": sorted(set(source["evidenceIds"]) | set(boundaries[scope]))}
             if (extraction.get("entryGroupingVersion") == 1 and isinstance(group_name := fact.get("routeOwner"), str)
                     and group_name and fact.get("routeOwnerKind") in {"controller", "router", "application"}):
-                scope = PurePosixPath(evidence[source["evidenceIds"][0]]["path"])
+                group_path = PurePosixPath(evidence[source["evidenceIds"][0]]["path"])
                 if fact["routeOwnerKind"] == "controller":
-                    scope = next((PurePosixPath(*prefix) for prefix, _ in configured
-                                  if scope.parts[:len(prefix)] == prefix), scope)
-                group = node(_id("entry-group", repository_id, owner, str(scope), group_name),
-                             "EntryPointGroup", source,
+                    group_path = next((PurePosixPath(*prefix) for prefix, _ in configured
+                                       if group_path.parts[:len(prefix)] == prefix), group_path)
+                group = node(_id("entry-group", repository_id, owner, str(group_path), group_name),
+                             "EntryPointGroup", source_proof,
                              {"symbol": group_name, "subtype": fact["routeOwnerKind"]}, owner=owner)
                 concepts[group]["name"] = fact.get("routeOwnerName", group_name)
-                relationship(owner, "CONTAINS", group, source)
+                if scope is not None:
+                    concepts[group]["moduleEndpointScope"] = 1
+                relationship(owner, "CONTAINS", group, source_proof, **({"moduleEndpointScope": 1} if scope is not None else {}))
                 exposure_groups.setdefault(operation, set()).add(group)
-            operation_facts.setdefault(operation, []).append(fact)
+            operation_facts.setdefault(operation, []).append(witness)
             if handler := fact.get("handler"):
                 evidence_paths = sorted({evidence[item_id]["path"] for item_id in source["evidenceIds"]})
                 symbol = node(_id("symbol", repository_id, evidence_paths, handler), "CodeSymbol",
-                              source, {"symbol": handler}, owner=owner)
+                              source_proof, {"symbol": handler}, owner=owner)
+                if scope is not None:
+                    concepts[symbol]["moduleEndpointScope"] = 1
                 attributes = {"properties": {"claimClass": "declared"}} if fact.get("declaredContract") else {}
-                relationship(operation, "HANDLED_BY", symbol, fact, **attributes)
+                if scope is not None:
+                    attributes["moduleEndpointScope"] = 1
+                relationship(operation, "HANDLED_BY", symbol, witness, **attributes)
         elif kind == "call.observed":
             handler, service_key, method, path, site = (
                 fact.get(field) for field in ("handler", "serviceKey", "method", "path", "callSite")
@@ -275,6 +384,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
         for declaration in declarations:
             attributes = ({"properties": {"claimClass": "declared"}}
                           if all(fact.get("declaredContract") for fact in declarations) else {})
+            if concepts[operation].get("moduleEndpointScope") == 1:
+                attributes["moduleEndpointScope"] = 1
             relationship(owner, "EXPOSES", operation, declaration, **attributes)
     for owner, test_fact in test_requests:
         paths = sorted({evidence[key]["path"] for key in test_fact["evidenceIds"]})
@@ -326,6 +437,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             "concepts": list(concepts.values()), "assertions": list(assertions.values()), "evidence": evidence,
             "engineeringCandidates": scoped_facts if report is not None else facts,
             "diagnostics": sorted(diagnostics)}
+    if scoped_conflicts:
+        contribution["conflictingModuleEndpoints"] = sorted(scoped_conflicts)
     for field in ("correlationCoverage", "mechanismFingerprint", "acquisitionObservations", "springAuthorityCandidates"):
         if field in extraction:
             contribution[field] = extraction[field]
@@ -587,6 +700,68 @@ def reconcile(registry, contributions, *, provider_mappings=(), ledger=None):
             }} if reports else {})}
 
 
+def _endpoint_handlers(contribution):
+    handlers = {}
+    for edge in contribution["assertions"]:
+        if edge["type"] == "HANDLED_BY":
+            handlers.setdefault(edge["from"], set()).add(edge["to"])
+    return handlers
+
+
+def _module_endpoint_refresh(repository, previous, candidate, retired_paths):
+    previous_handlers, candidate_handlers = map(_endpoint_handlers, (previous, candidate))
+    scoped = {}
+    blocked = set(candidate.get("conflictingModuleEndpoints", ()))
+    diagnostics = set()
+    for row in candidate["concepts"]:
+        if row["kind"] != "APIOperation" or row.get("moduleEndpointScope") != 1:
+            continue
+        method, path, version = (row["properties"][key] for key in ("method", "path", "version"))
+        legacy = _id("api", repository, method, path, version)
+        handlers = candidate_handlers.get(row["id"], set())
+        if not candidate["complete"]:
+            # A differently named prior handler is still a competitor unless its
+            # implementation file was explicitly refreshed or retired.
+            rivals = previous_handlers.get(row["id"], set()) - handlers
+            for edge in previous["assertions"] if rivals else ():
+                if edge["type"] != "HANDLED_BY" or edge["from"] != row["id"] or edge["to"] not in rivals:
+                    continue
+                paths = {previous["evidence"][key]["path"] for key in edge["evidenceIds"]}
+                implementation = {path for path in paths if PurePosixPath(path).suffix == ".java"}
+                if not implementation & retired_paths:
+                    blocked.add(row["id"])
+                    diagnostics.add("ENDPOINT_HANDLER_UNSEEN")
+        if row["id"] not in blocked:
+            scoped.setdefault(legacy, set()).update(handlers)
+    superseded = set()
+    for legacy, handlers in scoped.items():
+        old_handlers = previous_handlers.get(legacy, set())
+        if old_handlers & handlers:
+            superseded.add(legacy)
+            if not candidate["complete"] and old_handlers - handlers:
+                diagnostics.add("ENDPOINT_SIBLING_UNSEEN")
+
+    if not candidate["complete"]:
+        retired = {row["id"] for row in previous.get("tombstones", ()) if row["kind"] == "APIOperation"}
+        previous_scoped_handlers = {row["id"] for row in previous["concepts"]
+                                    if row["kind"] == "CodeSymbol" and row.get("moduleEndpointScope") == 1}
+        scoped_before = {
+            _id("api", repository, row["properties"]["method"], row["properties"]["path"], row["properties"]["version"])
+            for row in previous["concepts"] if row["kind"] == "APIOperation" and row.get("moduleEndpointScope") == 1
+        }
+        for row in candidate["concepts"]:
+            key = row["id"]
+            if row["kind"] != "APIOperation" or row.get("ownerId") != repository:
+                continue
+            handlers = candidate_handlers.get(key, set())
+            previously_unscoped = previous_handlers.get(key, set()) & handlers
+            if (key in retired or handlers & previous_scoped_handlers
+                    or key in scoped_before and not previously_unscoped):
+                blocked.add(key)
+                diagnostics.add("ENDPOINT_OWNER_UNRESOLVED")
+    return blocked, superseded, diagnostics
+
+
 def stage_contribution(registry, existing, candidate, *, provider_mappings=(), retired_paths=None, ledger=None,
                        incomplete_changes=False):
     """Stage a single repository update and retain older facts on partial coverage."""
@@ -595,6 +770,30 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
     before = reconcile(registry, existing, provider_mappings=provider_mappings, ledger=ledger)
     updated = deepcopy(candidate)
     if previous := existing.get(repository):
+        blocked, superseded, diagnostics = _module_endpoint_refresh(repository, previous, candidate,
+                                                                    set(retired_paths or ()))
+        updated["diagnostics"] = sorted(set(updated["diagnostics"]) | diagnostics)
+        if "coverageReport" in updated:
+            updated["coverageReport"]["diagnostics"] = updated["diagnostics"]
+
+        def endpoint_allowed(item):
+            return blocked.isdisjoint((item.get("id"), item.get("from"), item.get("to")))
+
+        # A weaker candidate can share the CodeSymbol ID of an already scoped
+        # handler. Keep its current proved owner and withhold legacy route-only groups.
+        scoped_nodes = {item["id"] for item in previous["concepts"] if item.get("moduleEndpointScope") == 1}
+        discarded_edges = [edge for edge in candidate["assertions"] if not endpoint_allowed(edge)]
+        route_groups = {edge["from"] for edge in discarded_edges if edge["type"] == "EXPOSES"}
+        active_groups = {edge["from"] for edge in candidate["assertions"]
+                         if edge["type"] == "EXPOSES" and endpoint_allowed(edge)}
+        groups = {item["id"] for item in candidate["concepts"] if item["kind"] == "EntryPointGroup"}
+        weak_nodes = (route_groups - active_groups) & groups
+        if not candidate["complete"]:
+            weak_nodes.update(item["id"] for item in candidate["concepts"]
+                              if item["id"] in scoped_nodes and item.get("moduleEndpointScope") != 1)
+        for group in ("concepts", "assertions"):
+            updated[group] = [item for item in updated[group] if endpoint_allowed(item)
+                              and weak_nodes.isdisjoint((item.get("id"), item.get("from"), item.get("to")))]
         if not candidate["complete"]:
             retired = {evidence_id for evidence_id, record in previous["evidence"].items()
                        if record.get("path") in (retired_paths or ())}
@@ -609,22 +808,32 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
                          for endpoint in (item["from"], item["to"])}
 
             def retain(item):
+                if not endpoint_allowed(item) or not superseded.isdisjoint(
+                        (item.get("id"), item.get("from"), item.get("to"))):
+                    return False
                 if (item.get("semanticSchema") or item.get("angularHttpCaller") == 1
                         or item.get("angularHttpCallerProof") is True or item.get("directAngularGet")
                         or item.get("springGetSlot") is True):
                     return False
                 citations = set(item.get("evidenceIds", []))
+                if item.get("moduleEndpointScope") == 1 and citations & retired:
+                    return False
                 expired = bool(citations & retired) if ledger is not None else bool(citations) and citations <= retired
                 return (item.get("id") in protected or not expired
                         or item.get("properties", {}).get("claimClass") == "normative")
 
             for group in ("concepts", "assertions"):
                 entries = {item["id"]: item for item in previous[group] if retain(item)}
-                entries.update({item["id"]: item for item in candidate[group]})
+                entries.update({item["id"]: item for item in updated[group]})
                 updated[group] = list(entries.values())
             retained_concepts = {item["id"] for item in updated["concepts"]}
             previous_concepts = {item["id"] for item in previous["concepts"]}
             removed = previous_concepts - retained_concepts
+            inactive = {item["id"] for item in updated["concepts"] if item.get("moduleEndpointScope") == 1
+                        and item.get("ownerId") in removed}
+            if inactive:
+                updated["concepts"] = [item for item in updated["concepts"] if item["id"] not in inactive]
+                removed.update(inactive)
             updated["assertions"] = [item for item in updated["assertions"]
                                      if item["from"] not in removed and item["to"] not in removed]
             engineering = [item for item in previous["engineeringCandidates"] if retain(item)]
@@ -642,6 +851,18 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
         active_ids = {item["id"] for item in updated["concepts"]}
         withheld, no_longer_declared = _spring_authority_withdrawals(previous, updated, retired_paths, active_ids)
         withheld_ids = {row["id"] for record in withheld.values() for row in record["concepts"]}
+        previous_module_rows = {row["id"]: row for row in previous.get("withheldModuleEndpoints", ())}
+        previous_module_rows.update({row["id"]: {"id": row["id"], "kind": row["kind"], "contributionId": repository}
+                                     for row in previous["concepts"] if row.get("moduleEndpointScope") == 1})
+        unpublished_modules = [row for key, row in previous_module_rows.items() if key not in active_ids]
+        if unpublished_modules and not candidate["complete"]:
+            updated["withheldModuleEndpoints"] = sorted(unpublished_modules, key=lambda row: row["id"])
+            withheld_ids.update(row["id"] for row in unpublished_modules)
+            updated["diagnostics"] = sorted(set(updated["diagnostics"]) | {"ENDPOINT_SCOPE_INCOMPLETE"})
+            if "coverageReport" in updated:
+                updated["coverageReport"]["diagnostics"] = updated["diagnostics"]
+        elif candidate["complete"]:
+            no_longer_declared.extend(unpublished_modules)
         old_aliases = {item["alias"]: item for item in previous.get("aliases", [])}
         for alias in updated.get("aliases", []):
             if alias["conceptId"] not in active_ids or old_aliases.setdefault(alias["alias"], alias) != alias:
@@ -667,7 +888,7 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
             "updated": sorted(key for key in old.keys() & new.keys() if old[key] != new[key]),
         }
     return {"contributions": staged, "model": after, "diff": diff,
-            "diagnostics": candidate["diagnostics"], "complete": candidate["complete"]}
+            "diagnostics": updated["diagnostics"], "complete": updated["complete"]}
 
 
 def _spring_authority_withdrawals(previous, updated, retired_paths, active_ids):

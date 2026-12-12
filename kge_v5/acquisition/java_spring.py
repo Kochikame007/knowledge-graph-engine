@@ -1,5 +1,6 @@
 """Static Java and Spring source declarations."""
 
+from collections import Counter
 import re
 
 from kge_v5.acquisition.declaration_support import _SENSITIVE_NAME
@@ -459,8 +460,10 @@ def _java(path, text, *, package_is_clear=None):
     routes = [(method, route, symbol) for method, route, symbol in routes
               if not route or not route.startswith("//")
               and not any(character.isspace() or character in "?#" for character in route)]
+    routes = [(method, (prefix + ("/" + route.lstrip("/") if route else "")) or "/", symbol)
+              for method, route, symbol in routes]
+    occurrences = Counter(routes) if controller and not service else {}
     for method, route, symbol in routes:
-        route = (prefix + ("/" + route.lstrip("/") if route else "")) or "/"
         if service:
             facts.append({"kind": "api.reference", "method": method, "path": route,
                           "symbol": symbol, "serviceKey": service[1]})
@@ -468,6 +471,7 @@ def _java(path, text, *, package_is_clear=None):
             facts.append({"kind": "api.operation", "method": method, "path": route, "handler": symbol,
                           "routeOwner": qualified, "routeOwnerName": controller_name,
                           "routeOwnerKind": "controller",
+                          **({"competingHandlerDeclaration": True} if occurrences[method, route, symbol] > 1 else {}),
                           **({"springPathlessPost": True}
                              if method == "POST" and route == prefix and pathless_posts else {})})
     for declaration in re.finditer(r"(?m)^\s*@(Value|FeignClient)\(([^\r\n]*)", text):
