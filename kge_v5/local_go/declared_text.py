@@ -20,8 +20,9 @@ _GO = re.compile(r"1\.[0-9]+(?:\.[0-9]+)?")
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 
 
-def markdown(lines):
+def markdown(lines, *, omissions=None):
     headings, links = [], []
+    skipped = Counter()
     fence = comment = None
     paragraph_unsupported = False
     previous = None
@@ -48,17 +49,20 @@ def markdown(lines):
                 comment = None
             continue
         if "<!--" in line:
+            skipped["html_comments"] += 1
             if "-->" not in line.split("<!--", 1)[1]:
                 comment = "-->"
             previous = None
             continue
         if match := _HTML_BLOCK.match(container_text.lstrip(" \t")):
+            skipped["html_blocks"] += 1
             closing = "</" + match[1].lower() + ">"
             if closing not in line.lower():
                 comment = closing
             previous = None
             continue
         if opened := _FENCE.fullmatch(container_text if not marker else container_text.lstrip(" \t")):
+            skipped["fenced_blocks"] += 1
             quote = _QUOTE.match(line)[0]
             indent = marker.end() - len(quote) if marker else 0
             fence, previous = (opened[1], quote.count(">"), max(0, indent)), None
@@ -67,9 +71,11 @@ def markdown(lines):
             paragraph_unsupported, previous = False, None
             continue
         if line.startswith(("    ", "\t")) or line.lstrip().startswith((">", "<")):
+            skipped["unsupported_block_lines"] += 1
             paragraph_unsupported, previous = True, None
             continue
         if "`" in line or "\\" in line:
+            skipped["unsupported_inline_lines"] += 1
             paragraph_unsupported, previous = True, None
             continue
         if paragraph_unsupported:
@@ -79,6 +85,8 @@ def markdown(lines):
             if title and len(title) <= 160:
                 anchor = re.sub(r" +", "-", title.lower()) if _ANCHOR.fullmatch(title) else None
                 headings.append((title, len(match[1]), anchor, number, number))
+            else:
+                skipped["unsupported_headings"] += 1
             previous = None
         elif previous and re.fullmatch(r" {0,3}(=+|-+)[ \t]*", line):
             first, title = previous
@@ -91,6 +99,10 @@ def markdown(lines):
         # Ignore reference definitions and links/images inside markup outside this subset.
         if "<" not in line and not re.match(r" {0,3}\[[^\]]+\]:", line):
             links.extend((number, match[1]) for match in _LINK.finditer(line) if len(match[1]) <= 512)
+    if omissions is not None:
+        if links:
+            skipped["unprojected_link_candidates"] = len(links)
+        omissions.update(skipped)
     return headings, links
 
 

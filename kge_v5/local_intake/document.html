@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Local Markdown graph</title>
+<style>
+  :root { color-scheme:light; font:16px/1.5 system-ui,sans-serif; background:#f0f4f5; color:#172f41; }
+  body { margin:0; }
+  main { max-width:72rem; margin:auto; padding:clamp(1rem,4vw,3rem); overflow-wrap:anywhere; }
+  header { border-top:.35rem solid #286962; padding-top:1rem; }
+  h1 { margin:0; font-size:clamp(1.9rem,5vw,3rem); letter-spacing:-.035em; }
+  h2,p { margin-top:0; }
+  code { font-family:ui-monospace,Consolas,monospace; }
+  .work { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:1rem; margin-top:1.25rem; }
+  .panel { min-width:0; background:#fff; border:1px solid #a5bdc6; border-radius:.6rem; padding:1rem; }
+  button,input { font:inherit; color:inherit; }
+  button { background:#fff; border:1px solid #7294a1; border-radius:.35rem; cursor:pointer; padding:.4rem .65rem; text-align:left; max-width:100%; overflow-wrap:anywhere; }
+  button:hover { background:#e5f3ef; }
+  [aria-pressed="true"] { border-color:#20685e; background:#d5eee8; }
+  :focus-visible { outline:3px solid #075ba0; outline-offset:2px; }
+  label { display:block; font-weight:650; margin-top:.8rem; }
+  input { box-sizing:border-box; width:100%; padding:.45rem .6rem; border:1px solid #7294a1; border-radius:.35rem; }
+  #matches { list-style:none; padding:0; }
+  #matches li { margin:.42rem 0; }
+  #matches button { width:100%; }
+  .type { font-size:.85rem; font-weight:650; color:#335d70; }
+  dt { font-weight:650; }
+  dd { margin:0 0 .6rem; }
+  @media (max-width:42rem) { .work { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">Local Markdown graph</h1>
+    <p>Static document and heading evidence</p>
+    <details><summary>Graph revision and source digest</summary>
+      <dl><dt>Graph revision</dt><dd><code id="revision"></code></dd>
+        <dt>Source SHA-256</dt><dd><code id="digest"></code></dd></dl>
+    </details>
+  </header>
+  <div class="work">
+    <section class="panel" aria-labelledby="contents">
+      <h2 id="contents">Document outline</h2>
+      <button type="button" id="document">Document evidence</button>
+      <label for="find">Find a section</label>
+      <input id="find" type="search" autocomplete="off">
+      <p id="count" role="status"></p>
+      <ul id="matches"></ul>
+    </section>
+    <section class="panel" aria-labelledby="selected">
+      <p class="type" id="type"></p>
+      <h2 id="selected" tabindex="-1"></h2>
+      <dl id="evidence"></dl>
+      <button type="button" id="back" hidden>Back to outline</button>
+    </section>
+  </div>
+</main>
+<script id="graph-data" type="application/json">__KGE_LOCAL_DOCUMENT__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("graph-data").textContent);
+const byId = id => document.getElementById(id);
+const root = data.nodes[data.snapshot.documentId];
+const sections = Object.values(data.nodes).filter(node => node.kind === "Section").sort((first, second) =>
+  data.citations[first.citations[0]].startLine - data.citations[second.citations[0]].startLine);
+let selected = root.id;
+let opener = null;
+function element(tag, text) {
+  const item = document.createElement(tag);
+  if (text !== undefined) item.textContent = text;
+  return item;
+}
+function show(node, from) {
+  selected = node.id;
+  opener = from;
+  const evidence = data.citations[node.citations[0]];
+  byId("type").textContent = node.kind === "Section" ? "Section · Heading level " + node.level : "Document";
+  byId("selected").textContent = node.name;
+  byId("evidence").replaceChildren();
+  const fields = {
+    "Source file": evidence.path,
+    "Extent": evidence.scope === "lines" ? "Lines " + evidence.startLine + "–" + evidence.endLine : "Whole file",
+    "Byte range": "[" + evidence.startByte + ", " + evidence.endByte + ")",
+    "Evidence SHA-256": evidence.sha256,
+    "Citation ID": evidence.id,
+  };
+  for (const [name, value] of Object.entries(fields)) {
+    const detail = element("dd");
+    detail.append(element("code", value));
+    byId("evidence").append(element("dt", name), detail);
+  }
+  byId("back").hidden = !from;
+  byId("document").setAttribute("aria-pressed", String(selected === root.id));
+  for (const control of byId("matches").querySelectorAll("button")) {
+    control.setAttribute("aria-pressed", String(control.dataset.node === selected));
+  }
+  if (from) byId("selected").focus();
+}
+function search() {
+  const query = byId("find").value.trim().toLowerCase();
+  const matches = sections.filter(node => node.name.toLowerCase().includes(query));
+  byId("count").textContent = matches.length ? matches.length + " of " + sections.length + " sections" :
+    "No matching headings in this graph.";
+  byId("matches").replaceChildren(...matches.map(node => {
+    const row = element("li");
+    const control = element("button", node.name);
+    control.type = "button";
+    control.dataset.node = node.id;
+    control.setAttribute("aria-pressed", String(selected === node.id));
+    control.addEventListener("click", () => show(node, control));
+    row.append(control);
+    return row;
+  }));
+}
+byId("title").textContent = data.snapshot.name + " · Markdown graph";
+byId("revision").textContent = data.revision;
+byId("digest").textContent = data.snapshot.sha256;
+byId("document").addEventListener("click", event => show(root, event.currentTarget));
+byId("find").addEventListener("input", search);
+byId("back").addEventListener("click", () => (opener?.isConnected ? opener : byId("find")).focus());
+search();
+show(root, null);
+</script>
+</body>
+</html>

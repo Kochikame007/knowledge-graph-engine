@@ -43,7 +43,7 @@ class Parser(argparse.ArgumentParser):
 
 def parser():
     root = Parser(prog="python -m kge_v5", description="Onboard, ingest, review and query V5 knowledge.",
-                  epilog=("For standalone graphs, run python -m kge_v5 repo-graph --help (Java) "
+                  epilog=("For standalone graphs, run python -m kge_v5 repo-graph --help (local intake) "
                           "or python -m kge_v5 go-graph --help (Go)."))
     root.add_argument("--workspace", required=True, help="Knowledge workspace configured by the host")
     root.add_argument("--host-config", required=True, help="Deployment-owned configuration JSON")
@@ -670,6 +670,8 @@ def main(argv=None):
         return 5
     print(json.dumps(result, ensure_ascii=True, indent=None if args.json else 2,
                      separators=(",", ":") if args.json else None))
+    if argv and argv[0] == "repo-graph" and getattr(args, "input", None) is not None:
+        return 4 if result["status"] in {"ambiguous", "unsupported", "stale"} else 0
     return 0
 
 

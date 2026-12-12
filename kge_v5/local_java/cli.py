@@ -21,10 +21,16 @@ def load_parser(parser_class):
     root = parser_class(prog="python -m kge_v5 repo-graph", description="Build and inspect a pinned repository graph.")
     commands = root.add_subparsers(dest="command", required=True)
     build = commands.add_parser("build", help="Build a standalone repository graph from an exact clean checkout")
-    build.add_argument("--language", choices=("java",), required=True)
-    build.add_argument("--checkout", type=Path, required=True)
-    build.add_argument("--commit", required=True)
+    origin = build.add_mutually_exclusive_group(required=True)
+    origin.add_argument("--input", type=Path, help="Automatically plan a local checkout or standalone Markdown file")
+    origin.add_argument("--checkout", type=Path, help="Use the explicit standalone Java checkout lane")
+    build.add_argument("--language", choices=("java",))
+    build.add_argument("--commit")
     build.add_argument("--output", type=Path, required=True)
+    build.add_argument("--objective", help="Optional intent to record in the automatic plan")
+    build.add_argument("--plan-only", action="store_true", help="Write the automatic plan without executing it")
+    build.add_argument("--plan", type=Path, help="Replay this saved plan against the explicit --input")
+    build.add_argument("--plan-id", help="Require the exact status planId during replay")
     traverse = commands.add_parser("traverse", help="Read one directed neighborhood from a standalone artifact")
     traverse.add_argument("directory", type=Path)
     traverse.add_argument("seed")
@@ -35,7 +41,11 @@ def load_parser(parser_class):
     view.add_argument("directory", type=Path)
     view.add_argument("--revision", required=True)
     view.add_argument("--output", type=Path, required=True)
-    for command in (build, traverse, view):
+    read_document = commands.add_parser("read-document", help="Read a standalone Markdown graph without its source")
+    read_document.add_argument("directory", type=Path)
+    read_document.add_argument("--revision", required=True)
+    read_document.add_argument("--node", help="Read the facts and citations adjacent to one exact node ID")
+    for command in (build, traverse, view, read_document):
         command.add_argument("--json", action="store_true")
     return root
 
@@ -193,7 +203,7 @@ def _view(args):
     return {"revision": document["revision"], "snapshot": document["snapshot"], "viewer": str(args.output)}
 
 
-def _build(args):
+def _build(args, *, pinned=None, repository=None):
     if not source._OID.fullmatch(args.commit.encode("ascii", errors="replace")):
         raise RegistryError("INVALID_COMMIT")
     output = args.output.absolute()
@@ -202,8 +212,9 @@ def _build(args):
     root = Path(os.path.abspath(args.checkout))
     if output.is_relative_to(root.resolve()):
         raise RegistryError("OUTPUT_WITHIN_SOURCE")
-    root, commit, tree, rows = source.pinned_tree(root, expected=args.commit, require_clean=True)
-    repository_id, name = _identity(root)
+    root, commit, tree, rows = pinned if pinned is not None else source.pinned_tree(
+        root, expected=args.commit, require_clean=True)
+    repository_id, name = repository if repository is not None else _identity(root)
     snapshot = {"repositoryId": repository_id, "repository": name, "commit": commit, "tree": tree}
     texts, blobs, coverage, used = _read(root, rows)
 
@@ -236,8 +247,18 @@ def _build(args):
 
 def run(args):
     if args.command == "build":
+        if args.input is not None:
+            from kge_v5.local_intake.cli import build
+
+            return build(args)
+        if not args.language or not args.commit or args.plan or args.plan_id or args.plan_only or args.objective is not None:
+            raise RegistryError("INVALID_ARGUMENT")
         return _build(args)
     if args.command == "view":
         return _view(args)
+    if args.command == "read-document":
+        from kge_v5.local_intake.document import read
+
+        return read(args.directory, args.revision, args.node)
     document = graph.load(args.directory, args.revision)
     return graph.traverse(document, args.seed, args.direction, args.relation)

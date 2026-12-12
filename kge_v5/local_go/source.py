@@ -153,8 +153,8 @@ def tracked_entries(rows):
         yield parts, path, kind, object_id, size, regular
 
 
-def _snapshot(root, name, origin=None, expected=None, *, include_examples=False):
-    root, commit, tree, rows = pinned_tree(root, origin, expected)
+def _snapshot(root, name, origin=None, expected=None, *, include_examples=False, pinned=None):
+    root, commit, tree, rows = pinned if pinned is not None else pinned_tree(root, origin, expected)
     go, manifests, skipped, inventory, declaration_inputs = {}, {}, {}, {}, {}
     used = declaration_bytes = 0
     topology_candidates = {}
@@ -192,7 +192,7 @@ def _snapshot(root, name, origin=None, expected=None, *, include_examples=False)
             (go if path.endswith(".go") else manifests)[path] = data
     topology_inputs = _topology_inputs(root, topology_candidates)
     _checked_commit(root, commit, origin, metadata_only=True)
-    if origin is None:
+    if origin is None and pinned is None:
         try:
             configured = _git(root, "config", "--local", "--no-includes", "--get", "remote.origin.url")
             _, name = github_url(configured.decode("utf-8").rstrip("\r\n"))

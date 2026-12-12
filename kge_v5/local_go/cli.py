@@ -108,15 +108,19 @@ def _output_ready(directory):
         raise RegistryError("OUTPUT_PARENT_MISSING")
 
 
-def _build(args):
+def _build(args, *, pinned=None, repository_name=None):
     output = args.output.absolute()
     _output_ready(output)
     output = output.resolve()
     profile = build_profile.Profile.from_args(args.target, args.go_release, args.tag,
                                                args.include_tests, args.include_examples)
     go_parser = proof.parser()
-    commit, tree, name, go, manifests, skipped, total, inventory, declaration_inputs, topology_inputs = source.load_snapshot(
-        args.checkout, args.github_url, output, args.commit, include_examples=profile.examples)
+    if pinned is None:
+        snapshot = source.load_snapshot(args.checkout, args.github_url, output, args.commit,
+                                        include_examples=profile.examples)
+    else:
+        snapshot = source._snapshot(pinned[0], repository_name, include_examples=profile.examples, pinned=pinned)
+    commit, tree, name, go, manifests, skipped, total, inventory, declaration_inputs, topology_inputs = snapshot
     audit = {}
     files, definitions, calls, paths, definition_counts, call_counts, module, field_proofs = proof.analyze(
         go, manifests, skipped, go_parser, profile=profile, audit=audit)
