@@ -169,9 +169,12 @@ def validate(graph, *, pinned_bytes=None):
 
 
 def load(directory, revision):
+    with (directory / "graph.json").open("rb") as handle:
+        return decode(handle.read(MAX_BUNDLE + 1), revision)
+
+
+def decode(raw, revision):
     try:
-        with (directory / "graph.json").open("rb") as handle:
-            raw = handle.read(MAX_BUNDLE + 1)
         _require(len(raw) <= MAX_BUNDLE)
         graph = validate(json.loads(raw))
         _require(raw == (canonical_json(graph) + "\n").encode())

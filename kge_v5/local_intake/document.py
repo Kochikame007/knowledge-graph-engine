@@ -27,7 +27,7 @@ def _citation(snapshot, data, start, stop, lines=None):
     return {"id": _id("cite", snapshot, fields), **fields}
 
 
-def project(binding, data):
+def project(binding, data, *, paragraph_owners=None):
     path = Path(binding["path"])
     snapshot = {"documentId": binding["documentId"], "name": path.name, "sha256": binding["sha256"],
                 "bytes": len(data)}
@@ -42,7 +42,7 @@ def project(binding, data):
     text = [line.decode("utf-8-sig" if index == 0 else "utf-8").rstrip("\r\n")
             for index, line in enumerate(lines)]
     omissions = {}
-    headings, _ = markdown(text, omissions=omissions)
+    headings, _ = markdown(text, omissions=omissions, paragraph_owners=paragraph_owners)
     if len(headings) > MAX_HEADINGS:
         omissions["heading_budget"] = len(headings) - MAX_HEADINGS
     for name, level, _, start, end in headings[:MAX_HEADINGS]:
@@ -120,19 +120,8 @@ def _validate(graph):
 
 
 def read(directory, revision, seed=None):
-    try:
-        with local_path(directory / "graph.json").open("rb") as stream:
-            raw = stream.read(MAX_DOCUMENT_GRAPH_BYTES + 1)
-        _require(len(raw) <= MAX_DOCUMENT_GRAPH_BYTES)
-        graph = json.loads(raw)
-        _require(raw == (canonical_json(graph) + "\n").encode())
-        _validate(graph)
-    except RegistryError:
-        raise
-    except (KeyError, TypeError, ValueError, RecursionError, AttributeError):
-        raise RegistryError("INVALID_LOCAL_MARKDOWN_GRAPH") from None
-    if graph["revision"] != revision:
-        raise RegistryError("REVISION_MISMATCH")
+    with local_path(directory / "graph.json").open("rb") as stream:
+        graph = decode(stream.read(MAX_DOCUMENT_GRAPH_BYTES + 1), revision)
     if seed is None:
         return graph
     node = graph["nodes"].get(seed)
@@ -146,3 +135,18 @@ def read(directory, revision, seed=None):
             "outcome": "matched" if node else "no_match", "nodes": nodes,
             "edges": {edge["id"]: edge for edge in scoped},
             "citations": {item: graph["citations"][item] for item in sorted(locs)}}
+
+
+def decode(raw, revision):
+    try:
+        _require(len(raw) <= MAX_DOCUMENT_GRAPH_BYTES)
+        graph = json.loads(raw)
+        _require(raw == (canonical_json(graph) + "\n").encode())
+        _validate(graph)
+    except RegistryError:
+        raise
+    except (KeyError, TypeError, ValueError, RecursionError, AttributeError):
+        raise RegistryError("INVALID_LOCAL_MARKDOWN_GRAPH") from None
+    if graph["revision"] != revision:
+        raise RegistryError("REVISION_MISMATCH")
+    return graph

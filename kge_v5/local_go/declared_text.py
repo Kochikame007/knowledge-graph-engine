@@ -7,6 +7,9 @@ from kge_v5.yaml_subset import documents
 
 
 _HEADING = re.compile(r" {0,3}(#{1,6})[ \t]+(.+)")
+_POSSIBLE_HEADING = re.compile(r" {0,3}#{1,6}(?:[ \t]|$)")
+_SETEXT = re.compile(r" {0,3}(=+|-+)[ \t]*")
+_BLOCK_TEXT = re.compile(r" {0,3}(?:\[[^\]]+\]:|\||(?:\*[ \t]*){3,}$|(?:-[ \t]*){3,}$|_{3,}[ \t]*$)")
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 _CONTAINER = re.compile(r"^(?:[ \t]*(?:>+[ \t]*|(?:[-+*]|[0-9]{1,9}[.)])[ \t]+))+")
 _QUOTE = re.compile(r"^(?:[ \t]*>[ \t]?)*")
@@ -20,12 +23,13 @@ _GO = re.compile(r"1\.[0-9]+(?:\.[0-9]+)?")
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 
 
-def markdown(lines, *, omissions=None):
+def markdown(lines, *, omissions=None, paragraph_owners=None):
     headings, links = [], []
     skipped = Counter()
     fence = comment = None
     paragraph_unsupported = False
     previous = None
+    section = None
     for number, line in enumerate(lines, 1):
         # Container markers are stripped only to find excluded code or HTML,
         # never to interpret them as supported Markdown declarations.
@@ -52,6 +56,8 @@ def markdown(lines, *, omissions=None):
             skipped["html_comments"] += 1
             if "-->" not in line.split("<!--", 1)[1]:
                 comment = "-->"
+            if _POSSIBLE_HEADING.match(line):
+                section = None
             previous = None
             continue
         if match := _HTML_BLOCK.match(container_text.lstrip(" \t")):
@@ -77,25 +83,41 @@ def markdown(lines, *, omissions=None):
         if "`" in line or "\\" in line:
             skipped["unsupported_inline_lines"] += 1
             paragraph_unsupported, previous = True, None
+            if _POSSIBLE_HEADING.match(line):
+                section = None
             continue
         if paragraph_unsupported:
+            if _POSSIBLE_HEADING.match(line) or _SETEXT.fullmatch(line):
+                section = None
             continue
         if match := _HEADING.fullmatch(line):
             title = re.sub(r"[ \t]+#+[ \t]*$", "", match[2]).strip()
             if title and len(title) <= 160:
                 anchor = re.sub(r" +", "-", title.lower()) if _ANCHOR.fullmatch(title) else None
                 headings.append((title, len(match[1]), anchor, number, number))
+                section = number
             else:
                 skipped["unsupported_headings"] += 1
+                section = None
             previous = None
-        elif previous and re.fullmatch(r" {0,3}(=+|-+)[ \t]*", line):
+        elif previous and _SETEXT.fullmatch(line):
             first, title = previous
             if len(title) <= 160:
                 anchor = re.sub(r" +", "-", title.lower()) if _ANCHOR.fullmatch(title) else None
                 headings.append((title, 1 if line.strip()[0] == "=" else 2, anchor, first, number))
+                section = first
+            else:
+                section = None
+            if paragraph_owners is not None:
+                paragraph_owners.pop(first, None)
             previous = None
         else:
             previous = (number, line.strip()) if _DOC_TEXT.fullmatch(line.strip()) else None
+            if _POSSIBLE_HEADING.match(line) or _SETEXT.fullmatch(line):
+                section = None
+            elif (paragraph_owners is not None and section is not None and not marker
+                  and not line[0].isspace() and not _BLOCK_TEXT.match(line)):
+                paragraph_owners[number] = section
         # Ignore reference definitions and links/images inside markup outside this subset.
         if "<" not in line and not re.match(r" {0,3}\[[^\]]+\]:", line):
             links.extend((number, match[1]) for match in _LINK.finditer(line) if len(match[1]) <= 512)

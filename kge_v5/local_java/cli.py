@@ -57,7 +57,28 @@ def load_parser(parser_class):
     advice_import.add_argument("--binding-id", required=True, help="Exact locally retained export binding ID")
     advice_import.add_argument("--reply", type=Path, help="Exact original reply bytes when available")
     advice_import.add_argument("--unobservable", action="store_true", help="Record a reply without validating advice")
-    for command in (build, traverse, view, read_document, advice_export, advice_import):
+    from kge_v5.local_intake.attachment import RELATIONS
+
+    inspect_attachment = commands.add_parser("inspect-attachment", help="Inspect an exact Markdown attachment plan")
+    confirm_attachment = commands.add_parser("confirm-attachment", help="Confirm a previously inspected attachment")
+    for command in (inspect_attachment, confirm_attachment):
+        command.add_argument("--base", type=Path, required=True, help="Accepted standalone Java artifact directory")
+        command.add_argument("--document", type=Path, required=True, help="Explicit local Markdown file")
+        command.add_argument("--output", type=Path, required=True, help="Fresh output directory")
+    inspect_attachment.add_argument("--revision", required=True, help="Exact accepted Java graph revision")
+    inspect_attachment.add_argument("--target", required=True, help="Exact MavenModule node ID")
+    inspect_attachment.add_argument("--relation", required=True, choices=("RELATED_TO",))
+    inspect_attachment.add_argument("--lines", required=True, help="Inclusive start:end lines of one paragraph")
+    confirm_attachment.add_argument("--plan", type=Path, required=True, help="Original inspected plan.json")
+    confirm_attachment.add_argument("--plan-id", required=True, help="Exact originally inspected plan ID")
+    traverse_attachment = commands.add_parser("traverse-attachment", help="Read a directed attachment neighborhood")
+    traverse_attachment.add_argument("directory", type=Path)
+    traverse_attachment.add_argument("seed")
+    traverse_attachment.add_argument("--revision", required=True, help="Exact overlay revision")
+    traverse_attachment.add_argument("--direction", choices=("outgoing", "incoming"), required=True)
+    traverse_attachment.add_argument("--relation", choices=RELATIONS, required=True)
+    for command in (build, traverse, view, read_document, advice_export, advice_import,
+                    inspect_attachment, confirm_attachment, traverse_attachment):
         command.add_argument("--json", action="store_true")
     return root
 
@@ -276,5 +297,11 @@ def run(args):
         from kge_v5.local_intake import advice
 
         return advice.export(args) if args.command == "advice-export" else advice.import_reply(args)
+    if args.command in {"inspect-attachment", "confirm-attachment", "traverse-attachment"}:
+        from kge_v5.local_intake import attachment
+
+        actions = {"inspect-attachment": attachment.inspect, "confirm-attachment": attachment.confirm,
+                   "traverse-attachment": attachment.traverse}
+        return actions[args.command](args)
     document = graph.load(args.directory, args.revision)
     return graph.traverse(document, args.seed, args.direction, args.relation)

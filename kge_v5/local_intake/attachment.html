@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Markdown graph attachment</title>
+<style>
+  :root { color-scheme:light; font:16px/1.55 system-ui,sans-serif; background:#edf3f4; color:#162f3d; }
+  body { margin:0; }
+  main { max-width:72rem; margin:auto; padding:clamp(1rem,4vw,3rem); overflow-wrap:anywhere; }
+  header { border-top:.35rem solid #27665d; padding-top:1rem; }
+  h1 { margin:0; letter-spacing:-.035em; font-size:clamp(1.9rem,5vw,3rem); }
+  h2, p { margin-top:0; }
+  .path { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; padding:1rem 0; }
+  .path b { color:#355d67; }
+  .panel { padding:clamp(.85rem,3vw,1.5rem); max-width:100%; background:white; border:1px solid #a5bdc6; border-radius:.6rem; }
+  button { font:inherit; color:inherit; cursor:pointer; border:1px solid #6e929c; background:#fff; border-radius:.35rem; padding:.35rem .6rem; text-align:left; max-width:100%; overflow-wrap:anywhere; }
+  button:hover, [aria-current="step"] { background:#d7eee9; border-color:#24675d; }
+  :focus-visible { outline:3px solid #075ba0; outline-offset:2px; }
+  dt { font-weight:650; }
+  dd { margin:0 0 .5rem; }
+  code { font-family:ui-monospace,Consolas,monospace; }
+  .kind { font-size:.88rem; color:#365d6a; font-weight:650; }
+  .passage { border-left:.3rem solid #27665d; background:#eff7f4; padding:.65rem 1rem; margin:0 0 .8rem; white-space:pre-wrap; }
+  details { margin:.65rem 0; }
+  summary { cursor:pointer; }
+  .choices { display:flex; flex-wrap:wrap; gap:.45rem; margin:.85rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Markdown graph attachment</h1>
+    <p>User-supplied relation. The base graph records static declarations. Runtime and deployment are unknown.</p>
+    <details><summary>Revision and pinned inputs</summary><dl id="pins"></dl></details>
+  </header>
+  <nav class="path" aria-label="Canonical attachment path" id="path"></nav>
+  <section class="panel" aria-labelledby="selection">
+    <p class="kind" id="kind"></p>
+    <h2 id="selection" tabindex="-1"></h2>
+    <div id="links" class="choices"></div>
+    <div id="evidence"></div>
+    <button type="button" id="back" hidden>Back</button>
+  </section>
+</main>
+<script id="attachment-data" type="application/json">__KGE_ATTACHMENT_DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("attachment-data").textContent);
+const {overlay, target, document: markdown} = data;
+const attachment = overlay.attachment;
+const root = markdown.nodes[attachment.target];
+const citedSection = markdown.nodes[overlay.passage.sectionId];
+const sections = Object.values(markdown.nodes).filter(node => node.kind === "Section").sort((first, second) =>
+  markdown.citations[first.citations[0]].startLine - markdown.citations[second.citations[0]].startLine);
+const byId = id => document.getElementById(id);
+const trail = [];
+let selected = target.node.id;
+function element(tag, value) {
+  const item = document.createElement(tag);
+  if (value !== undefined) item.textContent = value;
+  return item;
+}
+function fields(values) {
+  const list = element("dl");
+  for (const [name, value] of values) {
+    const detail = element("dd");
+    detail.append(element("code", value));
+    list.append(element("dt", name), detail);
+  }
+  return list;
+}
+function controls(text, id, key) {
+  const button = element("button", text);
+  button.type = "button";
+  button.dataset.control = key;
+  button.dataset.node = id;
+  button.addEventListener("click", () => {
+    trail.push({from:selected, key});
+    show(id, true);
+  });
+  return button;
+}
+function citations(title, records) {
+  const block = element("details");
+  block.open = true;
+  block.append(element("summary", title + " (" + records.length + ")"));
+  for (const cite of records) {
+    const extent = cite.scope === "lines" ? "Lines " + cite.startLine + "–" + cite.endLine : "Whole file";
+    const values = [["Path and extent", cite.path + " · " + extent], ["SHA-256", cite.sha256], ["Citation ID", cite.id]];
+    if (cite.startByte !== undefined) values.push(["Byte range", "[" + cite.startByte + ", " + cite.endByte + ")"]);
+    block.append(fields(values));
+  }
+  return block;
+}
+function show(id, focus) {
+  selected = id;
+  const module = id === target.node.id;
+  const doc = id === root.id;
+  const node = module ? target.node : markdown.nodes[id];
+  const current = module ? "Maven module" : doc ? "Attached Markdown document" : "Markdown section";
+  byId("kind").textContent = current;
+  byId("selection").textContent = module ? node.label : node.name;
+  const links = byId("links");
+  const evidence = byId("evidence");
+  links.replaceChildren();
+  evidence.replaceChildren();
+  for (const choice of byId("path").querySelectorAll("button")) {
+    if (choice.dataset.node === id) choice.setAttribute("aria-current", "step");
+    else choice.removeAttribute("aria-current");
+  }
+  if (module || doc) {
+    evidence.append(element("p", target.node.label + " → related to → " + root.name + " · User attached"));
+    evidence.append(fields([["Attachment edge ID", attachment.id], ["Module declaration edge ID", target.declaration.id]]));
+    evidence.append(citations("Original module evidence", target.citations));
+    if (module) {
+      links.append(controls("Open attached document", root.id, "open-document"));
+    } else {
+      links.append(controls("Back to attaching module", target.node.id, "incoming-module"));
+      for (const section of sections) links.append(controls("Open section · " + section.name, section.id, "open-" + section.id));
+      evidence.append(citations("Attached document evidence", root.citations.map(item => markdown.citations[item])));
+    }
+  } else {
+    const edge = Object.values(markdown.edges).find(item => item.target === id);
+    links.append(controls("Back to document", root.id, "incoming-document"));
+    evidence.append(element("p", root.name + " → has section → " + node.name));
+    evidence.append(fields([["Section edge ID", edge.id]]));
+    if (id === citedSection.id) {
+      evidence.append(element("h3", "Inspected paragraph"));
+      const text = element("blockquote", overlay.passage.text);
+      text.className = "passage";
+      evidence.append(text, citations("Passage evidence", [overlay.passage.citation]));
+    }
+    evidence.append(citations("Section heading evidence", node.citations.map(item => markdown.citations[item])));
+  }
+  byId("back").hidden = trail.length === 0;
+  if (focus) byId("selection").focus();
+}
+byId("path").append(
+  controls(target.node.label, target.node.id, "path-module"), element("b", "→ User attached →"),
+  controls(root.name, root.id, "path-document"), element("b", "→ has section →"),
+  controls(citedSection.name, citedSection.id, "path-section")
+);
+byId("pins").replaceWith(fields([
+  ["Attachment revision", overlay.revision], ["Base graph revision", overlay.base.revision],
+  ["Attached Markdown SHA-256", markdown.snapshot.sha256], ["Module ID", target.node.id]
+]));
+byId("back").addEventListener("click", () => {
+  const entry = trail.pop();
+  if (!entry) return;
+  show(entry.from, false);
+  const opener = [...document.querySelectorAll("[data-control]")].find(item => item.dataset.control === entry.key);
+  (opener || byId("selection")).focus();
+});
+show(target.node.id, false);
+</script>
+</body>
+</html>
