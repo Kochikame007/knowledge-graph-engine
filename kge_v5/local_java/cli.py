@@ -77,9 +77,19 @@ def load_parser(parser_class):
     traverse_attachment.add_argument("--revision", required=True, help="Exact overlay revision")
     traverse_attachment.add_argument("--direction", choices=("outgoing", "incoming"), required=True)
     traverse_attachment.add_argument("--relation", choices=RELATIONS, required=True)
+    task = commands.add_parser("agent-task", help="Run a local typed task using stdin JSONL or exact offline replay")
+    task.add_argument("--task", required=True, choices=("markdown-attachment/1",))
+    task.add_argument("--base", type=Path, required=True)
+    task.add_argument("--revision", required=True)
+    task.add_argument("--document", type=Path, required=True)
+    task.add_argument("--output", type=Path, required=True)
+    task.add_argument("--objective")
+    task.add_argument("--replay", type=Path, help="Replay the captured peer and verify every decision")
+    task.add_argument("--capture-id", help="Require the exact capture ID during replay")
     for command in (build, traverse, view, read_document, advice_export, advice_import,
-                    inspect_attachment, confirm_attachment, traverse_attachment):
+                    inspect_attachment, confirm_attachment, traverse_attachment, task):
         command.add_argument("--json", action="store_true")
+    task.set_defaults(json=True)
     return root
 
 
@@ -303,5 +313,9 @@ def run(args):
         actions = {"inspect-attachment": attachment.inspect, "confirm-attachment": attachment.confirm,
                    "traverse-attachment": attachment.traverse}
         return actions[args.command](args)
+    if args.command == "agent-task":
+        from kge_v5.local_intake.task_cli import run
+
+        return run(args)
     document = graph.load(args.directory, args.revision)
     return graph.traverse(document, args.seed, args.direction, args.relation)

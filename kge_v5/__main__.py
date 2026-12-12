@@ -675,6 +675,8 @@ def main(argv=None):
             return 4 if result["status"] in {"ambiguous", "unsupported", "stale"} else 0
         if args.command == "advice-import":
             return 0 if result["validation"] == "validated" else 4
+        if args.command == "agent-task":
+            return 4 if result["status"] in {"withheld", "unavailable"} else 0
     return 0
 
 

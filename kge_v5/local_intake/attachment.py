@@ -58,8 +58,8 @@ def _target(base, identifier):
     return node, declaration
 
 
-def _passage_bounds(raw, graph, owners, first, last):
-    lines = _line_bytes(raw)
+def _passage_bounds(raw, graph, owners, first, last, *, lines=None):
+    lines = _line_bytes(raw) if lines is None else lines
     if not (1 <= first <= last <= len(lines) and last - first + 1 <= MAX_PASSAGE_LINES):
         raise RegistryError("INVALID_ATTACHMENT_PASSAGE_RANGE")
     owner = owners.get(first)
@@ -84,15 +84,13 @@ def _passage_bounds(raw, graph, owners, first, last):
     return {"sectionId": section["id"], "citation": citation, "text": excerpt.decode("utf-8")}
 
 
-def _inspect(base_dir, revision, target_id, path, passage_lines):
-    extent = _LINES.fullmatch(passage_lines)
-    if extent is None:
-        raise RegistryError("INVALID_ATTACHMENT_PASSAGE_RANGE")
+def _base_input(base_dir, revision):
     base_dir = planning.local_path(base_dir)
     raw_base = _read(base_dir / "graph.json", java.MAX_BUNDLE)
-    base = java.decode(raw_base, revision)
-    node, declaration = _target(base, target_id)
-    exact_target_ids = declaration["citations"]
+    return base_dir, raw_base, java.decode(raw_base, revision)
+
+
+def _markdown_input(path):
     path = planning.local_path(path)
     if path.suffix.casefold() not in {".md", ".markdown"} or not path.is_file():
         raise RegistryError("ATTACHMENT_MARKDOWN_REQUIRED")
@@ -102,6 +100,17 @@ def _inspect(base_dir, revision, target_id, path, passage_lines):
     raw_document = observed.document
     owners = {}
     markdown, summary = document.project(observed.plan["source"], raw_document, paragraph_owners=owners)
+    return path, raw_document, markdown, summary, owners
+
+
+def _inspect(base_dir, revision, target_id, path, passage_lines):
+    extent = _LINES.fullmatch(passage_lines)
+    if extent is None:
+        raise RegistryError("INVALID_ATTACHMENT_PASSAGE_RANGE")
+    base_dir, raw_base, base = _base_input(base_dir, revision)
+    node, declaration = _target(base, target_id)
+    exact_target_ids = declaration["citations"]
+    path, raw_document, markdown, summary, owners = _markdown_input(path)
     passage = _passage_bounds(raw_document, markdown, owners, int(extent[1]), int(extent[2]))
     headings = sorted(
         ({"node": section, "citation": markdown["citations"][section["citations"][0]]}
@@ -153,13 +162,33 @@ def inspect(args):
     return plan
 
 
-def _edge(base, markdown, target_id, plan_id):
+def proposal_plan(plan, task, session):
+    payload = {key: value for key, value in plan.items() if key != "planId"}
+    provenance = {"task": task, "sessionId": session, "proposalId": _id("proposal", task, session, plan["planId"])}
+    _proposal_provenance(provenance)
+    payload["proposal"] = provenance
+    return {**payload, "planId": _id("attachment-plan", payload)}
+
+
+def _proposal_provenance(proposal):
+    if (type(proposal) is not dict or set(proposal) != {"task", "sessionId", "proposalId"}
+            or proposal["task"] != "markdown-attachment/1"
+            or type(proposal["sessionId"]) is not str or not re.fullmatch(r"session:[0-9a-f]{32}", proposal["sessionId"])
+            or type(proposal["proposalId"]) is not str or not re.fullmatch(r"proposal:[0-9a-f]{64}", proposal["proposalId"])):
+        raise RegistryError("INVALID_ATTACHMENT_PROPOSAL_PROVENANCE")
+
+
+def _edge(base, markdown, target_id, plan_id, proposal=None):
     _, declaration = _target(base, target_id)
     doc = markdown["snapshot"]["documentId"]
+    provenance = {"kind": "user_supplied", "inspectionPlanId": plan_id}
+    if proposal is not None:
+        _proposal_provenance(proposal)
+        provenance["proposal"] = proposal
     return {"id": _id("edge", target_id, ATTACH_RELATION, doc), "source": target_id, "target": doc,
             "relation": ATTACH_RELATION, "targetEvidenceIds": declaration["citations"],
             "documentEvidenceIds": markdown["nodes"][doc]["citations"],
-            "provenance": {"kind": "user_supplied", "inspectionPlanId": plan_id}}
+            "provenance": provenance}
 
 
 def confirm(args):
@@ -177,10 +206,14 @@ def confirm(args):
     except (KeyError, TypeError, ValueError):
         raise RegistryError("INVALID_ATTACHMENT_PLAN") from None
     current, base, raw_base, markdown = _inspect(args.base, revision, target_id, args.document, lines)
+    if "proposal" in plan:
+        proposal = plan["proposal"]
+        _proposal_provenance(proposal)
+        current = proposal_plan(current, proposal["task"], proposal["sessionId"])
     if plan != current:
         raise RegistryError("STALE_ATTACHMENT_PLAN")
     raw_markdown = _encode(markdown)
-    edge = _edge(base, markdown, target_id, args.plan_id)
+    edge = _edge(base, markdown, target_id, args.plan_id, plan.get("proposal"))
     overlay = {"schemaVersion": SCHEMA, "base": {"revision": base["revision"], "sha256": sha256(raw_base).hexdigest()},
                "document": {"revision": markdown["revision"], "sha256": sha256(raw_markdown).hexdigest()},
                "attachment": edge, "passage": plan["passage"]}
@@ -192,6 +225,9 @@ def confirm(args):
     template = Path(__file__).with_name("attachment.html").read_text(encoding="utf-8")
     data = render_data({"overlay": overlay, "target": plan["target"], "document": markdown})
     html = template.replace("__KGE_ATTACHMENT_DATA__", data, 1)
+    if "proposal" in plan:
+        html = html.replace("<p>User-supplied relation.", "<p>Agent-proposed attachment, confirmed by the user. "
+                            "User-supplied relation.", 1)
     _publish(output, {"overlay.json": raw_overlay, "base.json": raw_base, "document.json": raw_markdown,
                       "viewer.html": html.encode("utf-8")})
     return {"schemaVersion": SCHEMA, "revision": overlay["revision"], "baseRevision": base["revision"],
@@ -245,7 +281,8 @@ def _load(directory, revision):
         markdown = document.decode(raw_markdown, overlay["document"]["revision"])
         edge = overlay["attachment"]
         plan_id = edge["provenance"]["inspectionPlanId"]
-        _require(_PLAN.fullmatch(plan_id) and edge == _edge(base, markdown, edge["source"], plan_id))
+        _require(_PLAN.fullmatch(plan_id)
+                 and edge == _edge(base, markdown, edge["source"], plan_id, edge["provenance"].get("proposal")))
         _validate_passage(overlay["passage"], markdown)
     except RegistryError:
         raise
