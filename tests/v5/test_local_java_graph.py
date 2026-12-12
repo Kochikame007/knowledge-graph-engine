@@ -121,6 +121,73 @@ class LocalJavaGraphTests(unittest.TestCase):
         absent = _id("node", result["snapshot"]["repositoryId"], "APIEndpoint", ["second", "GET", "/chosen", ""])
         self.assertEqual(graph.traverse(result, absent, "outgoing", "HANDLED_BY")["outcome"], "no_match")
 
+    def test_competitor_inventory_keeps_narrow_owner_verb_and_path(self):
+        cases = (
+            ("scalar", "first", '@GetMapping("/chosen")', "", True),
+            ("path_array", "first", '@GetMapping(path = {"/elsewhere", "/chosen",})', "", True),
+            ("value_array", "first", '@GetMapping(value = {"elsewhere", "chosen"})', "", True),
+            ("unnamed_array", "first", '@GetMapping({"/chosen"})', "", True),
+            ("disjoint_array", "first", '@GetMapping(path = {"/other", "/another"})', "", False),
+            ("same_path_other_owner", "second", '@GetMapping(path = {"/chosen"})', "", False),
+            ("different_verb", "first", '@PostMapping(path = {"/chosen"})', "", False),
+            ("method_array", "first",
+             '@RequestMapping(method = {RequestMethod.GET, RequestMethod.POST}, value = {"/chosen"})', "", True),
+            ("unresolved", "first", '@GetMapping(path = URL)', "", True),
+            ("unresolved_different_verb", "first",
+             '@RequestMapping(method = RequestMethod.POST, path = URL)', "", False),
+            ("unknown_verb_disjoint_path", "first", '@RequestMapping(path = {"/other"}, method = VERB)', "", False),
+            ("unknown_verb_same_path", "first", '@RequestMapping(method = VERB, path = {"/chosen"})', "", True),
+            ("prefixed_unresolved", "first", '@GetMapping(path = URL)', '@RequestMapping("/prefix")', False),
+            ("prefixed_array_overlap", "first", '@GetMapping(path = {"/chosen"})',
+             '@RequestMapping(path = {"", "/prefix"})', True),
+            ("unresolved_prefix_overlap", "first", '@GetMapping(path = {"/chosen"})',
+             '@RequestMapping(path = PREFIX)', True),
+            ("unresolved_prefix_disjoint_suffix", "first", '@GetMapping(path = {"/different"})',
+             '@RequestMapping(path = PREFIX)', False),
+            ("explicit_import_with_static_wildcard", "first", '@GetMapping(path = {"/chosen"})', "", True),
+            ("argument_bound", "first", '@GetMapping(path = ' + " " * 1100 + 'URL)', "", True),
+        )
+        for name, owner, mapping, prefix, ambiguous in cases:
+            with self.subTest(name=name):
+                files = self.base()
+                rival = controller(owner, "alternative").replace("class Sample", "class Rival")
+                if name == "explicit_import_with_static_wildcard":
+                    rival = rival.replace("@RestController", "import static java.util.Collections.*;\n@RestController")
+                else:
+                    rival = rival.replace("import org.springframework.web.bind.annotation.GetMapping;",
+                                          "import org.springframework.web.bind.annotation.*;")
+                rival = rival.replace("@RestController\n", "@RestController\n" + (prefix + "\n" if prefix else ""))
+                rival = rival.replace('@GetMapping("/chosen")', mapping)
+                files[location("first", "Rival")] = "package fixture.first;\nclass Rival {}\n"
+                files[location("second", "Rival")] = "package fixture.second;\nclass Rival {}\n"
+                files[location(owner, "Rival")] = rival
+                # Change a tracked non-input path to retain a distinct fixture commit in every case.
+                files["readme.txt"] = name
+                directory, result, summary = self.build(self.commit(files), name)
+                repository = result["snapshot"]["repositoryId"]
+                endpoint = _id("node", repository, "APIEndpoint", ["first", "GET", "/chosen", ""])
+                handler = _id("node", repository, "JavaHandler", ["first", "GET", "/chosen", "",
+                              location("first"), "fixture.first.Sample", "primary"])
+                outgoing = graph.traverse(result, endpoint, "outgoing", "HANDLED_BY")
+                incoming = graph.traverse(result, handler, "incoming", "HANDLED_BY")
+                if ambiguous:
+                    self.assertEqual(outgoing["outcome"], "ambiguous")
+                    self.assertEqual(incoming["outcome"], "no_match")
+                    self.assertEqual(outgoing["edges"], [])
+                    self.assertEqual(incoming["edges"], [])
+                    self.assertNotIn(handler, (directory / "viewer.html").read_text(encoding="utf-8"))
+                    self.assertEqual(summary["coverage"]["pathCoverage"][location("first")]["outcome"],
+                                     "ambiguous_handler")
+                else:
+                    self.assertEqual(outgoing["outcome"], "matched")
+                    self.assertEqual(outgoing["edges"], incoming["edges"])
+                    self.assertEqual(outgoing["citations"], incoming["citations"])
+                other = _id("node", repository, "APIEndpoint", ["second", "GET", "/chosen", ""])
+                outcome = graph.traverse(result, other, "outgoing", "HANDLED_BY")["outcome"]
+                self.assertEqual(outcome, "ambiguous" if owner == "second" else "matched")
+                self.assertFalse(any(record["label"].endswith(".alternative") for record in result["nodes"].values()
+                                     if record["kind"] == "JavaHandler"))
+
     def test_dynamic_route_and_local_annotation_shadow_withhold(self):
         files = self.base()
         files[location("first")] = controller("first", "dynamic", "SETTING")

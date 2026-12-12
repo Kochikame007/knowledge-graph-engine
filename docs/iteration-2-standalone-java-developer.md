@@ -55,3 +55,26 @@ node demo-output/iteration2-java-developer/verify-edge.cjs handoff
 ```
 
 The Java build uses no governed state. Governed compatibility coverage here comes from the focused suites. The prior governed PiggyMetrics artifacts remain frozen. Independent QE owns the exact source witness freeze, one measured ordinary build, isolated negative controls, Windows Edge and the combined disposition. Use a fresh output directory so the Developer artifacts and frozen baseline remain available. [Active acceptance](iteration-2-standalone-java-graph.md#single-independent-gate)
+
+## Competing Spring mapping correction
+
+The replacement starts at `d1c1ba794d14b4acbea343c02b7ea0b217254fcc`. The frozen QE fixture reproduced an incorrect unique handler when the second trusted mapping used `path = {"/chosen"}`. The competitor pass previously dropped the entire annotation when its scalar matcher missed. [Active correction](iteration-2-standalone-java-graph.md#competing-spring-mapping-authority-hold)
+
+The standalone competitor inventory now recognizes literal scalar and array paths, including positional, `path` and `value` forms, and qualified literal HTTP method constraints. It combines known class prefixes with method paths. An unknown path or verb retains the established owner and any known verb, prefix or suffix. An incomplete module inventory blocks that module's uniqueness claims. Arrays and unresolved mappings serve as possible competitors only. Publication of positive routes still uses the existing literal controller and handler proof. Runtime request dispatch remains unknown.
+
+The original scalar and same-path array fixtures now yield `ambiguous` with no outgoing edge. The disjoint array still matches. In the additional unresolved-path fixture, the disputed endpoint is ambiguous, the former handler has no incoming matches, and the other module still matches. The focused table covers different verbs and owners, method arrays, unknown verbs with known paths, known prefixes, unknown prefixes with known suffixes, and the bounded annotation scan. Real Edge searches for `GET /chosen` in both disputed fixtures show only the unaffected module, with zero HTTP(S) page requests. [Original-input replay](../demo-output/iteration2-java-competition-developer/machine-corrections.json) · [Array outgoing](../demo-output/iteration2-java-competition-developer/array/outgoing.json) · [Array incoming](../demo-output/iteration2-java-competition-developer/array/incoming.json) · [Unresolved outgoing](../demo-output/iteration2-java-competition-developer/unresolved/outgoing.json) · [Unresolved incoming](../demo-output/iteration2-java-competition-developer/unresolved/incoming.json) · [Edge denial checks](../demo-output/iteration2-java-competition-developer/browser-withheld.json)
+
+The same clean PiggyMetrics commit and tree reproduced the existing graph revision, all three artifact SHA-256 digests above and all four exact directed edge and citation results. Edge rechecked both real routes and their readable citations at 1440 px and 390 px. The offline regression selection above passed 56 tests, covering standalone Java, retained Go behavior and governed reconciliation, ontology, reader context and sources. The Java source scope, pinned dependencies and artifact format remain as documented above. Independent QE owns the replacement verdict. [Exact replacement viewer](../demo-output/iteration2-java-competition-developer/verified/viewer.html) · [Real Edge replay](../demo-output/iteration2-java-competition-developer/browser-verification.json)
+
+For the exact local build, use the commands above with a fresh output path. The focused case is `test_local_java_graph.LocalJavaGraphTests.test_competitor_inventory_keeps_narrow_owner_verb_and_path`. The preserved Developer scripts below write outputs into their own directory. To rerun them, copy them into a fresh sibling directory under `demo-output` so the frozen files remain available. The positive Edge script's argument names the exact Java build directory relative to that script.
+
+```powershell
+$env:PYTHONPATH='.;tests/v5;demo-output/clock-tree-sitter-trial/deps'
+$env:GIT_CONFIG_COUNT='0'
+python3.14 -B -m unittest test_local_java_graph.LocalJavaGraphTests.test_competitor_inventory_keeps_narrow_owner_verb_and_path
+python3.14 -B demo-output/<fresh-sibling>/replay.py
+node demo-output/<fresh-sibling>/verify-withheld.cjs
+node demo-output/<fresh-sibling>/verify-edge.cjs <build-directory>
+```
+
+[Replay script](../demo-output/iteration2-java-competition-developer/replay.py) · [Edge denial script](../demo-output/iteration2-java-competition-developer/verify-withheld.cjs) · [Positive Edge script](../demo-output/iteration2-java-competition-developer/verify-edge.cjs)

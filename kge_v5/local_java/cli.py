@@ -97,6 +97,7 @@ def _summary(document, coverage, used, boundaries):
                 coverage[document["citations"][item]["path"]][flag] = True
     unresolved = {"unsupported_text", "unsupported_manifest", "unsupported_module_declaration",
                   "unsupported_controller", "unsupported_java_authority", "route_inventory_budget",
+                  "route_inventory_unresolved",
                   "unsupported_route", "unresolved_owner", "ambiguous_handler", "incomplete_module_inventory",
                   "blob_budget"}
     categories = {}
