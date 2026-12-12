@@ -64,9 +64,13 @@ def envelope(request):
     schema = _object({"request": {"const": token}, "step": {"oneOf": choices}}, ("request", "step"))
     packet = {"request": token, "objective": request["objective"], "remainingReads": request["remainingReads"],
               "actions": actions, "results": [_projection(entry) for entry in request["history"]]}
+    return _wrap(packet, schema, _SYSTEM, token)
+
+
+def _wrap(packet, schema, instruction, token):
     # Escaped data cannot introduce any special-token marker into the raw Llama wrapper.
     data = canonical_json(packet).replace("<", "\\u003c").replace(">", "\\u003e")
-    prompt = ("<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n" + _SYSTEM
+    prompt = ("<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n" + instruction
               + "<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n" + data
               + "<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n")
     payload = {"model": MODEL, "prompt": prompt, "format": schema, "stream": False, "raw": True,
