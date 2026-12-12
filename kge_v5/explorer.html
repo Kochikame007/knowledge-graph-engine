@@ -138,11 +138,15 @@
     return kind.replace(/([a-z])([A-Z])/g, "$1 $2");
   }
 
+  function currentPath() {
+    return [...breadcrumbs, {id: current, graphMode, relationType, expanded}];
+  }
+
   function navigate(parent, id, click, name = display(id)) {
     if (!model.views[id]) return element(parent, "span", name + " (details unavailable)", "unavailable-detail");
     const button = element(parent, "button", name, "text-button");
     button.type = "button";
-    button.addEventListener("click", click || (() => openView(id, [...breadcrumbs, current], true)));
+    button.addEventListener("click", click || (() => openView(id, currentPath(), true)));
     return button;
   }
 
@@ -193,6 +197,12 @@
     if (limited) element(parent, "p", name + " continues beyond this snapshot. Use an authorized engine query or new export.", "muted");
   }
 
+  function citationLocation(record) {
+    const path = record.path || record.id;
+    if (record.startLine == null || record.endLine == null) return path + " · Whole file";
+    return path + ":" + record.startLine + (record.endLine > record.startLine ? "–" + record.endLine : "");
+  }
+
   function assertionList(parent, ids) {
     page(parent, ids, (item, id) => {
       const edge = model.proof[id];
@@ -203,8 +213,7 @@
       navigate(item, target);
       element(item, "div", id, "id muted");
       for (const record of edge.evidence) {
-        const location = record.path || record.id;
-        element(item, "div", record.startLine ? location + ":" + record.startLine : location, "id muted");
+        element(item, "div", citationLocation(record), "id muted");
       }
       limitNote(item, edge.evidenceLimited, "Evidence");
     });
@@ -223,7 +232,7 @@
       const branch = element(item, "details");
       element(branch, "summary", "Expand " + display(concept.id));
       const contents = element(branch, "div", undefined, "inline-children");
-      childList(contents, view.children, [...path, concept.id], false);
+      childList(contents, view.children, [...path, {id: concept.id}], false);
       limitNote(contents, view.limits.children, "Contents");
       branch.addEventListener("toggle", () => {
         branch.firstElementChild.textContent = (branch.open ? "Collapse " : "Expand ") + display(concept.id);
@@ -336,9 +345,8 @@
       const citations = new Map(ids.flatMap(id => model.proof[id].evidence).map(record => [record.id, record]));
       if (!citations.size) element(detail, "p", "No source evidence in this export.", "muted");
       page(detail, [...citations.values()], (row, record) => {
-        const range = record.startLine ? ":" + record.startLine + (record.endLine > record.startLine ? "–" + record.endLine : "") : "";
         const citation = element(row, "details");
-        element(citation, "summary", (record.path || record.id) + range, "id");
+        element(citation, "summary", citationLocation(record), "id");
         element(citation, "p", record.id, "id");
         if (record.contentDigest) element(citation, "p", "SHA-256 " + record.contentDigest, "id");
         if (record.snapshotId) element(citation, "p", record.snapshotId, "id");
@@ -427,15 +435,16 @@
     limitNote(container, limited, "Relationships");
   }
 
-  function openView(id, path, focus) {
+  function openView(id, path, focus, saved) {
     if (!model.views[id]) return;
     current = id;
     const neighborhood = model.views[id].neighborhood;
-    if ([...(neighborhood?.incoming || []), ...(neighborhood?.outgoing || [])]
+    if (saved?.graphMode) graphMode = saved.graphMode;
+    else if ([...(neighborhood?.incoming || []), ...(neighborhood?.outgoing || [])]
       .some(edge => model.proof[edge]?.type === "HANDLED_BY")) graphMode = "neighborhood";
-    relationType = "";
-    breadcrumbs = path.filter(Boolean);
-    expanded = false;
+    relationType = saved?.relationType ?? "";
+    breadcrumbs = path;
+    expanded = saved?.expanded ?? false;
     renderView();
     if (focus) title.focus();
   }
@@ -446,26 +455,27 @@
     trail.replaceChildren();
     if (breadcrumbs.length) {
       const previous = breadcrumbs.at(-1);
-      navigate(trail, previous, () => openView(previous, breadcrumbs.slice(0, -1), true), "Back to " + qualifiedName(previous));
+      navigate(trail, previous.id, () => openView(previous.id, breadcrumbs.slice(0, -1), true, previous),
+        "Back to " + qualifiedName(previous.id));
       trail.append(document.createTextNode(" · "));
     }
-    for (const [index, id] of breadcrumbs.slice(0, -1).entries()) {
-      navigate(trail, id, () => openView(id, breadcrumbs.slice(0, index), true));
+    for (const [index, entry] of breadcrumbs.slice(0, -1).entries()) {
+      navigate(trail, entry.id, () => openView(entry.id, breadcrumbs.slice(0, index), true, entry));
       trail.append(document.createTextNode(" / "));
     }
     document.getElementById("kind").textContent = view.concept.providerName ?
       label(view.concept.kind) + " / " + view.concept.providerName : label(view.concept.kind);
-    title.textContent = display(current);
+    title.textContent = qualifiedName(current);
     document.getElementById("identifier").textContent = current;
     const links = expanded ? view.expanded : view.collapsed;
     renderGraph(view, links);
     for (const button of roots.querySelectorAll("button")) {
-      button.setAttribute("aria-current", String(button.dataset.id === (breadcrumbs[0] || current)));
+      button.setAttribute("aria-current", String(button.dataset.id === (breadcrumbs[0]?.id || current)));
     }
 
     const children = section(view.concept.kind === "Discovery" ? "Participating app codes" : "Contents");
     if (view.children.length) {
-      childList(children, view.children, [...breadcrumbs, current], true);
+      childList(children, view.children, currentPath(), true);
     } else {
       element(children, "p", "No visible child records.", "muted");
     }
@@ -536,8 +546,7 @@
     }
     if (view.evidence.length) {
       page(evidence, view.evidence, (row, record) => {
-        element(row, "div", record.path || record.id, "id");
-        if (record.startLine) element(row, "div", "Lines " + record.startLine + "–" + record.endLine, "muted");
+        element(row, "div", citationLocation(record), "id");
         if (record.snapshotId) element(row, "div", record.snapshotId, "id muted");
       });
     } else {

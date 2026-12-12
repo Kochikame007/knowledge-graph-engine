@@ -168,19 +168,25 @@ def spring_authority_refresh(previous, proposal):
     return paths
 
 
+def inspected_changes(extraction, modified):
+    states = {}
+    for entry in extraction["coverage"]:
+        states.setdefault(entry["path"], set()).add(entry["state"])
+    return {path for path in modified if states.get(path) == {"INSPECTED"}}
+
+
 def stage_refresh(registry, existing, reader, proposal, application_id, *, provider_mappings=(), ledger=None):
     """Re-extract changed paths and preview precise retirement for proven deletions."""
     paths, inspect, retired = refresh_inputs(reader, proposal)
+    removed = retired.copy()
     if authority_paths := spring_authority_refresh(existing.get(proposal["repositoryId"]), proposal):
         paths = None
         retired.update(authority_paths)
     modules = {item["sourcePath"]: item["applicationId"] for item in registry.get("modules", [])
                if item["repositoryId"] == proposal["repositoryId"] and "sourcePath" in item}
     extraction = extract_snapshot(reader, paths=paths, module_paths=modules, ledger=ledger)
-    states = {}
-    for entry in extraction["coverage"]:
-        states.setdefault(entry["path"], set()).add(entry["state"])
-    retired.update(path for path in inspect if states.get(path) == {"INSPECTED"})
+    inspected = inspected_changes(extraction, inspect)
+    retired.update(inspected)
     if ledger is not None:
         retired.update(inspect)
     repository = next((item for item in registry.get("repositories", [])
@@ -190,4 +196,4 @@ def stage_refresh(registry, existing, reader, proposal, application_id, *, provi
                                      repository_scope=repository.get("ownershipMode") == "repository")
     return stage_contribution(registry, existing, candidate,
                               provider_mappings=provider_mappings, retired_paths=retired, ledger=ledger,
-                              incomplete_changes=proposal["truncated"])
+                              incomplete_changes=proposal["truncated"], handler_retired_paths=removed | inspected)

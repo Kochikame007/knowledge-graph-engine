@@ -1,6 +1,8 @@
+import json
 import unittest
 from dataclasses import replace
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from kge_v5.acquisition.java_spring import spring_post_inventory
@@ -599,6 +601,89 @@ public class Current {{
         self.assertIn("ENDPOINT_OWNER_UNRESOLVED", nearby["diagnostics"])
         self.assertEqual([row["properties"]["symbol"] for row in nearby["concepts"]
                           if row["kind"] == "CodeSymbol"], ["reporting"])
+
+    def test_module_route_remembers_unresolved_handlers_across_partial_restart(self):
+        files = self._module_route_files()
+        registry = {"enterpriseId": ENTERPRISE, "schemaVersion": "1.1",
+                    "repositories": [{"id": REPO, "ownershipMode": "repository"}]}
+        original_path, rival_path = "billing/Current.java", "billing/Rival.java"
+        rival = files[original_path].replace("class Current", "class Rival").replace("String billing()", "String rival()")
+
+        def prepare(data):
+            return prepare_contribution(REPO, None, self.extract(data, truncated=True), repository_scope=True)
+
+        original = prepare(files)
+        partial = prepare({key: value for key, value in files.items() if key != original_path} | {rival_path: rival})
+        simultaneous = prepare({**files, rival_path: rival})
+        omitted = prepare({key: value for key, value in files.items() if key != original_path})
+        historical = compile_graph(reconcile(registry, {REPO: original}))
+        route = next(row["id"] for row in original["concepts"] if row["kind"] == "APIOperation" and
+                     any(original["evidence"][key]["path"] == original_path for key in row["evidenceIds"]))
+        unaffected = {key: row for key, row in historical["concepts"].items() if
+                      any(historical["evidence"][cite]["path"] == "reporting/Current.java"
+                          for cite in row.get("evidenceIds", ()))}
+        historical_edge, = [edge for edge in historical["assertions"].values()
+                            if edge["from"] == route and edge["type"] == "HANDLED_BY"]
+
+        def hidden(stage):
+            graph = compile_graph(stage["model"])
+            self.assertNotIn("withheldModuleHandlers", graph)
+            self.assertNotIn("moduleHandlerConflicts", graph)
+            self.assertNotIn(route, graph["concepts"])
+            self.assertFalse(any(edge["from"] == route or edge["to"] == route for edge in graph["assertions"].values()))
+            self.assertTrue(all(graph["concepts"][key] == row for key, row in unaffected.items()))
+            query = GraphQuery(graph, allowed=lambda *_: True)
+            for symbol in (row["id"] for row in graph["concepts"].values() if row["kind"] == "CodeSymbol"):
+                reverse = query.connections(symbol, direction="incoming")["items"]
+                self.assertFalse(any(item["assertion"]["from"] == route for item in reverse))
+
+        first = stage_contribution(registry, {REPO: original}, partial)
+        hidden(first)
+        state = json.loads(json.dumps(first["contributions"]))
+        for observation in (partial, omitted, original, partial):
+            stage = stage_contribution(registry, state, observation)
+            hidden(stage)
+            self.assertIn("ENDPOINT_HANDLER_UNSEEN", stage["diagnostics"])
+            state = json.loads(json.dumps(stage["contributions"]))
+        premature = stage_contribution(registry, state, partial, retired_paths=(original_path,), incomplete_changes=True)
+        hidden(premature)
+        invalidated = stage_contribution(registry, state, partial, retired_paths=(original_path,), handler_retired_paths=())
+        hidden(invalidated)
+        first_conflict = stage_contribution(registry, {}, simultaneous)
+        hidden(stage_contribution(registry, json.loads(json.dumps(first_conflict["contributions"])), partial))
+        overload = files[original_path].rsplit("}", 1)[0] + (
+            '@GetMapping("/current") public String billing(int limit) { return "rival"; }\n}\n')
+        duplicate_and_rival = prepare({**files, original_path: overload, rival_path: rival})
+        overloaded = stage_contribution(registry, {}, duplicate_and_rival)
+        hidden(stage_contribution(registry, overloaded["contributions"], partial))
+        after_overload = stage_contribution(registry, overloaded["contributions"], partial, retired_paths=(original_path,))
+
+        retired = stage_contribution(registry, state, partial, retired_paths=(original_path,))
+        complete = stage_contribution(registry, state, {**partial, "complete": True})
+        for qualified in (retired, complete, after_overload):
+            self.assertNotIn("withheldModuleHandlers", qualified["contributions"][REPO])
+            graph = compile_graph(qualified["model"])
+            edge, = [row for row in graph["assertions"].values()
+                     if row["from"] == route and row["type"] == "HANDLED_BY"]
+            self.assertEqual(graph["concepts"][edge["to"]]["properties"]["symbol"], "rival")
+            query = GraphQuery(graph, allowed=lambda *_: True)
+            for direction, seed, target in (("outgoing", route, edge["to"]), ("incoming", edge["to"], route)):
+                self.assertEqual(query.paths(seed, target, direction=direction, edge_types=("HANDLED_BY",))["paths"][0]
+                                 ["assertionIds"], [edge["id"]])
+        self.assertEqual(historical["concepts"][historical_edge["to"]]["properties"]["symbol"], "billing")
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            ledger = VerificationLedger(path / "ledger", ENTERPRISE)
+            seal = lambda row: ledger._seal_contribution({**row, "verificationAudit": [], "extractionReceipts": []})
+            durable = stage_contribution(registry, {REPO: seal(original)}, seal(partial), ledger=ledger)
+            state_path = path / "state.json"
+            state_path.write_text(json.dumps(durable["contributions"]), encoding="utf-8")
+            restored = json.loads(state_path.read_bytes())
+            restarted = VerificationLedger(path / "ledger", ENTERPRISE)
+            hidden(stage_contribution(registry, restored, seal(partial), ledger=restarted))
+            restored[REPO].pop("withheldModuleHandlers")
+            with self.assertRaisesRegex(RegistryError, "VERIFICATION_MISMATCH"):
+                stage_contribution(registry, restored, seal(partial), ledger=restarted)
 
     def test_openapi_handler_requires_compatible_generator_and_unique_override(self):
         files = {

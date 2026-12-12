@@ -9,7 +9,7 @@ from kge_v5.acquisition.declarative import execute_declarative_job
 from kge_v5.sources.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
 from kge_v5.acquisition.extraction import extract_snapshot
-from kge_v5.freshness import refresh_inputs, refresh_proposal, spring_authority_refresh
+from kge_v5.freshness import inspected_changes, refresh_inputs, refresh_proposal, spring_authority_refresh
 from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
@@ -169,6 +169,7 @@ class IngestionRuntime:
         if settings is not None:
             checkpoint({"snapshotId": reader.snapshot_id})
         paths = retired = None
+        handler_retired = set()
         incomplete_changes = False
         source_base = settings["refreshFrom"].get(repository_id) if settings is not None else None
         prior = existing.get(repository_id)
@@ -195,6 +196,7 @@ class IngestionRuntime:
             change = refresh_proposal(self.onboarding.workspace, previous["graph"], scope, binding, source_base,
                                       actor=actor, policy=policy)
             paths, modified, retired = refresh_inputs(reader, change)
+            handler_retired = retired.copy()
             cross_file_facts = [fact for fact in prior["engineeringCandidates"] if MECHANISMS.has_correlated_output(fact)]
             if authority_paths := spring_authority_refresh(prior, change):
                 paths = None
@@ -235,6 +237,8 @@ class IngestionRuntime:
                 extracted, direct_review = direct_selection
                 if ledger.check_extraction(extracted, repository_id)["snapshotId"] != reader.snapshot_id:
                     raise RegistryError("VERIFICATION_MISMATCH")
+            if source_base is not None:
+                handler_retired.update(inspected_changes(extracted, modified))
             if http_provider:
                 extracted = admit_provider(reader, extracted, ledger, http_provider)
             if native_selection is not None:
@@ -315,5 +319,5 @@ class IngestionRuntime:
             contribution = ledger._seal_contribution({**contribution, "guidedFingerprint": fingerprint,
                                                      "guidedConfiguration": configuration})
         staged = stage_contribution(registry, existing, contribution, ledger=ledger, retired_paths=retired,
-                                    incomplete_changes=incomplete_changes)
+                                    incomplete_changes=incomplete_changes, handler_retired_paths=handler_retired)
         return staged, registry

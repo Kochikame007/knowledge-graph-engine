@@ -109,7 +109,7 @@ def _declared_module_boundaries(facts, evidence):
 
 def _module_endpoint_scopes(facts, evidence, boundaries):
     scopes, unresolved, handlers = {}, set(), {}
-    conflicts = set()
+    conflicts, ambiguous = set(), set()
     for index, fact in enumerate(facts):
         if (fact["kind"] != "api.operation" or not fact.get("method") or not fact.get("path")
                 or not fact.get("handler") or fact.get("springGetSlot") is True):
@@ -129,11 +129,13 @@ def _module_endpoint_scopes(facts, evidence, boundaries):
                 continue
             scopes[index] = scope
         key = scope, fact["method"], fact["path"], fact.get("version", "")
+        handler = fact["handler"], tuple(sorted(path.as_posix() for path in paths))
         if scope is not None and fact.get("competingHandlerDeclaration") is True:
             conflicts.add(key)
-        handlers.setdefault(key, set()).add((fact["handler"], tuple(sorted(paths))))
+            ambiguous.add((key, handler))
+        handlers.setdefault(key, set()).add(handler)
     conflicts.update(key for key, rivals in handlers.items() if len(rivals) > 1)
-    return scopes, unresolved, conflicts
+    return scopes, unresolved, conflicts, handlers, ambiguous
 
 
 def prepare_contribution(repository_id, application_id, extraction, *, reviewed=None,
@@ -189,8 +191,8 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             raise ModelError("EVIDENCE_MISSING")
     infer_boundaries = repository_scope and application_id is None and not configured and guided_http is None
     boundaries = _declared_module_boundaries(facts, evidence) if infer_boundaries else {}
-    endpoint_scopes, unresolved_owners, conflicts = (_module_endpoint_scopes(facts, evidence, boundaries)
-                                                     if infer_boundaries else ({}, set(), set()))
+    endpoint_scopes, unresolved_owners, conflicts, contenders, ambiguous = (
+        _module_endpoint_scopes(facts, evidence, boundaries) if infer_boundaries else ({}, set(), set(), {}, set()))
     if unresolved_owners:
         diagnostics.add("ENDPOINT_OWNER_UNRESOLVED")
     scoped_conflicts = {_id("api", _id("module", repository_id, scope.as_posix()), method, path, version)
@@ -439,6 +441,14 @@ def prepare_contribution(repository_id, application_id, extraction, *, reviewed=
             "diagnostics": sorted(diagnostics)}
     if scoped_conflicts:
         contribution["conflictingModuleEndpoints"] = sorted(scoped_conflicts)
+        contribution["moduleHandlerConflicts"] = {
+            _id("api", _id("module", repository_id, scope.as_posix()), method, path, version): [
+                [_id("api", repository_id, method, path, version), _id("symbol", repository_id, paths, handler),
+                 list(paths), ((scope, method, path, version), (handler, paths)) in ambiguous]
+                for handler, paths in sorted(contenders[scope, method, path, version])
+            ]
+            for scope, method, path, version in conflicts if scope is not None
+        }
     for field in ("correlationCoverage", "mechanismFingerprint", "acquisitionObservations", "springAuthorityCandidates"):
         if field in extraction:
             contribution[field] = extraction[field]
@@ -708,29 +718,46 @@ def _endpoint_handlers(contribution):
     return handlers
 
 
+def _module_handler_witnesses(repository, contribution):
+    witnesses = {}
+    for field in ("moduleHandlerConflicts", "withheldModuleHandlers"):
+        for endpoint, records in contribution.get(field, {}).items():
+            witnesses.setdefault(endpoint, set()).update(
+                (legacy, handler, tuple(paths), ambiguous) for legacy, handler, paths, ambiguous in records)
+    endpoints = {row["id"]: row["properties"] for row in contribution["concepts"]
+                 if row["kind"] == "APIOperation" and row.get("moduleEndpointScope") == 1}
+    for edge in contribution["assertions"]:
+        route = endpoints.get(edge["from"])
+        if edge["type"] == "HANDLED_BY" and route is not None:
+            legacy = _id("api", repository, route["method"], route["path"], route["version"])
+            evidence = contribution["evidence"]
+            paths = {evidence[key]["path"] for key in edge["evidenceIds"]}
+            java = tuple(sorted(path for path in paths if PurePosixPath(path).suffix == ".java"))
+            witnesses.setdefault(edge["from"], set()).add((legacy, edge["to"], java, False))
+    return witnesses
+
+
 def _module_endpoint_refresh(repository, previous, candidate, retired_paths):
     previous_handlers, candidate_handlers = map(_endpoint_handlers, (previous, candidate))
+    inherited = {} if candidate["complete"] else _module_handler_witnesses(repository, previous)
+    live_witnesses = _module_handler_witnesses(repository, candidate)
+    witnesses = {endpoint: {row for row in rows if not row[2] or not set(row[2]) <= retired_paths}
+                 for endpoint, rows in inherited.items()}
+    for endpoint, rows in live_witnesses.items():
+        witnesses.setdefault(endpoint, set()).update(rows)
     scoped = {}
     blocked = set(candidate.get("conflictingModuleEndpoints", ()))
     diagnostics = set()
+    for endpoint, rows in witnesses.items():
+        if endpoint not in blocked and (len({row[1] for row in rows}) > 1 or any(row[3] for row in rows)):
+            blocked.add(endpoint)
+            diagnostics.add("ENDPOINT_HANDLER_UNSEEN")
     for row in candidate["concepts"]:
         if row["kind"] != "APIOperation" or row.get("moduleEndpointScope") != 1:
             continue
         method, path, version = (row["properties"][key] for key in ("method", "path", "version"))
         legacy = _id("api", repository, method, path, version)
         handlers = candidate_handlers.get(row["id"], set())
-        if not candidate["complete"]:
-            # A differently named prior handler is still a competitor unless its
-            # implementation file was explicitly refreshed or retired.
-            rivals = previous_handlers.get(row["id"], set()) - handlers
-            for edge in previous["assertions"] if rivals else ():
-                if edge["type"] != "HANDLED_BY" or edge["from"] != row["id"] or edge["to"] not in rivals:
-                    continue
-                paths = {previous["evidence"][key]["path"] for key in edge["evidenceIds"]}
-                implementation = {path for path in paths if PurePosixPath(path).suffix == ".java"}
-                if not implementation & retired_paths:
-                    blocked.add(row["id"])
-                    diagnostics.add("ENDPOINT_HANDLER_UNSEEN")
         if row["id"] not in blocked:
             scoped.setdefault(legacy, set()).update(handlers)
     superseded = set()
@@ -743,12 +770,12 @@ def _module_endpoint_refresh(repository, previous, candidate, retired_paths):
 
     if not candidate["complete"]:
         retired = {row["id"] for row in previous.get("tombstones", ()) if row["kind"] == "APIOperation"}
-        previous_scoped_handlers = {row["id"] for row in previous["concepts"]
-                                    if row["kind"] == "CodeSymbol" and row.get("moduleEndpointScope") == 1}
+        previous_scoped_handlers = {row[1] for rows in inherited.values() for row in rows}
         scoped_before = {
             _id("api", repository, row["properties"]["method"], row["properties"]["path"], row["properties"]["version"])
             for row in previous["concepts"] if row["kind"] == "APIOperation" and row.get("moduleEndpointScope") == 1
         }
+        scoped_before.update(row[0] for rows in inherited.values() for row in rows)
         for row in candidate["concepts"]:
             key = row["id"]
             if row["kind"] != "APIOperation" or row.get("ownerId") != repository:
@@ -759,19 +786,20 @@ def _module_endpoint_refresh(repository, previous, candidate, retired_paths):
                     or key in scoped_before and not previously_unscoped):
                 blocked.add(key)
                 diagnostics.add("ENDPOINT_OWNER_UNRESOLVED")
-    return blocked, superseded, diagnostics
+    return blocked, superseded, diagnostics, witnesses
 
 
 def stage_contribution(registry, existing, candidate, *, provider_mappings=(), retired_paths=None, ledger=None,
-                       incomplete_changes=False):
+                       incomplete_changes=False, handler_retired_paths=None):
     """Stage a single repository update and retain older facts on partial coverage."""
     repository = candidate["repositoryId"]
     _check_attestation(candidate, ledger, registry)
     before = reconcile(registry, existing, provider_mappings=provider_mappings, ledger=ledger)
     updated = deepcopy(candidate)
     if previous := existing.get(repository):
-        blocked, superseded, diagnostics = _module_endpoint_refresh(repository, previous, candidate,
-                                                                    set(retired_paths or ()))
+        trusted_retired = retired_paths if handler_retired_paths is None else handler_retired_paths
+        blocked, superseded, diagnostics, witnesses = _module_endpoint_refresh(
+            repository, previous, candidate, set() if incomplete_changes else set(trusted_retired or ()))
         updated["diagnostics"] = sorted(set(updated["diagnostics"]) | diagnostics)
         if "coverageReport" in updated:
             updated["coverageReport"]["diagnostics"] = updated["diagnostics"]
@@ -849,6 +877,14 @@ def stage_contribution(registry, existing, candidate, *, provider_mappings=(), r
                 previous.get("applicationIds", [previous["applicationId"]])
             ) | set(candidate.get("applicationIds", [candidate["applicationId"]])))
         active_ids = {item["id"] for item in updated["concepts"]}
+        updated.pop("withheldModuleHandlers", None)
+        if not candidate["complete"]:
+            pending = {endpoint: [[legacy, handler, list(paths), ambiguous]
+                                  for legacy, handler, paths, ambiguous in sorted(rows)]
+                       for endpoint, rows in witnesses.items()
+                       if endpoint not in active_ids and rows}
+            if pending:
+                updated["withheldModuleHandlers"] = dict(sorted(pending.items()))
         withheld, no_longer_declared = _spring_authority_withdrawals(previous, updated, retired_paths, active_ids)
         withheld_ids = {row["id"] for record in withheld.values() for row in record["concepts"]}
         previous_module_rows = {row["id"]: row for row in previous.get("withheldModuleEndpoints", ())}
