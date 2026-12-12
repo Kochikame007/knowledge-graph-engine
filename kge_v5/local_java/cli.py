@@ -77,7 +77,7 @@ def load_parser(parser_class):
     traverse_attachment.add_argument("--revision", required=True, help="Exact overlay revision")
     traverse_attachment.add_argument("--direction", choices=("outgoing", "incoming"), required=True)
     traverse_attachment.add_argument("--relation", choices=RELATIONS, required=True)
-    task = commands.add_parser("agent-task", help="Run a local typed task using stdin JSONL or exact offline replay")
+    task = commands.add_parser("agent-task", help="Run a local typed task using stdin JSONL or exact replay")
     task.add_argument("--task", required=True, choices=("markdown-attachment/1",))
     task.add_argument("--base", type=Path, required=True)
     task.add_argument("--revision", required=True)
@@ -86,6 +86,10 @@ def load_parser(parser_class):
     task.add_argument("--objective")
     task.add_argument("--replay", type=Path, help="Replay the captured peer and verify every decision")
     task.add_argument("--capture-id", help="Require the exact capture ID during replay")
+    task.add_argument("--ollama-admission", type=Path, help="Exact reviewed local adapter enrollment")
+    task.add_argument("--ollama-case", choices=("clear", "ambiguous", "absent"), help="One enrolled objective")
+    task.add_argument("--ollama-launch", type=Path, help="Private exact disposable launch record")
+    task.add_argument("--ollama-launch-sha256", help="Pin the launch record before use")
     for command in (build, traverse, view, read_document, advice_export, advice_import,
                     inspect_attachment, confirm_attachment, traverse_attachment, task):
         command.add_argument("--json", action="store_true")

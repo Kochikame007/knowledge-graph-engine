@@ -53,13 +53,23 @@ def run(args):
         raise RegistryError("INVALID_ARGUMENT")
     if args.task not in _TASKS:
         raise RegistryError("TASK_NOT_REGISTERED")
+    live_options = (args.ollama_admission, args.ollama_case, args.ollama_launch, args.ollama_launch_sha256)
+    live = None
+    if any(value is not None for value in live_options):
+        if not all(live_options):
+            raise RegistryError("TASK_OLLAMA_SCOPE_DENIED")
+        from .task_ollama import Admission
+
+        live = Admission(args)
     directory = attachment._output(args.output, args.base, args.document)
     if args.replay and directory.is_relative_to(args.replay.absolute()):
         raise RegistryError("OUTPUT_WITHIN_TASK_CAPTURE")
     task = _TASKS[args.task](args.base, args.revision, args.document)
     original = _capture(args.replay, args.capture_id, args, task) if args.replay else None
-    session = Session(task, args.objective, session_id=original["sessionId"] if original is not None else None)
-    turns, files = [], {}
+    session = Session(task, live.objective if live is not None else args.objective,
+                      session_id=original["sessionId"] if original is not None else None)
+    peer = live.peer(task, session.session_id) if live is not None else None
+    turns, files, provider_audit = [], {}, []
     while session.result is None:
         request = session.request()
         if request is None:
@@ -68,7 +78,9 @@ def run(args):
         request_name, reply_name, decision_name = (prefix + suffix for suffix in
                                                   (".request.json", ".reply.bin", ".decision.json"))
         request_bytes = attachment._encode(request)
-        if original is None:
+        if peer is not None:
+            raw, audit = peer.receive(request)
+        elif original is None:
             sys.stdout.write(request_bytes.decode("ascii"))
             sys.stdout.flush()
             raw = sys.stdin.buffer.readline(MAX_REPLY_BYTES + 1)
@@ -78,6 +90,8 @@ def run(args):
                 raise RegistryError("TASK_CAPTURE_MISMATCH")
             raw = _read(args.replay, reply_name, MAX_REPLY_BYTES + 1)
         decision = session.receive(raw)
+        if peer is not None:
+            provider_audit.append(peer.record(audit, decision))
         decision_bytes = attachment._encode(decision)
         if original is not None and decision_bytes != _read(args.replay, decision_name, MAX_RESULT_BYTES + 2048):
             raise RegistryError("TASK_CAPTURE_MISMATCH")
@@ -92,6 +106,11 @@ def run(args):
     if original is not None and attachment._encode(result) != _read(args.replay, "result.json", 8192):
         raise RegistryError("TASK_CAPTURE_MISMATCH")
     files.update({"capture.json": attachment._encode(capture), "result.json": attachment._encode(result)})
+    if peer is not None:
+        files["provider-audit.json"] = attachment._encode({"admissionSha256": peer.admission_digest,
+                                                          "launchSha256": live.launch_sha,
+                                                          "case": live.case, "sessionId": session.session_id,
+                                                          "turns": provider_audit})
     if task.inspection_plan is not None:
         plan_bytes = attachment._encode(task.inspection_plan)
         if original is not None and plan_bytes != _read(args.replay, "inspection-plan.json",
