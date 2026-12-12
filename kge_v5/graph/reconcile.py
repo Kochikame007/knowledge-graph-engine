@@ -71,7 +71,7 @@ def _declared_module_boundaries(facts, evidence):
     return _declared_module_inventory(facts, evidence)[0]
 
 
-def _declared_module_inventory(facts, evidence):
+def _declared_module_inventory(facts, evidence, *, root=PurePosixPath(".")):
     projects = {}
     for fact in facts:
         if (fact["kind"] != "build.maven-project" or fact.get("adapter") != "maven"
@@ -83,7 +83,6 @@ def _declared_module_inventory(facts, evidence):
             path = PurePosixPath(paths.pop())
             if path.name == "pom.xml":
                 projects.setdefault(path.parent, []).append(fact)
-    root = PurePosixPath(".")
     declared, parents = {}, {}
     for parent, records in projects.items():
         for fact in records:
@@ -91,7 +90,7 @@ def _declared_module_inventory(facts, evidence):
                 if not isinstance(relative, str) or not relative or "$" in relative or "\\" in relative:
                     continue
                 path = PurePosixPath(relative)
-                if path.is_absolute() or ".." in path.parts or ":" in relative or path == root:
+                if path.is_absolute() or ".." in path.parts or ":" in relative or not path.parts:
                     continue
                 child = parent / path
                 declared.setdefault(parent, []).append(child)

@@ -3,7 +3,7 @@
 from collections import Counter
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from kge_v5.graph.compiler import canonical_json
@@ -94,6 +94,19 @@ def load_parser(parser_class):
     task.add_argument("--ollama-launch-sha256", help="Pin the launch record before use")
     task.add_argument("--host-admission", type=Path, help="Separate host-run Ollama checkpoint enrollment")
     task.add_argument("--host-admission-sha256", help="Exact independently frozen host-run enrollment digest")
+    mixed = commands.add_parser("mixed-agent", help="Plan and extract disjoint scopes from one exact local repository")
+    mixed.add_argument("--checkout", type=Path, required=True)
+    mixed.add_argument("--commit", required=True)
+    mixed.add_argument("--output", type=Path, required=True)
+    mixed.add_argument("--decision-stdin", action="store_true")
+    mixed.add_argument("--replay", type=Path)
+    mixed.add_argument("--capture-sha256")
+    mixed.add_argument("--ollama-admission", type=Path)
+    mixed.add_argument("--ollama-admission-sha256")
+    mixed.add_argument("--ollama-launch", type=Path)
+    mixed.add_argument("--ollama-launch-sha256")
+    mixed.add_argument("--json", action="store_true")
+    mixed.set_defaults(json=True)
     for command in (build, traverse, view, read_document, advice_export, advice_import,
                     inspect_attachment, confirm_attachment, traverse_attachment, task):
         command.add_argument("--json", action="store_true")
@@ -254,7 +267,7 @@ def _view(args):
     return {"revision": document["revision"], "snapshot": document["snapshot"], "viewer": str(args.output)}
 
 
-def _build(args, *, pinned=None, repository=None):
+def _build(args, *, pinned=None, repository=None, reactor_root=PurePosixPath(".")):
     if not source._OID.fullmatch(args.commit.encode("ascii", errors="replace")):
         raise RegistryError("INVALID_COMMIT")
     output = args.output.absolute()
@@ -274,8 +287,8 @@ def _build(args, *, pinned=None, repository=None):
         span = None if offsets is None else tuple(text.count("\n", 0, offset) + 1 for offset in offsets)
         return graph.citation(snapshot, path, blobs[path], span)
 
-    witnesses = proof.extract(texts, coverage, cite)
-    document = graph.validate(graph.project(snapshot, witnesses), pinned_bytes=blobs)
+    witnesses = proof.extract(texts, coverage, cite, reactor_root=reactor_root)
+    document = graph.validate(graph.project(snapshot, witnesses, reactor_root=reactor_root), pinned_bytes=blobs)
     serialized = (canonical_json(document) + "\n").encode()
     if len(serialized) > MAX_BUNDLE:
         raise RegistryError("JAVA_GRAPH_BUDGET_EXCEEDED")
@@ -323,6 +336,10 @@ def run(args):
         return actions[args.command](args)
     if args.command == "agent-task":
         from kge_v5.local_intake.task_cli import run
+
+        return run(args)
+    if args.command == "mixed-agent":
+        from kge_v5.local_intake.mixed_cli import run
 
         return run(args)
     document = graph.load(args.directory, args.revision)

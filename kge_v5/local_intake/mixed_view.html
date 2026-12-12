@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Repository graph overview</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#152d29;background:#f5f7f2}*{box-sizing:border-box}
+body{margin:0}main{max-width:1080px;margin:auto;padding:clamp(1rem,4vw,3rem)}
+h1{font-size:clamp(1.7rem,4vw,3rem);margin:0;line-height:1.15}h2,h3{line-height:1.25;margin:.25rem 0 .5rem}
+header{background:#143b32;color:#f3fff8;padding:clamp(1rem,3vw,2rem);border-radius:.75rem}
+header p{margin:.65rem 0 0;color:#d5ece1}code,li,dd,summary,h1,h3,p,small{overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.8rem;margin:1rem 0}
+dl div,article,details{border:1px solid #bfd2c6;border-radius:.5rem;background:#fff;padding:1rem;min-width:0}
+dd{margin:0;font-size:1.4rem;font-weight:700}.scopes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}
+article:first-child{border:2px solid #27654d}a{color:#155b41;text-underline-offset:.18em}a:focus-visible,summary:focus-visible{outline:3px solid #b75224;outline-offset:3px}
+summary{cursor:pointer;font-weight:650}ul{padding-left:1.2rem}article details{margin-top:1rem}small{display:block;color:#3d534d}
+.membership{margin:1.15rem 0 1.5rem}.root-node{display:inline-block;max-width:100%;padding:.35rem .9rem;border:1px solid #397054;border-radius:.35rem;background:#e2f3e8;font-weight:700;overflow-wrap:anywhere}
+.membership ul{list-style:none;padding:0 0 0 2rem;margin:0 0 0 1rem;border-left:2px solid #397054}
+.membership li{position:relative;display:flex;align-items:center;gap:.4rem .65rem;flex-wrap:wrap;padding:.65rem 0 0}
+.membership li::before{content:"";position:absolute;width:1.55rem;border-top:2px solid #397054;left:-2rem;top:1.55rem}
+.membership li::after{content:"";position:absolute;border:5px solid transparent;border-left-color:#397054;left:-.5rem;top:calc(1.55rem - 4px)}
+.membership a{font-weight:650;padding:.12rem .45rem;border:1px solid #bfd2c6;background:#fff;border-radius:.3rem;max-width:100%}
+.edge-label{font-size:.84rem;color:#3b554a}article:focus{outline:3px solid #b75224;outline-offset:3px}
+</style>
+</head>
+<body><main>
+<header><h1 id="repository"></h1><p id="revision"></p><p id="focus"></p></header>
+<nav class="membership" aria-label="Directed repository membership"><div class="root-node" id="root-node"></div><ul id="membership-edges"></ul></nav>
+<section><h2>Inventory coverage</h2><dl id="counts"></dl><p id="dispositions"></p><details><summary>Families with unrepresented entries</summary><ul id="families"></ul></details></section>
+<section><h2>Represented scopes</h2><p>Manifest citations establish static membership. Graph links below open each scope's evidence. Runtime and inter-scope dependencies remain unknown.</p><div id="scopes" class="scopes"></div></section>
+</main><script type="application/json" id="data">__KGE_MIXED_VIEW__</script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent);
+const make=(parent,tag,text)=>{const item=document.createElement(tag);item.textContent=text;parent.append(item);return item;};
+const byId=id=>document.getElementById(id);
+byId('repository').textContent=data.repository;
+byId('root-node').textContent='Repository · '+data.repository;
+byId('revision').textContent='Git commit '+data.binding.commit;
+byId('focus').textContent='First proved scope · '+data.children[0].label+' · '+data.decisionActor;
+for(const [key,title] of [['tracked','Tracked entries'],['detected','Recognized lane'],['adapterAdmitted','Adapter admitted'],['represented','Represented in artifacts']]){
+  const item=make(byId('counts'),'div','');make(item,'dt',title);make(item,'dd',String(data.coverage[key]));
+}
+byId('dispositions').textContent=Object.entries(data.coverage.dispositions).map(([key,value])=>key+' '+value).join(' · ');
+const families=Object.entries(data.categories).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+for(const [category,count] of families.slice(0,24))make(byId('families'),'li',category+' · '+count);
+if(families.length>24)make(byId('families'),'li','24 of '+families.length+' families shown. See inventory.json.');
+for(const child of data.children){
+  const membership=data.memberships.find(item=>item.scope===child.scope);
+  const branch=make(byId('membership-edges'),'li','');make(branch,'span','Static membership').className='edge-label';
+  const scopeLink=make(branch,'a',child.label);scopeLink.href='#'+child.scope;
+  const row=make(byId('scopes'),'article','');row.id=child.scope;row.tabIndex=-1;
+  scopeLink.addEventListener('click',()=>row.focus());
+  make(row,'h3',child.label);make(row,'p',(child.lane==='go'?'Go module':'Maven reactor')+' · '+child.root);
+  make(row,'small',child.revision);const link=make(row,'a','Open '+child.label+' graph');link.href=child.artifacts['viewer.html'].path;
+  const relationships={...(child.lane==='go'?{DECLARES:0,CALLS:0}:{DECLARES_MODULE:0,OWNS_ENDPOINT:0,HANDLED_BY:0}),...child.relationships};
+  make(row,'p',Object.entries(relationships).map(([name,count])=>name+' '+count).join(' · '));
+  const gaps=Object.entries(child.proofOutcomes).filter(([,count])=>count>0);
+  if(gaps.length){const block=make(row,'details','');make(block,'summary','Static proof outcomes');const list=make(block,'ul','');
+    for(const [name,count] of gaps.slice(0,20))make(list,'li',name+' · '+count);
+    if(gaps.length>20)make(list,'li','20 of '+gaps.length+' outcomes shown. See repository.json.');}
+  if(child.modules.length){const list=make(row,'ul','');for(const module of child.modules.slice(0,12))make(list,'li',module.label+' · '+module.path);
+    if(child.modules.length>12)make(list,'li','12 of '+child.modules.length+' modules shown. See repository.json.');}
+  const proof=make(row,'details','');make(proof,'summary','Pinned manifest citations');const list=make(proof,'ul','');
+  const manifests=membership.manifests;
+  for(const loc of manifests.slice(0,12))make(list,'li',loc.path+' · whole file · SHA-256 '+loc.sha256+(loc.conditionalLayoutExcluded?' · conditional profile layout excluded':''));
+  if(manifests.length>12)make(list,'li','12 of '+manifests.length+' manifests shown. See scopes.json.');
+  if(membership.defaultLayouts.length)make(proof,'p','Default-only Maven layout · '+membership.defaultLayouts.length+' inspected source scopes · src/main/java. See scopes.json for each layout witness.');
+}
+</script></body></html>

@@ -41,7 +41,7 @@ def _node_id(snapshot, kind, key):
     return _id("node", snapshot["repositoryId"], kind, key)
 
 
-def project(snapshot, proof):
+def project(snapshot, proof, *, reactor_root=PurePosixPath(".")):
     facts, evidence, projects, boundaries, parents, endpoints, conflicts = proof
     nodes, edges, citations = {}, {}, {}
 
@@ -61,7 +61,7 @@ def project(snapshot, proof):
         edges[item] = {"id": item, "source": source, "relation": relation, "target": target,
                        "citations": retain(ids)}
 
-    root = PurePosixPath(".")
+    root = reactor_root
     module_ids = {}
     for path in (root, *sorted(parents)):
         if path not in projects:

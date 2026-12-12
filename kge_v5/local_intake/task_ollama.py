@@ -84,7 +84,7 @@ def _write(directory, name, raw):
 
 
 class LivePeer:
-    def __init__(self, admission, session_id):
+    def __init__(self, admission, session_id, *, terminal_turn=None):
         self.admission = admission
         self.session_id = session_id
         self.provider = OllamaProvider({"url": admission.launch.address, "allowLoopbackHttp": True, "localOnly": True,
@@ -98,6 +98,7 @@ class LivePeer:
         self.attempt = 0
         self.stopped = False
         self.admission_digest = admission.digest
+        self.terminal_turn = terminal_turn
 
     def _reserve(self):
         root = planning.local_path(self.admission.claims, fresh=True)
@@ -127,10 +128,11 @@ class LivePeer:
                             "model": reader.MODEL, "digest": reader.MODEL_DIGEST}
 
     def receive(self, request):
-        host_run = self.admission.host_run
-        expected_turn = 5 if host_run else self.attempt + 1
+        terminal_turn = self.terminal_turn if self.terminal_turn is not None else (5 if self.admission.host_run else None)
+        expected_turn = terminal_turn if terminal_turn is not None else self.attempt + 1
         if (self.stopped or request["sessionId"] != self.session_id or request["objective"] != self.admission.objective
-                or request["turn"] != expected_turn or request["turn"] > 5 or host_run and self.attempt):
+                or request["turn"] != expected_turn or request["turn"] > 5
+                or terminal_turn is not None and self.attempt):
             raise RegistryError("TASK_OLLAMA_SCOPE_DENIED")
         self.attempt += 1
         prefix = f"turn-{self.attempt:02}"
@@ -183,7 +185,7 @@ class LivePeer:
             audit["status"] = error.code if isinstance(error, RegistryError) else "TASK_OLLAMA_EVIDENCE_UNAVAILABLE"
             translated = b""
             self.stopped = True
-        if host_run:
+        if terminal_turn is not None:
             audit["elapsedMs"] = round((monotonic() - started) * 1000)
         return translated, audit
 

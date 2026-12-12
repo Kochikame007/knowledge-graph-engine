@@ -108,7 +108,7 @@ def _output_ready(directory):
         raise RegistryError("OUTPUT_PARENT_MISSING")
 
 
-def _build(args, *, pinned=None, repository_name=None):
+def _build(args, *, pinned=None, repository_name=None, module_hint=None):
     output = args.output.absolute()
     _output_ready(output)
     output = output.resolve()
@@ -124,7 +124,8 @@ def _build(args, *, pinned=None, repository_name=None):
     audit = {}
     files, definitions, calls, paths, definition_counts, call_counts, module, field_proofs = proof.analyze(
         go, manifests, skipped, go_parser, profile=profile, audit=audit)
-    document, proved, field_witnesses = bundle.build(module or name, commit, files, definitions, calls, field_proofs)
+    document, proved, field_witnesses = bundle.build(module_hint or module or name, commit, files, definitions, calls,
+                                                       field_proofs)
     bundle.validate(document, files=files, proven=proved)
     serialized = (canonical_json(document) + "\n").encode()
     if len(serialized) > bundle.MAX_BUNDLE:

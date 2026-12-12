@@ -289,7 +289,7 @@ def _route_keys(route):
         yield "suffix", route[position:]
 
 
-def extract(texts, coverage, cite):
+def extract(texts, coverage, cite, *, reactor_root=PurePosixPath(".")):
     facts, verified, projects, evidence, shadows, inventories = [], {}, {}, {}, set(), {}
     for path, source in texts.items():
         if coverage[path]["category"] == "java":
@@ -334,10 +334,10 @@ def extract(texts, coverage, cite):
                 if spans:
                     verified[index] = path, spans[-1][0]
 
-    boundaries, parents = _declared_module_inventory(facts, evidence)
+    boundaries, parents = _declared_module_inventory(facts, evidence, root=reactor_root)
     # A nearest tracked but unreadable or unproved POM is still a boundary.
     for path, details in coverage.items():
-        if details["category"] == "maven" and path != "pom.xml":
+        if details["category"] == "maven" and PurePosixPath(path).parent != reactor_root:
             boundaries.setdefault(PurePosixPath(path).parent, None)
     scopes, unresolved, conflicts, _, _ = _module_endpoint_scopes(facts, evidence, boundaries)
     def owner(path):
