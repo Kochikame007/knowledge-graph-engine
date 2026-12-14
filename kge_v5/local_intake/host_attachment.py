@@ -25,7 +25,7 @@ def _tokens(text):
     return tuple(_WORDS.findall(text.casefold()))
 
 
-def _references(text):
+def _references(text, *, include_provenance=False):
     visible = []
     end = 0
     for opening in _LINK_OPEN.finditer(text):
@@ -42,11 +42,13 @@ def _references(text):
     for opaque in (_URI, _TAG):
         text = opaque.sub(" ", text)
 
-    def add(kind, label):
+    def add(kind, label, explicit=False):
         if kind == "MavenModule":
             label = label.rstrip(".")
         key = label if kind == "APIEndpoint" else label.casefold()
-        refs.setdefault((kind, key), {"kind": kind, "label": label})
+        record = refs.setdefault((kind, key), {"kind": kind, "label": label})
+        if include_provenance:
+            record["explicit"] = record.get("explicit", False) or explicit
 
     # Own URL tokens so a dash inside a path cannot become a module reference.
     for match in reversed(list(_HTTP.finditer(text))):
@@ -54,7 +56,7 @@ def _references(text):
         add("APIEndpoint", method.upper() + " " + path)
         text = text[:match.start()] + " " + text[match.end():]
     for match in _MODULE.finditer(text):
-        add("MavenModule", match[1])
+        add("MavenModule", match[1], explicit=True)
     for match in _LABEL.finditer(text):
         add("MavenModule", match[0])
     return list(refs.values())

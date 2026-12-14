@@ -45,7 +45,7 @@ def _coverage(result, output):
             "representedEntries": sum(item["represented"] for item in records)}
 
 
-def _write(output, plan, status, reason, *, discovered=None):
+def _write(output, plan, status, reason, *, discovered=None, onboarding_receipt=None, existing_graph_context=None):
     encoded = (canonical_json(plan) + "\n").encode()
     if len(encoded) > planning.MAX_PLAN_BYTES:
         raise RegistryError("LOCAL_PLAN_BUDGET_EXCEEDED")
@@ -75,6 +75,12 @@ def _write(output, plan, status, reason, *, discovered=None):
             result["artifacts"].update({key: str(path).replace("\\", "/").rsplit("/", 1)[-1]
                                         for key, path in built["artifacts"].items()})
         (temporary / "plan.json").write_bytes(encoded)
+        if onboarding_receipt is not None:
+            _save(temporary, "onboarding-receipt.json", onboarding_receipt)
+            result["artifacts"]["onboardingReceipt"] = "onboarding-receipt.json"
+        if existing_graph_context is not None:
+            _save(temporary, "existing-graph-context.json", existing_graph_context)
+            result["artifacts"]["existingGraphContext"] = "existing-graph-context.json"
         _save(temporary, "status.json", result)
         _output_ready(output)
         if output.exists():

@@ -1,14 +1,16 @@
-"""Local CLI entry and standalone artifact export."""
+"""Build pinned Go graph artifacts and expose local traversal, readers, and viewer export."""
 
 import json
-from pathlib import Path
+import re
 import sys
+from html import escape
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from kge_v5.graph.compiler import canonical_json
 from kge_v5.graph.explorer import render_data
 from kge_v5.graph.query import TraversalBudget
-from kge_v5.local_go import answer, build_profile, bundle, coverage, declarations, proof, source, topology
+from kge_v5.local_go import answer, build_profile, bundle, coverage, declarations, proof, source, topology, viewer_preview
 from kge_v5.sources.registry import RegistryError
 
 
@@ -147,7 +149,7 @@ def _build(args, *, pinned=None, repository_name=None, module_hint=None):
     if field_witnesses:
         summary["fieldReceiverProofs"] = field_witnesses
     viewer_payload = {"bundle": document, "revision": summary["revision"], "tree": tree,
-                      "profile": profile.summary(), "declarations": addition}
+                      "profile": profile.summary(), "declarations": addition, "trackedEntries": total}
     artifacts = {"bundle": "bundle.json", "declarations": "declarations.json", "summary": "summary.json",
                  "viewer": "viewer.html"}
     if topology_inputs is not None:
@@ -155,8 +157,7 @@ def _build(args, *, pinned=None, repository_name=None, module_hint=None):
         summary["topology"] = {"revision": application["revision"], **topology_report}
         viewer_payload["topology"] = application
         artifacts["topology"] = "topology.json"
-    viewer_data = render_data(viewer_payload)
-    template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
+    viewer = _render_viewer(viewer_payload)
     with TemporaryDirectory(prefix=".kge-go-", dir=output.parent) as staging:
         ready = Path(staging) / "result"
         ready.mkdir()
@@ -165,7 +166,7 @@ def _build(args, *, pinned=None, repository_name=None, module_hint=None):
         if "topology" in artifacts:
             (ready / artifacts["topology"]).write_bytes((canonical_json(application) + "\n").encode())
         (ready / "summary.json").write_bytes((canonical_json(summary) + "\n").encode())
-        (ready / "viewer.html").write_text(template.replace("__KGE_GO_DATA__", viewer_data, 1), encoding="utf-8")
+        (ready / "viewer.html").write_text(viewer, encoding="utf-8")
         _output_ready(output)
         if output.exists():
             output.rmdir()
@@ -177,6 +178,27 @@ def _build(args, *, pinned=None, repository_name=None, module_hint=None):
         console_summary["topology"] = {key: value for key, value in summary["topology"].items()
                                        if key != "representedFiles"}
     return {**console_summary, "artifacts": {key: str(output / filename) for key, filename in artifacts.items()}}
+
+
+def _render_viewer(payload, *, static_preview=None):
+    """Bundle the browser sources and escaped graph data into one offline HTML file."""
+    directory = Path(__file__).parent
+    template = (directory / "viewer.html").read_text(encoding="utf-8")
+    assets = {
+        "GO_STYLE": "viewer.css",
+        "GO_VIEWER": "viewer.js",
+        "GO_LAYOUT": "graph_layout.js",
+        "FULL_GRAPH": "full_graph.js",
+    }
+    embedded = {
+        f"__KGE_{marker}__": (directory / name).read_text(encoding="utf-8")
+        for marker, name in assets.items()
+    }
+    embedded["__KGE_GO_DATA__"] = render_data(payload)
+    embedded["__KGE_GO_PREVIEW__"] = viewer_preview.render_preview(payload) if static_preview is None else static_preview
+    embedded.update({f"__KGE_GO_{key}__": escape(value) for key, value in viewer_preview.snapshot(payload).items()})
+    # Replace only placeholders in the template. Source text can contain a marker verbatim.
+    return re.sub("|".join(embedded), lambda match: embedded[match[0]], template)
 
 
 def _read_bundle(path):

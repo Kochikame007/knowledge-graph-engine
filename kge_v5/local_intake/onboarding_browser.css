@@ -1,0 +1,79 @@
+/* Responsive onboarding form and review. The graph uses its own bundled viewer. */
+:root {
+  color-scheme: dark;
+  font: 1rem/1.5 system-ui, sans-serif;
+  background: #101a24;
+  color: #f0f5f9;
+  --muted: #b2c4d2;
+  --border: #405b6e;
+  --panel: #182735;
+  --accent: #9ce9de;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0 }
+main { max-width: 52rem; margin: auto; padding: clamp(1rem, 5vw, 3rem) }
+header { margin-bottom: 1.4rem }
+header p { margin: .4rem 0; color: var(--muted) }
+.product { display: flex; align-items: baseline; gap: .75rem; color: var(--accent); font-weight: 750 }
+.product span { color: var(--muted); font-size: .875rem; font-weight: 500 }
+h1 { font-size: clamp(1.85rem, 6vw, 3rem); line-height: 1.15; letter-spacing: -.04em; margin: .6rem 0 }
+h2 { font-size: 1.2rem; margin: 0 0 .75rem }
+h3 { font-size: 1rem; margin: .9rem 0 .3rem }
+p { margin: .55rem 0 }
+.steps { display: flex; gap: clamp(.45rem, 2vw, 1rem); margin: 0 0 1rem; padding: 0; list-style: none }
+.steps li { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .9rem }
+.steps li span {
+  display: grid; place-items: center; width: 1.45rem; height: 1.45rem;
+  border: 1px solid var(--border); border-radius: 50%;
+}
+.steps [aria-current] { color: var(--accent); font-weight: 650 }
+.steps [aria-current] span { border-color: var(--accent) }
+section {
+  padding: clamp(1rem, 4vw, 1.65rem); margin-bottom: 1rem; background: var(--panel);
+  border: 1px solid var(--border); border-radius: .75rem; overflow-wrap: anywhere;
+}
+label { display: block; margin: .9rem 0 .3rem; font-weight: 630 }
+label span, small { color: var(--muted); font-size: .875rem; font-weight: 400 }
+label span { margin-left: .35rem }
+small { display: block; margin-top: .25rem }
+input:not([type="radio"]), textarea {
+  display: block; width: 100%; padding: .65rem .75rem; color: inherit;
+  background: #101e2a; border: 1px solid var(--border); border-radius: .35rem; font: inherit;
+}
+input::placeholder { color: #a2b3c1 }
+input::file-selector-button {
+  color: inherit; background: #2a4152; border: 0; border-radius: .25rem;
+  padding: .3rem .6rem; margin-right: .65rem; font: inherit; cursor: pointer;
+}
+details { margin-top: 1rem }
+summary { width: fit-content; cursor: pointer; color: var(--accent) }
+button, .button {
+  display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem .85rem;
+  margin-top: 1rem; border: 1px solid transparent; border-radius: .35rem; font: inherit;
+  font-weight: 700; color: #102a29; background: var(--accent); text-decoration: none; cursor: pointer;
+}
+button:disabled { opacity: .58; cursor: wait }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+.section-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .4rem }
+.secondary { margin: 0; color: var(--accent); border-color: var(--border); background: transparent }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35rem 1rem }
+.facts dd { margin: 0 }
+.facts dt { color: var(--muted) }
+.citations { padding-left: 1.3rem }
+.citations li + li { margin-top: .55rem }
+fieldset { min-width: 0; margin: 1rem 0 0; border: 1px solid var(--border); border-radius: .35rem }
+legend { font-weight: 650 }
+#goal-choices label { margin: .4rem 0; font-weight: 500 }
+#goal-choices input { margin-right: .5rem; accent-color: var(--accent) }
+.status { min-height: 1.5rem; padding: 0 .15rem; color: var(--muted) }
+.status[data-error] { color: #ffc0a9 }
+#batch-warnings:empty { display: none }
+.review-item { padding-top: .65rem; margin-top: .65rem; border-top: 1px solid var(--border) }
+.review-item pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: var(--muted) }
+.review-item button + button { margin-left: .5rem }
+.review-item select { max-width: 100%; padding: .45rem; font: inherit }
+@media (max-width: 30rem) {
+  .facts { display: block }
+  .facts dd { margin-bottom: .5rem }
+}

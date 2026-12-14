@@ -1,0 +1,3 @@
+# Preserve the byte-verified runtime schema and bundled browser assets on every checkout.
+docs/iteration-0-schema/minimal-repository.schema.json text eol=lf
+kge_v5/workspace_ui/assets/** text eol=lf

@@ -673,6 +673,8 @@ def main(argv=None):
     if argv and argv[0] == "repo-graph":
         if args.command == "build" and args.input is not None:
             return 4 if result["status"] in {"ambiguous", "unsupported", "stale"} else 0
+        if args.command == "onboard" and args.onboarding_action == "confirm":
+            return 0 if result["status"] == "plan-ready" else 4
         if args.command == "advice-import":
             return 0 if result["validation"] == "validated" else 4
         if args.command in {"agent-task", "mixed-agent"}:

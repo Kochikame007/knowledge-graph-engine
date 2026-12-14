@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Build a repository graph · KGE</title>
+  <link rel="stylesheet" href="onboard.css">
+  <script src="onboard.js" defer></script>
+</head>
+<body>
+  <!-- Forms submit only to the loopback service for this session. -->
+  <main>
+    <header>
+      <p class="product">KGE <span>Knowledge Graph Engine</span></p>
+      <h1>Build a repository graph</h1>
+      <p>Pin a repository, review the context, then build a graph you can explore.</p>
+    </header>
+    <nav aria-label="Progress">
+      <ol class="steps">
+        <li aria-current="step" id="step-source"><span>1</span> Inputs</li>
+        <li id="step-review"><span>2</span> Review</li>
+        <li id="step-graph"><span>3</span> Graph</li>
+      </ol>
+    </nav>
+    <noscript><p class="status">Open this page in a browser with JavaScript enabled to review inputs and build the graph.</p></noscript>
+    <section id="source" aria-labelledby="source-title">
+      <h2 id="source-title">Repository and context</h2>
+      <form id="source-form">
+        <div id="public-repository-input">
+          <label for="repository">GitHub repository URL</label>
+          <input type="url" id="repository" inputmode="url" placeholder="https://github.com/owner/repository"
+            required maxlength="200" spellcheck="false" aria-describedby="repository-help">
+          <small id="repository-help">Use the main page URL of a public repository.</small>
+        </div>
+        <p id="local-checkout" hidden></p>
+        <div id="existing-graph-choice" hidden>
+          <label><input type="checkbox" id="existing-graph-input" aria-describedby="existing-graph-help"> Use existing graph</label>
+          <small id="existing-graph-help">Compare your onboarding note with the prior graph selected when KGE launched.</small>
+        </div>
+        <label for="graph-documents">Markdown documents for the graph <span>Optional</span></label>
+        <input type="file" id="graph-documents" multiple accept=".md,.markdown,text/markdown"
+          aria-describedby="graph-documents-help">
+        <small id="graph-documents-help">Up to 8 files, 64 KiB each. The agent selects useful passages. KGE keeps validated links and their excerpts.</small>
+        <details>
+          <summary>Commit and goal options</summary>
+          <label for="commit">Commit SHA <span>Optional</span></label>
+          <input id="commit" maxlength="40" pattern="[a-fA-F0-9]{40}" spellcheck="false"
+            aria-describedby="commit-help">
+          <small id="commit-help">Leave blank to pin the current default branch tip.</small>
+          <label for="goal">Goal <span>Optional</span></label>
+          <textarea id="goal" rows="2" maxlength="2048"></textarea>
+          <label for="document">Markdown document <span>Optional onboarding context</span></label>
+          <input type="file" id="document" accept=".md,.markdown,text/markdown" aria-describedby="document-help">
+          <small id="document-help">KGE keeps this note with the onboarding review. Use graph documents for passage-only retention.</small>
+        </details>
+        <button type="submit" id="review-button">Review inputs</button>
+      </form>
+    </section>
+    <section id="review" aria-labelledby="review-title" hidden>
+      <div class="section-header">
+        <h2 id="review-title" tabindex="-1">Review what KGE understood</h2>
+        <button type="button" id="edit-inputs" class="secondary">Edit inputs</button>
+      </div>
+      <dl class="facts">
+        <dt>Repository</dt><dd id="review-repository"></dd>
+        <dt>Pinned commit</dt><dd><code id="review-commit"></code></dd>
+        <dt>Context document</dt><dd id="review-document"></dd>
+        <dt>Graph documents</dt><dd id="review-graph-documents"></dd>
+      </dl>
+      <h3>Goal</h3>
+      <p id="review-goal"></p>
+      <ul id="note-goals" class="citations" hidden></ul>
+      <div id="existing-graph-review" hidden>
+        <h3>Existing graph context</h3>
+        <p id="existing-graph-source"></p>
+        <small id="existing-graph-status"></small>
+        <h4>Agent-linked context</h4>
+        <div id="existing-graph-linked"></div>
+        <h4>Unresolved</h4>
+        <ul id="existing-graph-unresolved" class="citations"></ul>
+      </div>
+      <form id="ingestion-form">
+        <fieldset id="goal-options" hidden>
+          <legend id="goal-question"></legend>
+          <div id="goal-choices"></div>
+          <div id="replacement-field" hidden>
+            <label for="replacement">Replacement goal</label>
+            <textarea id="replacement" rows="2" maxlength="2048"></textarea>
+          </div>
+        </fieldset>
+        <button type="submit" id="start-ingestion">Start ingestion</button>
+      </form>
+    </section>
+    <section id="result" aria-labelledby="result-title" hidden>
+      <h2 id="result-title" tabindex="-1">Graph ready</h2>
+      <p id="result-details"></p>
+      <a id="open-graph" class="button">Open graph</a>
+    </section>
+    <section id="batch-result" aria-labelledby="batch-title" hidden>
+      <h2 id="batch-title">Document ingestion</h2>
+      <p id="batch-summary" role="status"></p>
+      <ul id="batch-warnings"></ul>
+      <div id="unresolved-list"></div>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+</body>
+</html>

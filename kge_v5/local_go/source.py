@@ -114,7 +114,8 @@ def _topology_inputs(root, candidates):
     return data, withheld
 
 
-def pinned_tree(root, origin=None, expected=None, *, require_clean=False):
+def pin_checkout(root, origin=None, expected=None, *, require_clean=False):
+    """Validate local Git metadata and bind HEAD without enumerating source paths."""
     root = _checkout_root(LocalBinding("repo:local-go", root))
     metadata = root / ".git"
     if any(os.path.lexists(metadata / name) for name in ("commondir", "gitdir")):
@@ -136,6 +137,11 @@ def pinned_tree(root, origin=None, expected=None, *, require_clean=False):
         raise RegistryError("REVISION_UNAVAILABLE")
     _checked_commit(root, commit, origin, metadata_only=not require_clean)
     tree = _revision(root, f"{commit}^{{tree}}")
+    return root, commit, tree
+
+
+def pinned_tree(root, origin=None, expected=None, *, require_clean=False):
+    root, commit, tree = pin_checkout(root, origin, expected, require_clean=require_clean)
     rows, truncated = _tree(root, commit, 8 * MAX_BLOB)
     if truncated or len(rows) > MAX_ENTRIES:
         raise RegistryError("GIT_TREE_BUDGET_EXCEEDED")

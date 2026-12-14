@@ -171,14 +171,22 @@ def qualify_git_lane(root, lane, manifest_ref, limits):
     return adapter, None
 
 
-def _git_plan(path, objective, expected=None):
+def git_binding(root, commit, tree):
     from kge_v5.local_java.cli import _identity
 
-    pinned = source.pinned_tree(path, expected=expected["source"]["commit"] if expected else None)
-    root, commit, tree, rows = pinned
     repository = _identity(root)
     binding = {"path": str(root), "kind": "git", "commit": commit, "tree": tree,
                "repositoryId": repository[0], "repository": repository[1]}
+    return binding, repository
+
+
+def _git_plan(path, objective, expected=None, *, reviewed_source=None):
+    expected_source = expected["source"] if expected else reviewed_source
+    pinned = source.pinned_tree(path, expected=expected_source["commit"] if expected_source else None)
+    root, commit, tree, rows = pinned
+    binding, repository = git_binding(root, commit, tree)
+    if expected_source and binding != expected_source:
+        raise RegistryError("LOCAL_INPUT_CHANGED")
     limits = {"gitEntries": source.MAX_ENTRIES, "gitMetadataEntries": source.MAX_GIT_METADATA,
               "blobBytes": source.MAX_BLOB, "totalBlobBytes": source.MAX_BYTES, "graphBytes": MAX_BUNDLE}
     eligible = {"go": 0, "java": 0}
@@ -199,7 +207,7 @@ def _git_plan(path, objective, expected=None):
         if (relative.endswith(".java") and not any(part.startswith(".") for part in parts)
                 and any(parts[index:index + 3] == ["src", "main", "java"] for index in range(len(parts) - 3))):
             eligible["java"] += 1
-    if expected and (binding != expected["source"] or inventory != expected["inventory"]):
+    if expected and inventory != expected["inventory"]:
         raise RegistryError("LOCAL_INPUT_CHANGED")
     check_checkout(root, commit, inventory)
     candidates = [lane for lane, manifest in (("go", "go.mod"), ("java", "pom.xml"))
@@ -221,18 +229,20 @@ def _git_plan(path, objective, expected=None):
                      pinned=pinned, repository=repository)
 
 
-def discover(path, objective, *, expected=None):
+def discover(path, objective, *, expected=None, reviewed_source=None):
     if objective is not None and (not isinstance(objective, str)
                                   or len(objective.encode("utf-8")) > 2048 or "\0" in objective):
         raise RegistryError("INVALID_LOCAL_OBJECTIVE")
     ordinary = path.lstat()
     is_directory = stat.S_ISDIR(ordinary.st_mode)
+    if reviewed_source is not None and (not is_directory or str(path) != reviewed_source["path"]):
+        raise RegistryError("LOCAL_INPUT_CHANGED")
     if expected and (expected["source"]["kind"] == "git") != is_directory:
         raise RegistryError("LOCAL_INPUT_CHANGED")
     if is_directory:
         if not os.path.lexists(path / ".git"):
             return _declined({"path": str(path), "kind": "directory"}, objective, "LOCAL_CHECKOUT_REQUIRED")
-        return _git_plan(path, objective, expected)
+        return _git_plan(path, objective, expected, reviewed_source=reviewed_source)
     binding = {"path": str(path), "kind": "document", "format": path.suffix.casefold().removeprefix(".")}
     entry = ({"path": path.name, "kind": "file", "bytes": ordinary.st_size},)
     evidence = {"trackedEntries": 1}

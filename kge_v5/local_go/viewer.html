@@ -1,55 +1,84 @@
 <!doctype html>
+<!-- Standalone viewer markup. The Go CLI embeds the graph data, styles, and scripts at export. -->
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KGE repository graph</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>__KGE_GO_TITLE__</title>
 <style>
-:root {color-scheme:light; font:1rem "Segoe UI",system-ui,sans-serif; background:#f0f3f9; color:#192843}
-* {box-sizing:border-box}
-body {margin:0 auto; max-width:100rem; padding:1.25rem clamp(.85rem,3vw,3rem)}
-header {border-bottom:1px solid #cfd9ee; margin-bottom:1rem}
-h1 {margin:.15rem 0; font-size:clamp(1.8rem,3.5vw,2.8rem); letter-spacing:-.03em}
-h2 {font-size:1.05rem; margin:.5rem 0}
-summary {color:#354bb1; cursor:pointer}
-code, dd {overflow-wrap: anywhere}
-dl {display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.25rem .9rem}
-dd {margin:0}
-label, select, input {margin: .3rem 0}
-input {width: min(100%, 32rem)}
-li {margin-block: .45rem}
-button {text-align:left; cursor:pointer; padding:.36rem .6rem; background:#f8faff; color:#233b86; border:1px solid #a8b6dc; border-radius:.3rem; font:inherit}
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible {outline:3px solid #5269dc; outline-offset:3px}
-button[aria-pressed="true"] {border-color:#4155b4; background:#dfe7ff}
-.graph-scroll {overflow-x:auto; border:1px solid #cfd9ee; border-radius:.35rem}
-canvas {display:block; width:100%; height:clamp(300px,52vh,580px); min-width:48rem; cursor:pointer}
-.controls {display:flex; flex-wrap:wrap; align-items:center; gap:.55rem}
-.scope {color:#465a7c}
-.legend {display:flex; flex-wrap:wrap; gap:.35rem 1rem; font-size:.9rem}
-.legend span {padding:.2rem .4rem; border:1px solid #b8c8e5; border-radius:.3rem; background:#fff}
-.workspace {display:grid; grid-template-columns:minmax(0,1fr) minmax(17rem,.43fr); align-items:start; gap:1rem; margin-top:1rem}
-.surface {min-width:0; background:#fdfeff; border:1px solid #d3dded; border-radius:.45rem; padding:.85rem}
-.inspector {min-width:0; background:#fdfeff; border:1px solid #d3dded; border-top:3px solid #4359bd; border-radius:.45rem; padding:.85rem; overflow-wrap:anywhere}
-.inspector section + section {margin-top:1rem; padding-top:.6rem; border-top:1px solid #d3dded}
-.catalog {margin-top:1rem}
-#matches button, #links button {max-inline-size:100%; white-space:normal; overflow-wrap:anywhere}
-@media (max-width:65rem) {.workspace {grid-template-columns:1fr}}
+__KGE_GO_STYLE__
 </style>
 <header>
-<h1>KGE repository graph</h1>
-<p id="counts"></p>
-<p class="scope" id="profile"></p>
-<details>
+<div class="header-inner">
+<div><h1 id="title">__KGE_GO_TITLE__</h1><p class="stats" id="counts">__KGE_GO_COUNTS__</p></div>
+<details class="snapshot">
 <summary>Source snapshot</summary>
 <dl>
-  <dt>Commit</dt><dd id="commit"></dd>
-  <dt>Tree</dt><dd id="tree"></dd>
-  <dt>Revision</dt><dd id="revision"></dd>
+  <dt>Commit</dt><dd id="commit">__KGE_GO_COMMIT__</dd>
+  <dt>Tree</dt><dd id="tree">__KGE_GO_TREE__</dd>
+  <dt>Revision</dt><dd id="revision">__KGE_GO_REVISION__</dd>
 </dl>
 <p>Static source declarations. See <code>summary.json</code> for extraction coverage. Source names identify declarations and files.</p>
+<p id="profile"></p>
 </details>
+</div>
 </header>
 <main>
-<div id="categories" class="controls" aria-label="Graph category navigation"></div>
+<!-- The cited preview remains visible until the interactive viewer has initialized. -->
+__KGE_GO_PREVIEW__
+<div id="interactive-viewer" hidden>
+<!-- View switcher and shared node search. -->
+<div class="view-head"><nav class="view-actions" aria-label="Explorer views">
+<button id="graph-view" type="button" aria-pressed="true">Graph</button>
+<button id="full-view" type="button" aria-pressed="false">Full graph</button>
+<button id="ontology-view" type="button" aria-pressed="false">Ontology</button>
+</nav>
+<section class="search" id="catalog" aria-label="Graph catalog">
+<label for="filter">Find a node by name, path or ID</label>
+<input id="filter" type="search" autocomplete="off" aria-controls="search-results">
+<div id="search-results" class="search-results" hidden><p id="search-status" role="status"></p><ul id="matches"></ul>
+<button id="previous" type="button" hidden>Previous matches</button>
+<button id="next" type="button" hidden>Next matches</button></div>
+</section></div>
+<section class="surface" id="full-graph" aria-labelledby="full-heading" hidden>
+<div class="map-header"><div><h2 id="full-heading" tabindex="-1">Full repository graph</h2><p class="scope" id="full-counts"></p></div>
+<div class="controls" aria-label="Full graph zoom">
+  <label for="map-group">Focus group</label><select id="map-group"><option value="">All groups</option></select>
+  <button id="zoom-out" type="button" aria-label="Zoom out">−</button><span id="map-zoom" aria-live="polite">100%</span>
+  <button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="map-fit" type="button">Fit graph</button>
+  <button id="map-trace" type="button" hidden></button>
+</div></div>
+<div class="map-key" id="map-key" aria-label="Node groups"></div>
+<div class="map-workspace">
+<div class="map-stage">
+<canvas id="full-diagram" width="1320" height="710" tabindex="0" role="img" aria-labelledby="full-heading" aria-describedby="map-help"></canvas>
+<button class="map-mini" id="map-minimap" type="button" aria-label="Minimap. Click to pan or press Enter to fit the graph">
+<canvas id="map-mini-diagram" width="192" height="120" aria-hidden="true"></canvas></button>
+</div>
+<aside class="map-inspector" aria-label="Full graph inspector">
+<section><h3 id="map-inspector-heading" tabindex="-1">Inspect the graph</h3><div id="map-details"></div>
+<dl id="map-node-detail" hidden></dl>
+<button id="map-neighborhood" type="button" hidden>Open neighborhood</button>
+</section>
+<section id="map-link-inspector" hidden><h3 id="map-edge-heading" tabindex="-1">Relationship evidence</h3><div id="map-edge-detail"></div></section>
+<section id="map-connection-list" hidden>
+<h3>Connected nodes</h3><p class="scope" id="map-connection-count"></p><ol id="map-connections"></ol>
+<div class="controls"><button id="map-previous" type="button" hidden>Previous links</button><button id="map-next" type="button" hidden>Next links</button></div>
+</section>
+</aside>
+</div>
+<p class="map-caption" id="map-selection"></p>
+<p class="scope" id="map-help">Drag to pan or use the arrow keys. Use + and − to zoom. Select a node to inspect its incoming and outgoing links.</p>
+</section>
+<!-- The ontology shows the observed source type, relation, and target type. -->
+<section class="surface" id="ontology" aria-labelledby="ontology-heading" hidden>
+<h2 id="ontology-heading" tabindex="-1">Types in this graph</h2>
+<p class="scope">Each row reads from the source type through a directed relationship to the target type. Counts are for this graph.</p>
+<div id="ontology-kinds"></div><div id="ontology-links"></div>
+</section>
+<!-- Neighborhood canvas, inspector, and keyboard-accessible relationship list. -->
+<div id="explorer">
+<div id="categories" class="controls categories" aria-label="Graph category navigation"></div>
 <div class="legend" aria-label="Node type legend">
   <span>Go · files, functions, methods</span><span>Docs · documents, headings</span>
   <span>Modules · module, version, requirement</span><span>Workflows · workflow, job</span>
@@ -58,37 +87,32 @@ canvas {display:block; width:100%; height:clamp(300px,52vh,580px); min-width:48r
 <div class="workspace">
 <section class="surface" aria-labelledby="diagram-heading">
 <h2 id="diagram-heading">Directed neighborhood</h2>
-<p id="diagram-help">Select a node to explore its links, or use the relationship list below. Arrows point toward the canonical target.</p>
+<p id="diagram-help" class="scope">Select a node or arrow to explore. <a href="#connections-heading">Browse relationships</a> with the keyboard.</p>
 <div class="controls">
   <button id="expand-in" type="button">Expand incoming</button>
   <button id="expand-out" type="button">Expand outgoing</button>
   <button id="center" type="button">Center on selected node</button>
+  <button id="edge-labels" type="button" aria-pressed="true">Edge labels</button>
+  <button id="fit" type="button" aria-pressed="false">Fit width</button>
 </div>
 <p id="graph-status" role="status"></p>
-<div class="graph-scroll"><canvas id="diagram" width="1100" height="610" role="img" aria-labelledby="diagram-heading" aria-describedby="diagram-help"></canvas></div>
+<div class="graph-scroll" tabindex="0" role="region" aria-label="Scrollable directed graph"><canvas id="diagram" width="1100" height="610" role="img" aria-labelledby="diagram-heading" aria-describedby="diagram-help"></canvas></div>
 </section>
 <aside class="inspector" aria-label="Graph inspector">
 <section>
 <h2 id="edge-heading" tabindex="-1">Selected connection</h2>
-<p id="edge-detail">Select a connection to inspect its citation.</p>
+<div id="edge-detail">Select an arrow to see its source citation.</div>
 </section>
 <section>
 <h2 id="node-heading">Selected node</h2>
+<h3 id="seed" tabindex="-1">Select a node</h3>
 <dl id="node-detail"></dl>
+<details id="node-identifier" hidden><summary>Node ID</summary><code id="seed-id"></code></details>
 </section>
 </aside>
 </div>
-<section class="surface catalog" aria-label="Graph catalog">
-<h2>Graph catalog</h2>
-<label for="filter">Find a declaration or file by name, path or ID</label><br>
-<input id="filter" type="search"><p id="search-status" role="status"></p>
-<ul id="matches"></ul>
-<button id="previous" type="button" hidden>Previous matches</button>
-<button id="next" type="button" hidden>Next matches</button>
-</section>
 <section class="surface catalog" aria-label="Connections">
-<h2 id="seed" tabindex="-1">Select a file or symbol</h2>
-<p><code id="seed-id"></code></p>
+<h2 id="connections-heading" tabindex="-1">Relationships</h2>
 <label for="direction">Direction</label>
 <select id="direction"><option value="both">Both</option><option value="outgoing">Outgoing</option><option value="incoming">Incoming</option></select>
 <label for="relation">Relationship</label>
@@ -98,426 +122,14 @@ canvas {display:block; width:100%; height:clamp(300px,52vh,580px); min-width:48r
 <button id="previous-links" type="button" hidden>Previous connections</button>
 <button id="next-links" type="button" hidden>Next connections</button>
 </section>
+</div>
+</div>
 </main>
+<!-- Script order supplies the shared graph first, then the layout and full graph controls. -->
 <script id="data" type="application/json">__KGE_GO_DATA__</script>
 <script>
-"use strict";
-const byId = id => document.getElementById(id);
-const {bundle: base, revision, tree, profile, declarations, topology} = JSON.parse(byId("data").textContent);
-const bundle = Object.fromEntries(["nodes", "edges", "evidence"].map(key => [
-  key, [...base[key], ...(declarations?.[key] ?? []), ...(topology?.[key] ?? [])]
-]));
-const text = (id, value) => { byId(id).textContent = value; };
-const label = row => row.name ?? row.path;
-const category = row => row.category ?? "Go";
-const nodes = new Map(bundle.nodes.map(row => [row.id, row]));
-const citations = new Map(bundle.evidence.map(row => [row.id, row]));
-const outgoing = new Map(), incoming = new Map();
-for (const edge of bundle.edges) {
-  if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
-  if (!incoming.has(edge.to)) incoming.set(edge.to, []);
-  outgoing.get(edge.from).push(edge);
-  incoming.get(edge.to).push(edge);
-}
-let seed;
-let selectedEdge, searchPage = 0, relationshipPage = 0, mixed = false;
-const canvas = byId("diagram"), ink = canvas.getContext("2d");
-const visibleNodes = new Set(), visibleEdges = new Map();
-const points = new Map(), hitEdges = [];
-const NODE_LIMIT = 24, EDGE_LIMIT = 36, EXPANSION_LIMIT = 12;
-const groupColors = {Go:"#ffffff", Docs:"#f5ecd6", Modules:"#e1e9fa", Workflows:"#e8eddf", Files:"#edf0f2",
-  Application:"#f2e5f3"};
-const verbs = {DECLARES:"declares", REFERENCES:"references", CALLS:"calls", DECLARES_DOCUMENT:"contains the document",
-  HAS_HEADING:"contains the heading", LINKS_TO:"has a declared link to", DECLARES_MODULE:"declares the module",
-  DECLARES_GO_VERSION:"declares the Go version", REQUIRES:"declares a requirement for", REPLACES:"declares a replacement",
-  DECLARES_WORKFLOW:"declares the workflow", HAS_JOB:"contains the job", NEEDS:"declares a dependency on",
-  USES:"declares use of", PAGE_CALLS_ENDPOINT:"contains a request to", ENDPOINT_RUN_BY:"is bound to the declared launch of",
-  DECLARED_PAGE_REQUEST_MATCH:"has a literal request matching the endpoint declaration",
-  DECLARED_ENDPOINT_HOSTING:"is declared in the factory named by the service entry"};
-const authorityLabels = {opaque_application_initializer:"Opaque app initializer", literal_flask_configuration:"Literal Flask configuration",
-  opaque_application_constructor:"Opaque extension constructor", opaque_extension_auth_setting:"Declared authentication setting",
-  opaque_factory_effect:"Factory behavior outside the declaration proof",
-  opaque_blueprint_effect:"Blueprint behavior outside the declaration proof",
-  opaque_extension_auth_callback:"Opaque authentication callback",
-  opaque_extension_receiver_call:"Opaque extension receiver call",
-  opaque_worker_hook:"Opaque worker hook effects", opaque_dom_behavior:"Opaque DOM helper effects",
-  fixed_error_handler_registration:"Declared error handler registration", declared_launch_effects_unknown:"Declared launch",
-  mounted_configuration_unknown:"Mounted configuration"};
-const types = {File:"Tracked file", Document:"Markdown document", Heading:"Markdown heading",
-  Module:"Go module declaration", GoVersion:"Declared Go version", ModuleVersion:"Declared module requirement",
-  Replacement:"Declared module replacement", Workflow:"Actions workflow", Job:"Actions job", Reference:"Recorded reference",
-  UIPage:"UI page", APIEndpoint:"API endpoint", Service:"Declared service"};
-for (const kind of ["UIPage", "APIEndpoint", "Service"]) {
-  if (!topology?.nodes.some(node => node.kind === kind)) continue;
-  const item = document.createElement("span");
-  item.textContent = types[kind];
-  document.querySelector(".legend").append(item);
-}
-text("commit", base.snapshot.commit);
-text("tree", tree);
-text("revision", revision);
-text("counts", "Full artifact: " + bundle.nodes.length + " nodes, " + bundle.edges.length + " directed links. "
-  + base.nodes.length + " Go nodes and " + (declarations?.nodes.length ?? 0) + " declaration nodes."
-  + (topology ? " " + topology.nodes.length + " application topology nodes. Runtime behavior is unknown." : ""));
-text("profile", (profile.target
-  ? profile.target + ", Go " + profile.release + ", tags " + (profile.tags.join(", ") || "none") + ", cgo disabled."
-  : "Default build context. Conditional files stay outside the graph.")
-  + (profile.tests ? " Tests included in separate proof scopes." : " Tests excluded.")
-  + " Examples " + (profile.examples ? "included" : "excluded") + ".");
-for (const relation of Object.keys(verbs).slice(3)) {
-  if (!bundle.edges.some(edge => edge.type === relation)) continue;
-  const option = document.createElement("option");
-  option.value = relation;
-  option.textContent = verbs[relation];
-  byId("relation").append(option);
-}
-function evidenceFor(record) {
-  const ids = record.evidenceIds ?? (record.evidenceId ? [record.evidenceId] : []);
-  return ids.map(id => citations.get(id));
-}
-function citationLocation(cite) {
-  return nodes.get(cite.fileId).path + ":" + cite.startLine + "–" + cite.endLine;
-}
-function locate(edge) {
-  return evidenceFor(edge).map(cite => citationLocation(cite) + ". SHA-256 " + cite.sha256
-    + ". Edge " + edge.id + ". Evidence " + cite.id + ".").join(" ");
-}
-function authorityDetail(edge) {
-  if (!edge.effectiveRouting) return "";
-  const gaps = edge.authorityGaps.map(gap => (authorityLabels[gap.kind] ?? gap.kind) + ": "
-    + gap.evidenceIds.map(id => {
-      const cite = citations.get(id);
-      return citationLocation(cite) + " · SHA-256 " + cite.sha256;
-    }).join("; "));
-  return " Declaration match only. Effective routing, startup, authentication, and runtime behavior are unknown. " + gaps.join(". ") + ".";
-}
-function showNode() {
-  if (!seed) return;
-  const node = nodes.get(seed);
-  const inEdges = (incoming.get(seed) ?? []).filter(edge => edge.type !== "CALLS");
-  const declaration = inEdges.find(edge => edge.type.startsWith("DECLARES") || edge.type.startsWith("HAS_")
-    || edge.type === "REQUIRES" || edge.type === "REPLACES");
-  const supporting = declaration ?? inEdges[0];
-  const source = node.path ?? (supporting ? nodes.get(evidenceFor(supporting)[0].fileId).path : null);
-  const type = node.kind === "Symbol" ? (node.name.startsWith("(") ? "Go method" : "Go function") : types[node.kind];
-  const details = {"Type": type, "Source name": label(node), "Identifier": node.id,
-    "Source context": source ?? "Pinned repository",
-    "Evidence": supporting ? (declaration ? "Declaration: " : "Reference: ") + locate(supporting)
-                           : "Tracked at the displayed commit."};
-  if (node.state) details["Reference status"] = node.state;
-  if (node.scope) details["Declaration scope"] = node.scope.replaceAll("_", " ");
-  if (node.route) details["Registered request"] = node.method + " " + node.route;
-  if (node.handler) details["Handler"] = node.handler;
-  if (node.template) details["Template"] = node.template;
-  if (node.entryPoint) details["Declared launch"] = node.entryPoint + " · build context " + node.buildContext;
-  if (node.effectiveRouting) details["Effective routing"] = "Unknown";
-  if (node.evidenceIds) details["Evidence"] = evidenceFor(node).map(cite => citationLocation(cite)
-    + ". SHA-256 " + cite.sha256 + ". Evidence " + cite.id + ".").join(" ");
-  byId("node-detail").replaceChildren();
-  for (const [label, value] of Object.entries(details)) {
-    const term = document.createElement("dt"), description = document.createElement("dd");
-    term.textContent = label;
-    description.textContent = value;
-    byId("node-detail").append(term, description);
-  }
-}
-function links(id, direction) {
-  const relation = byId("relation").value, matches = new Map();
-  for (const [orientation, index] of [["outgoing", outgoing], ["incoming", incoming]]) {
-    if (direction !== "both" && direction !== orientation) continue;
-    for (const edge of index.get(id) ?? []) {
-      if ((!relation || relation === edge.type) && !matches.has(edge.id)) matches.set(edge.id, [edge, orientation]);
-    }
-  }
-  return [...matches.values()].sort((a, b) => a[0].id.localeCompare(b[0].id));
-}
-function inspect(edge, focus = true) {
-  selectedEdge = edge.id;
-  const direction = edge.from === edge.to ? "Returns to this node" : edge.from === seed ? "Outgoing from selected node"
-    : edge.to === seed ? "Incoming to selected node" : "Direction follows source to target";
-  text("edge-detail", direction + ". " + label(nodes.get(edge.from)) + " " + verbs[edge.type]
-    + " " + label(nodes.get(edge.to)) + ". " + locate(edge) + authorityDetail(edge));
-  paint();
-  for (const control of byId("links").querySelectorAll("button[data-edge]")) {
-    control.setAttribute("aria-pressed", String(control.dataset.edge === selectedEdge));
-  }
-  if (focus) byId("edge-heading").focus();
-}
-function expand(direction) {
-  if (!seed) return;
-  mixed = false;
-  const available = links(seed, direction).filter(([edge]) => !visibleEdges.has(edge.id));
-  let added = 0;
-  for (const [edge] of available) {
-    const extra = [...new Set([edge.from, edge.to])].filter(id => !visibleNodes.has(id));
-    if (added === EXPANSION_LIMIT || visibleEdges.size === EDGE_LIMIT || visibleNodes.size + extra.length > NODE_LIMIT) break;
-    extra.forEach(id => visibleNodes.add(id));
-    visibleEdges.set(edge.id, edge);
-    added++;
-  }
-  text("graph-status", visibleNodes.size + " of " + NODE_LIMIT + " visible nodes, " + visibleEdges.size
-    + " of " + EDGE_LIMIT + " visible links." + (added < available.length ? " More links exist." : "")
-    + (!visibleEdges.size ? " No visible links for this selection." : ""));
-  paint();
-}
-function choose(id, stay = false, focus = true) {
-  seed = id;
-  relationshipPage = 0;
-  text("seed", label(nodes.get(seed)));
-  text("seed-id", seed);
-  if (!stay || !visibleNodes.has(id)) {
-    visibleEdges.clear();
-    visibleNodes.clear();
-    visibleNodes.add(id);
-    selectedEdge = undefined;
-    text("edge-detail", "Select a connection to inspect its citation.");
-    expand(byId("direction").value);
-  } else {
-    selectedEdge = undefined;
-    text("edge-detail", "Select a connection to inspect its citation.");
-    paint();
-  }
-  showLinks();
-  showNode();
-  if (focus) byId("seed").focus();
-}
-function button(id, stay = false) {
-  const result = document.createElement("button");
-  result.type = "button";
-  result.textContent = label(nodes.get(id));
-  result.addEventListener("click", () => choose(id, stay));
-  return result;
-}
-function search() {
-  const needle = byId("filter").value.trim().toLowerCase();
-  const matches = bundle.nodes.filter(row => label(row).toLowerCase().includes(needle)
-    || row.path?.toLowerCase().includes(needle) || row.id.includes(needle));
-  const offset = searchPage * 30;
-  byId("matches").replaceChildren(...matches.slice(offset, offset + 30).map(row => {
-    const result = document.createElement("li");
-    result.append(button(row.id), " ", category(row), " · ", row.kind);
-    return result;
-  }));
-  byId("previous").hidden = !searchPage;
-  byId("next").hidden = offset + 30 >= matches.length;
-  text("search-status", matches.length > 30 ? "Showing " + (offset + 1) + "–" + Math.min(offset + 30, matches.length)
-    + " of " + matches.length + " matches." : matches.length + " matches.");
-}
-function showLinks() {
-  if (!seed) return;
-  const results = links(seed, byId("direction").value);
-  const offset = relationshipPage * 80;
-  byId("links").replaceChildren(...results.slice(offset, offset + 80).map(([edge, orientation]) => {
-    const result = document.createElement("li");
-    const support = evidenceFor(edge);
-    const details = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.textContent = support.length === 1 ? "Pinned citation" : "Pinned citations";
-    details.append(summary);
-    for (const cite of support) {
-      details.append(citationLocation(cite), document.createElement("br"), "SHA-256 " + cite.sha256,
-        document.createElement("br"));
-    }
-    details.append(edge.id);
-    const evidenceButton = document.createElement("button");
-    evidenceButton.type = "button";
-    evidenceButton.dataset.edge = edge.id;
-    evidenceButton.textContent = "Select connection";
-    evidenceButton.setAttribute("aria-pressed", String(edge.id === selectedEdge));
-    evidenceButton.addEventListener("click", () => inspect(edge));
-    result.append(orientation + " · " + verbs[edge.type] + " ",
-      button(orientation === "outgoing" ? edge.to : edge.from, true), " ", evidenceButton, details);
-    return result;
-  }));
-  byId("previous-links").hidden = !relationshipPage;
-  byId("next-links").hidden = offset + 80 >= results.length;
-  text("results-status", results.length > 80 ? "Showing " + (offset + 1) + "–" + Math.min(offset + 80, results.length)
-    + " of " + results.length + " links." :
-    results.length ? results.length + " links." : "No matching link in this graph.");
-}
-function paint() {
-  if (!ink || !seed) return;
-  ink.clearRect(0, 0, canvas.width, canvas.height);
-  points.clear();
-  hitEdges.length = 0;
-  const center = [canvas.width / 2, canvas.height / 2];
-  const around = [...visibleNodes].filter(id => id !== seed);
-  if (mixed) {
-    const application = [...visibleNodes].filter(id => category(nodes.get(id)) === "Application");
-    application.forEach((id, index) => points.set(id, [canvas.width * (index + .5) / application.length, 65]));
-    [...visibleNodes].filter(id => !points.has(id)).forEach((id, index) => points.set(id, [
-      index % 2 ? 825 : 275, application.length ? 180 + Math.floor(index / 2) * 120 : 70 + Math.floor(index / 2) * 150
-    ]));
-  } else {
-    points.set(seed, center);
-    const rings = around.length > 12 ? [around.slice(0, 8), around.slice(8)] : [around];
-    rings.forEach((ring, depth) => ring.forEach((id, index) => {
-      const angle = index / ring.length * Math.PI * 2 - Math.PI / 2 + depth * .18;
-      const inner = rings.length === 2 && depth === 0;
-      points.set(id, [center[0] + Math.cos(angle) * (inner ? 240 : 440),
-                      center[1] + Math.sin(angle) * (inner ? 130 : 240)]);
-    }));
-  }
-  const lanes = new Map();
-  for (const edge of visibleEdges.values()) {
-    const key = [edge.from, edge.to].sort().join(" ");
-    if (!lanes.has(key)) lanes.set(key, []);
-    lanes.get(key).push(edge);
-  }
-  for (const lane of lanes.values()) lane.forEach((edge, index) => stroke(edge, index, lane.length));
-  ink.font = "14px system-ui";
-  ink.textAlign = "center";
-  ink.textBaseline = "middle";
-  for (const [id, [x, y]] of points) {
-    const halfWidth = nodeHalfWidth(id);
-    const row = nodes.get(id);
-    ink.fillStyle = id === seed ? "#17394b" : groupColors[category(nodes.get(id))];
-    ink.strokeStyle = "#315466";
-    ink.lineWidth = id === seed ? 3 : 1;
-    ink.fillRect(x - halfWidth, y - 17, halfWidth * 2, 34);
-    ink.strokeRect(x - halfWidth, y - 17, halfWidth * 2, 34);
-    ink.fillStyle = id === seed ? "#ffffff" : "#172e39";
-    const name = mixed && category(row) === "Application" ? types[row.kind] + " · " + label(row) : label(row);
-    let length = name.length, displayed = name;
-    while (length > 0 && ink.measureText(displayed).width > halfWidth * 2 - 14) displayed = name.slice(0, --length) + "…";
-    ink.fillText(displayed, x, y);
-  }
-}
-function nodeHalfWidth(id) {
-  return mixed ? category(nodes.get(id)) === "Application" ? 145 : 195 : 63;
-}
-function stroke(edge, index, count) {
-  const [fx, fy] = points.get(edge.from), [tx, ty] = points.get(edge.to);
-  let x, y, angle, hit;
-  const active = edge.id === selectedEdge;
-  ink.strokeStyle = active ? "#314cb0" : (edge.type === "CALLS" ? "#34617c" : "#51766f");
-  ink.fillStyle = ink.strokeStyle;
-  ink.lineWidth = active ? 3.5 : 1.5;
-  ink.beginPath();
-  if (edge.from === edge.to) {
-    x = tx + 42; y = ty - 17; angle = 2.0;
-    ink.moveTo(fx + 30, fy - 17);
-    ink.bezierCurveTo(fx + 22, fy - 61 - index * 5, fx + 85, fy - 61 - index * 5, x, y);
-    hit = [fx + 50, fy - 47 - index * 4];
-  } else {
-    const dx = tx - fx, dy = ty - fy, distance = Math.hypot(dx, dy);
-    const ux = dx / distance, uy = dy / distance;
-    const startRadius = Math.min(nodeHalfWidth(edge.from) / Math.abs(ux), 17 / Math.abs(uy));
-    const endRadius = Math.min(nodeHalfWidth(edge.to) / Math.abs(ux), 17 / Math.abs(uy));
-    const offset = (index - (count - 1) / 2) * 23 * (edge.from < edge.to ? 1 : -1);
-    const cx = (fx + tx) / 2 - uy * offset, cy = (fy + ty) / 2 + ux * offset;
-    const sx = fx + ux * startRadius, sy = fy + uy * startRadius;
-    x = tx - ux * endRadius; y = ty - uy * endRadius;
-    angle = Math.atan2(y - cy, x - cx);
-    ink.moveTo(sx, sy);
-    ink.quadraticCurveTo(cx, cy, x, y);
-    hit = [(sx + 2 * cx + x) / 4, (sy + 2 * cy + y) / 4];
-  }
-  ink.stroke();
-  ink.beginPath();
-  ink.moveTo(x, y);
-  ink.lineTo(x - 11 * Math.cos(angle - .48), y - 11 * Math.sin(angle - .48));
-  ink.lineTo(x - 11 * Math.cos(angle + .48), y - 11 * Math.sin(angle + .48));
-  ink.closePath();
-  ink.fill();
-  hitEdges.push({edge, hit});
-}
-canvas.addEventListener("click", event => {
-  const bounds = canvas.getBoundingClientRect();
-  const x = (event.clientX - bounds.left) * canvas.width / bounds.width;
-  const y = (event.clientY - bounds.top) * canvas.height / bounds.height;
-  const node = [...points].find(([id, [a, b]]) => Math.abs(x - a) <= nodeHalfWidth(id) && Math.abs(y - b) <= 17);
-  if (node) {
-    choose(node[0], true, false);
-    return;
-  }
-  const hit = hitEdges.map(({edge, hit}) => [Math.hypot(x - hit[0], y - hit[1]), edge])
-    .sort((a, b) => a[0] - b[0])[0];
-  if (hit && hit[0] <= 16) inspect(hit[1], false);
-});
-byId("filter").addEventListener("input", () => { searchPage = 0; search(); });
-byId("previous").addEventListener("click", () => { searchPage--; search(); byId("filter").focus(); });
-byId("next").addEventListener("click", () => { searchPage++; search(); byId("filter").focus(); });
-byId("direction").addEventListener("change", () => { if (seed) choose(seed, false, false); });
-byId("relation").addEventListener("change", () => { if (seed) choose(seed, false, false); });
-byId("expand-in").addEventListener("click", () => expand("incoming"));
-byId("expand-out").addEventListener("click", () => expand("outgoing"));
-byId("center").addEventListener("click", () => { if (seed) choose(seed, false, false); });
-byId("previous-links").addEventListener("click", () => { relationshipPage--; showLinks(); byId("seed").focus(); });
-byId("next-links").addEventListener("click", () => { relationshipPage++; showLinks(); byId("seed").focus(); });
-search();
-const initial = bundle.edges.find(edge => edge.type === "CALLS" && edge.from !== edge.to) ?? bundle.edges[0];
-const initialNode = initial?.from ?? bundle.nodes[0]?.id;
-function overview() {
-  byId("direction").value = "both";
-  byId("relation").value = "";
-  visibleNodes.clear();
-  visibleEdges.clear();
-  mixed = true;
-  selectedEdge = undefined;
-  text("edge-detail", "Select a connection to inspect its citation.");
-  for (const [lane, preferred] of [["Go", "CALLS"], ["Docs", "LINKS_TO"], ["Modules", "REQUIRES"], ["Workflows", "NEEDS"]]) {
-    const candidates = bundle.edges.filter(edge => category(nodes.get(edge.from)) === lane && edge.from !== edge.to);
-    const edge = candidates.find(edge => edge.type === preferred && nodes.get(edge.to).kind !== "Reference"
-        && nodes.get(edge.from).path !== nodes.get(edge.to).path)
-      ?? candidates.find(edge => edge.type === preferred && nodes.get(edge.to).kind !== "Reference")
-      ?? candidates.find(edge => nodes.get(edge.to).kind !== "Reference");
-    if (!edge) continue;
-    visibleEdges.set(edge.id, edge);
-    visibleNodes.add(edge.from);
-    visibleNodes.add(edge.to);
-  }
-  const path = applicationPath();
-  for (const edge of path) {
-    visibleEdges.set(edge.id, edge);
-    visibleNodes.add(edge.from);
-    visibleNodes.add(edge.to);
-  }
-  if (!visibleNodes.size) {
-    if (initialNode) choose(initialNode, false, false);
-    return;
-  }
-  text("graph-status", visibleNodes.size + " visible nodes, " + visibleEdges.size
-    + " visible links in the overview. Select a node to explore up to 24 nodes and 36 links.");
-  choose(path[0]?.from ?? visibleNodes.values().next().value, true, false);
-}
-function applicationPath() {
-  const application = topology?.edges ?? [];
-  for (const [request, hosting] of [["PAGE_CALLS_ENDPOINT", "ENDPOINT_RUN_BY"],
-                                     ["DECLARED_PAGE_REQUEST_MATCH", "DECLARED_ENDPOINT_HOSTING"]]) {
-    for (const edge of application) {
-      if (edge.type !== request) continue;
-      const launch = outgoing.get(edge.to)?.find(item => item.type === hosting);
-      if (launch) return [edge, launch];
-    }
-  }
-  return application.slice(0, 1);
-}
-function navigation(title, action) {
-  const control = document.createElement("button");
-  control.type = "button";
-  control.textContent = title;
-  control.addEventListener("click", action);
-  byId("categories").append(control);
-  return control;
-}
-navigation("Overview", overview);
-for (const lane of ["Go", "Docs", "Modules", "Workflows"]) {
-  const edge = bundle.edges.find(edge => category(nodes.get(edge.from)) === lane);
-  const node = edge?.from ?? bundle.nodes.find(row => category(row) === lane)?.id;
-  navigation(lane, () => {
-    byId("direction").value = "both";
-    byId("relation").value = "";
-    choose(node);
-  }).disabled = !node;
-}
-if (topology?.nodes.length) navigation("Application", () => {
-  byId("direction").value = "both";
-  byId("relation").value = "";
-  choose(applicationPath()[0]?.from ?? topology.nodes.find(row => row.kind !== "File").id);
-});
-if (declarations?.nodes.length || topology?.nodes.length) overview();
-else if (initialNode) choose(initialNode, false, false);
-else text("graph-status", "This artifact contains no represented nodes.");
+__KGE_GO_VIEWER__
+__KGE_GO_LAYOUT__
+__KGE_FULL_GRAPH__
 </script>
 </html>

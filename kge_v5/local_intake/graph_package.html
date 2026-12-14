@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>KGE graph package</title>
+<style>
+:root{color-scheme:dark;font:1rem/1.5 system-ui,sans-serif;background:#101923;color:#edf5fb;--panel:#182633;--border:#466075;--accent:#a0ebde;--muted:#bdd0de}
+*{box-sizing:border-box}body{margin:0}main{max-width:94rem;margin:auto;padding:clamp(1rem,3vw,2rem)}
+h1,h2,p{margin:0 0 .55rem}h1{font-size:clamp(1.65rem,4vw,2.4rem)}h2{font-size:1.15rem}
+section{background:var(--panel);border:1px solid var(--border);border-radius:.75rem;padding:1rem;margin:1rem 0;min-width:0}
+#graph-count,#area-status,#trace-status,small{color:var(--muted)}
+button,select{font:inherit;color:inherit;background:#12202b;border:1px solid var(--border);border-radius:.4rem;padding:.5rem .7rem}
+button{cursor:pointer}button:disabled{cursor:default;opacity:.6}button[aria-pressed=true],#trace-submit{background:var(--accent);color:#11282a;font-weight:650}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#areas,.actions{display:flex;gap:.45rem;flex-wrap:wrap;margin:.65rem 0}
+.inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(8rem,.45fr);gap:.7rem}
+label{display:block;font-weight:600;min-width:0}select{display:block;width:100%;margin-top:.25rem;text-overflow:ellipsis}
+.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(26rem,1fr);gap:1rem}
+.canvas{overflow:auto;max-height:35rem;background:#111e29;border:1px solid var(--border);border-radius:.4rem}
+svg{display:block}.edge{stroke:#587786;stroke-width:1.5;fill:none;marker-end:url(#arrow)}#arrow path{fill:#75939e}
+.edge.active{stroke:#8cebd9;stroke-width:3}
+.node rect{fill:#203b4d;stroke:#7896ac}.node text{fill:#ecf8ff;font-size:11px}
+.node[data-kind=Passage] rect,.node[data-kind=Document] rect{fill:#46422e;stroke:#c4ab69}
+.node.active rect{stroke:#adffee;stroke-width:3}.node.muted{opacity:.28}.lane{fill:#c4d8e6;font-size:13px;font-weight:650}
+.selection{max-height:7rem;overflow:auto;display:flex;gap:.35rem;flex-wrap:wrap;padding:.15rem .2rem}
+.selection button{max-width:100%;overflow-wrap:anywhere;text-align:left;font-size:.87rem}
+#trace-path{padding-left:1.5rem;overflow-wrap:anywhere}#trace-path li{padding:.45rem 0}
+.path-node{font-weight:700;color:var(--accent)}.predicate{font-weight:650}
+details{margin-top:.3rem}summary{cursor:pointer}details ul{padding-left:1.15rem}
+pre{font:inherit;background:#111e29;padding:.55rem;border-radius:.35rem;white-space:pre-wrap;margin:.35rem 0}
+@media(max-width:64rem){.layout{grid-template-columns:minmax(0,1fr)}#trace{grid-row:1}}
+@media(max-width:37rem){.inputs{grid-template-columns:minmax(0,1fr)}.canvas{max-height:24rem}}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="package-title">Repository graph</h1>
+  <p id="graph-count"></p>
+  <noscript><p>Open this file in a browser with JavaScript enabled to explore and trace the graph.</p></noscript>
+  <div class="layout">
+    <section aria-labelledby="overview-title">
+      <h2 id="overview-title">Graph overview</h2>
+      <nav aria-label="Graph areas" id="areas"></nav>
+      <p id="area-status" role="status"></p>
+      <div id="area-nodes" class="selection"></div>
+      <div class="canvas" tabindex="0" aria-label="Scrollable directed graph">
+        <svg id="graph" role="img" aria-label="Directed repository graph"></svg>
+      </div>
+    </section>
+    <section id="trace" aria-labelledby="trace-title">
+      <h2 id="trace-title">Cited path</h2>
+      <form id="trace-form">
+        <div class="inputs">
+          <label>From <select id="trace-start" required></select></label>
+          <label>To <select id="trace-end" required></select></label>
+          <label>Follow <select id="trace-direction"><option value="outgoing">Outgoing</option><option value="incoming">Incoming</option></select></label>
+        </div>
+        <div class="actions">
+          <button id="trace-submit" type="submit">Trace path</button>
+          <button id="trace-reverse" type="button" disabled>Reverse trace</button>
+        </div>
+      </form>
+      <p id="trace-status" role="status">Choose two nodes to trace their connections and citations.</p>
+      <ol id="trace-path"></ol>
+    </section>
+  </div>
+</main>
+<script id="package-data" type="application/json">__KGE_PACKAGE_DATA__</script>
+<script>
+"use strict";
+// The same canonical records and adjacency index drive the canvas and the path inspector.
+const byId = id => document.getElementById(id);
+const {nodes, edges, citations, excerpts, areas, adjacency, name, excerptLookup = {}} =
+  JSON.parse(byId("package-data").textContent);
+const nodeList = Object.values(nodes).sort((a, b) => fullLabel(a).localeCompare(fullLabel(b)) || a.id.localeCompare(b.id));
+const edgeList = Object.values(edges);
+const from = byId("trace-start"), to = byId("trace-end"), direction = byId("trace-direction");
+const pathList = byId("trace-path"), reverse = byId("trace-reverse");
+const canvasNodes = new Map(), canvasEdges = new Map();
+const kindLabels = {MavenProject:"Maven project", MavenModule:"Maven module", APIEndpoint:"API endpoint",
+  JavaHandler:"Java handler", Document:"Markdown document", Passage:"Document passage"};
+let areaNodes = null;
+let selected = {nodes:[], edges:[]};
+
+function fullLabel(node) {
+  const owner = nodes[node.owner];
+  return owner ? node.label + " · " + owner.label : node.label;
+}
+function element(tag, value, parent) {
+  const item = document.createElement(tag);
+  item.textContent = value;
+  parent.append(item);
+  return item;
+}
+function svg(parent, tag, attributes) {
+  const item = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) item.setAttribute(key, value);
+  parent.append(item);
+  return item;
+}
+function drawGraph() {
+  const chart = byId("graph");
+  const defs = svg(chart, "defs", {});
+  const marker = svg(defs, "marker", {id:"arrow", viewBox:"0 0 8 8", refX:7, refY:4,
+    markerWidth:7, markerHeight:7, orient:"auto"});
+  svg(marker, "path", {d:"M0,0 L8,4 L0,8 Z"});
+  const lanes = [
+    ["Documents", ["Document", "Passage"]],
+    ["Project", ["MavenProject"]],
+    ["Modules", ["MavenModule"]],
+    ["API endpoints", ["APIEndpoint"]],
+    ["Handlers", ["JavaHandler"]],
+  ];
+  const positions = new Map();
+  let rows = 0;
+  lanes.forEach(([label, kinds], column) => {
+    const x = 16 + 184 * column;
+    svg(chart, "text", {x, y:24, class:"lane"}).textContent = label;
+    const items = nodeList.filter(node => kinds.includes(node.kind));
+    rows = Math.max(rows, items.length);
+    items.forEach((node, row) => positions.set(node.id, {x, y:40 + row * 37}));
+  });
+  const height = 56 + rows * 37;
+  chart.setAttribute("width", 936);
+  chart.setAttribute("height", height);
+  chart.setAttribute("viewBox", "0 0 936 " + height);
+  for (const edge of edgeList) {
+    const a = positions.get(edge.source), b = positions.get(edge.target);
+    const ay = a.y + 13, by = b.y + 13;
+    const forward = b.x > a.x;
+    const start = forward ? a.x + 158 : a.x;
+    const end = b.x < a.x ? b.x + 160 : b.x - 2;
+    const bend = a.x === b.x ? a.x - 10 : (start + end) / 2;
+    const link = svg(chart, "path", {class:"edge", "data-edge-id":edge.id,
+      d:`M${start},${ay} C${bend},${ay} ${bend},${by} ${end},${by}`});
+    svg(link, "title", {}).textContent = nodes[edge.source].label + " → " + edge.relation + " → " + nodes[edge.target].label;
+    canvasEdges.set(edge.id, link);
+  }
+  for (const node of nodeList) {
+    const {x, y} = positions.get(node.id);
+    const group = svg(chart, "g", {class:"node", "data-node-id":node.id, "data-kind":node.kind});
+    svg(group, "rect", {x, y, width:158, height:26, rx:4});
+    const label = node.kind === "JavaHandler" ? node.label.split(".").at(-1) : node.label;
+    svg(group, "text", {x:x + 6, y:y + 17}).textContent = label.length > 24 ? label.slice(0, 22) + "…" : label;
+    svg(group, "title", {}).textContent = fullLabel(node);
+    canvasNodes.set(node.id, group);
+  }
+}
+function updateCanvas() {
+  const highlight = new Set(selected.nodes);
+  const links = new Set(selected.edges.map(edge => edge.id));
+  for (const [id, item] of canvasNodes) {
+    item.classList.toggle("active", highlight.has(id));
+    item.classList.toggle("muted", areaNodes !== null && !areaNodes.has(id) && !highlight.has(id));
+  }
+  for (const [id, item] of canvasEdges) item.classList.toggle("active", links.has(id));
+}
+function lookup(start, end, side) {
+  const visited = new Map([[start, null]]), pending = [start];
+  for (let index = 0; index < pending.length && !visited.has(end); index++) {
+    const id = pending[index];
+    for (const key of adjacency[id][side]) {
+      const edge = edges[key];
+      const next = side === "outgoing" ? edge.target : edge.source;
+      if (visited.has(next)) continue;
+      visited.set(next, {previous:id, edge});
+      pending.push(next);
+    }
+  }
+  if (!visited.has(end)) return {nodes:[], edges:[]};
+  const result = {nodes:[end], edges:[]};
+  for (let step = visited.get(end); step; step = visited.get(step.previous)) {
+    result.nodes.unshift(step.previous);
+    result.edges.unshift(step.edge);
+  }
+  return result;
+}
+function locator(cite) {
+  if (cite.scope === "whole-file") return cite.path + " · Whole file";
+  return cite.path + ":" + cite.startLine + (cite.endLine === cite.startLine ? "" : "–" + cite.endLine);
+}
+function showPath() {
+  selected = lookup(from.value, to.value, direction.value);
+  pathList.replaceChildren();
+  reverse.disabled = !selected.edges.length;
+  const status = byId("trace-status");
+  status.textContent = selected.nodes.length
+    ? selected.edges.length + " directed relationships · " + direction.options[direction.selectedIndex].text
+    : "No path in this direction.";
+  selected.nodes.forEach((id, index) => {
+    const node = nodes[id];
+    const row = element("li", "", pathList);
+    row.dataset.nodeId = id;
+    element("div", fullLabel(node), row).className = "path-node";
+    element("small", kindLabels[node.kind], row);
+    if (node.kind === "Passage") {
+      const retained = new Set();
+      for (const key of node.citations) {
+        const excerpt = excerpts[excerptLookup[key] || key];
+        if (!excerpt) continue;
+        if (!retained.has(excerpt.id)) element("pre", excerpt.text, row);
+        retained.add(excerpt.id);
+        element("small", locator(citations[key]), row);
+      }
+    }
+    if (index === selected.edges.length) return;
+    const edge = selected.edges[index];
+    const details = element("details", "", row);
+    details.dataset.edgeId = edge.id;
+    details.dataset.source = edge.source;
+    details.dataset.target = edge.target;
+    details.open = true;
+    const relation = edge.relation.toLowerCase().replaceAll("_", " ");
+    element("summary", fullLabel(nodes[edge.source]) + " → " + relation + " → " + fullLabel(nodes[edge.target]), details)
+      .className = "predicate";
+    if (edge.provenance?.kind === "user_supplied") element("small", "Confirmed document attachment", details);
+    if (edge.provenance?.kind === "agent_selected") element("small", "Agent-selected · KGE-validated attachment", details);
+    const list = element("ul", "", details);
+    for (const key of edge.citations) element("li", locator(citations[key]), list);
+  });
+  updateCanvas();
+}
+function chooseArea(button, area) {
+  for (const tab of byId("areas").children) tab.setAttribute("aria-pressed", String(tab === button));
+  const menu = byId("area-nodes");
+  menu.replaceChildren();
+  areaNodes = area ? new Set(area.nodeIds) : null;
+  byId("area-status").textContent = area
+    ? (area.status === "unsupported" ? "No extractor coverage for this area." : area.nodeIds.length + " nodes in this area.")
+    : "All graph nodes.";
+  if (area) {
+    for (const node of nodeList.filter(node => areaNodes.has(node.id))) {
+      const item = element("button", fullLabel(node), menu);
+      item.addEventListener("click", () => { from.value = node.id; from.focus(); });
+    }
+  }
+  updateCanvas();
+}
+byId("package-title").textContent = name + " · Repository graph";
+byId("graph-count").textContent = nodeList.length + " nodes · " + edgeList.length + " directed relationships";
+for (const select of [from, to]) {
+  const placeholder = element("option", "Choose a node", select);
+  placeholder.value = "";
+  for (const node of nodeList) {
+    const option = element("option", fullLabel(node) + " (" + kindLabels[node.kind] + ")", select);
+    option.value = node.id;
+  }
+  select.value = "";
+}
+from.value = nodeList.find(node => node.kind === "Passage")?.id || "";
+const all = element("button", "All nodes", byId("areas"));
+all.addEventListener("click", () => chooseArea(all, null));
+for (const area of Object.values(areas)) {
+  const item = element("button", area.label, byId("areas"));
+  item.addEventListener("click", () => chooseArea(item, area));
+}
+byId("trace-form").addEventListener("submit", event => { event.preventDefault(); showPath(); });
+reverse.addEventListener("click", () => {
+  const last = selected.nodes.at(-1);
+  to.value = selected.nodes[0];
+  from.value = last;
+  direction.value = direction.value === "outgoing" ? "incoming" : "outgoing";
+  showPath();
+});
+byId("trace-form").addEventListener("change", () => { reverse.disabled = true; });
+drawGraph();
+chooseArea(all, null);
+</script>
+</body>
+</html>

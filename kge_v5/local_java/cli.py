@@ -31,6 +31,12 @@ def load_parser(parser_class):
     build.add_argument("--plan-only", action="store_true", help="Write the automatic plan without executing it")
     build.add_argument("--plan", type=Path, help="Replay this saved plan against the explicit --input")
     build.add_argument("--plan-id", help="Require the exact status planId during replay")
+    from kge_v5.local_intake import onboarding
+
+    onboarding.add_commands(commands)
+    from kge_v5.local_intake import graph_package
+
+    graph_package.add_commands(commands)
     traverse = commands.add_parser("traverse", help="Read one directed neighborhood from a standalone artifact")
     traverse.add_argument("directory", type=Path)
     traverse.add_argument("seed")
@@ -41,6 +47,15 @@ def load_parser(parser_class):
     view.add_argument("directory", type=Path)
     view.add_argument("--revision", required=True)
     view.add_argument("--output", type=Path, required=True)
+    web = commands.add_parser("trace-web", help="Build the cited ThingsBoard Get Device overlay")
+    web.add_argument("--checkout", type=Path, required=True)
+    web.add_argument("--base", type=Path, required=True)
+    web.add_argument("--revision", required=True)
+    web.add_argument("--output", type=Path, required=True)
+    read_web = commands.add_parser("read-web-trace", help="Read both cited links from an exact web overlay")
+    read_web.add_argument("directory", type=Path)
+    read_web.add_argument("--revision", required=True)
+    read_web.add_argument("--direction", choices=("outgoing", "incoming"), required=True)
     read_document = commands.add_parser("read-document", help="Read a standalone Markdown graph without its source")
     read_document.add_argument("directory", type=Path)
     read_document.add_argument("--revision", required=True)
@@ -107,7 +122,7 @@ def load_parser(parser_class):
     mixed.add_argument("--ollama-launch-sha256")
     mixed.add_argument("--json", action="store_true")
     mixed.set_defaults(json=True)
-    for command in (build, traverse, view, read_document, advice_export, advice_import,
+    for command in (build, traverse, view, web, read_web, read_document, advice_export, advice_import,
                     inspect_attachment, confirm_attachment, traverse_attachment, task):
         command.add_argument("--json", action="store_true")
     task.set_defaults(json=True)
@@ -310,6 +325,14 @@ def _build(args, *, pinned=None, repository=None, reactor_root=PurePosixPath("."
 
 
 def run(args):
+    if args.command == "package":
+        from kge_v5.local_intake import graph_package
+
+        return graph_package.run(args)
+    if args.command == "onboard":
+        from kge_v5.local_intake import onboarding
+
+        return onboarding.run(args)
     if args.command == "build":
         if args.input is not None:
             from kge_v5.local_intake.cli import build
@@ -320,6 +343,10 @@ def run(args):
         return _build(args)
     if args.command == "view":
         return _view(args)
+    if args.command in {"trace-web", "read-web-trace"}:
+        from . import web_flow
+
+        return web_flow.build(args) if args.command == "trace-web" else web_flow.read_trace(args)
     if args.command == "read-document":
         from kge_v5.local_intake.document import read
 

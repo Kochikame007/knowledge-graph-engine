@@ -1,0 +1,117 @@
+/* Presentation for the standalone Go graph viewer, including the dark map and mobile layout. */
+
+/* Page frame and shared controls. */
+:root {color-scheme:light; font:15px/1.48 "Segoe UI",system-ui,sans-serif; --ink:#173241; --muted:#4a6570; --paper:#fff; --panel:#edf3f4; --rule:#ccdadd; --accent:#176b67; background:var(--panel); color:var(--ink)}
+* {box-sizing:border-box} [hidden] {display:none!important}
+body {margin:0}
+.header-inner, main {max-width:106rem; margin:auto; padding-inline:clamp(.85rem,3vw,3rem)}
+header {background:#163541; color:#fff}
+.header-inner {padding-block:1.15rem; display:flex; align-items:start; justify-content:space-between; gap:.65rem 2rem; flex-wrap:wrap}
+h1 {margin:0; font-size:clamp(1.7rem,3vw,2.55rem); letter-spacing:-.035em; line-height:1.12}
+h2 {font-size:1.1rem; margin:0 0 .4rem}
+h3 {font-size:1rem; margin:.3rem 0}
+p {margin:.4rem 0}
+main {padding-block:.9rem 2rem}
+summary {cursor:pointer; font-weight:600}
+code, dd, .inspector {overflow-wrap:anywhere}
+code {font-size:.84em}
+dl {display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.25rem .7rem; margin:.6rem 0}
+dd {margin:0}
+li {margin-block:.35rem}
+button, select, input {font:inherit; color:inherit}
+button {text-align:left; cursor:pointer; padding:.34rem .58rem; background:#fff; border:1px solid #a9bdc4; border-radius:.36rem}
+button[aria-pressed="true"] {border-color:#237c73; background:#e2f2ed; color:#134f49; font-weight:650}
+button:hover:not(:disabled) {border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visible {outline:3px solid #3077db; outline-offset:3px}
+button:disabled {color:#59717a; cursor:default}
+select, input {border:1px solid #a9bdc4; border-radius:.36rem; background:#fff; padding:.33rem .5rem}
+input {width:100%}
+a {color:var(--accent); text-underline-offset:.2em}
+.stats {margin-top:.4rem; color:#d4e8e9}
+.snapshot {max-width:100%; font-size:.84rem; color:#e1f0f1}
+.snapshot dl {max-width:28rem}
+.view-head {display:flex; justify-content:space-between; align-items:flex-start; gap:.75rem 1rem; flex-wrap:wrap; margin-bottom:.7rem}
+.view-actions, .controls {display:flex; flex-wrap:wrap; align-items:center; gap:.4rem}
+.categories {margin-bottom:.55rem}
+.categories button {font-size:.88rem}
+.legend {display:flex; flex-wrap:wrap; gap:.28rem .9rem; font-size:.79rem; color:var(--muted)}
+.legend span::before {display:inline-block; border-radius:50%; width:.52rem; height:.52rem; margin-right:.28rem; content:""; background:var(--swatch,#688692)}
+.legend span:nth-child(1) {--swatch:#387982}
+.legend span:nth-child(2) {--swatch:#aa722c}
+.legend span:nth-child(3) {--swatch:#5a63a2}
+.legend span:nth-child(4) {--swatch:#58825b}
+.search {position:relative; flex:1 1 18rem; max-width:26rem; min-width:0}
+.search label {font-size:.8rem; font-weight:650}
+.search-results {background:#fff; border:1px solid var(--rule); box-shadow:0 .35rem 1rem #17324122; border-radius:.45rem; padding:.5rem .65rem; position:absolute; z-index:2; left:0; right:0; max-height:23rem; overflow:auto}
+.search-results ul {padding:0; list-style:none; margin:0}
+.search-results button {max-width:100%; overflow-wrap:anywhere}
+.search-results li {font-size:.85rem}
+.scope, #graph-status {color:var(--muted); font-size:.86rem}
+/* Neighborhood and evidence panel. */
+.workspace {display:grid; grid-template-columns:minmax(0,1fr) minmax(16.8rem,.39fr); align-items:start; gap:.75rem; margin-top:.7rem}
+.surface, .inspector {min-width:0; background:var(--paper); border:1px solid var(--rule); border-radius:.55rem; padding:.8rem .95rem}
+.inspector {border-top:3px solid var(--accent)}
+.inspector section + section {margin-top:1rem; padding-top:.7rem; border-top:1px solid var(--rule)}
+.inspector .source-locator {display:block; font-weight:650; color:#194f54; margin:.28rem 0}
+.inspector .evidence {background:#eff7f6; border:1px solid #c9ddda; border-radius:.32rem; padding:.4rem .55rem; font-size:.85rem; margin:.55rem 0}
+.inspector .evidence details {font-size:.8rem}
+.inspector .edge-statement {font-size:1rem; font-weight:650}
+.inspector .edge-direction {font-size:.82rem; color:var(--muted)}
+.inspector dl {font-size:.88rem}
+.inspector dt {color:var(--muted)}
+.graph-scroll {overflow:auto; border:1px solid #c6d6d9; border-radius:.35rem; background:#f6faf9 radial-gradient(#c9dbdb 1px,transparent 1px) 0 0/17px 17px}
+canvas {display:block; width:100%; height:auto; min-width:43rem; cursor:pointer}
+.graph-scroll.fit canvas {min-width:0}
+.catalog {margin-top:.75rem}
+#links button {max-inline-size:100%; white-space:normal; overflow-wrap:anywhere}
+/* Native HTML preview for environments where scripts do not run. */
+.review {max-width:60rem;margin-inline:auto}
+.review .review-counts {font-weight:650;color:var(--muted)}
+.review-nav {display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}
+.review-nav a {padding:.32rem .55rem;border:1px solid var(--rule);border-radius:.35rem;background:#f1f7f5}
+.review-witness {padding:.65rem .8rem;margin:.65rem 0;border:1px solid var(--rule);border-radius:.45rem}
+.review-link {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.5rem;align-items:center;margin:.65rem 0}
+.review-node {background:#edf5f5;border:1px solid #b9d3d3;border-radius:.35rem;padding:.4rem .55rem;overflow-wrap:anywhere}
+.review-node small {display:block;color:var(--muted)}
+.review-predicate {color:#155d56;font-weight:650;text-align:center}
+.review-predicate::after {content:" →"}
+.review-witness details {font-size:.85rem;overflow-wrap:anywhere}
+.review-witness details p {margin:.25rem 0}
+@media (max-width:32rem) {
+  .review-link {grid-template-columns:1fr;gap:.2rem}
+  .review-predicate::after {content:" ↓"}
+}
+/* Observed graph vocabulary. */
+.ontology-row {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr) 4.1rem; align-items:start; gap:.4rem .65rem; padding:.55rem 0; border-bottom:1px solid var(--rule); overflow-wrap:anywhere}
+.ontology-row .relation-name {color:#225b61}
+.ontology-row .quantity {text-align:right; font-variant-numeric:tabular-nums}
+.ontology-kind {display:inline-block; margin:.25rem .25rem .25rem 0; background:#eff6f5; border:1px solid var(--rule); border-radius:.3rem; padding:.23rem .48rem}
+/* Full graph, minimap, and map inspector. */
+#full-graph {--map-ink:#e6edf6; --map-muted:#b0bfd0; --map-rule:#354359; background:#151e2b; color:var(--map-ink); border-color:var(--map-rule)}
+#full-graph .scope, #map-zoom {color:var(--map-muted)}
+#full-graph button, #full-graph select {color:var(--map-ink); background:#222f40; border-color:#51627a}
+#full-graph button[aria-pressed="true"] {background:#29475c; border-color:#88bef0}
+#full-graph button:disabled {opacity:.6}
+.map-header {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:.45rem 1rem}
+.map-workspace {display:grid; grid-template-columns:minmax(0,1fr) minmax(15rem,21rem); gap:.75rem; margin-top:.6rem; align-items:start}
+.map-stage {position:relative; border:1px solid var(--map-rule); border-radius:.45rem; background:#0b111b; overflow:hidden}
+#full-diagram {width:100%; min-width:0; height:clamp(440px,64vh,760px); touch-action:none; cursor:grab}
+#full-diagram[data-dragging="true"] {cursor:grabbing}
+.map-inspector {min-width:0; max-height:clamp(440px,64vh,760px); overflow:auto; background:#1b2635; border:1px solid var(--map-rule); border-radius:.45rem; padding:.8rem; overflow-wrap:anywhere}
+.map-inspector section + section {margin-top:.7rem; border-top:1px solid var(--map-rule); padding-top:.6rem}
+.map-inspector .evidence {margin:.45rem 0; padding:.43rem .55rem; background:#111c2a; border:1px solid #3d516b; border-radius:.35rem}
+.map-inspector .source-locator {display:block; color:#a7e3f0; font-weight:650}
+#map-connections {padding:0; list-style:none}
+#map-connections button {width:100%; overflow-wrap:anywhere; font-size:.83rem}
+.map-caption {min-height:1.6rem; margin:.45rem 0 0; font-size:.87rem; overflow-wrap:anywhere}
+.map-mini {position:absolute; right:.55rem; bottom:.55rem; border:1px solid #657995; border-radius:.35rem; background:#111b29; padding:0; width:min(28%,10rem); overflow:hidden}
+.map-mini canvas {min-width:0; width:100%; cursor:pointer}
+.map-key {display:flex; flex-wrap:wrap; gap:.35rem .85rem; margin:.35rem 0; font-size:.82rem}
+.map-key span::before {display:inline-block; border-radius:50%; width:.52rem; height:.52rem; margin-right:.28rem; content:""; background:var(--swatch)}
+#map-zoom {font-size:.84rem; min-width:3rem; text-align:center}
+.map-incoming {color:#ffc37f}
+.map-outgoing {color:#88dff2}
+@media (max-width:63rem) {.map-workspace {grid-template-columns:1fr}.map-inspector {max-height:none}}
+@media (max-width:34rem) {#full-diagram {height:420px}.map-header .controls {width:100%}.map-mini {width:30%}}
+@media (max-width:63rem) {.workspace {grid-template-columns:1fr}.search {max-width:none}}
+@media (max-width:34rem) {.header-inner,.surface,.inspector {padding-inline:.7rem}.ontology-row {grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) 2rem; gap:.25rem;font-size:.82rem}}
