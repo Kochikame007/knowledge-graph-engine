@@ -17,7 +17,7 @@ MODULES = {
         "build_delivery", "correlation", "declaration_support", "declarative",
         "extraction", "fastapi_static", "ingestion_plan", "investigation",
         "java_spring", "javascript_declarations", "mechanism_catalog",
-        "mechanisms", "openapi", "openapi_declarations", "python_declarations",
+        "mechanisms", "observations", "openapi", "openapi_declarations", "python_declarations",
     ),
     "proof": (
         "adaptive_verification", "go_grpc_proof", "node_grpc_proof", "source_witness", "verification",
@@ -56,7 +56,7 @@ assert getattr(importlib.import_module(parent), name) is second
                         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_legacy_patch_locations_and_serialized_class_lookup(self):
-        from kge_v5.acquisition import ingestion_plan
+        from kge_v5.acquisition import ingestion_plan, observations
         from kge_v5.orchestration import lifecycle, runtime
         from kge_v5.registry import RegistryError
 
@@ -67,6 +67,7 @@ assert getattr(importlib.import_module(parent), name) is second
             self.assertEqual(legacy._SCOPE_LIMIT, 7)
             self.assertIs(legacy, ingestion_plan)
         self.assertIs(runtime.RegistryError, RegistryError)
+        self.assertIs(pickle.loads(b"ckge_v5.observations\nObservationBatch\n."), observations.ObservationBatch)
         self.assertIs(pickle.loads(b"ckge_v5.runtime\nIngestionRuntime\n."), runtime.IngestionRuntime)
 
     def test_cli_does_not_load_benchmark_or_test_modules(self):

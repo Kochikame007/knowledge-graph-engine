@@ -7,7 +7,7 @@ import re
 from kge_v5.sources.evidence import EvidenceRegistry, Locator, reject_sensitive_intake
 from kge_v5.acquisition.extraction import extract_snapshot
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
-from kge_v5.observations import captured_fragment, producer
+from kge_v5.acquisition.observations import captured_fragment, producer
 from kge_v5.sources.registry import RegistryError, _digest
 
 

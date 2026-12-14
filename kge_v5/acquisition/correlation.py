@@ -4,7 +4,7 @@ from collections import Counter
 from copy import deepcopy
 
 from kge_v5.acquisition.mechanisms import CorrelationResult, CoverageGap
-from kge_v5.observations import producer, source_observation
+from kge_v5.acquisition.observations import producer, source_observation
 from kge_v5.sources.registry import RegistryError, _digest
 
 

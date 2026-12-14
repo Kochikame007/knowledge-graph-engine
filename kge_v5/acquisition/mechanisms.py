@@ -5,7 +5,7 @@ import re
 from typing import Callable
 
 from kge_v5.sources.evidence import Locator
-from kge_v5.observations import DECLARATION_STRATEGIES
+from kge_v5.acquisition.observations import DECLARATION_STRATEGIES
 from kge_v5.sources.registry import RegistryError
 
 

@@ -8,7 +8,7 @@ from time import monotonic
 
 from kge_v5.acquisition.acquisition_library import INTERPRETER_VERSION, SEMANTIC_KINDS, compatible
 from kge_v5.sources.evidence import EvidenceRegistry, Locator
-from kge_v5.observations import ObservationBatch, attach_review_observations, producer
+from kge_v5.acquisition.observations import ObservationBatch, attach_review_observations, producer
 from kge_v5.sources.registry import RegistryError, _authorize
 from kge_v5.semantic import SemanticVerifier, review_semantics, valid_name
 from kge_v5.proof.source_witness import _statements, _tokens

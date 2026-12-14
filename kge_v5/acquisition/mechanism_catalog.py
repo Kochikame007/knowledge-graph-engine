@@ -9,7 +9,7 @@ from kge_v5.acquisition.javascript_declarations import _angular_config, _node_me
 from kge_v5.acquisition.mechanisms import (
     Adapter, CorrelationResult, Correlator, CoverageGap, MechanismRegistry, local_ranges,
 )
-from kge_v5.observations import OBSERVATION_SCHEMA
+from kge_v5.acquisition.observations import OBSERVATION_SCHEMA
 from kge_v5.acquisition.openapi_declarations import _openapi
 from kge_v5.acquisition.python_declarations import _python_project, _python_source, tomllib
 from kge_v5.sources.registry import _digest

@@ -5,7 +5,7 @@ from time import time
 
 from kge_v5.acquisition.investigation import investigation_producer
 from kge_v5.acquisition.java_spring import spring_post_inventory
-from kge_v5.observations import captured_fragment
+from kge_v5.acquisition.observations import captured_fragment
 from kge_v5.proof.angular_http_caller import enumerate_get_occurrences, prove_get_occurrence
 from kge_v5.proof.commonjs_http_caller import prove_caller
 from kge_v5.proof.commonjs_resolution import CommonJsTree

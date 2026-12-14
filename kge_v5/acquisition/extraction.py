@@ -8,7 +8,7 @@ from kge_v5.sources.evidence import EvidenceRegistry, Locator
 from kge_v5.acquisition.java_spring import _java, spring_package_symbols  # _java is a compatibility export.
 from kge_v5.acquisition.mechanism_catalog import BUILTINS, MECHANISMS, mechanism_fingerprint, mechanism_versions
 from kge_v5.acquisition.mechanisms import Adapter, MechanismRegistry, PartialInspection
-from kge_v5.observations import ObservationBatch, conflicts, declaration_locator, producer, source_observation
+from kge_v5.acquisition.observations import ObservationBatch, conflicts, declaration_locator, producer, source_observation
 from kge_v5.sources.registry import RegistryError, _digest
 
 
