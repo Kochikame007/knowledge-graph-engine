@@ -150,11 +150,11 @@ assert "kge_v5.cli_host" not in sys.modules
         self.assertIs(pickle.loads(b"ckge_v5.source\nSourceScope\n."), source.SourceScope)
         self.assertIs(pickle.loads(b"ckge_v5.publication\nRevisionStore\n."), publication.RevisionStore)
 
-    def test_explorer_loads_the_existing_root_template_through_both_paths(self):
+    def test_explorer_loads_the_graph_template_through_both_import_paths(self):
         from kge_v5.graph import explorer
 
         legacy = importlib.import_module("kge_v5.explorer")
-        resource = Path(__file__).resolve().parents[2] / "kge_v5" / "explorer.html"
+        resource = Path(__file__).resolve().parents[2] / "kge_v5" / "graph" / "templates" / "explorer.html"
         self.assertEqual(legacy._TEMPLATE.resolve(), resource)
         expected = resource.read_text(encoding="utf-8").replace(
             "__KGE_EXPLORER_DATA__", explorer.render_data({}), 1)

@@ -10,7 +10,7 @@ from kge_v5.graph.query import GraphQuery
 from kge_v5.sources.registry import RegistryError, _authorize
 
 
-_TEMPLATE = Path(__file__).parent.parent / "explorer.html"
+_TEMPLATE = Path(__file__).parent / "templates" / "explorer.html"
 _HIERARCHY = {"CONTAINS", "EXPOSES", "HANDLED_BY", "PARTICIPATES", "USES"}
 _DEPENDENCIES = {"CALLS", "INVOKES"}
 _DEPENDENCY_WORK = 2000

@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 INPUTS = ("Start-Demo.ps1", "README.md", "launch.py", "fixtures/frontend/catalog.service.ts",
           "fixtures/backend/VolumeController.java")
 REFRESH_INPUTS = ("fixtures/refresh/frontend/catalog.service.ts", "fixtures/refresh/backend/VolumeController.java")
+# Exact historical pins used the root path. Package the template at its path in each pin.
+EXPLORER_TEMPLATES = {"kge_v5/explorer.html", "kge_v5/graph/templates/explorer.html"}
 
 
 def git(*args):
@@ -33,13 +35,13 @@ def build(commit, output, *, freshness=False):
     with tarfile.open(fileobj=BytesIO(git("archive", commit, "kge_v5", "local_demo")), mode="r:") as records:
         for row in records:
             path = row.name.removeprefix("local_demo/")
-            selected = ((row.name.startswith("kge_v5/") and (path.endswith(".py") or path == "kge_v5/explorer.html"))
+            selected = ((row.name.startswith("kge_v5/") and (path.endswith(".py") or path in EXPLORER_TEMPLATES))
                         or (row.name.startswith("local_demo/") and path in inputs))
             if selected:
                 if not row.isfile():
                     raise ValueError(f"Archive input must be a regular file: {row.name}")
                 payload[path] = records.extractfile(row).read()
-    if not {*inputs, "kge_v5/__main__.py", "kge_v5/explorer.html"} <= payload.keys():
+    if not {*inputs, "kge_v5/__main__.py"} <= payload.keys() or not EXPLORER_TEMPLATES & payload.keys():
         raise ValueError("The checkpoint is missing runnable demo files.")
     listing = [{"path": path, "bytes": len(data), "sha256": sha256(data).hexdigest()}
                for path, data in sorted(payload.items())]
