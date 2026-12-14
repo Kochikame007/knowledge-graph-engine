@@ -68,4 +68,18 @@ The inventory covers current repository source, tests, documentation, and identi
 4. **Retire the Java shim in the next checkpoint.** Verify the canonical ThingsBoard replay and governed or standalone packaging references that actually ship the module. Remove only `local_java/cli.py` and its dedicated assertion. Retest Java build, traversal, offline viewer and the React Java graph path through their supported entry points.
 5. **Consider the Go import last.** Separate its live parser and artifact commands first. Requalify `go-graph` help, build, queries, readers and topology commands locally, with a temporary facade on the old path. Decide whether to remove that facade after checking callers and replay needs again.
 
-Keep each removal small enough to revert as one change. This inventory and sequence make no runtime changes and leave all three modules in place.
+Keep each removal small enough to revert as one change.
+
+### Caller migration checkpoint
+
+Ordinary Java command tests now use [the canonical router](../kge_v5/entrypoints/cli/repo_graph.py). Each legacy import has a dedicated compatibility test, separate from the check that production build services avoid command handlers. The [current architecture guide](architecture.md#standalone-command-and-workspace-entry-points) points to the build services for Python callers. Historical evidence keeps its original paths and pins. All three legacy modules are still available during the transition.
+
+Replay the retained Maven-only ThingsBoard graph from the repository root with the [canonical replay tool](../tools/render_thingsboard_map.py):
+
+```powershell
+python3.14 -B -m tools.render_thingsboard_map demo-output/thingsboard-java-angular/run --revision rev:f8a7cc190b328a492e0b97b1a0e1364282f1d7aaf6838a5ddf166347d9edd664 --preview-image demo-output/thingsboard-java-angular/map-preview.png --output demo-output/thingsboard-map-transition.html
+```
+
+Choose a fresh output filename for each replay. On the current engine, the canonical and legacy scripts produced byte-identical HTML for 55 nodes and 54 relationships. The historical viewer and its input artifacts kept their original bytes. [Replay evidence](../demo-output/iteration2-cli-phaseout/thingsboard-replay.json)
+
+The caller scan found zero production imports of the Java or intake shims. The replay rejected a wrong revision and preserved an existing output on attempted reuse. Nine Java command tests and four import-boundary checks passed. The real React flow passed source review, ingestion, Java citations, restart and retained go-git graph navigation. The portable-package and governed Harbor catalog comparisons retain their prior hold. [Transition checks](../demo-output/iteration2-cli-phaseout/transition-checks.json) · [React regression](../demo-output/iteration2-framework-ui-qe/cli-phaseout-transition/framework-browser-evidence.json)

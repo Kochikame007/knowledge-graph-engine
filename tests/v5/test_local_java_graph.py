@@ -11,9 +11,11 @@ import unittest
 from unittest.mock import patch
 
 from kge_v5.__main__ import Parser
+from kge_v5.entrypoints.cli import repo_graph
 from kge_v5.graph.compiler import canonical_json
+from kge_v5.local_go import source
 from kge_v5.local_go.bundle import _id
-from kge_v5.local_java import build_service, cli, graph
+from kge_v5.local_java import build_service, graph
 from kge_v5.sources.registry import RegistryError
 
 
@@ -61,11 +63,11 @@ class LocalJavaGraphTests(unittest.TestCase):
 
     def build(self, commit, name="artifact"):
         output = self.root / name
-        command = cli.load_parser(Parser).parse_args([
+        command = repo_graph.load_parser(Parser).parse_args([
             "build", "--language", "java", "--checkout", str(self.checkout),
             "--commit", commit, "--output", str(output),
         ])
-        result = cli.run(command)
+        result = repo_graph.run(command)
         return output, graph.load(output, result["revision"]), json.loads((output / "summary.json").read_bytes())
 
     def errors(self, code):
@@ -79,7 +81,7 @@ class LocalJavaGraphTests(unittest.TestCase):
 
     def test_two_owners_both_directions_and_exact_pinned_citations(self):
         pin = self.commit(self.base())
-        with patch.object(cli.source, "_blob", wraps=cli.source._blob) as blobs:
+        with patch.object(source, "_blob", wraps=source._blob) as blobs:
             directory, result, summary = self.build(pin)
         self.assertEqual(blobs.call_count, 5)
         repeated, _, _ = self.build(pin, "repeated")
@@ -270,7 +272,7 @@ class LocalJavaGraphTests(unittest.TestCase):
     def test_view_renders_from_artifacts_only_and_checks_summary_identity(self):
         directory, result, summary = self.build(self.commit(self.base()))
         output = self.root / "fresh.html"
-        parser = cli.load_parser(Parser)
+        parser = repo_graph.load_parser(Parser)
         cmd = ["view", str(directory), "--revision", result["revision"], "--output", str(output)]
         original = {name: (directory / name).read_bytes() for name in ("graph.json", "summary.json", "viewer.html")}
         opened = []
@@ -284,7 +286,7 @@ class LocalJavaGraphTests(unittest.TestCase):
         with (patch.object(subprocess, "run", side_effect=AssertionError("view used Git")),
               patch.object(build_service, "_read", side_effect=AssertionError("view used intake")),
               patch.object(Path, "open", audited)):
-            response = cli.run(parser.parse_args(cmd))
+            response = repo_graph.run(parser.parse_args(cmd))
         self.assertEqual(opened, ["graph.json", "summary.json"])
         self.assertEqual(response["revision"], result["revision"])
         self.assertEqual(output.read_bytes(), original["viewer.html"])
@@ -295,7 +297,7 @@ class LocalJavaGraphTests(unittest.TestCase):
         self.assertIn('"trackedEntries":7', html)
         self.assertEqual({name: (directory / name).read_bytes() for name in original}, original)
         with self.errors("OUTPUT_NOT_EMPTY"):
-            cli.run(parser.parse_args(cmd))
+            repo_graph.run(parser.parse_args(cmd))
         output = self.root / "rejected.html"
         cmd[-1] = str(output)
         invalid = deepcopy(summary)
@@ -305,7 +307,7 @@ class LocalJavaGraphTests(unittest.TestCase):
         for value, error in ((invalid, "JAVA_SUMMARY_MISMATCH"), (invalid_counts, "INVALID_JAVA_SUMMARY")):
             (directory / "summary.json").write_bytes((canonical_json(value) + "\n").encode())
             with self.errors(error):
-                cli.run(parser.parse_args(cmd))
+                repo_graph.run(parser.parse_args(cmd))
             self.assertFalse(output.exists())
 
 
