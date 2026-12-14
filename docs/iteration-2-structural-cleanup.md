@@ -1,6 +1,6 @@
 # KGE structural cleanup
 
-Active checkpoint · 14 December 2026
+Local CLI import phase-out complete · 14 December 2026
 
 Keep one Python application with a bundled React and TypeScript workspace. Organize the code around entry points, local work, and governed work. The browser and CLI call Python services for the same operation. Each layer owns a contract that can be checked independently.
 
@@ -16,7 +16,7 @@ Keep one Python application with a bundled React and TypeScript workspace. Organ
 | `kge_v5/orchestration/` and `graph/` | Governed lifecycle, approvals, reconciliation, publication and authorized reads. |
 | Run output directories | Per-run graph, coverage, journal, citations and offline HTML. The React workspace opens an exact saved revision through the API. Offline HTML remains an explicit export. |
 
-The relevant local request path is **React → same-origin HTTP → source review and durable run → local build service → adapter → validated revision → graph read API → React**. The CLI enters the same build service through the standalone command router. Keep CLI flags, legacy import paths, request and response fields, native IDs, citations, run state and output byte rules stable as code moves. [React migration contract](iteration-2-framework-ui-implementation.md#integration-contract) · [Previously qualified browser path](../demo-output/iteration2-framework-ui-qe/report.md)
+The relevant local request path is **React → same-origin HTTP → source review and durable run → local build service → adapter → validated revision → graph read API → React**. The CLI enters the same build service through the standalone command router. Keep shell flags, request and response fields, native IDs, citations, run state and output byte rules stable as code moves. The local Python import retirements are listed below. [React migration contract](iteration-2-framework-ui-implementation.md#integration-contract) · [Previously qualified browser path](../demo-output/iteration2-framework-ui-qe/report.md)
 
 ```mermaid
 flowchart LR
@@ -52,27 +52,19 @@ Thirty-five focused Java, intake, workspace, legacy browser, document-batch and 
 
 ## Legacy CLI import phase-out
 
-Inventory taken after the first cleanup checkpoint. The shell commands `python -m kge_v5 repo-graph` and `python -m kge_v5 go-graph` remain supported throughout this plan. The browser uses the local build service and its existing HTTP API. The retirement candidates are Python import paths and their compatibility exports.
+Both shell commands (`python -m kge_v5 repo-graph` and `python -m kge_v5 go-graph`) remain supported. The browser calls the local build service through its existing HTTP API.
 
-| Module | Callers found | Recommended disposition |
+| Retired Python import | Current location | Checkpoint |
 | --- | --- | --- |
-| [`kge_v5.local_intake.cli`](../kge_v5/local_intake/cli.py) | No production imports in the current source tree. The package-boundary test verifies the alias, and onboarding documentation still links to it. | First removal candidate. Point live documentation and normal examples to `kge_v5.local_intake.build_service`. Keep the alias test while the compatibility path remains supported. |
-| [`kge_v5.local_java.cli`](../kge_v5/local_java/cli.py) | No production imports in the current source tree. Java tests exercise its `load_parser` and `run` exports. The retained ThingsBoard `render-map.py` imports its `_viewer_coverage` helper. | Second removal candidate. Test ordinary commands through `kge_v5.entrypoints.cli.repo_graph` and Java work through `kge_v5.local_java.build_service`. Provide a fresh replay of the ThingsBoard renderer using the canonical helpers. |
-| [`kge_v5.local_go.cli`](../kge_v5/local_go/cli.py) | The `go-graph` command still routes here from `__main__.py`. The module owns parsing and artifact queries. The retained ThingsBoard renderer imports `_render_viewer` here. | Keep the live module for now. Move the renderer caller to `kge_v5.local_go.build_service.render_viewer`. A later checkpoint can move Go command handling to `entrypoints/cli/` and leave a temporary compatibility facade. |
+| `kge_v5.local_intake.cli` | [Local build service](../kge_v5/local_intake/build_service.py) | `d825374` |
+| `kge_v5.local_java.cli` | [Repository command handler](../kge_v5/entrypoints/cli/repo_graph.py) and [Java build service](../kge_v5/local_java/build_service.py) | `adf9047` |
+| `kge_v5.local_go.cli` | [Go command handler](../kge_v5/entrypoints/cli/go_graph.py) and [Go build service](../kge_v5/local_go/build_service.py) | Go command relocation |
 
-The inventory covers current repository source, tests, documentation, and identifiable retained replay scripts. It cannot establish which imports are used by scripts outside this workspace. Keep historical snapshots, previously shipped packages and pinned handoffs as reproduction evidence. [Compatibility checks](../tests/v5/test_package_boundaries.py) · [Java command tests](../tests/v5/test_local_java_graph.py) · [ThingsBoard replay consumer](../demo-output/thingsboard-java-angular/render-map.py)
-
-1. **Migrate known callers.** Switch regular Java tests and live documentation to the canonical entry points. Keep a dedicated compatibility test for each old path. Provide a canonical ThingsBoard replay in fresh output, with the same graph, coverage and HTML validation. Confirm no current production consumer imports the two shims.
-2. **Give callers a transition checkpoint.** Document old and new imports and ask owners of any standalone scripts or packaging jobs to verify their usage. Qualify a normal build with the shims still available. Leave retained evidence on its pinned engine.
-3. **Retire the intake shim first.** After the transition review, remove only `local_intake/cli.py` and its dedicated compatibility assertion. Check `repo-graph` help, pinned Java and Go output parity, and React ingest, reload, restart and graph access. Compare against the prior checkpoint so the shim can be restored independently if a caller surfaces.
-4. **Retire the Java shim in the next checkpoint.** Verify the canonical ThingsBoard replay and governed or standalone packaging references that actually ship the module. Remove only `local_java/cli.py` and its dedicated assertion. Retest Java build, traversal, offline viewer and the React Java graph path through their supported entry points.
-5. **Consider the Go import last.** Separate its live parser and artifact commands first. Requalify `go-graph` help, build, queries, readers and topology commands locally, with a temporary facade on the old path. Decide whether to remove that facade after checking callers and replay needs again.
-
-Keep each removal small enough to revert as one change.
+Package-boundary tests verify that all three paths are absent and that the browser and build services import neither command handler. Historical snapshots and replay scripts retain their original engine pins. Use the canonical ThingsBoard replay below with the current engine. The caller scan covers this repository. External Python scripts using a retired import need the corresponding migration above. [Boundary checks](../tests/v5/test_package_boundaries.py)
 
 ### Caller migration checkpoint
 
-Ordinary Java command tests now use [the canonical router](../kge_v5/entrypoints/cli/repo_graph.py). Each legacy import has a dedicated compatibility test, separate from the check that production build services avoid command handlers. The [current architecture guide](architecture.md#standalone-command-and-workspace-entry-points) points to the build services for Python callers. Historical evidence keeps its original paths and pins. All three legacy modules are still available during the transition.
+At `646eb2d`, ordinary Java command tests switched to [the canonical router](../kge_v5/entrypoints/cli/repo_graph.py). All three legacy imports were still available at that checkpoint. The [current architecture guide](architecture.md#standalone-command-and-workspace-entry-points) points Python callers to the build services.
 
 Replay the retained Maven-only ThingsBoard graph from the repository root with the [canonical replay tool](../tools/render_thingsboard_map.py):
 
@@ -83,3 +75,9 @@ python3.14 -B -m tools.render_thingsboard_map demo-output/thingsboard-java-angul
 Choose a fresh output filename for each replay. On the current engine, the canonical and legacy scripts produced byte-identical HTML for 55 nodes and 54 relationships. The historical viewer and its input artifacts kept their original bytes. [Replay evidence](../demo-output/iteration2-cli-phaseout/thingsboard-replay.json)
 
 The caller scan found zero production imports of the Java or intake shims. The replay rejected a wrong revision and preserved an existing output on attempted reuse. Nine Java command tests and four import-boundary checks passed. The real React flow passed source review, ingestion, Java citations, restart and retained go-git graph navigation. The portable-package and governed Harbor catalog comparisons retain their prior hold. [Transition checks](../demo-output/iteration2-cli-phaseout/transition-checks.json) · [React regression](../demo-output/iteration2-framework-ui-qe/cli-phaseout-transition/framework-browser-evidence.json)
+
+### Final retirement verification
+
+Repeated normal automatic builds on the same PiggyMetrics and go-cmp pins. All 25 compared files matched byte for byte, including command help, emitted graphs and citations, coverage, plans and offline viewers. Direct `go-graph build` also succeeded. The shell commands returned the same cited `CALLS` edge from both directions and exported the offline Go reader, coverage union and Orrbit topology runtime read. The saved graph-tool replay reproduced its three turns, two tool calls and exact final with zero inference. The canonical ThingsBoard replay matched its previous HTML digest. [Parity and traversal record](../demo-output/iteration2-cli-phaseout/final-verification/verification.json) · [ThingsBoard HTML](../demo-output/iteration2-cli-phaseout/ThingsBoard-After-Retirement.html)
+
+Five package-boundary, nine Java and four workspace tests passed. All ten Go tests passed across two Python processes. The combined Go invocation encountered a Windows Git environment failure in fixture setup after an earlier environment-mocking test dropped an empty `GIT_CONFIG_VALUE_0`. The ordinary CLI fixture passed on its own with workspace-local temporary storage. Edge passed the React ingest, reload, restart, both Java citations and the retained go-git graph. [Browser verification](../demo-output/iteration2-framework-ui-qe/cli-phaseout-final/framework-browser-evidence.json)

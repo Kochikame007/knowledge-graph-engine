@@ -89,7 +89,7 @@ from kge_v5.local_java import build_service as java
 
 assert onboarding_browser.build_service is intake
 assert 'kge_v5.entrypoints.cli.repo_graph' not in sys.modules
-assert 'kge_v5.local_go.cli' not in sys.modules
+assert 'kge_v5.entrypoints.cli.go_graph' not in sys.modules
 """
         result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -100,10 +100,8 @@ assert 'kge_v5.local_go.cli' not in sys.modules
     def test_retired_standalone_java_cli_import(self):
         self.assertIsNone(importlib.util.find_spec("kge_v5.local_java.cli"))
 
-    def test_retained_go_cli_build_import(self):
-        from kge_v5.local_go import build_service, cli
-
-        self.assertIs(cli._build, build_service.build)
+    def test_retired_standalone_go_cli_import(self):
+        self.assertIsNone(importlib.util.find_spec("kge_v5.local_go.cli"))
 
     def test_proof_and_provider_legacy_patches_and_class_lookup(self):
         from kge_v5.execution import ModelProviderError

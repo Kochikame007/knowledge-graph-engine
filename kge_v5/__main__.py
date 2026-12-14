@@ -651,7 +651,7 @@ def main(argv=None):
         argv = sys.argv[1:] if argv is None else argv
         if argv and argv[0] in {"go-graph", "repo-graph"}:
             if argv[0] == "go-graph":
-                from kge_v5.local_go import cli
+                from kge_v5.entrypoints.cli import go_graph as cli
             else:
                 from kge_v5.entrypoints.cli import repo_graph as cli
             args = cli.load_parser(Parser).parse_args(argv[1:])

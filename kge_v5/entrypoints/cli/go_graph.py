@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 from kge_v5.graph.query import TraversalBudget
-from kge_v5.local.artifacts import require_empty_output as _output_ready
+from kge_v5.local.artifacts import require_empty_output
 from kge_v5.local_go import answer, bundle, coverage
-from kge_v5.local_go.build_service import build as _build, render_viewer as _render_viewer
+from kge_v5.local_go import build_service
 from kge_v5.sources.registry import RegistryError
 
 
@@ -118,7 +118,7 @@ def _read_bundle(path):
 
 def run(args):
     if args.action == "build":
-        return _build(args)
+        return build_service.build(args)
     if args.action == "coverage-union":
         if len(args.summaries) > 16:
             raise RegistryError("GO_COVERAGE_PROFILE_LIMIT")
@@ -134,7 +134,7 @@ def run(args):
             return result
         from kge_v5.local_go.reader import export
 
-        _output_ready(args.output)
+        require_empty_output(args.output)
         scope_nodes = {result["query"].get(key) for key in ("seed", "target")}
         labels = {node["id"]: node.get("name", node.get("path"))
                   for node in document["nodes"] if node["id"] in scope_nodes}
@@ -157,7 +157,7 @@ def _read_topology(args):
 def _topology_inputs(args):
     from kge_v5.local_go.topology_reader import DeclaredTopology
 
-    _output_ready(args.output)
+    require_empty_output(args.output)
     output = args.output.resolve()
     artifact = args.artifact.resolve()
     if output.is_relative_to(artifact):
@@ -170,7 +170,7 @@ def _graph_tools(args):
     from kge_v5.local_go.graph_tool_session import Replay, live, probe, question_bytes, run
 
     if args.action == "graph-tool-probe":
-        _output_ready(args.output)
+        require_empty_output(args.output)
         return probe(args.ollama_url, args.output.resolve())
     reader, output = _topology_inputs(args)
     question = question_bytes(args.question)
