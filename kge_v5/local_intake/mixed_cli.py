@@ -10,8 +10,8 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from kge_v5.graph.explorer import render_data
-from kge_v5.local_go import cli as go
-from kge_v5.local_java import cli as java
+from kge_v5.local_go.build_service import build as build_go
+from kge_v5.local_java.build_service import build as build_java
 from kge_v5.sources.registry import RegistryError
 
 from . import attachment, mixed_inventory, planning
@@ -59,10 +59,10 @@ def _child(ready, intake, scope, index):
     args = SimpleNamespace(output=directory, commit=intake.binding["commit"], checkout=intake.pinned[0],
                            target=None, go_release=None, tag=[], include_tests=False, include_examples=False)
     if lane == "go":
-        result = go._build(args, pinned=pinned, repository_name=intake.repository[1], module_hint=scope["label"])
+        result = build_go(args, pinned=pinned, repository_name=intake.repository[1], module_hint=scope["label"])
         graph_name = "bundle.json"
     else:
-        result = java._build(args, pinned=pinned, repository=intake.repository, reactor_root=PurePosixPath(scope["root"]))
+        result = build_java(args, pinned=pinned, repository=intake.repository, reactor_root=PurePosixPath(scope["root"]))
         graph_name = "graph.json"
     summary = _decode(directory / "summary.json")
     document = _decode(directory / graph_name)

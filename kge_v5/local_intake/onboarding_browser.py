@@ -12,11 +12,12 @@ from secrets import token_urlsafe
 from threading import Lock
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from kge_v5.local.artifacts import write_json_record
 from kge_v5.local_go import source
 from kge_v5.sources.registry import RegistryError
 from kge_v5.sources.source import _git, _portable_parts
 
-from . import cli, document_batch, existing_graph, onboarding, planning, workspace_graphs, workspace_runs
+from . import build_service, document_batch, existing_graph, onboarding, planning, workspace_graphs, workspace_runs
 
 
 _ASSETS = {"": ("onboarding_browser.html", "text/html"), "onboard.css": ("onboarding_browser.css", "text/css"),
@@ -194,7 +195,7 @@ class BrowserSession:
         if prior is not None:
             context = existing_graph.review(*prior, review["source"], review_id, note_name, data, self.agent_port)
             job.existing_graph_context = context
-            cli._save(directory / "review", "existing-graph-context.json", context)
+            write_json_record(directory / "review", "existing-graph-context.json", context)
         self.jobs[job_id] = job
         candidates = []
         for candidate in review["goal"]["candidates"]:
@@ -253,7 +254,7 @@ class BrowserSession:
         if plan["status"] == "plan-ready":
             if progress:
                 progress("building", planId=plan["planId"])
-            result = cli.build(Namespace(input=job.checkout, output=job.directory / "graph", language=None,
+            result = build_service.build(Namespace(input=job.checkout, output=job.directory / "graph", language=None,
                                          commit=None, plan=args.output / "plan.json", plan_id=plan["planId"],
                                          plan_only=False, objective=None))
         status = {key: result.get(key) for key in ("status", "reason", "coverage", "revision", "planId")}
@@ -284,7 +285,7 @@ class BrowserSession:
         report = job.batch.review()
         for item in report["unresolved"]:
             item.pop("text")
-        cli._save(job.directory, ".document-review.json", report)
+        write_json_record(job.directory, ".document-review.json", report)
         os.replace(job.directory / ".document-review.json", job.directory / "document-review.json")
 
     def resolve(self, body):

@@ -244,11 +244,11 @@ class Batch:
 
     @classmethod
     def create(cls, directory, revision, files, port):
-        from kge_v5.local_java.cli import _viewer_coverage
+        from kge_v5.local_java.build_service import viewer_coverage
 
         base = java.load(directory, revision)
         summary = graph_package._json(graph_package._read(directory / "summary.json"))
-        _viewer_coverage(base, summary)
+        viewer_coverage(base, summary)
         accepted, unresolved, report = decide(base, files, OllamaBatchAgent(port) if port else None)
         return cls(base, summary, accepted, unresolved, report)
 

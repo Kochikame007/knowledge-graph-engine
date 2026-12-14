@@ -1,0 +1,203 @@
+"""Build, validate and render artifacts for the standalone Java adapter."""
+
+from collections import Counter
+import json
+import os
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
+
+from kge_v5.graph.compiler import canonical_json
+from kge_v5.graph.explorer import render_data
+from kge_v5.local.artifacts import require_empty_output
+from kge_v5.local.source_identity import repository_identity
+from kge_v5.local_go import source
+from kge_v5.local_go.bundle import MAX_BUNDLE
+from kge_v5.sources.registry import RegistryError
+from kge_v5.sources.source import _checked_commit, _excluded
+
+from . import graph, proof
+
+
+def eligible_source(parts, category, regular):
+    if category == "other":
+        return "outside_java_maven_scope"
+    if not regular:
+        return "nonregular_git_entry"
+    if _excluded(parts) or any(part.startswith(".") for part in parts):
+        return "excluded_path"
+    if category == "java":
+        ordinary = any(parts[index:index + 3] == ["src", "main", "java"] for index in range(len(parts) - 3))
+        if not ordinary:
+            return "outside_maven_main_java_layout"
+    return None
+
+
+def _category(path):
+    if path.rsplit("/", 1)[-1] == "pom.xml":
+        return "maven"
+    return "java" if path.endswith(".java") else "other"
+
+
+def _read(root, rows):
+    texts, blobs, coverage = {}, {}, {}
+    used = 0
+    for parts, path, kind, object_id, raw_size, regular in source.tracked_entries(rows):
+        category = _category(path)
+        excluded = eligible_source(parts, category, regular)
+        size = None if raw_size == b"-" else int(raw_size)
+        details = {"category": category, "kind": kind.decode(), "bytes": size, "eligible": excluded is None,
+                   "attempted": False, "represented": False, "linked": False, "outcome": excluded}
+        coverage[path] = details
+        if excluded:
+            continue
+        if size > source.MAX_BLOB or used + size > source.MAX_BYTES:
+            details["outcome"] = "blob_budget"
+            continue
+        details["attempted"] = True
+        blob = source._blob(root, object_id, size)
+        used += len(blob)
+        try:
+            decoded = blob.decode("utf-8-sig")
+            if "\0" in decoded or "\r" in decoded.replace("\r\n", ""):
+                raise ValueError("unsupported text boundaries")
+        except (ValueError, UnicodeError):
+            details["outcome"] = "unsupported_text"
+            continue
+        texts[path] = decoded
+        blobs[path] = blob
+        details["outcome"] = "inspected"
+    return texts, blobs, coverage, used
+
+
+def _summary(document, coverage, used, boundaries):
+    for record_type, flag in (("nodes", "represented"), ("edges", "linked")):
+        for record in document[record_type].values():
+            for item in record["citations"]:
+                coverage[document["citations"][item]["path"]][flag] = True
+    unresolved = {"unsupported_text", "unsupported_manifest", "unsupported_module_declaration",
+                  "unsupported_controller", "unsupported_java_authority", "route_inventory_budget",
+                  "route_inventory_unresolved",
+                  "unsupported_route", "unresolved_owner", "ambiguous_handler", "incomplete_module_inventory",
+                  "blob_budget"}
+    categories = {}
+    for category in ("java", "maven", "other"):
+        details = [item for item in coverage.values() if item["category"] == category]
+        categories[category] = {
+            "tracked": len(details), **{key: sum(record[key] for record in details)
+                                       for key in ("eligible", "attempted", "represented", "linked")},
+            "unresolved": sum(record["outcome"] in unresolved for record in details),
+            "outcomes": dict(Counter(record["outcome"] for record in details)),
+        }
+    return {"schemaVersion": graph.SCHEMA, "snapshot": document["snapshot"], "revision": document["revision"],
+            "runtime": graph.RUNTIME, "scope": "literal Maven declarations and supported static Spring controllers",
+            "coverage": {"trackedEntries": len(coverage), "categoryCounts": categories, "pathCoverage": coverage,
+                         "blobBytesRead": used, "limits": {"gitEntries": source.MAX_ENTRIES,
+                                                           "gitMetadataEntries": source.MAX_GIT_METADATA,
+                                                           "blobBytes": source.MAX_BLOB,
+                                                           "totalBlobBytes": source.MAX_BYTES,
+                                                           "javaRouteAnnotationsPerFile": proof.MAX_MAPPINGS,
+                                                           "extractedFacts": proof.MAX_FACTS,
+                                                           "graphArtifactBytes": MAX_BUNDLE}},
+            "proof": {"nodes": dict(Counter(node["kind"] for node in document["nodes"].values())),
+                      "edges": dict(Counter(edge["relation"] for edge in document["edges"].values())),
+                      "ambiguousEndpoints": len(document["ambiguousEndpointIds"]),
+                      "unprovedModulePaths": sorted(path.as_posix() for path, proof in boundaries.items()
+                                                    if not proof),
+                      "citations": len(document["citations"])}}
+
+
+def viewer_coverage(document, summary):
+    if (summary["schemaVersion"] != document["schemaVersion"] or summary["snapshot"] != document["snapshot"]
+            or summary["revision"] != document["revision"] or summary["runtime"] != document["runtime"]):
+        raise RegistryError("JAVA_SUMMARY_MISMATCH")
+    coverage = summary["coverage"]
+    paths = coverage["pathCoverage"]
+    represented = {document["citations"][citation]["path"]
+                   for node in document["nodes"].values() for citation in node["citations"]}
+    counts = {category: {"tracked": 0, "represented": 0} for category in ("java", "maven", "other")}
+    for path, record in paths.items():
+        category = _category(path)
+        visible = path in represented
+        if record["category"] != category or record["represented"] is not visible:
+            raise RegistryError("INVALID_JAVA_SUMMARY")
+        counts[category]["tracked"] += 1
+        counts[category]["represented"] += visible
+    if (type(coverage["trackedEntries"]) is not int or coverage["trackedEntries"] != len(paths)
+            or not represented <= paths.keys()
+            or any(type(coverage["categoryCounts"][category][field]) is not int
+                   or coverage["categoryCounts"][category][field] != count
+                   for category, fields in counts.items() for field, count in fields.items())):
+        raise RegistryError("INVALID_JAVA_SUMMARY")
+    return {"trackedEntries": len(paths), "categories": counts}
+
+
+def render_viewer(document, summary):
+    coverage = viewer_coverage(document, summary)
+    template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
+    return (template.replace("__KGE_JAVA_COVERAGE__", render_data(coverage), 1)
+            .replace("__KGE_JAVA_DATA__", render_data(document), 1))
+
+
+def view(args):
+    document = graph.load(args.directory, args.revision)
+    try:
+        with (args.directory / "summary.json").open("rb") as handle:
+            raw = handle.read(MAX_BUNDLE + 1)
+        if len(raw) > MAX_BUNDLE:
+            raise RegistryError("INVALID_JAVA_SUMMARY")
+        summary = json.loads(raw)
+        if raw != (canonical_json(summary) + "\n").encode():
+            raise RegistryError("INVALID_JAVA_SUMMARY")
+        html = render_viewer(document, summary)
+    except RegistryError:
+        raise
+    except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        raise RegistryError("INVALID_JAVA_SUMMARY") from None
+    try:
+        with args.output.open("x", encoding="utf-8") as output:
+            output.write(html)
+    except FileExistsError:
+        raise RegistryError("OUTPUT_NOT_EMPTY") from None
+    return {"revision": document["revision"], "snapshot": document["snapshot"], "viewer": str(args.output)}
+
+
+def build(args, *, pinned=None, repository=None, reactor_root=PurePosixPath(".")):
+    if not source._OID.fullmatch(args.commit.encode("ascii", errors="replace")):
+        raise RegistryError("INVALID_COMMIT")
+    output = args.output.absolute()
+    require_empty_output(output)
+    output = output.resolve()
+    root = Path(os.path.abspath(args.checkout))
+    if output.is_relative_to(root.resolve()):
+        raise RegistryError("OUTPUT_WITHIN_SOURCE")
+    root, commit, tree, rows = pinned if pinned is not None else source.pinned_tree(
+        root, expected=args.commit, require_clean=True)
+    repository_id, name = repository if repository is not None else repository_identity(root)
+    snapshot = {"repositoryId": repository_id, "repository": name, "commit": commit, "tree": tree}
+    texts, blobs, coverage, used = _read(root, rows)
+
+    def cite(path, offsets):
+        text = texts[path]
+        span = None if offsets is None else tuple(text.count("\n", 0, offset) + 1 for offset in offsets)
+        return graph.citation(snapshot, path, blobs[path], span)
+
+    witnesses = proof.extract(texts, coverage, cite, reactor_root=reactor_root)
+    document = graph.validate(graph.project(snapshot, witnesses, reactor_root=reactor_root), pinned_bytes=blobs)
+    serialized = (canonical_json(document) + "\n").encode()
+    if len(serialized) > MAX_BUNDLE:
+        raise RegistryError("JAVA_GRAPH_BUDGET_EXCEEDED")
+    summary = _summary(document, coverage, used, witnesses[3])
+    html = render_viewer(document, summary)
+    _checked_commit(root, commit, None)
+    with TemporaryDirectory(prefix=".kge-java-", dir=output.parent) as staging:
+        ready = Path(staging) / "result"
+        ready.mkdir()
+        (ready / "graph.json").write_bytes(serialized)
+        (ready / "summary.json").write_bytes((canonical_json(summary) + "\n").encode())
+        (ready / "viewer.html").write_text(html, encoding="utf-8")
+        require_empty_output(output)
+        if output.exists():
+            output.rmdir()
+        ready.rename(output)
+    return {"revision": document["revision"], "snapshot": snapshot, "proof": summary["proof"],
+            "artifacts": {"graph": "graph.json", "coverage": "summary.json", "viewer": "viewer.html"}}

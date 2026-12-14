@@ -7,9 +7,11 @@ from pathlib import PurePosixPath
 from xml.etree import ElementTree
 
 from kge_v5.acquisition.build_delivery import _maven
+from kge_v5.local.source_identity import repository_identity
 from kge_v5.local_go import declared_text, proof as go_proof, source
 from kge_v5.local_go.bundle import _id
-from kge_v5.local_java import cli as java
+from kge_v5.local_java import proof as java_proof
+from kge_v5.local_java.build_service import eligible_source
 from kge_v5.sources.registry import RegistryError
 from kge_v5.sources.source import _excluded
 
@@ -62,13 +64,13 @@ def _parse(path, data):
     for item in xml.iter():
         item.tag = item.tag.rsplit("}", 1)[-1]
     if (any(not (item.text or "").strip() for item in xml.findall("modules/module"))
-            or any(not java.proof._literal_module(name) for name in fact["modules"])):
+            or any(not java_proof._literal_module(name) for name in fact["modules"])):
         raise ValueError("unsupported Maven reactor")
     children = tuple(path.parent / name for name in fact["modules"])
     if len(set(children)) != len(children):
         raise ValueError("duplicate Maven module authority")
     profile_paths = tuple(path.parent / value for item in xml.findall("profiles/profile/modules/module")
-                          if java.proof._literal_module(value := (item.text or "").strip()))
+                          if java_proof._literal_module(value := (item.text or "").strip()))
     return fact["artifactId"], children, profile_paths, layout
 
 
@@ -106,7 +108,7 @@ def discover(checkout, commit):
         raise RegistryError("INVALID_COMMIT")
     pinned = source.pinned_tree(checkout, expected=commit, require_clean=True)
     root, commit, tree, raw_rows = pinned
-    repository = java._identity(root)
+    repository = repository_identity(root)
     inventory, rows, manifests, diagnostics = {}, {}, {}, {}
     roots = {"go": set(), "java": set()}
     for row, entry in zip(raw_rows, source.tracked_entries(raw_rows), strict=True):
@@ -121,7 +123,7 @@ def discover(checkout, commit):
                 or any(part == "testdata" or part.startswith("_") for part in parts)):
             state, reason = "excluded", "outside_ordinary_go_profile"
         if not excluded and lane == "java" and path.suffix == ".java":
-            outside = java._eligible(parts, "java", regular)
+            outside = eligible_source(parts, "java", regular)
             if outside:
                 state, reason = "excluded", outside
         inventory[name] = {"path": name, "mode": row[:6].decode(), "kind": kind.decode(), "objectId": oid.decode(),

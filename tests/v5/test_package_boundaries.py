@@ -80,6 +80,32 @@ assert not any(name.startswith(("test_", "tests.")) for name in sys.modules)
         result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_standalone_browser_and_build_services_do_not_import_command_handlers(self):
+        script = """
+import sys
+from kge_v5.local_go import build_service as go
+from kge_v5.local_intake import build_service as intake, onboarding_browser
+from kge_v5.local_java import build_service as java
+
+assert onboarding_browser.build_service is intake
+assert 'kge_v5.entrypoints.cli.repo_graph' not in sys.modules
+assert 'kge_v5.local_java.cli' not in sys.modules
+assert 'kge_v5.local_go.cli' not in sys.modules
+
+from kge_v5.entrypoints.cli import repo_graph
+from kge_v5.local_go import cli as legacy_go
+from kge_v5.local_intake import cli as legacy_intake
+from kge_v5.local_java import cli as legacy_java
+
+assert legacy_intake is intake
+assert legacy_java.load_parser is repo_graph.load_parser
+assert legacy_java.run is repo_graph.run
+assert legacy_java._build is java.build
+assert legacy_go._build is go.build
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_proof_and_provider_legacy_patches_and_class_lookup(self):
         from kge_v5.execution import ModelProviderError
         from kge_v5.proof import verification

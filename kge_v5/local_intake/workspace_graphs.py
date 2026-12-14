@@ -9,8 +9,10 @@ from pathlib import Path
 import re
 
 from kge_v5.graph.compiler import canonical_json
-from kge_v5.local_go import bundle as go_bundle, cli as go_cli, declarations as go_declarations
-from kge_v5.local_java import cli as java_cli, graph as java_graph
+from kge_v5.local_go import bundle as go_bundle, declarations as go_declarations
+from kge_v5.local_go.build_service import render_viewer as render_go_viewer
+from kge_v5.local_java import graph as java_graph
+from kge_v5.local_java.build_service import render_viewer as render_java_viewer
 from kge_v5.sources.source import _portable_parts
 from kge_v5.sources.registry import RegistryError
 
@@ -71,7 +73,7 @@ def _go(directory, revision, html, frozen):
     if not frozen:
         payload = {"bundle": base, "revision": revision, "tree": tree, "profile": coverage["profile"],
                    "declarations": addition, "trackedEntries": coverage["trackedEntries"]}
-        if go_cli._render_viewer(payload).replace("\n", os.linesep).encode() != html:
+        if render_go_viewer(payload).replace("\n", os.linesep).encode() != html:
             raise RegistryError("WORKSPACE_GRAPH_INVALID")
     path_nodes = joined["nodes"]
     for item in addition["nodes"]:
@@ -274,7 +276,7 @@ def load(directory, kind, revision, *, frozen=None, label=None):
         if kind == "java":
             model = java_graph.decode(_read(directory, "graph.json", java_graph.MAX_BUNDLE), revision)
             summary = _object(directory, "summary.json")
-            if html != java_cli._render_viewer(model, summary).replace("\n", os.linesep).encode():
+            if html != render_java_viewer(model, summary).replace("\n", os.linesep).encode():
                 raise RegistryError("WORKSPACE_GRAPH_INVALID")
             snapshot, ontology = model["snapshot"], model["vocabulary"]
             issues = tuple({"id": item, "reason": "ambiguous_endpoint"} for item in model["ambiguousEndpointIds"])

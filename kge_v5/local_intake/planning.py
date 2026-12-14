@@ -11,6 +11,7 @@ from xml.etree.ElementTree import ParseError
 
 from kge_v5.acquisition.build_delivery import _maven
 from kge_v5.graph.compiler import canonical_json
+from kge_v5.local.source_identity import repository_identity
 from kge_v5.local_go import declared_text, source
 from kge_v5.local_go.bundle import MAX_BUNDLE, _id
 from kge_v5.sources.registry import RegistryError
@@ -172,9 +173,7 @@ def qualify_git_lane(root, lane, manifest_ref, limits):
 
 
 def git_binding(root, commit, tree):
-    from kge_v5.local_java.cli import _identity
-
-    repository = _identity(root)
+    repository = repository_identity(root)
     binding = {"path": str(root), "kind": "git", "commit": commit, "tree": tree,
                "repositoryId": repository[0], "repository": repository[1]}
     return binding, repository

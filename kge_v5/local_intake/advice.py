@@ -7,6 +7,7 @@ import re
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 
+from kge_v5.local.source_identity import repository_identity
 from kge_v5.local_go.bundle import _id
 from kge_v5.sources.registry import RegistryError
 
@@ -76,8 +77,6 @@ def _read_plan(path, enrollment, root):
 
 def _preflight(root, plan):
     """Host-owned reads derive every offer regardless of the advice outcome."""
-    from kge_v5.local_java.cli import _identity
-
     checkout = planning.local_path(root)
     current = planning.discover(checkout, plan["objective"], expected=plan)
     if current.plan != plan or current.pinned is None:
@@ -98,7 +97,7 @@ def _preflight(root, plan):
     if failures:
         raise RegistryError("ADVICE_OFFERS_INCOMPLETE", tuple(failures))
     planning.check_checkout(checkout, current.pinned[1], current.plan["inventory"])
-    if _identity(checkout) != current.repository:
+    if repository_identity(checkout) != current.repository:
         raise RegistryError("ADVICE_STALE_PLAN")
     return offers
 

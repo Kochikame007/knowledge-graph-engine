@@ -13,7 +13,7 @@ from unittest.mock import patch
 from kge_v5.__main__ import Parser
 from kge_v5.graph.compiler import canonical_json
 from kge_v5.local_go.bundle import _id
-from kge_v5.local_java import cli, graph
+from kge_v5.local_java import build_service, cli, graph
 from kge_v5.sources.registry import RegistryError
 
 
@@ -282,7 +282,7 @@ class LocalJavaGraphTests(unittest.TestCase):
             return open_path(path, *args, **kwargs)
 
         with (patch.object(subprocess, "run", side_effect=AssertionError("view used Git")),
-              patch.object(cli, "_read", side_effect=AssertionError("view used intake")),
+              patch.object(build_service, "_read", side_effect=AssertionError("view used intake")),
               patch.object(Path, "open", audited)):
             response = cli.run(parser.parse_args(cmd))
         self.assertEqual(opened, ["graph.json", "summary.json"])

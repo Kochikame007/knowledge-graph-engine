@@ -10,14 +10,14 @@ from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
 from kge_v5.graph.compiler import canonical_json
+from kge_v5.local.artifacts import require_empty_output, write_json_record
 from kge_v5.local_go import source
 from kge_v5.local_go.bundle import _id, _line_bytes
-from kge_v5.local_go.cli import _output_ready
 from kge_v5.local_go.declared_text import _CONTAINER, _FENCE, _HTML_BLOCK, _QUOTE
 from kge_v5.sources.evidence import reject_sensitive_intake
 from kge_v5.sources.registry import RegistryError
 
-from . import cli, planning
+from . import build_service, planning
 
 
 LEGACY_SCHEMA = "kge-local-onboarding/1"
@@ -238,7 +238,7 @@ def _output(args):
     output = planning.local_path(args.output, fresh=True)
     if output.is_relative_to(args.checkout.absolute()):
         raise RegistryError("OUTPUT_WITHIN_SOURCE")
-    _output_ready(output)
+    require_empty_output(output)
     return output
 
 
@@ -247,9 +247,9 @@ def _preview(args, output):
     with TemporaryDirectory(prefix=".kge-onboarding-", dir=output.parent) as directory:
         staged = Path(directory) / "review"
         staged.mkdir()
-        cli._save(staged, "review.json", review)
+        write_json_record(staged, "review.json", review)
         (staged / "review.html").write_text(_render(review), encoding="utf-8", newline="\n")
-        _output_ready(output)
+        require_empty_output(output)
         if output.exists():
             output.rmdir()
         staged.rename(output)
@@ -307,7 +307,7 @@ def _verified_review(args):
     except (FileNotFoundError, NotADirectoryError):
         raise RegistryError("ONBOARDING_STALE", ("freshPreview",)) from None
     except RegistryError as error:
-        if error.code in cli._STALE:
+        if error.code in build_service._STALE:
             raise RegistryError("ONBOARDING_STALE", ("freshPreview",)) from None
         raise
     return review, binding, goal, resolution
@@ -320,7 +320,7 @@ def _confirm(args, output):
     except (FileNotFoundError, NotADirectoryError):
         raise RegistryError("ONBOARDING_STALE", ("freshPreview",)) from None
     except RegistryError as error:
-        if error.code in cli._STALE:
+        if error.code in build_service._STALE:
             raise RegistryError("ONBOARDING_STALE", ("freshPreview",)) from None
         raise
     plan = discovered.plan
@@ -337,7 +337,7 @@ def _confirm(args, output):
     if context is not None:
         receipt["existingGraphContextId"] = context["contextId"]
         context = {**context, "planId": plan["planId"]}
-    return cli._write(output, plan, plan["status"], plan["reason"], onboarding_receipt=receipt,
+    return build_service._write(output, plan, plan["status"], plan["reason"], onboarding_receipt=receipt,
                       existing_graph_context=context)
 
 

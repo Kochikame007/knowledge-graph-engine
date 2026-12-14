@@ -653,7 +653,7 @@ def main(argv=None):
             if argv[0] == "go-graph":
                 from kge_v5.local_go import cli
             else:
-                from kge_v5.local_java import cli
+                from kge_v5.entrypoints.cli import repo_graph as cli
             args = cli.load_parser(Parser).parse_args(argv[1:])
             result = cli.run(args)
         else:

@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 from kge_v5.graph.compiler import canonical_json
 from kge_v5.local_go import source
 from kge_v5.local_go.bundle import MAX_BUNDLE, _digest, _id
-from kge_v5.local_go.cli import _output_ready, _render_viewer
+from kge_v5.local.artifacts import require_empty_output
+from kge_v5.local_go.build_service import render_viewer
 from kge_v5.sources.registry import RegistryError
 
 from . import graph, thingsboard_web_proof as proof
@@ -100,12 +101,12 @@ def _render(document):
                '<style>.legend{display:none}.flow-scope{color:var(--muted);font-size:.87rem;margin:0 0 .55rem}'
                '@media(max-width:34rem){.header-inner .stats,#full-graph .map-key{display:none}'
                '#full-diagram{height:360px}}</style>')
-    return _render_viewer(payload, static_preview=preview)
+    return render_viewer(payload, static_preview=preview)
 
 
 def build(args):
     output = args.output.absolute()
-    _output_ready(output)
+    require_empty_output(output)
     checkout, commit, tree, rows = source.pinned_tree(args.checkout.absolute(), expected=None, require_clean=True)
     if output.resolve().is_relative_to(checkout.resolve()):
         raise RegistryError("OUTPUT_WITHIN_SOURCE")
@@ -155,7 +156,7 @@ def build(args):
         staged.mkdir()
         (staged / "graph.json").write_bytes(serialized)
         (staged / "viewer.html").write_text(_render(document), encoding="utf-8")
-        _output_ready(output)
+        require_empty_output(output)
         if output.exists():
             output.rmdir()
         staged.rename(output)

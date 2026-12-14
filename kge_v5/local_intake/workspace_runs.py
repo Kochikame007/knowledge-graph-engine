@@ -12,14 +12,14 @@ from threading import RLock, Thread
 from kge_v5.graph.compiler import canonical_json
 from kge_v5.sources.registry import RegistryError
 
-from . import cli, planning, workspace_graphs
+from . import build_service, planning, workspace_graphs
 
 _ID = re.compile(r"[A-Za-z0-9_-]{24}")
 _KEY = re.compile(r"[A-Za-z0-9:_-]{12,100}")
 _ACTIVE = {"queued", "running"}
 _BLOCKED = {"ONBOARDING_STALE", "EXISTING_GRAPH_INVALID", "BROWSER_SOURCE_SCOPE_CHANGED",
             "BROWSER_REVIEW_DOCUMENTS_CHANGED", "BROWSER_REVIEW_ALREADY_USED", "INVALID_ARGUMENT",
-            "BROWSER_REVIEW_NOT_FOUND", "NEEDS_INPUT", "WORKSPACE_GO_TOPOLOGY_UNSUPPORTED"} | cli._STALE
+            "BROWSER_REVIEW_NOT_FOUND", "NEEDS_INPUT", "WORKSPACE_GO_TOPOLOGY_UNSUPPORTED"} | build_service._STALE
 _LIMIT = 64
 _SCHEMA = "kge-local-workspace-run/1"
 _MAX_RECORD = 2 * 1024 * 1024

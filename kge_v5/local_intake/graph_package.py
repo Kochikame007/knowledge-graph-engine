@@ -167,7 +167,7 @@ def _viewer(model, summary):
 
 
 def export(args):
-    from kge_v5.local_java.cli import _viewer_coverage
+    from kge_v5.local_java.build_service import viewer_coverage
 
     output = planning.local_path(args.output, fresh=True)
     inputs = [planning.local_path(path) for path in (args.base, args.attachment)]
@@ -180,7 +180,7 @@ def export(args):
     overlay, associated_base, markdown = attachment._load(supplied, args.attachment_revision)
     _require(associated_base == base)
     summary = _json(_read(expected / "summary.json"))
-    _viewer_coverage(base, summary)
+    viewer_coverage(base, summary)
     model = _compose(base, overlay, markdown)
     return publish(output, model, summary, schema=SCHEMA,
                    sources={"git": base["snapshot"], "markdown": markdown["snapshot"]},
