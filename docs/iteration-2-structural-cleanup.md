@@ -10,7 +10,7 @@ Keep one Python application with a bundled React and TypeScript workspace. Organ
 | --- | --- |
 | `frontend/workspace/` | React pages for **Ingest**, **Runs**, and **Graphs**, plus the typed API client, graph layout worker, and frontend build. Group feature code by page as shared components emerge. |
 | `kge_v5/workspace_ui/assets/` | Compiled frontend runtime assets served by the Python launcher. The frontend build owns this directory. |
-| `kge_v5/entrypoints/` | CLI argument parsing and dispatch. The browser transport can move here after the browser-service split is verified. |
+| `kge_v5/entrypoints/` | CLI dispatch and the local workspace HTTP transport, including routes, request guards and asset serving. |
 | `kge_v5/local/`, `local_intake/`, `local_java/`, `local_go/` | Shared local artifact helpers, source review and planning, deterministic builds, and language-owned proof and artifact contracts. Local run persistence and the graph API projection stay with the local workflows until their interfaces are stable. |
 | `kge_v5/sources/`, `acquisition/`, `proof/`, `providers/` | Source authority, candidates, independent proofs and model transport. |
 | `kge_v5/orchestration/` and `graph/` | Governed lifecycle, approvals, reconciliation, publication and authorized reads. |
@@ -87,3 +87,9 @@ Five package-boundary, nine Java and four workspace tests passed. All ten Go tes
 The working-tree copy of the [benchmark shim](../kge_v5/benchmark.py) matched the [canonical scorer](../kge_v5/benchmarks/benchmark.py) byte for byte. Restoring the committed shim made both import paths resolve to the same module again. Source observations now live in [acquisition](../kge_v5/acquisition/observations.py), and governed freshness lives in [orchestration](../kge_v5/orchestration/freshness.py). The root paths still resolve to those same modules, including for older serialized class lookups.
 
 The [governed explorer template](../kge_v5/graph/templates/explorer.html) now lives with its graph renderer. The [demo packager](../tools/build_local_demo.py) includes the template at the path stored in the exact archived commit. Rebuilding the historical `4c1bf3e` freshness package reproduced the original ZIP bytes. A fixed synthetic graph produced byte-identical explorer JSON and HTML, observation IDs and evidence links, and freshness status on either side of the moves. [Parity fixture](../demo-output/root-module-cleanup/capture.py)
+
+## Local browser transport and session
+
+The [HTTP entry point](../kge_v5/entrypoints/http/local_workspace.py) owns the private loopback URL, same-origin and request checks, routes, and React and legacy assets. The [local session service](../kge_v5/local_intake/browser_session.py) owns source and graph pin validation, reviews, build and attachment coordination, and artifact reads. The [run store](../kge_v5/local_intake/workspace_runs.py) still owns the durable journal and writer lease. The transport drains accepted requests before the run store finishes any remaining worker and releases its lease.
+
+Use `python -m kge_v5 repo-graph onboard serve` as before. The former Python browser module aliases the HTTP entry point. Code that constructs a session directly can import `BrowserSession` from `local_intake.browser_session`. Service imports leave the CLI and HTTP server unloaded. [Boundary tests](../tests/v5/test_package_boundaries.py) · [Workspace tests](../tests/v5/test_local_workspace.py) · [Legacy HTTP tests](../tests/v5/test_local_onboarding_browser.py)

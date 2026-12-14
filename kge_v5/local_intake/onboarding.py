@@ -342,12 +342,6 @@ def _confirm(args, output):
 
 
 def run(args):
-    if args.onboarding_action == "serve":
-        from .onboarding_browser import serve
-
-        return serve(args.output, args.agent_ollama_port, checkout=args.checkout,
-                     graph_directory=args.existing_graph, graph_revision=args.existing_graph_revision,
-                     resume=args.resume, legacy_ui=args.legacy_ui, read_go_graphs=args.read_go_graph)
     output = _output(args)
     return _preview(args, output) if args.onboarding_action == "preview" else _confirm(args, output)
 

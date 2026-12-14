@@ -125,6 +125,12 @@ def run(args):
 
         return graph_package.run(args)
     if args.command == "onboard":
+        if args.onboarding_action == "serve":
+            from kge_v5.entrypoints.http.local_workspace import serve
+
+            return serve(args.output, args.agent_ollama_port, checkout=args.checkout,
+                         graph_directory=args.existing_graph, graph_revision=args.existing_graph_revision,
+                         resume=args.resume, legacy_ui=args.legacy_ui, read_go_graphs=args.read_go_graph)
         from kge_v5.local_intake import onboarding
 
         return onboarding.run(args)

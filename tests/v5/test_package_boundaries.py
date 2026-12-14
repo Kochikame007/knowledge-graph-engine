@@ -82,19 +82,26 @@ assert not any(name.startswith(("test_", "tests.")) for name in sys.modules)
         result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_standalone_browser_and_build_services_do_not_import_command_handlers(self):
+    def test_standalone_services_do_not_import_cli_or_http_transports(self):
         script = """
 import sys
 from kge_v5.local_go import build_service as go
-from kge_v5.local_intake import build_service as intake, onboarding_browser
+from kge_v5.local_intake import browser_session, build_service as intake
 from kge_v5.local_java import build_service as java
 
-assert onboarding_browser.build_service is intake
+assert browser_session.build_service is intake
 assert 'kge_v5.entrypoints.cli.repo_graph' not in sys.modules
 assert 'kge_v5.entrypoints.cli.go_graph' not in sys.modules
+assert 'kge_v5.entrypoints.http.local_workspace' not in sys.modules
+assert 'http.server' not in sys.modules
 """
         result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_legacy_browser_import_uses_current_transport(self):
+        from kge_v5.entrypoints.http import local_workspace
+
+        self.assertIs(importlib.import_module("kge_v5.local_intake.onboarding_browser"), local_workspace)
 
     def test_retired_standalone_intake_cli_import(self):
         self.assertIsNone(importlib.util.find_spec("kge_v5.local_intake.cli"))

@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import patch
 
 from kge_v5.local_go import source
-from kge_v5.local_intake import existing_graph, graph_package, onboarding_browser as browser
+from kge_v5.entrypoints.http import local_workspace as browser
+from kge_v5.local_intake import existing_graph, graph_package
 from test_local_intake import LocalIntakeFixture
 from test_local_java_graph import controller, location, pom
 
@@ -32,7 +33,7 @@ class LocalOnboardingBrowserTests(LocalIntakeFixture, unittest.TestCase):
         connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=30)
         headers = {"Content-Type": "application/json", "Origin": self.origin, **overrides}
         try:
-            connection.request(method, self.server.session.prefix + path,
+            connection.request(method, self.server.prefix + path,
                                json.dumps(body) if body is not None else None, headers)
             response = connection.getresponse()
             data = response.read()

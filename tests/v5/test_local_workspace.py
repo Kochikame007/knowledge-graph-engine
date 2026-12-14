@@ -12,7 +12,8 @@ from unittest.mock import patch
 from kge_v5.graph.compiler import canonical_json
 from kge_v5.local_go import source
 from kge_v5.local_go.bundle import _digest, _id, revision
-from kge_v5.local_intake import onboarding_browser as browser, workspace_graphs
+from kge_v5.entrypoints.http import local_workspace as browser
+from kge_v5.local_intake import workspace_graphs
 from kge_v5.sources.registry import RegistryError
 from test_local_intake import LocalIntakeFixture
 from test_local_java_graph import controller, location, pom
@@ -41,11 +42,11 @@ class LocalWorkspaceTests(LocalIntakeFixture, unittest.TestCase):
         self.server.session = browser.BrowserSession(self.output, workspace=True, resume=resume,
                                                      checkout=source.pin_checkout(self.checkout_dir, require_clean=True))
 
-    def request(self, method, suffix, body=None):
+    def request(self, method, suffix, body=None, *, api=True):
         connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=15)
         headers = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{self.server.server_port}"}
         try:
-            connection.request(method, self.server.session.prefix + "api/v1/" + suffix,
+            connection.request(method, self.server.prefix + ("api/v1/" if api else "") + suffix,
                                None if body is None else json.dumps(body), headers)
             response = connection.getresponse()
             payload = response.read()
@@ -54,6 +55,17 @@ class LocalWorkspaceTests(LocalIntakeFixture, unittest.TestCase):
             return response.status, payload
         finally:
             connection.close()
+
+    def test_serves_workspace_and_legacy_assets_under_the_same_capability_url(self):
+        status, page = self.request("GET", "", api=False)
+        self.assertEqual(status, 200)
+        self.assertIn(b'id="app"', page)
+        self.assertEqual(self.request("GET", "assets/app.js", api=False)[0], 200)
+        self.assertEqual(self.request("GET", "assets/../onboarding_browser.js", api=False)[0], 404)
+        status, page = self.request("GET", "legacy", api=False)
+        self.assertEqual(status, 200)
+        self.assertIn(b'id="start-ingestion"', page)
+        self.assertEqual(self.request("GET", "onboard.js", api=False)[0], 200)
 
     def review(self):
         status, review = self.request("POST", "reviews", {})
@@ -166,7 +178,7 @@ class WorkspaceBoundaryTests(LocalIntakeFixture, unittest.TestCase):
             server = observed["server"]
             with create_connection(("127.0.0.1", server.server_port), timeout=10) as peer:
                 host = f"127.0.0.1:{server.server_port}"
-                peer.sendall((f"POST {server.session.prefix}api/v1/reviews HTTP/1.1\r\nHost: {host}\r\n"
+                peer.sendall((f"POST {server.prefix}api/v1/reviews HTTP/1.1\r\nHost: {host}\r\n"
                               f"Origin: http://{host}\r\nContent-Type: application/json\r\n"
                               "Content-Length: 2\r\nConnection: close\r\n\r\n").encode())
                 try:
