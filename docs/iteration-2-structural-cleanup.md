@@ -84,7 +84,7 @@ Five package-boundary, nine Java and four workspace tests passed. All ten Go tes
 
 ## Root module cleanup
 
-The working-tree copy of the [benchmark shim](../kge_v5/benchmark.py) matched the [canonical scorer](../kge_v5/benchmarks/benchmark.py) byte for byte. Restoring the committed shim made both import paths resolve to the same module again. Source observations now live in [acquisition](../kge_v5/acquisition/observations.py), and governed freshness lives in [orchestration](../kge_v5/orchestration/freshness.py). The root paths still resolve to those same modules, including for older serialized class lookups.
+The working-tree copy of `kge_v5.benchmark` matched the [canonical scorer](../kge_v5/benchmarks/benchmark.py) byte for byte. Restoring the committed shim made both import paths resolve to the same module during that checkpoint. Source observations now live in [acquisition](../kge_v5/acquisition/observations.py), and governed freshness lives in [orchestration](../kge_v5/orchestration/freshness.py).
 
 The [governed explorer template](../kge_v5/graph/templates/explorer.html) now lives with its graph renderer. The [demo packager](../tools/build_local_demo.py) includes the template at the path stored in the exact archived commit. Rebuilding the historical `4c1bf3e` freshness package reproduced the original ZIP bytes. A fixed synthetic graph produced byte-identical explorer JSON and HTML, observation IDs and evidence links, and freshness status on either side of the moves. [Parity fixture](../demo-output/root-module-cleanup/capture.py)
 
@@ -96,4 +96,10 @@ Use `python -m kge_v5 repo-graph onboard serve` as before. The former Python bro
 
 ## Ordinary callers use canonical imports
 
-Ordinary tracked Python tests and demo fixtures under `tests/v5` now use the implementation packages for imports and mock targets. The 50 root aliases remain available for existing consumers. The package-boundary suite still checks both import orders, legacy mock paths and serialized class lookups. [Compatibility tests](../tests/v5/test_package_boundaries.py)
+Ordinary tracked Python tests and demo fixtures under `tests/v5` use the implementation packages for imports and mock targets. The `eb46977` migration kept the 50 aliases available during the transition.
+
+## Root compatibility aliases retired
+
+The 50 flat compatibility modules under `kge_v5/` were removed in one checkpoint. Use their implementation subpackages for current Python imports. The package-boundary suite checks that all 50 former paths are absent and their canonical modules are importable. [Boundary tests](../tests/v5/test_package_boundaries.py)
+
+Replay scripts under the implementation pack retain their original imports and evidence. Run them with the exact engine commit named in their corresponding historical report. Legacy Python serialized class references require the engine version that supplied those paths.
