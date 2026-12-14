@@ -13,7 +13,7 @@ from kge_v5.cli_host import LocalHost, read_json
 from kge_v5.graph.context import ContextRequest, HarnessContext, ObjectiveRequest
 from kge_v5.sources.evidence import reject_sensitive_intake
 from kge_v5.graph.explorer import export_explorer
-from kge_v5.freshness import FreshnessOverlay, refresh_proposal
+from kge_v5.orchestration.freshness import FreshnessOverlay, refresh_proposal
 from kge_v5.sources.inventory import discover_repositories
 from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE
 from kge_v5.orchestration.lifecycle import (

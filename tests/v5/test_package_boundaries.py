@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 MODULES = {
     "benchmarks": ("benchmark",),
-    "orchestration": ("lifecycle", "queue", "runtime"),
+    "orchestration": ("freshness", "lifecycle", "queue", "runtime"),
     "acquisition": (
         "acquisition_library", "adaptive", "adaptive_execution", "angular",
         "build_delivery", "correlation", "declaration_support", "declarative",
@@ -57,7 +57,7 @@ assert getattr(importlib.import_module(parent), name) is second
 
     def test_legacy_patch_locations_and_serialized_class_lookup(self):
         from kge_v5.acquisition import ingestion_plan, observations
-        from kge_v5.orchestration import lifecycle, runtime
+        from kge_v5.orchestration import freshness, lifecycle, runtime
         from kge_v5.registry import RegistryError
 
         with patch("kge_v5.lifecycle.mechanism_fingerprint", return_value="patched"):
@@ -68,6 +68,7 @@ assert getattr(importlib.import_module(parent), name) is second
             self.assertIs(legacy, ingestion_plan)
         self.assertIs(runtime.RegistryError, RegistryError)
         self.assertIs(pickle.loads(b"ckge_v5.observations\nObservationBatch\n."), observations.ObservationBatch)
+        self.assertIs(pickle.loads(b"ckge_v5.freshness\nFreshnessOverlay\n."), freshness.FreshnessOverlay)
         self.assertIs(pickle.loads(b"ckge_v5.runtime\nIngestionRuntime\n."), runtime.IngestionRuntime)
 
     def test_cli_does_not_load_benchmark_or_test_modules(self):

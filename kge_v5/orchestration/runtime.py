@@ -9,7 +9,7 @@ from kge_v5.acquisition.declarative import execute_declarative_job
 from kge_v5.sources.evidence import SnapshotReader
 from kge_v5.execution import ingestion_settings, review_extraction
 from kge_v5.acquisition.extraction import extract_snapshot
-from kge_v5.freshness import inspected_changes, refresh_inputs, refresh_proposal, spring_authority_refresh
+from kge_v5.orchestration.freshness import inspected_changes, refresh_inputs, refresh_proposal, spring_authority_refresh
 from kge_v5.acquisition.ingestion_plan import DEFAULT_ASSESSMENT_BATCH_SIZE, GUIDED_REPOSITORY_LIMIT
 from kge_v5.acquisition.mechanism_catalog import MECHANISMS, mechanism_fingerprint
 from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
