@@ -89,7 +89,6 @@ from kge_v5.local_java import build_service as java
 
 assert onboarding_browser.build_service is intake
 assert 'kge_v5.entrypoints.cli.repo_graph' not in sys.modules
-assert 'kge_v5.local_java.cli' not in sys.modules
 assert 'kge_v5.local_go.cli' not in sys.modules
 """
         result = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, text=True)
@@ -98,13 +97,8 @@ assert 'kge_v5.local_go.cli' not in sys.modules
     def test_retired_standalone_intake_cli_import(self):
         self.assertIsNone(importlib.util.find_spec("kge_v5.local_intake.cli"))
 
-    def test_retained_java_cli_import(self):
-        from kge_v5.entrypoints.cli import repo_graph
-        from kge_v5.local_java import build_service, cli
-
-        self.assertIs(cli.load_parser, repo_graph.load_parser)
-        self.assertIs(cli.run, repo_graph.run)
-        self.assertIs(cli._build, build_service.build)
+    def test_retired_standalone_java_cli_import(self):
+        self.assertIsNone(importlib.util.find_spec("kge_v5.local_java.cli"))
 
     def test_retained_go_cli_build_import(self):
         from kge_v5.local_go import build_service, cli
