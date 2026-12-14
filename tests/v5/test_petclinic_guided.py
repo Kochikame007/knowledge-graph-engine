@@ -25,8 +25,8 @@ from kge_v5.graph.ontology import ModelError
 from kge_v5.graph.publication import RevisionStore
 from kge_v5.graph.query import GraphQuery, TraversalBudget
 from kge_v5.graph.reconcile import prepare_contribution, reconcile
-from kge_v5.lifecycle import GuidedSessions, preflight
-from kge_v5.onboarding import SourceOnboarding
+from kge_v5.orchestration.lifecycle import GuidedSessions, preflight
+from kge_v5.sources.onboarding import SourceOnboarding
 from kge_v5.proof.angular_http_caller import enumerate_get_occurrences, prove_get_method, prove_get_occurrence
 from kge_v5.proof.guided_http import (_angular_selection, admit_angular_caller, admit_angular_native_selection,
                                       approve_angular_native_selection, check_relevance_dispatch, prepare_angular_native_selection)
@@ -36,11 +36,11 @@ from kge_v5.providers.local_http_qualification import AngularLocalHttpQualificat
 from kge_v5.providers.local_http_qualification import LocalHttpAttempts
 from kge_v5.providers.local_http_qualification import PetclinicRelevance, relevance_occurrences
 from kge_v5.providers.model_ollama import OllamaProvider
-from kge_v5.queue import IngestionQueue
-from kge_v5.registry import RegistryError, _digest, _load, approve_registry, setup
-from kge_v5.runtime import IngestionRuntime
+from kge_v5.orchestration.queue import IngestionQueue
+from kge_v5.sources.registry import RegistryError, _digest, _load, approve_registry, setup
+from kge_v5.orchestration.runtime import IngestionRuntime
 from kge_v5.sources.evidence import Locator, SnapshotReader
-from kge_v5.source import LocalBinding, propose_source_scope
+from kge_v5.sources.source import LocalBinding, propose_source_scope
 from test_source import git
 
 

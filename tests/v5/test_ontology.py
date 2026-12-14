@@ -1,6 +1,6 @@
 import unittest
 
-from kge_v5.ontology import ModelError, build_model, resolve_id
+from kge_v5.graph.ontology import ModelError, build_model, resolve_id
 
 
 def concept(item_id, kind, **fields):

@@ -5,9 +5,9 @@ import subprocess
 import tempfile
 import unittest
 
-from kge_v5.registry import RegistryError, approve_registry, setup
-from kge_v5.onboarding import SourceOnboarding
-from kge_v5.source import (
+from kge_v5.sources.registry import RegistryError, approve_registry, setup
+from kge_v5.sources.onboarding import SourceOnboarding
+from kge_v5.sources.source import (
     LocalBinding, approve_source_scope, discover_local_source, propose_source_scope,
 )
 

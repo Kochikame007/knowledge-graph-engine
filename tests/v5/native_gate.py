@@ -11,11 +11,11 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from kge_v5.compiler import canonical_json
-from kge_v5.evidence import SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.registry import _digest, approve_registry, setup
-from kge_v5.source import LocalBinding, approve_source_scope, propose_source_scope
+from kge_v5.graph.compiler import canonical_json
+from kge_v5.sources.evidence import SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.sources.registry import _digest, approve_registry, setup
+from kge_v5.sources.source import LocalBinding, approve_source_scope, propose_source_scope
 from test_end_to_end import ENTERPRISE, _fixture_git, _policy, evaluate_fixture
 from test_unfamiliar_benchmark import run_warehouse
 

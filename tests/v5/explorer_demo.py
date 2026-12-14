@@ -6,7 +6,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from kge_v5.explorer import explorer_payload, render_explorer
+from kge_v5.graph.explorer import explorer_payload, render_explorer
 from test_end_to_end import evaluate_fixture
 
 

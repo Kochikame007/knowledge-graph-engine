@@ -2,14 +2,14 @@ from copy import deepcopy
 import unittest
 
 from kge_v5.agents import RoleAdapter, RoleBudget, propose_context, run_roles
-from kge_v5.evidence import Locator, SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.freshness import stage_refresh
-from kge_v5.mechanism_catalog import MECHANISMS
-from kge_v5.mechanisms import Adapter, MechanismRegistry
-from kge_v5.reconcile import prepare_contribution
-from kge_v5.registry import RegistryError
-from kge_v5.verification import VerificationLedger
+from kge_v5.sources.evidence import Locator, SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.orchestration.freshness import stage_refresh
+from kge_v5.acquisition.mechanism_catalog import MECHANISMS
+from kge_v5.acquisition.mechanisms import Adapter, MechanismRegistry
+from kge_v5.graph.reconcile import prepare_contribution
+from kge_v5.sources.registry import RegistryError
+from kge_v5.proof.verification import VerificationLedger
 from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture, git
 from verification_fixture import observation
 

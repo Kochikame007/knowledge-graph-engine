@@ -5,10 +5,10 @@ import re
 import unittest
 from unittest.mock import patch
 
-from kge_v5.adaptive_verification import supported_kinds
-from kge_v5.evidence import SnapshotReader
-from kge_v5.query import GraphQuery
-from kge_v5.registry import RegistryError
+from kge_v5.proof.adaptive_verification import supported_kinds
+from kge_v5.sources.evidence import SnapshotReader
+from kge_v5.graph.query import GraphQuery
+from kge_v5.sources.registry import RegistryError
 from test_adaptive_planning import action
 from test_adaptive_verification import candidate
 import test_adaptive_v1r as v1r
@@ -152,8 +152,8 @@ class AdaptiveRoleContractTests(unittest.TestCase):
             kinds["operation"].pop("references")
             return kinds
 
-        with (patch("kge_v5.adaptive.supported_kinds", new=previous_kinds),
-              patch("kge_v5.adaptive._SCHEMA_REFERENCE_GUIDANCE", "")):
+        with (patch("kge_v5.acquisition.adaptive.supported_kinds", new=previous_kinds),
+              patch("kge_v5.acquisition.adaptive._SCHEMA_REFERENCE_GUIDANCE", "")):
             original = case.run_step()
         case.reopen()
         self.assertEqual(case.run_step(), original)

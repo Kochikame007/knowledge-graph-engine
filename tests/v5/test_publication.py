@@ -5,12 +5,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from kge_v5.publication import RevisionStore
-from kge_v5.git_audit import GitPublicationAudit
-from kge_v5.queue import IngestionQueue
-from kge_v5.registry import RegistryError
-from kge_v5.reconcile import reconcile
-from kge_v5.source import approve_source_scope, propose_source_scope
+from kge_v5.graph.publication import RevisionStore
+from kge_v5.graph.git_audit import GitPublicationAudit
+from kge_v5.orchestration.queue import IngestionQueue
+from kge_v5.sources.registry import RegistryError
+from kge_v5.graph.reconcile import reconcile
+from kge_v5.sources.source import approve_source_scope, propose_source_scope
 from test_reconcile import MAPPING, REGISTRY, contribution
 
 

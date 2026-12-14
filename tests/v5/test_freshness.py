@@ -1,7 +1,7 @@
 import unittest
 
-from kge_v5.freshness import FreshnessOverlay, compare_repository_inventory, refresh_proposal
-from kge_v5.reconcile import stage_contribution
+from kge_v5.orchestration.freshness import FreshnessOverlay, compare_repository_inventory, refresh_proposal
+from kge_v5.graph.reconcile import stage_contribution
 from test_publication import ENTERPRISE, PublicationFixture, policy
 from test_reconcile import REGISTRY, contribution
 from test_source import REPO, SourceFixture, git

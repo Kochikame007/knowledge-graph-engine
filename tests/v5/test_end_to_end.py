@@ -11,22 +11,22 @@ from time import perf_counter
 import unittest
 
 from kge_v5.agents import RoleAdapter, RoleBudget
-from kge_v5.benchmark import score_cases
-from kge_v5.compiler import canonical_json, compile_graph
-from kge_v5.context import ContextBudget, ContextRequest, HarnessContext
-from kge_v5.evidence import Locator, SnapshotReader
+from kge_v5.benchmarks.benchmark import score_cases
+from kge_v5.graph.compiler import canonical_json, compile_graph
+from kge_v5.graph.context import ContextBudget, ContextRequest, HarnessContext
+from kge_v5.sources.evidence import Locator, SnapshotReader
 from kge_v5.execution import AdapterFactory
-from kge_v5.explorer import explorer_payload
-from kge_v5.onboarding import SourceOnboarding
-from kge_v5.ontology import ModelError
-from kge_v5.publication import RevisionStore
-from kge_v5.query import GraphQuery, TraversalBudget
-from kge_v5.queue import IngestionQueue
-from kge_v5.reconcile import stage_contribution
+from kge_v5.graph.explorer import explorer_payload
+from kge_v5.sources.onboarding import SourceOnboarding
+from kge_v5.graph.ontology import ModelError
+from kge_v5.graph.publication import RevisionStore
+from kge_v5.graph.query import GraphQuery, TraversalBudget
+from kge_v5.orchestration.queue import IngestionQueue
+from kge_v5.graph.reconcile import stage_contribution
 from verification_fixture import observation
-from kge_v5.registry import RegistryError, approve_registry, setup
-from kge_v5.runtime import IngestionRuntime
-from kge_v5.source import LocalBinding, propose_source_scope
+from kge_v5.sources.registry import RegistryError, approve_registry, setup
+from kge_v5.orchestration.runtime import IngestionRuntime
+from kge_v5.sources.source import LocalBinding, propose_source_scope
 
 
 FIXTURE = (Path(__file__).resolve().parents[2]

@@ -10,11 +10,11 @@ from unittest.mock import patch
 
 from kge_v5.__main__ import Commands, parser
 from kge_v5.cli_host import LocalHost
-from kge_v5.compiler import canonical_json, compile_graph
-from kge_v5.evidence import SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.reconcile import reconcile
-from kge_v5.registry import RegistryError, _load
+from kge_v5.graph.compiler import canonical_json, compile_graph
+from kge_v5.sources.evidence import SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.graph.reconcile import reconcile
+from kge_v5.sources.registry import RegistryError, _load
 from test_end_to_end import _fixture_git
 from test_source import git
 import test_cli
@@ -110,7 +110,7 @@ class LargeAcquisitionTests(unittest.TestCase):
                 return original_read(reader, locator)
 
             started = time.perf_counter()
-            with (patch("kge_v5.lifecycle.SnapshotReader", wraps=SnapshotReader) as reader,
+            with (patch("kge_v5.orchestration.lifecycle.SnapshotReader", wraps=SnapshotReader) as reader,
                   patch.object(SnapshotReader, "_read", counted_read)):
                 for index in range(len(expected_batches)):
                     operator = self.command(config=state)
@@ -147,8 +147,8 @@ class LargeAcquisitionTests(unittest.TestCase):
 
             measurements["reusedCompletedAtRestart"] = 0
             started = time.perf_counter()
-            with (patch("kge_v5.runtime.extract_snapshot", side_effect=measured("extractionSeconds", extract_snapshot)),
-                  patch("kge_v5.lifecycle.reconcile", side_effect=measured("reconciliationSeconds", reconcile))):
+            with (patch("kge_v5.orchestration.runtime.extract_snapshot", side_effect=measured("extractionSeconds", extract_snapshot)),
+                  patch("kge_v5.orchestration.lifecycle.reconcile", side_effect=measured("reconciliationSeconds", reconcile))):
                 for index, repo in enumerate(execution):
                     if index == 3 and state is config:
                         with patch.object(operator.runtime, "stage", side_effect=RegistryError("CONTROLLED_FAILURE")):
@@ -263,7 +263,7 @@ class LargeAcquisitionTests(unittest.TestCase):
         finally:
             held.rename(source_approval)
         digest = finish(session, 1)
-        with patch("kge_v5.lifecycle.mechanism_fingerprint", return_value="changed-mechanisms"):
+        with patch("kge_v5.orchestration.lifecycle.mechanism_fingerprint", return_value="changed-mechanisms"):
             with self.assertRaisesRegex(RegistryError, "PLAN_STALE"):
                 self.invoke(operator, "guide", "run", session, digest)
             restarted = self.invoke(operator, "guide", "preflight", session)
@@ -273,7 +273,7 @@ class LargeAcquisitionTests(unittest.TestCase):
         changed = self.invoke(changed_budget, "guide", "preflight", session)
         self.assertEqual(changed["assessment"]["assessed"], 2)
         self.assertEqual(changed["assessment"]["pending"], 1)
-        with patch("kge_v5.lifecycle.SnapshotReader", wraps=SnapshotReader) as reader:
+        with patch("kge_v5.orchestration.lifecycle.SnapshotReader", wraps=SnapshotReader) as reader:
             fresh = self.invoke(changed_budget, "guide", "preflight", session)
         self.assertEqual(reader.call_count, 1)
         self.assertTrue(fresh["readyForGeneration"])

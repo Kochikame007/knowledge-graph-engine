@@ -6,18 +6,18 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from kge_v5.acquisition.java_spring import spring_post_inventory
-from kge_v5.compiler import canonical_json, compile_graph
-from kge_v5.evidence import EvidenceRegistry, Locator, SnapshotReader
-from kge_v5.extraction import Adapter, _java, extract_snapshot
+from kge_v5.graph.compiler import canonical_json, compile_graph
+from kge_v5.sources.evidence import EvidenceRegistry, Locator, SnapshotReader
+from kge_v5.acquisition.extraction import Adapter, _java, extract_snapshot
 from kge_v5.graph.explorer import explorer_payload
-from kge_v5.ingestion_plan import assess_acquisition, plan_ingestion
-from kge_v5.mechanism_catalog import mechanism_fingerprint, mechanism_versions
-from kge_v5.mechanisms import CorrelationBudget, CorrelationResult, Correlator, CoverageGap, MechanismRegistry
-from kge_v5.reconcile import prepare_contribution, reconcile, stage_contribution
-from kge_v5.query import GraphQuery
-from kge_v5.registry import RegistryError, _load, approve_registry, setup
-from kge_v5.source import SourceScope
-from kge_v5.verification import VerificationLedger
+from kge_v5.acquisition.ingestion_plan import assess_acquisition, plan_ingestion
+from kge_v5.acquisition.mechanism_catalog import mechanism_fingerprint, mechanism_versions
+from kge_v5.acquisition.mechanisms import CorrelationBudget, CorrelationResult, Correlator, CoverageGap, MechanismRegistry
+from kge_v5.graph.reconcile import prepare_contribution, reconcile, stage_contribution
+from kge_v5.graph.query import GraphQuery
+from kge_v5.sources.registry import RegistryError, _load, approve_registry, setup
+from kge_v5.sources.source import SourceScope
+from kge_v5.proof.verification import VerificationLedger
 from test_source import ENTERPRISE, FIXTURE, REPO, SourceFixture
 
 

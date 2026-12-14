@@ -6,12 +6,12 @@ from threading import Thread
 import unittest
 from unittest.mock import patch
 
-from kge_v5.adaptive import AdaptiveBudget, AdaptiveReply
-from kge_v5.adaptive_execution import _fixture_invoke
+from kge_v5.acquisition.adaptive import AdaptiveBudget, AdaptiveReply
+from kge_v5.acquisition.adaptive_execution import _fixture_invoke
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory, ModelProviderError
-from kge_v5.fixture_qualification import FixtureAttempts, FixtureLimits, FixtureQualification, ReportedUsage, fixture_usage_report
-from kge_v5.registry import RegistryError
+from kge_v5.providers.fixture_qualification import FixtureAttempts, FixtureLimits, FixtureQualification, ReportedUsage, fixture_usage_report
+from kge_v5.sources.registry import RegistryError
 import test_adaptive_v1r as v1r
 from test_adaptive_planning import action
 
@@ -142,7 +142,7 @@ class FixtureAttemptTests(unittest.TestCase):
                                  fixture_profiles={"fixture": profile()})
         with self.assertRaisesRegex(RegistryError, "INVALID_FIXTURE_PROFILE"):
             invalid.role("fixture", "generation")
-        with patch("kge_v5.fixture_qualification.time", return_value=self.attempts.record["deadline"] + 1):
+        with patch("kge_v5.providers.fixture_qualification.time", return_value=self.attempts.record["deadline"] + 1):
             with self.assertRaisesRegex(RegistryError, "FIXTURE_SESSION_TIMEOUT"):
                 self.attempts.invoke("generation", REQUEST, self.fail, self.fail)
         self.assertEqual(self.attempts.record["attempts"], [])
@@ -189,8 +189,8 @@ class FixtureDispatchDeadlineTests(unittest.TestCase):
             if boundary == "checkpoint" and state["fixtureUsage"]["attempts"][-1]["outcome"] == "RESERVED":
                 advance()
 
-        with (patch("kge_v5.fixture_qualification.monotonic", new=lambda: clock),
-              patch("kge_v5.fixture_qualification.time", new=lambda: 1000 + clock),
+        with (patch("kge_v5.providers.fixture_qualification.monotonic", new=lambda: clock),
+              patch("kge_v5.providers.fixture_qualification.time", new=lambda: 1000 + clock),
               patch("kge_v5.execution.monotonic", new=lambda: clock),
               patch("kge_v5.execution.Thread", new=construct_worker),
               patch.object(factory, "invocation", new=construct_invoker)):

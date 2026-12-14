@@ -10,16 +10,16 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from kge_v5.acquisition_library import AcquisitionLibrary
-from kge_v5.lifecycle import GuidedSessions, preflight
-from kge_v5.mechanism_catalog import MECHANISMS
-from kge_v5.onboarding import SourceOnboarding
-from kge_v5.publication import RevisionStore
-from kge_v5.queue import IngestionQueue
-from kge_v5.registry import RegistryError, approve_registry, setup
-from kge_v5.runtime import IngestionRuntime
-from kge_v5.source import LocalBinding, propose_source_scope
-from kge_v5.source_witness import SourceProof
+from kge_v5.acquisition.acquisition_library import AcquisitionLibrary
+from kge_v5.orchestration.lifecycle import GuidedSessions, preflight
+from kge_v5.acquisition.mechanism_catalog import MECHANISMS
+from kge_v5.sources.onboarding import SourceOnboarding
+from kge_v5.graph.publication import RevisionStore
+from kge_v5.orchestration.queue import IngestionQueue
+from kge_v5.sources.registry import RegistryError, approve_registry, setup
+from kge_v5.orchestration.runtime import IngestionRuntime
+from kge_v5.sources.source import LocalBinding, propose_source_scope
+from kge_v5.proof.source_witness import SourceProof
 from test_acquisition_library import ENTERPRISE, capability, policy as library_policy, rule, stage_approved
 from test_adaptive_v1r import observed_knowledge
 from test_source import git

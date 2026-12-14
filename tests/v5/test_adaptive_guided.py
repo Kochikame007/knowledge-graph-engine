@@ -11,17 +11,17 @@ import unittest
 from unittest.mock import patch
 
 from kge_v5.__main__ import parser
-from kge_v5.adaptive import AdaptiveReply
+from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory
-from kge_v5.lifecycle import GuidedSessions, preflight
-from kge_v5.mechanism_catalog import MECHANISMS
-from kge_v5.onboarding import SourceOnboarding
-from kge_v5.publication import RevisionStore
-from kge_v5.queue import IngestionQueue
-from kge_v5.registry import RegistryError, approve_registry, setup
-from kge_v5.runtime import IngestionRuntime
-from kge_v5.source import LocalBinding, propose_source_scope
+from kge_v5.orchestration.lifecycle import GuidedSessions, preflight
+from kge_v5.acquisition.mechanism_catalog import MECHANISMS
+from kge_v5.sources.onboarding import SourceOnboarding
+from kge_v5.graph.publication import RevisionStore
+from kge_v5.orchestration.queue import IngestionQueue
+from kge_v5.sources.registry import RegistryError, approve_registry, setup
+from kge_v5.orchestration.runtime import IngestionRuntime
+from kge_v5.sources.source import LocalBinding, propose_source_scope
 from test_adaptive_planning import action
 from test_adaptive_verification import candidate
 from test_source import git
@@ -272,7 +272,7 @@ class AdaptiveGuidedTests(unittest.TestCase):
                 self.reopen(identity="changed-planner" if alteration == "model" else "scripted-planner")
                 self.allow_egress = alteration != "policy"
                 current = self.guided.read(session["id"], **self.auth)
-                changed_contract = (patch("kge_v5.lifecycle.mechanism_fingerprint", return_value="changed")
+                changed_contract = (patch("kge_v5.orchestration.lifecycle.mechanism_fingerprint", return_value="changed")
                                     if alteration == "mechanisms" else patch.object(self, "allow_egress", self.allow_egress))
                 with changed_contract, self.assertRaisesRegex(RegistryError, "PLAN_STALE"):
                     self.step(current, ready, PROVIDER)

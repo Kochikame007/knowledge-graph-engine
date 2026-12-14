@@ -93,3 +93,7 @@ The [governed explorer template](../kge_v5/graph/templates/explorer.html) now li
 The [HTTP entry point](../kge_v5/entrypoints/http/local_workspace.py) owns the private loopback URL, same-origin and request checks, routes, and React and legacy assets. The [local session service](../kge_v5/local_intake/browser_session.py) owns source and graph pin validation, reviews, build and attachment coordination, and artifact reads. The [run store](../kge_v5/local_intake/workspace_runs.py) still owns the durable journal and writer lease. The transport drains accepted requests before the run store finishes any remaining worker and releases its lease.
 
 Use `python -m kge_v5 repo-graph onboard serve` as before. The former Python browser module aliases the HTTP entry point. Code that constructs a session directly can import `BrowserSession` from `local_intake.browser_session`. Service imports leave the CLI and HTTP server unloaded. [Boundary tests](../tests/v5/test_package_boundaries.py) · [Workspace tests](../tests/v5/test_local_workspace.py) · [Legacy HTTP tests](../tests/v5/test_local_onboarding_browser.py)
+
+## Ordinary callers use canonical imports
+
+Ordinary tracked Python tests and demo fixtures under `tests/v5` now use the implementation packages for imports and mock targets. The 50 root aliases remain available for existing consumers. The package-boundary suite still checks both import orders, legacy mock paths and serialized class lookups. [Compatibility tests](../tests/v5/test_package_boundaries.py)

@@ -1,9 +1,9 @@
 import unittest
 
-from kge_v5.adaptive_verification import NATIVE_VERIFIER, _grpc_consumer_bindings, _witness_key
-from kge_v5.reconcile import _assertion, _binding_candidates, _verified_rpc_targets
+from kge_v5.proof.adaptive_verification import NATIVE_VERIFIER, _grpc_consumer_bindings, _witness_key
+from kge_v5.graph.reconcile import _assertion, _binding_candidates, _verified_rpc_targets
 from kge_v5.semantic import asset_id, project_review
-from kge_v5.source_witness import SourceProof
+from kge_v5.proof.source_witness import SourceProof
 
 
 CALLER = """package main

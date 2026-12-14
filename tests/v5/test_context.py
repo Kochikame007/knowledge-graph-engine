@@ -2,11 +2,11 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from kge_v5.compiler import canonical_json, compile_graph
-from kge_v5.context import ContextBudget, ContextRequest, HarnessContext, ObjectiveRequest
-from kge_v5.query import TraversalBudget
-from kge_v5.ontology import ModelError
-from kge_v5.registry import RegistryError
+from kge_v5.graph.compiler import canonical_json, compile_graph
+from kge_v5.graph.context import ContextBudget, ContextRequest, HarnessContext, ObjectiveRequest
+from kge_v5.graph.query import TraversalBudget
+from kge_v5.graph.ontology import ModelError
+from kge_v5.sources.registry import RegistryError
 from test_compiler import CompilerFixture
 
 

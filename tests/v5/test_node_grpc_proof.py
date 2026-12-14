@@ -1,9 +1,9 @@
 import unittest
 
-from kge_v5.adaptive_verification import NATIVE_VERIFIER, _grpc_bindings, _witness_key
-from kge_v5.reconcile import _assertion
+from kge_v5.proof.adaptive_verification import NATIVE_VERIFIER, _grpc_bindings, _witness_key
+from kge_v5.graph.reconcile import _assertion
 from kge_v5.semantic import project_review
-from kge_v5.source_witness import SourceProof
+from kge_v5.proof.source_witness import SourceProof
 
 
 ENTRY = """const paths = require('path');

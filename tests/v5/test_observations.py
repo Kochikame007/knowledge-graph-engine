@@ -4,15 +4,15 @@ from copy import deepcopy
 from dataclasses import replace
 import unittest
 
-from kge_v5.compiler import compile_graph
-from kge_v5.evidence import EvidenceRegistry, Locator, SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.mechanism_catalog import MECHANISMS
-from kge_v5.mechanisms import Adapter, CorrelationResult, Correlator, MechanismRegistry
-from kge_v5.observations import ObservationBatch, producer
-from kge_v5.reconcile import prepare_contribution, reconcile
-from kge_v5.registry import RegistryError, _digest, _load
-from kge_v5.verification import VerificationLedger
+from kge_v5.graph.compiler import compile_graph
+from kge_v5.sources.evidence import EvidenceRegistry, Locator, SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.acquisition.mechanism_catalog import MECHANISMS
+from kge_v5.acquisition.mechanisms import Adapter, CorrelationResult, Correlator, MechanismRegistry
+from kge_v5.acquisition.observations import ObservationBatch, producer
+from kge_v5.graph.reconcile import prepare_contribution, reconcile
+from kge_v5.sources.registry import RegistryError, _digest, _load
+from kge_v5.proof.verification import VerificationLedger
 from test_source import ENTERPRISE, REPO, SourceFixture, git
 
 

@@ -4,14 +4,14 @@ from hashlib import sha256
 import json
 import unittest
 
-from kge_v5.adaptive import run_investigation
-from kge_v5.adaptive_verification import STATIC_REGISTRATION, review_adaptive, supported_kinds, verifier_contract
-from kge_v5.evidence import SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.investigation import InvestigationTools
-from kge_v5.registry import RegistryError
+from kge_v5.acquisition.adaptive import run_investigation
+from kge_v5.proof.adaptive_verification import STATIC_REGISTRATION, review_adaptive, supported_kinds, verifier_contract
+from kge_v5.sources.evidence import SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.acquisition.investigation import InvestigationTools
+from kge_v5.sources.registry import RegistryError
 from kge_v5.semantic import _attributes
-from kge_v5.verification import VerificationLedger
+from kge_v5.proof.verification import VerificationLedger
 from test_source import ENTERPRISE, REPO, SourceFixture, git
 
 

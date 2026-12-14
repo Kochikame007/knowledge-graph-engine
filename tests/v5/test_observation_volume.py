@@ -2,9 +2,9 @@
 
 import unittest
 
-from kge_v5.evidence import SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.mechanisms import Adapter, CorrelationBudget, CorrelationResult, Correlator, MechanismRegistry
+from kge_v5.sources.evidence import SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.acquisition.mechanisms import Adapter, CorrelationBudget, CorrelationResult, Correlator, MechanismRegistry
 from test_source import SourceFixture, git
 
 

@@ -3,7 +3,7 @@
 from pathlib import Path
 import unittest
 
-from kge_v5.source_witness import SourceProof
+from kge_v5.proof.source_witness import SourceProof
 
 
 FIXTURE = Path(__file__).resolve().parents[2] / (

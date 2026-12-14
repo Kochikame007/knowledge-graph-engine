@@ -10,12 +10,12 @@ from unittest.mock import Mock, patch
 from kge_v5.__main__ import Commands, parser
 from kge_v5.agents import RoleAdapter
 from kge_v5.execution import AdapterFactory
-from kge_v5.fixture_qualification import ReportedUsage
-from kge_v5.investigation import InvestigationTools
-from kge_v5.lifecycle import _guided_roles, preflight
-from kge_v5.query import GraphQuery
-from kge_v5.registry import RegistryError
-from kge_v5.supervised_exchange import profile_digest, read_response
+from kge_v5.providers.fixture_qualification import ReportedUsage
+from kge_v5.acquisition.investigation import InvestigationTools
+from kge_v5.orchestration.lifecycle import _guided_roles, preflight
+from kge_v5.graph.query import GraphQuery
+from kge_v5.sources.registry import RegistryError
+from kge_v5.providers.supervised_exchange import profile_digest, read_response
 import test_adaptive_v1r as v1r
 from test_adaptive_planning import action
 
@@ -133,7 +133,7 @@ class SupervisedGuidedTests(unittest.TestCase):
             self.store.publish(proposal["id"], actor="publisher", policy=self.policy)
         self.store.approve(proposal["id"], proposal["digest"], actor="reviewer", policy=self.policy)
         self.store.publish(proposal["id"], actor="publisher", policy=self.policy)
-        with patch("kge_v5.evidence.SnapshotReader.read", side_effect=AssertionError("graph read source")):
+        with patch("kge_v5.sources.evidence.SnapshotReader.read", side_effect=AssertionError("graph read source")):
             graph = self.store.published(actor="reader", policy=self.policy)
             self.assertEqual(v1r.observed_knowledge(graph), v1r.EXPECTED["protobuf"])
             query = GraphQuery(graph, allowed=lambda *_: True)
@@ -221,7 +221,7 @@ class SupervisedGuidedTests(unittest.TestCase):
     def test_interrupted_after_consumption_preserves_measured_usage_without_replay(self):
         self.start()
         packet = self.run_step()
-        with patch("kge_v5.adaptive._plan", side_effect=RuntimeError("simulated interruption")):
+        with patch("kge_v5.acquisition.adaptive._plan", side_effect=RuntimeError("simulated interruption")):
             with self.assertRaisesRegex(RuntimeError, "simulated interruption"):
                 self.run_step(self.reads(packet), usage=ReportedUsage(11, 2))
         self.reopen()
@@ -269,7 +269,7 @@ class SupervisedGuidedTests(unittest.TestCase):
         self.start()
         packet = self.run_step()
         with (patch.object(InvestigationTools, "execute", side_effect=AssertionError("unexpected tool")),
-              patch("kge_v5.supervised_exchange.time", return_value=packet["exchange"]["expiresAt"]),
+              patch("kge_v5.providers.supervised_exchange.time", return_value=packet["exchange"]["expiresAt"]),
               self.assertRaisesRegex(RegistryError, "SUPERVISED_EXPIRED")):
             self.run_step(self.reads(packet))
         self.revoked = True
@@ -322,7 +322,7 @@ class SupervisedGuidedTests(unittest.TestCase):
 
         with (patch.object(self.guided, "update", new=save),
               patch.object(InvestigationTools, "execute", side_effect=AssertionError("unexpected tool")),
-              patch("kge_v5.supervised_exchange.time", new=lambda: clock),
+              patch("kge_v5.providers.supervised_exchange.time", new=lambda: clock),
               self.assertRaisesRegex(RegistryError, "SUPERVISED_EXPIRED")):
             self.run_step(self.reads(packet))
 

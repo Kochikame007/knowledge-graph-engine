@@ -3,13 +3,13 @@
 import unittest
 from unittest.mock import patch
 
-from kge_v5.extraction import Adapter, BUILTINS
-from kge_v5.ingestion_plan import (
+from kge_v5.acquisition.extraction import Adapter, BUILTINS
+from kge_v5.acquisition.ingestion_plan import (
     acquisition_requirements, assess_acquisition, interpret_objective, objective_readiness, publication_assessment,
     requirement_id,
 )
-from kge_v5.registry import RegistryError, _digest
-from kge_v5.structure import discover, selection
+from kge_v5.sources.registry import RegistryError, _digest
+from kge_v5.sources.structure import discover, selection
 from test_structure import REPO, Reader, fixture, registry
 
 
@@ -66,7 +66,7 @@ class AcquisitionPlanningTests(unittest.TestCase):
         reader = Reader(fixture("worker", "other"))
         reader.inventory["truncated"] = True
         query = {"repositoryId": REPO, "category": "structure"}
-        with patch("kge_v5.ingestion_plan._SCOPE_LIMIT", 1):
+        with patch("kge_v5.acquisition.ingestion_plan._SCOPE_LIMIT", 1):
             assessment = assess_acquisition(reader, registry(), [query], ownership=[[], []],
                                             coverage={}, adapters=[], roles=[], objective_id="objective:fixture")
         ready = objective_readiness({"id": "objective:fixture", "status": "EXPLICIT"},

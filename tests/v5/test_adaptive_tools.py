@@ -2,12 +2,12 @@
 
 import unittest
 
-from kge_v5.evidence import SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.investigation import InvestigationTools
-from kge_v5.mechanisms import Adapter, MechanismRegistry
-from kge_v5.registry import RegistryError
-from kge_v5.verification import VerificationLedger
+from kge_v5.sources.evidence import SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.acquisition.investigation import InvestigationTools
+from kge_v5.acquisition.mechanisms import Adapter, MechanismRegistry
+from kge_v5.sources.registry import RegistryError
+from kge_v5.proof.verification import VerificationLedger
 from test_source import ENTERPRISE, REPO, SourceFixture, git
 
 
@@ -89,8 +89,8 @@ class AdaptiveToolTests(SourceFixture, unittest.TestCase):
         ledger = VerificationLedger(self.known / "host", ENTERPRISE)
         output = extract_snapshot(self.reader, mechanisms=mechanisms, paths=["framework.rule"],
                                   ledger=ledger, replayable=True)
-        from kge_v5.observations import OBSERVATION_SCHEMA
-        from kge_v5.registry import _digest
+        from kge_v5.acquisition.observations import OBSERVATION_SCHEMA
+        from kge_v5.sources.registry import _digest
 
         observation = "observation:" + _digest((OBSERVATION_SCHEMA, self.reader.snapshot_id, "source.callable",
                                                 "call259", ("framework.rule", 1, 1), 0))

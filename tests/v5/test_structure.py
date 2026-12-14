@@ -4,9 +4,9 @@ from pathlib import PurePosixPath
 from types import SimpleNamespace
 import unittest
 
-from kge_v5.reconcile import _registry_graph
-from kge_v5.registry import RegistryError
-from kge_v5.structure import contribution_evidence, discover, repository_name, selection
+from kge_v5.graph.reconcile import _registry_graph
+from kge_v5.sources.registry import RegistryError
+from kge_v5.sources.structure import contribution_evidence, discover, repository_name, selection
 
 
 REPO = "repo:sample"

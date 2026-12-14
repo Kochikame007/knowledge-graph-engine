@@ -11,15 +11,15 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from kge_v5.benchmark import score_cases
-from kge_v5.compiler import canonical_json
-from kge_v5.evidence import Locator, SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.publication import RevisionStore
-from kge_v5.query import GraphQuery
-from kge_v5.reconcile import prepare_contribution, stage_contribution
-from kge_v5.registry import approve_registry, setup
-from kge_v5.source import LocalBinding, approve_source_scope, propose_source_scope
+from kge_v5.benchmarks.benchmark import score_cases
+from kge_v5.graph.compiler import canonical_json
+from kge_v5.sources.evidence import Locator, SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.graph.publication import RevisionStore
+from kge_v5.graph.query import GraphQuery
+from kge_v5.graph.reconcile import prepare_contribution, stage_contribution
+from kge_v5.sources.registry import approve_registry, setup
+from kge_v5.sources.source import LocalBinding, approve_source_scope, propose_source_scope
 from test_end_to_end import ENTERPRISE, FIXTURE, _fixture_git, _policy
 
 

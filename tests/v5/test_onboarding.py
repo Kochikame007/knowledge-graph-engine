@@ -3,10 +3,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from kge_v5.inventory import (
+from kge_v5.sources.inventory import (
     FixtureInventory, GitHubInventory, discover_registered_repositories, discover_repositories, read_inventory_page,
 )
-from kge_v5.registry import RegistryError, approve_registry, setup
+from kge_v5.sources.registry import RegistryError, approve_registry, setup
 
 
 FIXTURES = (

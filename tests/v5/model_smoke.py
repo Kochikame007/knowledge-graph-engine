@@ -11,9 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from kge_v5.agents import RoleAdapter, run_roles
 from verification_fixture import observation
-from kge_v5.evidence import Locator, SnapshotReader
-from kge_v5.registry import approve_registry, setup
-from kge_v5.source import LocalBinding, approve_source_scope, propose_source_scope
+from kge_v5.sources.evidence import Locator, SnapshotReader
+from kge_v5.sources.registry import approve_registry, setup
+from kge_v5.sources.source import LocalBinding, approve_source_scope, propose_source_scope
 from test_end_to_end import ENTERPRISE, ROUTE, _fixture_git, _policy
 
 

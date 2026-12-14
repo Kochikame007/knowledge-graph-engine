@@ -10,12 +10,12 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from kge_v5.__main__ import Commands, parser
-from kge_v5.adaptive import AdaptiveReply
+from kge_v5.acquisition.adaptive import AdaptiveReply
 from kge_v5.cli_host import LocalHost
 from kge_v5.execution import AdapterFactory, diagnostic_request
-from kge_v5.lifecycle import _guided_roles
-from kge_v5.model_ollama import OllamaProvider
-from kge_v5.registry import RegistryError
+from kge_v5.orchestration.lifecycle import _guided_roles
+from kge_v5.providers.model_ollama import OllamaProvider
+from kge_v5.sources.registry import RegistryError
 
 
 MODEL = "sample:local"
@@ -87,7 +87,7 @@ class ModelProviderTests(TestCase):
             bodies = []
             for setting in ({}, {"think": False}, {"think": True}):
                 with (self.subTest(role=role, setting=setting),
-                      patch("kge_v5.model_ollama.http.client.HTTPConnection") as http):
+                      patch("kge_v5.providers.model_ollama.http.client.HTTPConnection") as http):
                     transport = http.return_value
                     transport.getresponse.side_effect = [http_response(200, self.listing),
                                                          http_response(200, response(plan(field)))]
@@ -169,8 +169,8 @@ class ModelProviderTests(TestCase):
 
         with (patch("kge_v5.execution.monotonic", side_effect=lambda: now),
               patch("kge_v5.execution.Thread", side_effect=worker),
-              patch("kge_v5.model_ollama.monotonic", side_effect=lambda: now),
-              patch("kge_v5.model_ollama.http.client.HTTPConnection", side_effect=connection)):
+              patch("kge_v5.providers.model_ollama.monotonic", side_effect=lambda: now),
+              patch("kge_v5.providers.model_ollama.http.client.HTTPConnection", side_effect=connection)):
             invoke = AdapterFactory({}).invocation(None, 1, deadline=deadline)
             if boundary == "intact":
                 self.assertEqual(invoke(self.provider.adapter(), request), AdaptiveReply(request["planFields"], 18, 11, 7))
@@ -184,7 +184,7 @@ class ModelProviderTests(TestCase):
     def test_adapter_cap_still_applies_with_or_without_an_engine_deadline(self):
         for engine_deadline in (None, 130.0):
             with (self.subTest(engine_deadline=engine_deadline),
-                  patch("kge_v5.model_ollama.monotonic", return_value=100.0),
+                  patch("kge_v5.providers.model_ollama.monotonic", return_value=100.0),
                   patch.object(self.provider, "_request", side_effect=[self.listing, response(plan())]) as send):
                 if engine_deadline is None:
                     self.provider.adapter().run(self.payload)
@@ -258,7 +258,7 @@ class ModelProviderTests(TestCase):
 
         with (patch("socket.create_connection", side_effect=connect),
               patch("http.client.HTTPConnection.getresponse", side_effect=receive) as getresponse,
-              patch("kge_v5.model_ollama.monotonic", side_effect=lambda: now)):
+              patch("kge_v5.providers.model_ollama.monotonic", side_effect=lambda: now)):
             adapter = self.provider.adapter()
             if delay is None:
                 self.assertEqual(adapter.run_until(request, deadline), AdaptiveReply(request["planFields"], 18, 11, 7))
@@ -300,7 +300,7 @@ class ModelProviderTests(TestCase):
                     (403, b"", "MODEL_PROVIDER_DENIED"), (400, b'{"error":"context length exceeded"}', "MODEL_CONTEXT_LIMIT"),
                     (500, b"", "MODEL_PROVIDER_FAILED"), (200, b"malformed", "MODEL_RESPONSE_INVALID"))
         for status, body, code in outcomes:
-            with self.subTest(status=status), patch("kge_v5.model_ollama.http.client.HTTPConnection") as http:
+            with self.subTest(status=status), patch("kge_v5.providers.model_ollama.http.client.HTTPConnection") as http:
                 http.return_value.getresponse.return_value = http_response(status, body)
                 with patch.object(self.provider, "_admit_model"), self.assertRaisesRegex(RegistryError, code):
                     self.provider.invoke(self.payload)
@@ -309,7 +309,7 @@ class ModelProviderTests(TestCase):
                 http.return_value.request.assert_called_once()
                 http.return_value.close.assert_called_once()
         for error, code in ((TimeoutError, "MODEL_TIMEOUT"), (ConnectionRefusedError, "MODEL_PROVIDER_UNAVAILABLE")):
-            with self.subTest(code=code), patch("kge_v5.model_ollama.http.client.HTTPConnection") as http:
+            with self.subTest(code=code), patch("kge_v5.providers.model_ollama.http.client.HTTPConnection") as http:
                 http.return_value.request.side_effect = error
                 with self.assertRaisesRegex(RegistryError, code):
                     self.provider.invoke(self.payload)

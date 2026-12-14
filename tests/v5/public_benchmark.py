@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from kge_v5.benchmarks import public_checkout
-from kge_v5.inventory import GitHubInventory, read_inventory_page
+from kge_v5.sources.inventory import GitHubInventory, read_inventory_page
 from test_end_to_end import ENTERPRISE, _policy
 
 

@@ -2,8 +2,8 @@ import json
 import unittest
 from unittest.mock import patch
 
-from kge_v5.evidence import EvidenceRegistry, Locator, SnapshotReader
-from kge_v5.registry import RegistryError
+from kge_v5.sources.evidence import EvidenceRegistry, Locator, SnapshotReader
+from kge_v5.sources.registry import RegistryError
 from test_source import ENTERPRISE, REPO, SourceFixture, git
 
 
@@ -48,7 +48,7 @@ class SnapshotTests(SourceFixture, unittest.TestCase):
     def test_source_permission_does_not_grant_model_egress(self):
         reader = self.reader()
         self.allow_model = False
-        with patch("kge_v5.evidence._git") as git_read:
+        with patch("kge_v5.sources.evidence._git") as git_read:
             with self.assertRaisesRegex(RegistryError, "^ACCESS_DENIED$"):
                 reader.for_model(Locator("fixture.txt"), "test-model")
             git_read.assert_not_called()

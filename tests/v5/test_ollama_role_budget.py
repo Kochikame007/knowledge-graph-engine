@@ -6,10 +6,10 @@ import unittest
 from unittest.mock import patch
 
 from kge_v5.execution import AdapterFactory
-from kge_v5.lifecycle import GuidedSessions
+from kge_v5.orchestration.lifecycle import GuidedSessions
 from kge_v5.providers.model_ollama import OllamaProvider
-from kge_v5.registry import RegistryError
-from kge_v5.runtime import IngestionRuntime
+from kge_v5.sources.registry import RegistryError
+from kge_v5.orchestration.runtime import IngestionRuntime
 from kge_v5.semantic import _attributes
 from kge_v5.sources.evidence import SnapshotReader
 import test_adaptive_v1r as native

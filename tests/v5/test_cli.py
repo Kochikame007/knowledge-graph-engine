@@ -22,8 +22,8 @@ from kge_v5.graph.conditional_http import literal_service_key
 from kge_v5.graph.publication import RevisionStore
 from kge_v5.orchestration.direct_http_profile import ExactDirectHttp, SyntheticDirectHttp
 from kge_v5.providers.local_http_qualification import NativePetclinicHttp, PETCLINIC_OBJECTIVE
-from kge_v5.extraction import extract_snapshot
-from kge_v5.registry import RegistryError
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.sources.registry import RegistryError
 from test_direct_angular_http import CLIENT, SERVER
 from test_end_to_end import PROVIDER, _fixture_git
 from test_source import git
@@ -503,10 +503,10 @@ class CliTests(unittest.TestCase):
         def partial_extraction(reader, **options):
             return extract_snapshot(reader, **{**options, "paths": ()})
 
-        with (patch("kge_v5.lifecycle.mechanism_fingerprint", return_value="changed-contract"),
-              patch("kge_v5.runtime.mechanism_fingerprint", return_value="changed-contract"),
-              patch("kge_v5.extraction.mechanism_fingerprint", return_value="changed-contract"),
-              patch("kge_v5.runtime.extract_snapshot", side_effect=partial_extraction)):
+        with (patch("kge_v5.orchestration.lifecycle.mechanism_fingerprint", return_value="changed-contract"),
+              patch("kge_v5.orchestration.runtime.mechanism_fingerprint", return_value="changed-contract"),
+              patch("kge_v5.acquisition.extraction.mechanism_fingerprint", return_value="changed-contract"),
+              patch("kge_v5.orchestration.runtime.extract_snapshot", side_effect=partial_extraction)):
             changed = commands._guide(SimpleNamespace(action="preflight", id=followup, approvals=[approval]))
             commands._guide(SimpleNamespace(action="run", id=followup, digest=changed["planDigest"]))
         self.assertEqual(changed["jobs"][0]["action"], "REFRESH")

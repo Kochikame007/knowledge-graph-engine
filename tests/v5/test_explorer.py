@@ -4,10 +4,10 @@ import re
 import tempfile
 import unittest
 
-from kge_v5.explorer import explorer_payload, export_explorer, render_explorer
-from kge_v5.registry import RegistryError
-from kge_v5.query import GraphQuery
-from kge_v5.traces import TraversalTraceStore
+from kge_v5.graph.explorer import explorer_payload, export_explorer, render_explorer
+from kge_v5.sources.registry import RegistryError
+from kge_v5.graph.query import GraphQuery
+from kge_v5.graph.traces import TraversalTraceStore
 from test_compiler import CompilerFixture
 from test_context import ReadOnlyStore
 

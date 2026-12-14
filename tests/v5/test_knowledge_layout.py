@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from kge_v5.knowledge_layout import KnowledgeLayout
+from kge_v5.graph.knowledge_layout import KnowledgeLayout
 from test_compiler import CompilerFixture
 from test_context import ReadOnlyStore
 

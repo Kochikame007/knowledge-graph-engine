@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import unittest
 
 from kge_v5.__main__ import Commands, parser
-from kge_v5.acquisition_library import AcquisitionLibrary
-from kge_v5.publication import _atomic
-from kge_v5.registry import RegistryError
+from kge_v5.acquisition.acquisition_library import AcquisitionLibrary
+from kge_v5.graph.publication import _atomic
+from kge_v5.sources.registry import RegistryError
 
 
 ENTERPRISE = "enterprise:capability-fixture"

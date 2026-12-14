@@ -1,8 +1,8 @@
 import unittest
 
-from kge_v5.compiler import canonical_json, compile_graph, project
-from kge_v5.ontology import ModelError
-from kge_v5.reconcile import reconcile
+from kge_v5.graph.compiler import canonical_json, compile_graph, project
+from kge_v5.graph.ontology import ModelError
+from kge_v5.graph.reconcile import reconcile
 from test_reconcile import MAPPING, REGISTRY, contribution
 
 

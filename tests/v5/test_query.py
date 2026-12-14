@@ -1,8 +1,8 @@
 import unittest
 
-from kge_v5.compiler import compile_graph
-from kge_v5.ontology import ModelError, build_model
-from kge_v5.query import GraphQuery, TraversalBudget
+from kge_v5.graph.compiler import compile_graph
+from kge_v5.graph.ontology import ModelError, build_model
+from kge_v5.graph.query import GraphQuery, TraversalBudget
 from test_compiler import CompilerFixture
 
 

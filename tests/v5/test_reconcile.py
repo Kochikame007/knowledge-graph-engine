@@ -1,9 +1,9 @@
 import unittest
 
-from kge_v5.compiler import compile_graph
-from kge_v5.ontology import ModelError
-from kge_v5.query import GraphQuery
-from kge_v5.reconcile import prepare_contribution, reconcile, stage_contribution
+from kge_v5.graph.compiler import compile_graph
+from kge_v5.graph.ontology import ModelError
+from kge_v5.graph.query import GraphQuery
+from kge_v5.graph.reconcile import prepare_contribution, reconcile, stage_contribution
 
 
 REGISTRY = {

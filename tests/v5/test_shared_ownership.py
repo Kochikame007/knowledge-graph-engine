@@ -5,23 +5,23 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from kge_v5 import structure
-from kge_v5.compiler import compile_graph
-from kge_v5.context import ContextRequest, HarnessContext
-from kge_v5.evidence import SnapshotReader
-from kge_v5.extraction import extract_snapshot
-from kge_v5.lifecycle import GuidedSessions, preflight
-from kge_v5.mechanism_catalog import MECHANISMS
-from kge_v5.mechanisms import Adapter, MechanismRegistry
-from kge_v5.onboarding import SourceOnboarding
-from kge_v5.publication import RevisionStore
-from kge_v5.query import GraphQuery
-from kge_v5.queue import IngestionQueue
-from kge_v5.reconcile import prepare_contribution, reconcile, stage_contribution
-from kge_v5.registry import RegistryError, _digest, _load, approve_registry, setup
-from kge_v5.runtime import IngestionRuntime
+from kge_v5.sources import structure
+from kge_v5.graph.compiler import compile_graph
+from kge_v5.graph.context import ContextRequest, HarnessContext
+from kge_v5.sources.evidence import SnapshotReader
+from kge_v5.acquisition.extraction import extract_snapshot
+from kge_v5.orchestration.lifecycle import GuidedSessions, preflight
+from kge_v5.acquisition.mechanism_catalog import MECHANISMS
+from kge_v5.acquisition.mechanisms import Adapter, MechanismRegistry
+from kge_v5.sources.onboarding import SourceOnboarding
+from kge_v5.graph.publication import RevisionStore
+from kge_v5.graph.query import GraphQuery
+from kge_v5.orchestration.queue import IngestionQueue
+from kge_v5.graph.reconcile import prepare_contribution, reconcile, stage_contribution
+from kge_v5.sources.registry import RegistryError, _digest, _load, approve_registry, setup
+from kge_v5.orchestration.runtime import IngestionRuntime
 from kge_v5.semantic import SemanticVerifier, review_semantics
-from kge_v5.source import LocalBinding, propose_source_scope
+from kge_v5.sources.source import LocalBinding, propose_source_scope
 from test_end_to_end import _fixture_git
 from test_source import git
 

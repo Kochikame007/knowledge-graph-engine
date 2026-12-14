@@ -4,10 +4,10 @@ from copy import deepcopy
 import json
 import unittest
 
-from kge_v5.adaptive import AdaptiveBudget, AdaptiveReply, acquisition_strategy, run_investigation
-from kge_v5.evidence import SnapshotReader
-from kge_v5.investigation import InvestigationTools
-from kge_v5.registry import RegistryError
+from kge_v5.acquisition.adaptive import AdaptiveBudget, AdaptiveReply, acquisition_strategy, run_investigation
+from kge_v5.sources.evidence import SnapshotReader
+from kge_v5.acquisition.investigation import InvestigationTools
+from kge_v5.sources.registry import RegistryError
 from kge_v5.sources.registry import _digest
 from test_source import ENTERPRISE, REPO, SourceFixture, git
 
