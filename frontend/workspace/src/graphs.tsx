@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   apiUrl, graphPath, readableError, request, segment,
   type Citation, type Coverage, type Graph, type Neighbors, type Node, type NodePage, type Overview, type Relationship, type Unresolved,
@@ -49,10 +49,23 @@ export function GraphWorkspace({ graphId, revision, nodeId }: WorkspaceProps) {
   const [trace, setTrace] = useState<Trace>();
   const [tracePending, setTracePending] = useState(false);
   const [traceError, setTraceError] = useState('');
+  const traceRequest = useRef<AbortController | undefined>(undefined);
   const nodes = overview.data?.nodes ?? noNodes;
   const edges = overview.data?.edges ?? noEdges;
   const defaultNode = nodes.find(node => /endpoint|operation/i.test(node.kind)) || nodes[0];
   const id = nodeId || defaultNode?.id;
+  const clearTrace = useCallback(() => {
+    traceRequest.current?.abort();
+    traceRequest.current = undefined;
+    setTrace(undefined);
+    setTracePending(false);
+    setTraceError('');
+    setMapMode(mode => mode === 'path' ? 'overview' : mode);
+  }, []);
+  useLayoutEffect(() => {
+    clearTrace();
+    return () => traceRequest.current?.abort();
+  }, [id, clearTrace]);
   const node = useResource<{ node: Node }>(id ? `${resource}/nodes/${segment(id)}` : null);
   const relation = useResource<Neighbors>(id ? `${resource}/nodes/${segment(id)}/relationships` : null);
   const neighborEdges = useMemo(() => {
@@ -95,10 +108,8 @@ export function GraphWorkspace({ graphId, revision, nodeId }: WorkspaceProps) {
   function chooseNode(value: string, focus = false) {
     setSelectedEdge(undefined);
     setOpenEvidence(false);
-    setTrace(undefined);
-    setTraceError('');
+    clearTrace();
     if (focus) setMapMode('focus');
-    else if (mapMode === 'path') setMapMode('overview');
     setTab('map');
     window.location.hash = graphRoute(graphId, revision, value);
   }
@@ -119,18 +130,27 @@ export function GraphWorkspace({ graphId, revision, nodeId }: WorkspaceProps) {
 
   async function findPath(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!id || tracePending) return;
+    if (!id || traceRequest.current) return;
     const fields = new FormData(event.currentTarget);
+    const controller = new AbortController();
+    traceRequest.current = controller;
     setTracePending(true);
     setTraceError('');
     try {
-      const result = await request<Trace>(`${resource}/paths`, { body: { seed: id, target: fields.get('target'), direction: fields.get('direction') } });
+      const result = await request<Trace>(`${resource}/paths`, {
+        signal: controller.signal,
+        body: { seed: id, target: fields.get('target'), direction: fields.get('direction') },
+      });
+      if (controller.signal.aborted) return;
       setTrace(result);
       if (result.outcome === 'matched') setMapMode('path');
     } catch (problem) {
-      setTraceError(readableError(problem));
+      if (!controller.signal.aborted) setTraceError(readableError(problem));
     } finally {
-      setTracePending(false);
+      if (!controller.signal.aborted) {
+        traceRequest.current = undefined;
+        setTracePending(false);
+      }
     }
   }
 
